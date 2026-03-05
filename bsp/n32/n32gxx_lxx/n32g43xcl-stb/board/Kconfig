@@ -177,7 +177,11 @@ menu "On-chip Peripheral Drivers"
             bool "Enable TIM1 output PWM"
             default n
             if BSP_USING_TIM1_PWM
+<<<<<<< HEAD
                 choice TIM1_REMAP_SEL
+=======
+                choice
+>>>>>>> ed759c9e42 ([bsp] add n32 pwm driver)
                     prompt "Select Pin"
                     default TIM1_REMAP_0
                     config TIM1_REMAP_0
@@ -203,7 +207,11 @@ menu "On-chip Peripheral Drivers"
             bool "Enable TIM2 output PWM"
             default n
             if BSP_USING_TIM2_PWM
+<<<<<<< HEAD
                  choice TIM2_REMAP_SEL
+=======
+                 choice
+>>>>>>> ed759c9e42 ([bsp] add n32 pwm driver)
                     prompt "Select Pin"
                     default TIM2_REMAP_0
                     config TIM2_REMAP_0
@@ -233,7 +241,11 @@ menu "On-chip Peripheral Drivers"
             bool "Enable TIM3 output PWM"
             default n
             if BSP_USING_TIM3_PWM
+<<<<<<< HEAD
                  choice TIM3_REMAP_SEL
+=======
+                 choice
+>>>>>>> ed759c9e42 ([bsp] add n32 pwm driver)
                     prompt "Select Pin"
                     default TIM3_REMAP_0
                     config TIM3_REMAP_0
