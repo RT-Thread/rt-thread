@@ -1150,38 +1150,35 @@ void rt_hw_can_isr(struct rt_can_device *can, int event)
         {
             while (RT_TRUE)
             {
-                struct rt_can_msg msg_to_send;
+                struct rt_can_msg msg;
                 rt_base_t level;
-                rt_bool_t msg_was_present = RT_FALSE;
                 rt_ssize_t ret;
 
                 level = rt_hw_local_irq_disable();
-                if (rt_ringbuffer_data_len(&can->nb_tx_rb) >= sizeof(struct rt_can_msg))
+                if (rt_ringbuffer_data_len(&can->nb_tx_rb) < sizeof(msg))
                 {
-                    rt_ringbuffer_get(&can->nb_tx_rb, (rt_uint8_t *)&msg_to_send, sizeof(struct rt_can_msg));
-                    msg_was_present = RT_TRUE;
+                    rt_hw_local_irq_enable(level);
+                    break;
+                }
+                {
+                    struct rt_ringbuffer rb_shadow = can->nb_tx_rb;
+                    rt_ringbuffer_get(&rb_shadow, (rt_uint8_t *)&msg, sizeof(msg));
                 }
                 rt_hw_local_irq_enable(level);
 
-                if (!msg_was_present)
+                ret = can->ops->sendmsg_nonblocking(can, &msg);
+                if (ret == -RT_EBUSY)
                 {
                     break;
                 }
 
-                ret = can->ops->sendmsg_nonblocking(can, &msg_to_send);
-                if (ret == -RT_EBUSY)
+                level = rt_hw_local_irq_disable();
+                rt_ringbuffer_get(&can->nb_tx_rb, (rt_uint8_t *)&msg, sizeof(msg));
+                if (ret != RT_EOK)
                 {
-                    level = rt_hw_local_irq_disable();
-                    rt_ringbuffer_put_force(&can->nb_tx_rb, (rt_uint8_t *)&msg_to_send, sizeof(struct rt_can_msg));
-                    rt_hw_local_irq_enable(level);
-                    break;
-                }
-                else if (ret != RT_EOK)
-                {
-                    level = rt_hw_local_irq_disable();
                     can->status.dropedsndpkg++;
-                    rt_hw_local_irq_enable(level);
                 }
+                rt_hw_local_irq_enable(level);
             }
         }
         break;
