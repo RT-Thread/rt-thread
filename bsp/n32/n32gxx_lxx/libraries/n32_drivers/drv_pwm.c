@@ -1103,7 +1103,7 @@ static rt_err_t drv_pwm_set_pulse(struct n32_pwm *pwm, struct rt_pwm_configurati
 		TIM_SetCnt(tim, 0);
 		TIM_GenerateEvent(tim, TIM_EVT_SRC_UPDATE);
 	}
-    return RT_EOK;
+    return err;
 }
 static rt_err_t drv_pwm_set(struct n32_pwm *pwm, struct rt_pwm_configuration *configuration)
 {
@@ -1163,7 +1163,7 @@ static rt_err_t drv_pwm_set(struct n32_pwm *pwm, struct rt_pwm_configuration *co
 		TIM_SetCnt(tim, 0);
 		TIM_GenerateEvent(tim, TIM_EVT_SRC_UPDATE);
 	}
-    return RT_EOK;
+    return err;
 }
 /**
  * @brief pwm control
