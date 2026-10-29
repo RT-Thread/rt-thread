@@ -546,6 +546,16 @@ static const struct sdhci_dwcmshc_rk_soc_data sdhci_dwcmshc_rk3562_soc_data =
     .ddr50_strbin_delay_num = 10,
 };
 
+static const struct sdhci_dwcmshc_rk_soc_data sdhci_dwcmshc_rockchip_soc_data =
+{
+    .flags = RK_RXCLK_NO_INVERTER | RK_TAP_VALUE_SEL,
+    .hs200_tx_tap = 16,
+    .hs400_tx_tap = 8,
+    .hs400_cmd_tap = 8,
+    .hs400_strbin_tap = 4,
+    .ddr50_strbin_delay_num = 16,
+};
+
 static const struct sdhci_dwcmshc_rk_soc_data sdhci_dwcmshc_rk3568_soc_data =
 {
     .flags = RK_RXCLK_NO_INVERTER | RK_TAP_VALUE_SEL,
@@ -589,6 +599,8 @@ static const struct sdhci_dwcmshc_drv_data sdhci_dwcmshc_rk3528_drv_data =
     SDHCI_DWCMSHC_RK_DRV_DATA(rk3528);
 static const struct sdhci_dwcmshc_drv_data sdhci_dwcmshc_rk3562_drv_data =
     SDHCI_DWCMSHC_RK_DRV_DATA(rk3562);
+static const struct sdhci_dwcmshc_drv_data sdhci_dwcmshc_rockchip_drv_data =
+    SDHCI_DWCMSHC_RK_DRV_DATA(rockchip);
 static const struct sdhci_dwcmshc_drv_data sdhci_dwcmshc_rk3568_drv_data =
     SDHCI_DWCMSHC_RK_DRV_DATA(rk3568);
 static const struct sdhci_dwcmshc_drv_data sdhci_dwcmshc_rk3576_drv_data =
@@ -615,6 +627,7 @@ static const struct rt_ofw_node_id sdhci_dwcmshc_rockchip_ofw_ids[] =
     { .compatible = "rockchip,rk3568-dwcmshc", .data = &sdhci_dwcmshc_rk3568_drv_data, },
     { .compatible = "rockchip,rk3528-dwcmshc", .data = &sdhci_dwcmshc_rk3528_drv_data, },
     { .compatible = "rockchip,rk3562-dwcmshc", .data = &sdhci_dwcmshc_rk3562_drv_data, },
+    { .compatible = "rockchip,dwcmshc-sdhci", .data = &sdhci_dwcmshc_rockchip_drv_data, },
     { /* sentinel */ }
 };
 

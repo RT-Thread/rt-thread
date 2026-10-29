@@ -493,8 +493,11 @@ static rt_err_t rockchip_pcie_establish_link_raw(struct rockchip_pcie *rk_pcie)
         ltssm = rockchip_pcie_readl_apb(rk_pcie, PCIE_CLIENT_LTSSM_STATUS);
         LOG_E("PCIe Link Fail, LTSSM is 0x%x", ltssm);
 
-        if (ltssm >= 3 && !rk_pcie->is_signal_test)
+        if (ltssm >= 3 && !rk_pcie->is_signal_test &&
+                hw_retries + 1 < RK_PCIE_ENUM_HW_RETRYIES)
         {
+            rt_pin_write(rk_pcie->rst_pin, !rk_pcie->rst_active_val);
+            rockchip_pcie_disable_ltssm(rk_pcie);
             rockchip_pcie_disable_power(rk_pcie);
             rt_thread_mdelay(1000);
             rockchip_pcie_enable_power(rk_pcie);
@@ -505,7 +508,7 @@ static rt_err_t rockchip_pcie_establish_link_raw(struct rockchip_pcie *rk_pcie)
         }
     }
 
-    return rk_pcie->is_signal_test == RT_TRUE ? 0 : -RT_EINVAL;
+    return rk_pcie->is_signal_test == RT_TRUE ? RT_EOK : -RT_ETIMEOUT;
 }
 
 rt_inline void rockchip_pcie_set_mode(struct rockchip_pcie *rk_pcie)
@@ -702,12 +705,27 @@ static rt_err_t rockchip_pcie_host_init(struct dw_pcie_port *port)
 
     err = rockchip_pcie_establish_link_raw(rk_pcie);
 
+    if (err == -RT_ETIMEOUT)
+    {
+        /*
+         * A downstream device can be absent or fail to train. Keep the RC
+         * registered so other ports can probe. Config accesses to its
+         * downstream bus are already guarded by the DesignWare link check.
+         */
+        LOG_W("%s: downstream link is down",
+                rt_ofw_node_full_name(pci->dev->ofw_node));
+    }
+    else if (err)
+    {
+        return err;
+    }
+
     if (port->msi_irq > 0)
     {
         dw_pcie_msi_init(port);
     }
 
-    return err;
+    return RT_EOK;
 }
 
 static rt_err_t rockchip_pcie_msi_host_init(struct dw_pcie_port *port)
@@ -1161,8 +1179,10 @@ static rt_err_t rockchip_pcie_phy_init(struct rockchip_pcie *rk_pcie)
     rk_pcie->phy = rt_phye_get_by_name(dev, "pcie-phy");
     if (rt_is_err(rk_pcie->phy))
     {
+        err = rt_ptr_err(rk_pcie->phy);
+        rk_pcie->phy = RT_NULL;
         LOG_E("Missing PHY");
-        return rt_ptr_err(rk_pcie->phy);
+        return err;
     }
 
     switch (rk_pcie->soc_data->mode)
@@ -1186,8 +1206,7 @@ static rt_err_t rockchip_pcie_phy_init(struct rockchip_pcie *rk_pcie)
         LOG_E("Fail to set PHY to mode %s",
                 (rk_pcie->phy_submode == RT_PHYE_MODE_PCIE_RC) ? "RC" : "EP");
 
-        rk_pcie->phy = RT_NULL;
-        return err;
+        goto _fail_put;
     }
 
     if (rk_pcie->bifurcation)
@@ -1199,13 +1218,21 @@ static rt_err_t rockchip_pcie_phy_init(struct rockchip_pcie *rk_pcie)
     {
         LOG_E("Init PHY fail");
 
-        rk_pcie->phy = RT_NULL;
-        return err;
+        goto _fail_put;
     }
 
-    rt_phye_power_on(rk_pcie->phy);
+    if ((err = rt_phye_power_on(rk_pcie->phy)))
+    {
+        rt_phye_exit(rk_pcie->phy);
+        goto _fail_put;
+    }
 
     return RT_EOK;
+
+_fail_put:
+    rt_phye_put(rk_pcie->phy);
+    rk_pcie->phy = RT_NULL;
+    return err;
 }
 
 static rt_err_t rockchip_pcie_fixup_rk1808(struct rockchip_pcie *rk_pcie)
@@ -1254,6 +1281,13 @@ static void rockchip_pcie_free(struct rockchip_pcie *rk_pcie)
         rt_iounmap(rk_pcie->apb_base);
     }
 
+    if (!rt_is_err_or_null(rk_pcie->phy))
+    {
+        rt_phye_power_off(rk_pcie->phy);
+        rt_phye_exit(rk_pcie->phy);
+        rt_phye_put(rk_pcie->phy);
+    }
+
     if (!rt_is_err_or_null(rk_pcie->clk_arr))
     {
         rt_clk_array_disable_unprepare(rk_pcie->clk_arr);
@@ -1264,13 +1298,6 @@ static void rockchip_pcie_free(struct rockchip_pcie *rk_pcie)
     {
         rt_reset_control_assert(rk_pcie->rstc);
         rt_reset_control_put(rk_pcie->rstc);
-    }
-
-    if (!rt_is_err_or_null(rk_pcie->phy))
-    {
-        rt_phye_power_off(rk_pcie->phy);
-        rt_phye_exit(rk_pcie->phy);
-        rt_phye_put(rk_pcie->phy);
     }
 
     if (!rt_is_err_or_null(rk_pcie->vpcie3v3))
@@ -1306,6 +1333,7 @@ static rt_err_t rockchip_pcie_dw_probe(struct rt_platform_device *pdev)
     struct dw_pcie_port *port;
     struct rt_device *dev = &pdev->parent;
     struct rt_ofw_node *np = dev->ofw_node, *intx_np;
+    rt_bool_t root_complex;
     struct rockchip_pcie *rk_pcie = rt_calloc(1, sizeof(*rk_pcie));
 
     if (!rk_pcie)
@@ -1391,7 +1419,8 @@ static rt_err_t rockchip_pcie_dw_probe(struct rt_platform_device *pdev)
         goto _fail;
     }
 
-    if ((err = rockchip_pcie_phy_init(rk_pcie)))
+    root_complex = rk_pcie->soc_data->mode == DW_PCIE_RC_TYPE;
+    if (!root_complex && (err = rockchip_pcie_phy_init(rk_pcie)))
     {
         goto _fail;
     }
@@ -1403,7 +1432,18 @@ static rt_err_t rockchip_pcie_dw_probe(struct rt_platform_device *pdev)
         err = rt_ptr_err(rk_pcie->rstc);
         goto _fail;
     }
-    rt_reset_control_deassert(rk_pcie->rstc);
+    if (root_complex)
+    {
+        if ((err = rt_reset_control_assert(rk_pcie->rstc)))
+        {
+            goto _fail;
+        }
+        rt_hw_us_delay(10);
+    }
+    else
+    {
+        rt_reset_control_deassert(rk_pcie->rstc);
+    }
 
     rk_pcie->clk_arr = rt_clk_get_array(dev);
 
@@ -1416,6 +1456,16 @@ static rt_err_t rockchip_pcie_dw_probe(struct rt_platform_device *pdev)
     if ((err = rt_clk_array_prepare_enable(rk_pcie->clk_arr)))
     {
         goto _fail;
+    }
+
+    /* Hold the root complex in reset until the clocks and PHY are ready. */
+    if (root_complex)
+    {
+        if ((err = rockchip_pcie_phy_init(rk_pcie)) ||
+            (err = rt_reset_control_deassert(rk_pcie->rstc)))
+        {
+            goto _fail;
+        }
     }
 
     dw_pcie_dbi_ro_writable_enable(pci, RT_TRUE);

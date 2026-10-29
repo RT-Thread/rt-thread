@@ -132,7 +132,8 @@ struct rk_dsi
 {
     struct rt_device *dev;
     void *regs;
-    struct rt_clk_array *clks;
+    struct rt_clk *pclk;
+    struct rt_clk *hclk;
     struct rt_reset_control *apb_rst;
     struct rt_syscon *grf;
     struct rt_phye *dphy;
@@ -596,8 +597,13 @@ static rt_err_t rk_dsi_prepare(void *priv, rt_uint32_t vp_id,
 
     dsi->mode = *tim;
 
-    if ((err = rt_clk_array_prepare_enable(dsi->clks)))
+    if ((err = rt_clk_prepare_enable(dsi->pclk)))
     {
+        return err;
+    }
+    if ((err = rt_clk_prepare_enable(dsi->hclk)))
+    {
+        rt_clk_disable_unprepare(dsi->pclk);
         return err;
     }
 
@@ -673,7 +679,8 @@ _fail_phy:
     rt_phye_exit(dsi->dphy);
     dsi->phy_on = RT_FALSE;
 _fail_clk:
-    rt_clk_array_disable_unprepare(dsi->clks);
+    rt_clk_disable_unprepare(dsi->hclk);
+    rt_clk_disable_unprepare(dsi->pclk);
     return err;
 }
 
@@ -718,7 +725,8 @@ static rt_err_t rk_dsi_enable(void *priv, rt_bool_t enable)
             dsi->phy_on = RT_FALSE;
         }
 
-        rt_clk_array_disable_unprepare(dsi->clks);
+        rt_clk_disable_unprepare(dsi->hclk);
+        rt_clk_disable_unprepare(dsi->pclk);
         dsi->prepared = RT_FALSE;
     }
 
@@ -776,16 +784,20 @@ static rt_err_t rk_dsi_probe(struct rt_platform_device *pdev)
         goto _fail;
     }
 
-    dsi->clks = rt_clk_get_array(dev);
-    if (rt_is_err(dsi->clks))
+    /* The DPHY programs the high-speed PLL through its configure operation. */
+    dsi->pclk = rt_ofw_get_clk_by_name(np, "pclk");
+    dsi->hclk = rt_ofw_get_clk_by_name(np, "hclk");
+    if (rt_is_err_or_null(dsi->pclk) || rt_is_err(dsi->hclk))
     {
-        err = rt_ptr_err(dsi->clks);
-        goto _fail_unmap;
+        err = -RT_EIO;
+        goto _fail_resources;
     }
 
     dsi->apb_rst = rt_reset_control_get_by_name(dev, "apb");
     dsi->grf = rt_syscon_find_by_ofw_phandle(np, "rockchip,grf");
-    dsi->dphy = rt_phye_get_by_name(dev, "dphy");
+
+    /* This controller has one external DPHY. */
+    dsi->dphy = rt_phye_get_by_index(dev, 0);
 
     if (rt_is_err_or_null(dsi->dphy))
     {
@@ -860,8 +872,14 @@ _fail_resources:
     {
         rt_reset_control_put(dsi->apb_rst);
     }
-    rt_clk_array_put(dsi->clks);
-_fail_unmap:
+    if (!rt_is_err_or_null(dsi->hclk))
+    {
+        rt_clk_put(dsi->hclk);
+    }
+    if (!rt_is_err_or_null(dsi->pclk))
+    {
+        rt_clk_put(dsi->pclk);
+    }
     rt_iounmap(dsi->regs);
 _fail:
     rt_free(dsi);

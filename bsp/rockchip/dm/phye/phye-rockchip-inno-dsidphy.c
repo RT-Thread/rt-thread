@@ -8,12 +8,8 @@
  * 2023-09-23     GuEe-GUI     first version
  */
 
-#include <drivers/clk.h>
-#include <drivers/misc.h>
-#include <drivers/ofw_io.h>
-#include <drivers/phye.h>
-#include <drivers/platform.h>
-#include <drivers/reset.h>
+#include <rtdevice.h>
+#include <rtthread.h>
 
 #define DBG_TAG "phye.inno-dsi"
 #define DBG_LVL DBG_INFO
@@ -128,8 +124,8 @@ struct inno_dsidphy
 {
     struct rt_phye parent;
     void *regs;
+    struct rt_clk_array *clks;
     struct rt_clk *ref_clk;
-    struct rt_clk *pclk;
     struct rt_reset_control *apb_rst;
     struct rt_phye_configure_opts_mipi_dphy cfg;
     rt_uint32_t lanes;
@@ -365,13 +361,8 @@ static rt_err_t inno_dsidphy_init(struct rt_phye *phye)
     struct inno_dsidphy *inno = phye_to_inno(phye);
     rt_err_t err;
 
-    if ((err = rt_clk_prepare_enable(inno->pclk)))
+    if ((err = rt_clk_array_prepare_enable(inno->clks)))
     {
-        return err;
-    }
-    if ((err = rt_clk_prepare_enable(inno->ref_clk)))
-    {
-        rt_clk_disable_unprepare(inno->pclk);
         return err;
     }
 
@@ -387,8 +378,7 @@ static rt_err_t inno_dsidphy_exit(struct rt_phye *phye)
 {
     struct inno_dsidphy *inno = phye_to_inno(phye);
 
-    rt_clk_disable_unprepare(inno->ref_clk);
-    rt_clk_disable_unprepare(inno->pclk);
+    rt_clk_array_disable_unprepare(inno->clks);
 
     return RT_EOK;
 }
@@ -488,6 +478,7 @@ static rt_err_t inno_dsidphy_probe(struct rt_platform_device *pdev)
     struct rt_device *dev = &pdev->parent;
     struct rt_ofw_node *np = dev->ofw_node;
     struct inno_dsidphy *inno;
+    int ref_index;
     rt_err_t err;
 
     inno = rt_calloc(1, sizeof(*inno));
@@ -503,15 +494,23 @@ static rt_err_t inno_dsidphy_probe(struct rt_platform_device *pdev)
         goto _fail;
     }
 
-    inno->ref_clk = rt_clk_get_by_name(dev, "ref");
-    inno->pclk = rt_clk_get_by_name(dev, "pclk");
-    if (rt_is_err_or_null(inno->ref_clk) || rt_is_err_or_null(inno->pclk))
+    inno->clks = rt_clk_get_array(dev);
+    if (rt_is_err_or_null(inno->clks))
+    {
+        err = inno->clks ? rt_ptr_err(inno->clks) : -RT_EIO;
+        goto _fail_unmap;
+    }
+
+    ref_index = rt_ofw_prop_index_of_string(np, "clock-names", "ref");
+    if (ref_index < 0 || (rt_size_t)ref_index >= inno->clks->count ||
+            !inno->clks->clks[ref_index])
     {
         err = -RT_EIO;
         goto _fail_clks;
     }
+    inno->ref_clk = inno->clks->clks[ref_index];
 
-    inno->apb_rst = rt_reset_control_get_by_name(dev, "apb");
+    inno->apb_rst = rt_reset_control_get_by_index(dev, 0);
     inno->lanes = 4;
     rt_ofw_prop_read_u32(np, "inno,lanes", &inno->lanes);
     if (!inno->lanes || inno->lanes > 4)
@@ -537,14 +536,8 @@ _fail_resources:
         rt_reset_control_put(inno->apb_rst);
     }
 _fail_clks:
-    if (!rt_is_err_or_null(inno->pclk))
-    {
-        rt_clk_put(inno->pclk);
-    }
-    if (!rt_is_err_or_null(inno->ref_clk))
-    {
-        rt_clk_put(inno->ref_clk);
-    }
+    rt_clk_array_put(inno->clks);
+_fail_unmap:
     rt_iounmap(inno->regs);
 _fail:
     rt_free(inno);
@@ -554,6 +547,7 @@ _fail:
 static const struct rt_ofw_node_id inno_dsidphy_ids[] =
 {
     { .compatible = "rockchip,rk3568-dsi-dphy" },
+    { .compatible = "rockchip,rk3568-video-phy" },
     { /* sentinel */ }
 };
 
