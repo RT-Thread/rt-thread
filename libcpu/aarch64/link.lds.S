@@ -25,6 +25,9 @@ PHDRS
     text PT_LOAD FLAGS(5);   /* PF_R(4) | PF_X(1) = 0x5 (RX) */
     data PT_LOAD FLAGS(6);   /* PF_R(4) | PF_W(2) = 0x6 (RW) */
     stack PT_LOAD FLAGS(6);  /* PF_R | PF_W */
+#ifdef RT_USING_CPLUSPLUS
+    tls PT_TLS FLAGS(4);
+#endif
 }
 
 SECTIONS
@@ -120,7 +123,38 @@ SECTIONS
         *(.sdata)
         *(.sdata.*)
         *(.rel.local)
+#ifdef RT_USING_CPLUSPLUS
+        . = ALIGN(8);
+        PROVIDE(__tls_align = .);
+        QUAD(MAX(16, MAX(ALIGNOF(.tdata), ALIGNOF(.tbss))))
+#endif
     } :data
+
+#ifdef RT_USING_CPLUSPLUS
+    /*
+     * Keep the static TLS image so the kernel can instantiate it for each
+     * RT-Thread thread.  Musl and Qt both use TPIDR_EL0 on AArch64.
+     */
+    .tdata ALIGN(MAX(16, MAX(ALIGNOF(.tdata), ALIGNOF(.tbss)))) :
+    {
+        PROVIDE(__tdata_start = .);
+        *(.tdata)
+        *(.tdata.*)
+        PROVIDE(__tdata_end = .);
+    } :data :tls
+
+    .tbss :
+    {
+        *(.tbss)
+        *(.tbss.*)
+        PROVIDE(__tbss_end = .);
+    } :data :tls
+
+    /* An image with only zero-initialized TLS starts at .tbss. */
+    PROVIDE(__tls_start = (SIZEOF(.tdata) || !SIZEOF(.tbss)) ?
+                         __tdata_start : ADDR(.tbss));
+    PROVIDE(__tls_end = SIZEOF(.tbss) ? __tbss_end : __tdata_end);
+#endif /* RT_USING_CPLUSPLUS */
 
     . = ALIGN(8);
     .ctors :
@@ -130,7 +164,7 @@ SECTIONS
         KEEP(*(SORT(.init_array.*)))
         KEEP(*(.init_array))
         PROVIDE(__ctors_end__ = .);
-    }
+    } :data
 
     .dtors :
     {
