@@ -65,19 +65,7 @@ The build creates:
 
 ### Display selection and validation
 
-`YuzukiNeko display` selects one board display configuration at a time. The
-default is the 360x360 ST77916 QSPI LCD. Select `CO6300 262x928 one-lane
-MIPI-DSI AMOLED` for the OSPTEK AM319M262928ZS module; it enables DE0, TCON0,
-and the one-lane RGB888 MIPI-DSI output. The module's VCI supply must already
-be enabled by the display adapter. Its DSI pin group occupies PD12 through
-PD21, so it cannot be used together with the ST77916 SPI1 panel configuration.
-
-The same module has a CST3530 capacitive touchscreen at I2C address `0x58`.
-The CO6300 board configuration enables it on I2C2 (`PB2`/SDA and `PB3`/SCL)
-at 400 kHz and uses 20 ms polling, so only the I2C pair is required. When the
-module's interrupt and reset lines are connected, add `interrupt-gpios` and
-`reset-gpios` to its DTS node to use interrupt-driven reporting and hardware
-reset.
+`YuzukiNeko display` selects one board display configuration at a time.
 
 The DE framebuffer is registered as `fb0`. After boot, these commands cover
 the DE scanout and G2D paths:
@@ -158,5 +146,5 @@ same `spinor write` command. Do not overwrite flash offset zero or the GPT.
 
 - [YuzukiNeko hardware project](https://github.com/YuzukiHD/YuzukiNeko)
 - [YuzukiNeko documentation](https://dshanpi.100ask.net/docs/F101-YuzukiNeko/)
-- [OSPTEK AM319M262928ZS CO6300 panel reference](https://github.com/osptek/amoled-3.19-262x928-mipi-co6300)
+- [OSPTEK AM319M262928ZS CO6300 panel reference](https://github.com/osptek/display-amoled-3.19inch-262x928)
 - [OpenixSuit releases](https://github.com/YuzukiTsuru/OpenixSuit/releases)

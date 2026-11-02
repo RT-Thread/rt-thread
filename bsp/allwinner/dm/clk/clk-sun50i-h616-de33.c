@@ -7,17 +7,19 @@
 #include <rtthread.h>
 #include <rtdevice.h>
 
-/* DE33 is not register-compatible with the DE2 clock controller. */
-#define DE33_RESET    0x00
-#define DE33_GATE     0x04
-#define DE33_BUS_GATE 0x08
+#define DE33_GATE     0x00
+#define DE33_BUS_GATE 0x04
+#define DE33_RESET    0x08
+#define DE33_PORT_CFG 0x24
+#define DE33_CHAN_MAP 0x28
+#define DE33_BUS_CLOCK_COUNT 3
 
 struct de33_ccu
 {
     struct rt_clk_node node;
     /* OFW resolves composite clock/reset providers by adjacent headers. */
     struct rt_reset_controller resets;
-    struct rt_clk_cell clocks[4];
+    struct rt_clk_cell clocks[6];
     struct rt_clk_cell *cells[9];
     struct rt_spinlock lock;
     struct rt_clk *bus, *mod;
@@ -40,8 +42,10 @@ static rt_err_t de33_enable(struct rt_clk_cell *cell)
     struct de33_ccu *ccu = cell->clk_np->priv;
     unsigned int index = cell - ccu->clocks;
 
-    de33_update(ccu, index ? DE33_GATE : DE33_BUS_GATE,
-                RT_BIT(index == 3 ? 4 : (index ? index - 1 : 0)), RT_TRUE);
+    rt_bool_t bus = index < DE33_BUS_CLOCK_COUNT;
+
+    de33_update(ccu, bus ? DE33_BUS_GATE : DE33_GATE,
+                RT_BIT(bus ? index : index - DE33_BUS_CLOCK_COUNT), RT_TRUE);
     return RT_EOK;
 }
 
@@ -50,8 +54,10 @@ static void de33_disable(struct rt_clk_cell *cell)
     struct de33_ccu *ccu = cell->clk_np->priv;
     unsigned int index = cell - ccu->clocks;
 
-    de33_update(ccu, index ? DE33_GATE : DE33_BUS_GATE,
-                RT_BIT(index == 3 ? 4 : (index ? index - 1 : 0)), RT_FALSE);
+    rt_bool_t bus = index < DE33_BUS_CLOCK_COUNT;
+
+    de33_update(ccu, bus ? DE33_BUS_GATE : DE33_GATE,
+                RT_BIT(bus ? index : index - DE33_BUS_CLOCK_COUNT), RT_FALSE);
 }
 
 static rt_ubase_t de33_rate(struct rt_clk_cell *cell, rt_ubase_t parent_rate)
@@ -75,11 +81,6 @@ static struct rt_clk_cell *de33_parse(struct rt_clk_node *node,
         return RT_NULL;
     }
     id = args->args[0];
-    /* Legacy trees name three bus clocks; hardware has one shared gate. */
-    if (id <= 2)
-    {
-        id = 0;
-    }
     return id < node->cells_nr ? node->cells[id] : RT_NULL;
 }
 
@@ -90,7 +91,7 @@ static rt_err_t de33_reset_update(struct rt_reset_control *rst, rt_bool_t releas
         return -RT_EINVAL;
     }
     de33_update(rst->rstcer->priv, DE33_RESET,
-                RT_BIT(rst->id == 2 ? 4 : rst->id), release);
+                RT_BIT(rst->id), release);
     return RT_EOK;
 }
 
@@ -112,7 +113,7 @@ static int de33_status(struct rt_reset_control *rst)
     {
         return -RT_EINVAL;
     }
-    return !(HWREG32(ccu->base + DE33_RESET) & RT_BIT(rst->id == 2 ? 4 : rst->id));
+    return !(HWREG32(ccu->base + DE33_RESET) & RT_BIT(rst->id));
 }
 
 static const struct rt_reset_control_ops de33_reset_ops = {
@@ -124,7 +125,9 @@ static const struct rt_reset_control_ops de33_reset_ops = {
 static rt_err_t de33_ccu_probe(struct rt_platform_device *pdev)
 {
     static const char * const names[] = {
-        "de33-bus",
+        "de33-mixer0-bus",
+        "de33-mixer1-bus",
+        "de33-wb-bus",
         "de33-mixer0",
         "de33-mixer1",
         "de33-wb",
@@ -160,6 +163,10 @@ static rt_err_t de33_ccu_probe(struct rt_platform_device *pdev)
     {
         goto disable_mod;
     }
+    /* Initialize the H616 display channel mapping before enabling mixers. */
+    HWREG32(ccu->base + DE33_PORT_CFG) = 0;
+    HWREG32(ccu->base + DE33_CHAN_MAP) = 0x0000a980;
+
     ccu->node.dev = &pdev->parent;
     ccu->node.priv = ccu;
     ccu->node.parents_clk = rt_err_ptr(-RT_ENOSYS);
@@ -170,16 +177,18 @@ static rt_err_t de33_ccu_probe(struct rt_platform_device *pdev)
     {
         struct rt_clk_cell *cell = &ccu->clocks[i];
 
+        rt_bool_t bus = i < DE33_BUS_CLOCK_COUNT;
+
         cell->name = names[i];
         cell->ops = &de33_clk_ops;
         cell->parents_nr = 1;
-        cell->parent_name = (i ? ccu->mod : ccu->bus)->cell->name;
+        cell->parent_name = (bus ? ccu->bus : ccu->mod)->cell->name;
         cell->flags = RT_CLK_F_GET_RATE_NOCACHE;
-        if (i)
+        if (!bus)
         {
             cell->flags |= RT_CLK_F_SET_RATE_PARENT;
         }
-        ccu->cells[i ? i + 5 : 0] = cell;
+        ccu->cells[bus ? i : i + 3] = cell;
     }
     if ((err = rt_clk_register(&ccu->node)))
     {

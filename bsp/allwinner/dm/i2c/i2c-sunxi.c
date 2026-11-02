@@ -53,8 +53,8 @@ struct sunxi_i2c_soc_data
     rt_uint32_t clear_irq;
 };
 
-static const struct sunxi_i2c_soc_data sunxi_i2c_data = { 0 };
-static const struct sunxi_i2c_soc_data sunxi_i2c_h616_data =
+/* F101 and H616 both clear INT_FLAG by writing one. */
+static const struct sunxi_i2c_soc_data sunxi_i2c_data =
 {
     .clear_irq = SUNXI_TWI_CTL_INTFLG,
 };
@@ -348,6 +348,7 @@ static void sunxi_i2c_free(struct sunxi_i2c *i2c)
 
 static rt_err_t sunxi_i2c_probe(struct rt_platform_device *pdev)
 {
+    rt_uint32_t rate;
     int id;
     rt_err_t err;
     const char *name;
@@ -398,7 +399,11 @@ static rt_err_t sunxi_i2c_probe(struct rt_platform_device *pdev)
 
     sunxi_i2c_write(i2c, SUNXI_TWI_SRST, RT_BIT(0));
     sunxi_i2c_write(i2c, SUNXI_TWI_CTL, SUNXI_TWI_CTL_BUSEN);
-    if ((err = sunxi_i2c_set_bus_rate(i2c, I2C_MAX_STANDARD_MODE_FREQ)))
+    if (rt_dm_dev_prop_read_u32(dev, "clock-frequency", &rate))
+    {
+        rate = I2C_MAX_STANDARD_MODE_FREQ;
+    }
+    if ((err = sunxi_i2c_set_bus_rate(i2c, rate)))
     {
         goto _fail;
     }
@@ -445,7 +450,7 @@ static rt_err_t sunxi_i2c_remove(struct rt_platform_device *pdev)
 static const struct rt_ofw_node_id sunxi_i2c_ofw_ids[] =
 {
     { .compatible = "allwinner,sun252i-f101-i2c", .data = &sunxi_i2c_data },
-    { .compatible = "allwinner,sun50i-h616-i2c", .data = &sunxi_i2c_h616_data },
+    { .compatible = "allwinner,sun50i-h616-i2c", .data = &sunxi_i2c_data },
     { /* sentinel */ }
 };
 

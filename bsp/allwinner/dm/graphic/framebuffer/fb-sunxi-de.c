@@ -16,10 +16,10 @@
 
 #include "sunxi-display-output.h"
 
-#define SUNXI_DE_TOP_RESET              0x0010
-#define SUNXI_DE_TOP_AHB_GATE           0x0014
-#define SUNXI_DE_TOP_MBUS_GATE          0x0018
-#define SUNXI_DE_TOP_CLK_GATE           0x001c
+#define SUNXI_DE_TOP_RESET             0x0010
+#define SUNXI_DE_TOP_AHB_GATE          0x0014
+#define SUNXI_DE_TOP_MBUS_GATE         0x0018
+#define SUNXI_DE_TOP_CLK_GATE          0x001c
 #define SUNXI_DE_GLB_CTL               0x0100
 #define SUNXI_DE_GLB_SIZE              0x0108
 #define SUNXI_DE_UI0                   0x161000
@@ -28,6 +28,7 @@
 #define SUNXI_DE_UI_COORD              0x0008
 #define SUNXI_DE_UI_PITCH              0x000c
 #define SUNXI_DE_UI_LADDR              0x0010
+#define SUNXI_DE_UI_OVL_SIZE           0x0088
 #define SUNXI_DE_UI_HADDR              0x0080
 #define SUNXI_DE_BLD                   0x1c1000
 #define SUNXI_DE_BLD_FCOLOR_CTL        0x0000
@@ -52,11 +53,11 @@
 #define SUNXI_TCON0_CPU_CTL            0x0060
 #define SUNXI_TCON0_IO_POL             0x0088
 #define SUNXI_TCON0_IO_TRI             0x008c
-#define SUNXI_TCON_ECC_FIFO             0x00f8
-#define SUNXI_TCON0_CPU_TRI0            0x0160
-#define SUNXI_TCON0_CPU_TRI1            0x0164
-#define SUNXI_TCON0_CPU_TRI2            0x0168
-#define SUNXI_TCON_SAFE_PERIOD          0x01f0
+#define SUNXI_TCON_ECC_FIFO            0x00f8
+#define SUNXI_TCON0_CPU_TRI0           0x0160
+#define SUNXI_TCON0_CPU_TRI1           0x0164
+#define SUNXI_TCON0_CPU_TRI2           0x0168
+#define SUNXI_TCON_SAFE_PERIOD         0x01f0
 
 #define SUNXI_TCON_TOP_TV_SETUP        0x0000
 #define SUNXI_TCON_TOP_DE_PERH         0x001c
@@ -426,11 +427,41 @@ static rt_err_t sunxi_fb_plane_update(struct rt_graphic_plane *plane,
         struct rt_device_rect_info *rect)
 {
     struct sunxi_fb *fb = rt_container_of(plane->graphic, struct sunxi_fb, parent);
-    RT_UNUSED(rect);
+
 
     if (!plane->framebuffer || !fb->framebuffer_dma)
     {
         return -RT_EINVAL;
+    }
+
+    if (fb->output.dsi_hs_command_mode)
+    {
+        rt_err_t err;
+
+        if (plane->width != fb->timing.hactive || plane->height != fb->timing.vactive)
+        {
+            return -RT_EINVAL;
+        }
+
+        rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, plane->framebuffer, plane->screen_len);
+        sunxi_fb_program_plane(fb, plane, fb->framebuffer_dma);
+        HWREG32(fb->de + SUNXI_DE_UI0 + SUNXI_DE_UI_OVL_SIZE) =
+                (plane->width - 1) | ((plane->height - 1) << 16);
+        /* Pace the command packets so the DSI FIFO can drain each line. */
+        HWREG32(fb->tcon + SUNXI_TCON0_CPU_TRI0) = (plane->width - 1) | (799 << 16);
+        HWREG32(fb->tcon + SUNXI_TCON0_CPU_TRI2) = (3 << 16) | 9;
+        HWREG32(fb->tcon + SUNXI_TCON0_CPU_CTL) = (1 << 28) | RT_BIT(26) |
+                RT_BIT(16) | RT_BIT(2) | RT_BIT(0);
+        sunxi_fb_enable_tcon(fb);
+        err = sunxi_display_output_hs_update(&fb->output, plane->width, plane->height);
+        HWREG32(fb->tcon + SUNXI_TCON0_CTL) = 0;
+        HWREG32(fb->tcon + SUNXI_TCON_GCTL) = 0;
+        return err;
+    }
+
+    if (fb->output.dsi_command_mode)
+    {
+        return sunxi_display_output_update(&fb->output, plane, rect);
     }
 
     rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, plane->framebuffer, plane->screen_len);
@@ -662,8 +693,11 @@ static rt_err_t sunxi_fb_probe(struct rt_platform_device *pdev)
                 rt_strerror(err));
         goto _fail;
     }
-    sunxi_fb_enable_tcon(fb);
-    sunxi_display_output_enable(&fb->output);
+    if (!fb->output.dsi_command_mode)
+    {
+        sunxi_fb_enable_tcon(fb);
+        sunxi_display_output_enable(&fb->output);
+    }
 
     frame_clocks = (rt_uint64_t)fb->timing.htotal * fb->timing.vtotal;
     refresh_hz = frame_clocks ? fb->timing.pixelclock / frame_clocks : 0;

@@ -50,10 +50,18 @@ static rt_ubase_t tcon_top_rate(struct rt_clk_cell *cell, rt_ubase_t parent_rate
     return parent_rate;
 }
 
+static rt_err_t tcon_top_set_rate(struct rt_clk_cell *cell, rt_ubase_t rate,
+                                 rt_ubase_t parent_rate)
+{
+    /* The clock core updates the parent through RT_CLK_F_SET_RATE_PARENT. */
+    return rate == parent_rate ? RT_EOK : -RT_EINVAL;
+}
+
 static const struct rt_clk_ops tcon_top_ops = {
     .enable = tcon_top_enable,
     .disable = tcon_top_disable,
     .recalc_rate = tcon_top_rate,
+    .set_rate = tcon_top_set_rate,
 };
 
 rt_err_t sunxi_tcon_top_route(struct rt_ofw_node *node, unsigned int mixer,

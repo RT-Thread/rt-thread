@@ -60,17 +60,7 @@ scons
 
 ### 显示屏选择与验证
 
-`YuzukiNeko display` 一次只能选择一种板级显示配置。默认的
-`ST77916 360x360 QSPI LCD` 对应现有的 QSPI 屏；选择
-`CO6300 262x928 one-lane MIPI-DSI AMOLED` 后，BSP 会启用 OSPTEK
-AM319M262928ZS 的 DE0、TCON0 与单 lane RGB888 MIPI-DSI 输出。显示模组的
-VCI 供电应由转接板预先保持为使能状态。DSI 使用 PD12 至 PD21，因此不能和
-ST77916 的 SPI1 屏配置同时使用。
-
-该模组的触摸控制器为 CST3530，I2C 地址是 `0x58`。CO6300 板级配置默认将
-它接到 I2C2（`PB2`/SDA、`PB3`/SCL），频率为 400 kHz，并以 20 ms 周期轮询，
-因此只连接 I2C 两线即可使用。若额外连接了模组的中断和复位线，可在 DTS 节点
-中添加 `interrupt-gpios`、`reset-gpios`，驱动会自动改用中断上报和硬件复位。
+`YuzukiNeko display` 一次只能选择一种板级显示配置。
 
 DE framebuffer 注册为 `fb0`。启动后可使用以下命令验证 DE 扫描输出和 G2D：
 
@@ -143,5 +133,5 @@ $XFEL reset
 
 - [YuzukiNeko 硬件工程](https://github.com/YuzukiHD/YuzukiNeko)
 - [YuzukiNeko 使用文档](https://dshanpi.100ask.net/docs/F101-YuzukiNeko/)
-- [OSPTEK AM319M262928ZS CO6300 屏幕参考工程](https://github.com/osptek/amoled-3.19-262x928-mipi-co6300)
+- [OSPTEK AM319M262928ZS CO6300 屏幕参考工程](https://github.com/osptek/display-amoled-3.19inch-262x928)
 - [OpenixSuit 发布页](https://github.com/YuzukiTsuru/OpenixSuit/releases)
