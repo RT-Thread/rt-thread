@@ -280,29 +280,28 @@ static void timegm_combined_negative_test(void)
 struct gmtime_r_case
 {
     const char *name;
-    time_t      timestamp;
-    int         year;   /* tm_year, i.e. years since 1900 */
-    int         mon;    /* tm_mon, 0 based */
-    int         mday;
-    int         hour;
-    int         min;
-    int         sec;
-    int         wday;   /* 0 = Sunday */
-    int         yday;   /* 0 based */
+    time_t timestamp;
+    int year; /* tm_year, i.e. years since 1900 */
+    int mon;  /* tm_mon, 0 based */
+    int mday;
+    int hour;
+    int min;
+    int sec;
+    int wday; /* 0 = Sunday */
+    int yday; /* 0 based */
 };
 
-static const struct gmtime_r_case gmtime_r_cases[] =
-{
+static const struct gmtime_r_case gmtime_r_cases[] = {
     /* 1970-01-01 00:00:00, Thursday */
-    { "epoch zero",    (time_t)0,         70, 0,  1,  0,  0,  0, 4,   0 },
+    { "epoch zero", (time_t)0, 70, 0, 1, 0, 0, 0, 4, 0 },
     /* 1969-12-31 23:59:59, Wednesday */
-    { "t = -1",        (time_t)-1,        69, 11, 31, 23, 59, 59, 3, 364 },
+    { "t = -1", (time_t)-1, 69, 11, 31, 23, 59, 59, 3, 364 },
     /* 1969-12-31 00:00:00, Wednesday */
-    { "t = -86400",    (time_t)-86400,    69, 11, 31,  0,  0,  0, 3, 364 },
+    { "t = -86400", (time_t)-86400, 69, 11, 31, 0, 0, 0, 3, 364 },
     /* 1969-12-30 23:59:59, Tuesday */
-    { "t = -86401",    (time_t)-86401,    69, 11, 30, 23, 59, 59, 2, 363 },
+    { "t = -86401", (time_t)-86401, 69, 11, 30, 23, 59, 59, 2, 363 },
     /* 1968-02-29 00:00:00, Thursday, 672 days before the epoch (1968 is a leap year) */
-    { "1968 leap day", (time_t)-58060800, 68,  1, 29,  0,  0,  0, 4,  59 },
+    { "1968 leap day", (time_t)-58060800, 68, 1, 29, 0, 0, 0, 4, 59 },
 };
 
 /* Check every field gmtime_r() fills in, for timestamps before the epoch. */
@@ -310,11 +309,33 @@ static void gmtime_r_before_epoch_test(void)
 {
     size_t i;
 
+    /*
+     * A timestamp before the epoch only exists when time_t is signed. Some
+     * toolchains (armclang/AC6 among them) define time_t as an unsigned 32-bit
+     * type; there (time_t)-1 is 4294967295, i.e. 2106-02-07, so the negative
+     * cases below do not describe anything and the first entry has to be
+     * checked on its own.
+     */
+    if ((time_t)-1 < (time_t)0)
+    {
+        LOG_I("time_t is signed, checking pre-epoch timestamps");
+    }
+    else
+    {
+        LOG_I("time_t is unsigned, only checking the epoch itself");
+    }
+
     for (i = 0; i < sizeof(gmtime_r_cases) / sizeof(gmtime_r_cases[0]); i++)
     {
         const struct gmtime_r_case *c = &gmtime_r_cases[i];
         struct tm r;
         time_t timestamp = c->timestamp;
+
+        /* the pre-epoch cases are meaningless when time_t cannot hold them */
+        if (i > 0 && !((time_t)-1 < (time_t)0))
+        {
+            continue;
+        }
 
         rt_memset(&r, 0, sizeof(r));
 
@@ -327,11 +348,11 @@ static void gmtime_r_before_epoch_test(void)
               r.tm_wday, r.tm_yday);
 
         uassert_int_equal(r.tm_year, c->year);
-        uassert_int_equal(r.tm_mon,  c->mon);
+        uassert_int_equal(r.tm_mon, c->mon);
         uassert_int_equal(r.tm_mday, c->mday);
         uassert_int_equal(r.tm_hour, c->hour);
-        uassert_int_equal(r.tm_min,  c->min);
-        uassert_int_equal(r.tm_sec,  c->sec);
+        uassert_int_equal(r.tm_min, c->min);
+        uassert_int_equal(r.tm_sec, c->sec);
         uassert_int_equal(r.tm_wday, c->wday);
         uassert_int_equal(r.tm_yday, c->yday);
     }

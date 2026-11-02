@@ -194,7 +194,7 @@ struct tm *gmtime_r(const time_t *timep, struct tm *r)
      * first, otherwise tm_sec / tm_min / tm_hour come out negative (for
      * example time_t -1 used to produce 1970-01-01 00:00:-1).
      */
-    days           = *timep / (24 * 60 * 60);
+    days = *timep / (24 * 60 * 60);
     seconds_of_day = *timep % (24 * 60 * 60);
     if (seconds_of_day < 0)
     {
