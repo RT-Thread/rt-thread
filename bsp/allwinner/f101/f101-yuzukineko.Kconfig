@@ -58,18 +58,6 @@ config SBC_YUZUKINEKO_CO6300
       AM319M262928ZS AMOLED panel with the CO6300 controller and its CST3530
       I2C touchscreen.
 
-config SBC_YUZUKINEKO_RADXA_LCD_8HD
-    bool "Radxa LCD 8HD 800x1280 two-lane MIPI-DSI LCD"
-    select RT_GRAPHIC_FB_SUNXI_DE
-    select RT_INPUT_TOUCHSCREEN
-    select RT_INPUT_TOUCHSCREEN_GOODIX
-    help
-      Use the Raspberry Pi 4B 15-pin to 40-pin populated accessory with
-      its auxiliary header and Goodix touchscreen. Backlight enable and
-      LCD reset are tied high; this configuration does not use PWM.
-      Mutually exclusive with other displays. TCON clock programming
-      and DSI video-mode compatibility still need hardware validation.
-
 endchoice
 
 config RT_BUILTIN_FDT_PATH

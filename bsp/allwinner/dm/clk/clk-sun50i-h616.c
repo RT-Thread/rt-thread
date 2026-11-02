@@ -237,7 +237,9 @@ static rt_ubase_t h616_audio_pll_rate(struct h616_ccu *ccu)
 {
     rt_uint32_t pattern = HWREG32(ccu->base + 0x178);
 
-    if (!(HWREG32(ccu->base + 0x78) & RT_BIT(31)))
+    const rt_uint32_t ready = RT_BIT(31) | RT_BIT(28) | RT_BIT(27);
+
+    if ((HWREG32(ccu->base + 0x78) & ready) != ready)
     {
         return 0;
     }
@@ -271,6 +273,11 @@ static rt_ubase_t h616_audio_module_rate(struct h616_ccu *ccu,
         break;
     }
 
+    if (reg == 0xa60)
+    {
+        /* AHUB uses a power-of-two divider in bits [9:8]. */
+        return parent / RT_BIT((value >> 8) & 3);
+    }
     return parent / ((value & 15) + 1);
 }
 
@@ -1063,22 +1070,22 @@ static rt_err_t h616_set_rate(struct rt_clk_cell *cell, rt_ubase_t rate,
         switch (rate)
         {
         case 22579200:
-            pll = (22U << 8) | (3U << 16);
+            pll = (21U << 8) | (2U << 16);
             pattern = 0xc001288d;
             divider = 3;
             break;
         case 24576000:
-            pll = (40U << 8) | (5U << 16);
+            pll = (39U << 8) | (4U << 16);
             pattern = 0xc001eb85;
             divider = 3;
             break;
         case 45158400:
-            pll = (22U << 8) | (3U << 16);
+            pll = (21U << 8) | (2U << 16);
             pattern = 0xc001288d;
             divider = 1;
             break;
         case 49152000:
-            pll = (40U << 8) | (5U << 16);
+            pll = (39U << 8) | (4U << 16);
             pattern = 0xc001eb85;
             divider = 1;
             break;
@@ -1086,12 +1093,30 @@ static rt_err_t h616_set_rate(struct rt_clk_cell *cell, rt_ubase_t rate,
             return -RT_EINVAL;
         }
 
-        /* PLL_AUDIO_4X feeds codec and AHUB clocks through their own dividers. */
-        level = rt_spin_lock_irqsave(&ccu->lock);
-        HWREG32(ccu->base + 0x178) = pattern;
-        HWREG32(ccu->base + 0x78) = pll | RT_BIT(31) | RT_BIT(24) | RT_BIT(0);
+        /* PLL_AUDIO_4X feeds codec and AHUB through separate dividers. */
+        pll |= RT_BIT(31) | RT_BIT(29) | RT_BIT(27) | RT_BIT(24) | RT_BIT(0);
         reg = ccu->base + (desc->id == H616_CLK_AUDIO_CODEC_1X ? 0xa50 :
                            desc->id == H616_CLK_AUDIO_CODEC_4X ? 0xa54 : 0xa60);
+        if (desc->id == H616_CLK_AUDIO_HUB)
+            divider = (divider == 3 ? 2U : 1U) << 8;
+
+        level = rt_spin_lock_irqsave(&ccu->lock);
+        if (HWREG32(ccu->base + 0x178) != pattern ||
+            (HWREG32(ccu->base + 0x78) & ~RT_BIT(28)) != pll)
+        {
+            HWREG32(ccu->base + 0x178) = pattern;
+            HWREG32(ccu->base + 0x78) = pll;
+        }
+        rt_spin_unlock_irqrestore(&ccu->lock, level);
+
+        for (unsigned waited = 0; !(HWREG32(ccu->base + 0x78) & RT_BIT(28)); waited++)
+        {
+            if (waited >= 2000)
+                return -RT_ETIMEOUT;
+            rt_hw_us_delay(1);
+        }
+
+        level = rt_spin_lock_irqsave(&ccu->lock);
         HWREG32(reg) = divider | (2U << 24) | RT_BIT(31);
         rt_spin_unlock_irqrestore(&ccu->lock, level);
         return RT_EOK;

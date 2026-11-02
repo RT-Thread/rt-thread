@@ -16,6 +16,7 @@
 #include "sunxi-h616-hdmi.h"
 
 /* H616 AHUB register layout, shared by all APBIF and I2S instances. */
+#define AHUB_CTL                  0x000
 #define AHUB_RST                  0x008
 #define AHUB_GAT                  0x00c
 #define AHUB_APBIF_TX_CTL(n)      (0x010 + (n) * 0x30)
@@ -26,6 +27,8 @@
 #define AHUB_I2S_CTL(n)           (0x200 + (n) * 0x100)
 #define AHUB_I2S_FMT0(n)          (0x204 + (n) * 0x100)
 #define AHUB_I2S_FMT1(n)          (0x208 + (n) * 0x100)
+#define AHUB_I2S_CLKD(n)          (0x20c + (n) * 0x100)
+#define AHUB_I2S_RXCONT(n)        (0x220 + (n) * 0x100)
 #define AHUB_I2S_CHCFG(n)         (0x224 + (n) * 0x100)
 #define AHUB_I2S_OUT_SLOT0(n)     (0x230 + (n) * 0x100)
 #define AHUB_I2S_OUT_CH0MAP0(n)   (0x234 + (n) * 0x100)
@@ -33,6 +36,12 @@
 #define AHUB_I2S_OUT_CH2MAP0(n)   (0x254 + (n) * 0x100)
 #define AHUB_I2S_OUT_CH3MAP0(n)   (0x264 + (n) * 0x100)
 
+#define AHUB_HDMI_SRC             RT_BIT(4)
+#define AHUB_I2S_RX_APBIF0        RT_BIT(31)
+#define AHUB_I2S_BCLK_DIV_8       (5U << 4)
+#define AHUB_I2S_MCLK_ENABLE      RT_BIT(8)
+#define AHUB_I2S_MCLK_DIV_1       1U
+#define AHUB_APBIF_TX_FIFO_LEVEL  RT_GENMASK(9, 4)
 #define AHUB_APBIF_TX_WS          RT_GENMASK(18, 16)
 #define AHUB_APBIF_TX_CHANS       RT_GENMASK(11, 8)
 #define AHUB_APBIF_TX_START       RT_BIT(4)
@@ -49,6 +58,7 @@
 #define AHUB_I2S_FMT_SAMPLE_WIDTH RT_GENMASK(6, 4)
 #define AHUB_I2S_FMT_SLOT_WIDTH   RT_GENMASK(2, 0)
 #define AHUB_I2S_CHCFG_TX_CHANS   RT_GENMASK(3, 0)
+#define AHUB_I2S_SLOT_OFFSET      RT_GENMASK(21, 20)
 #define AHUB_I2S_SLOT_CHANS       RT_GENMASK(19, 16)
 #define AHUB_I2S_SLOT_ENABLE      RT_GENMASK(15, 0)
 
@@ -70,6 +80,7 @@ struct h616_ahub
     rt_uint32_t apbif;
     rt_uint32_t i2s;
     rt_bool_t clks_enabled;
+    rt_bool_t shared_reset;
 };
 
 #define to_h616_ahub(raw) rt_container_of(raw, struct h616_ahub, output)
@@ -143,7 +154,8 @@ static rt_err_t h616_ahub_configure(struct sunxi_audio_output *output,
     h616_ahub_writel(ahub, 0x76, AHUB_I2S_OUT_CH3MAP0(ahub->i2s));
     slots = (channels << 16) | ((RT_BIT(config->channels) - 1) & 0xffff);
     h616_ahub_update_bits(ahub, AHUB_I2S_OUT_SLOT0(ahub->i2s),
-                          AHUB_I2S_SLOT_CHANS | AHUB_I2S_SLOT_ENABLE, slots);
+                          AHUB_I2S_SLOT_OFFSET | AHUB_I2S_SLOT_CHANS | AHUB_I2S_SLOT_ENABLE,
+                          RT_BIT(20) | slots);
     return RT_EOK;
 }
 
@@ -157,10 +169,17 @@ static rt_err_t h616_ahub_init(struct sunxi_audio_output *output)
     h616_ahub_update_bits(ahub, AHUB_GAT,
                           H616_AHUB_RST_APBIF0 | H616_AHUB_RST_I2S1,
                           H616_AHUB_RST_APBIF0 | H616_AHUB_RST_I2S1);
+    h616_ahub_update_bits(ahub, AHUB_CTL, AHUB_HDMI_SRC, AHUB_HDMI_SRC);
+    h616_ahub_writel(ahub, AHUB_I2S_RX_APBIF0, AHUB_I2S_RXCONT(ahub->i2s));
+    h616_ahub_update_bits(ahub, AHUB_APBIF_TXFIFO_CTL(ahub->apbif),
+                          AHUB_APBIF_TX_FIFO_LEVEL, 0x20U << 4);
+    /* 512fs module clock, 64fs I2S bit clock (two 32-bit slots). */
+    h616_ahub_writel(ahub, AHUB_I2S_MCLK_ENABLE | AHUB_I2S_BCLK_DIV_8 |
+                    AHUB_I2S_MCLK_DIV_1, AHUB_I2S_CLKD(ahub->i2s));
     h616_ahub_update_bits(ahub, AHUB_I2S_CTL(ahub->i2s),
                           AHUB_I2S_CTL_CLK_OUT | AHUB_I2S_CTL_SDO | AHUB_I2S_CTL_MODE |
                               AHUB_I2S_CTL_GEN,
-                          (1 << 4) | AHUB_I2S_CTL_GEN | AHUB_I2S_CTL_SDO);
+                          (1 << 4) | AHUB_I2S_CTL_GEN | AHUB_I2S_CTL_SDO | AHUB_I2S_CTL_CLK_OUT);
     return RT_EOK;
 }
 
@@ -189,6 +208,70 @@ static void h616_ahub_stop(struct sunxi_audio_output *output)
     h616_ahub_update_bits(ahub, AHUB_APBIF_TX_CTL(ahub->apbif),
                           AHUB_APBIF_TX_START, 0);
     h616_ahub_update_bits(ahub, AHUB_I2S_CTL(ahub->i2s), AHUB_I2S_CTL_TXEN, 0);
+}
+
+rt_err_t sunxi_h616_hdmi_test_play(const void *pcm, rt_size_t bytes, unsigned blocks)
+{
+    rt_device_t dev = rt_device_find("hdmi-sound0");
+    struct rt_audio_caps caps = {
+        .main_type = AUDIO_TYPE_OUTPUT,
+        .sub_type = AUDIO_DSP_PARAM,
+    };
+    rt_uint8_t *buffer;
+    rt_err_t err;
+
+    if (!dev)
+    {
+        return -RT_ENOENT;
+    }
+    if (!pcm || !bytes || bytes % 4 || bytes > RT_AUDIO_REPLAY_MP_BLOCK_SIZE || !blocks)
+    {
+        return -RT_EINVAL;
+    }
+
+    err = rt_device_open(dev, RT_DEVICE_OFLAG_WRONLY);
+    if (err)
+    {
+        return err;
+    }
+
+    /* Use the existing stream format. The test must not reconfigure a player. */
+    err = rt_device_control(dev, AUDIO_CTL_GETCAPS, &caps);
+    if (err)
+    {
+        goto close;
+    }
+    if (caps.udata.config.samplerate != 48000 ||
+        caps.udata.config.channels != 2 || caps.udata.config.samplebits != 16)
+    {
+        err = -RT_EBUSY;
+        goto close;
+    }
+
+    buffer = rt_calloc(1, RT_AUDIO_REPLAY_MP_BLOCK_SIZE);
+    if (!buffer)
+    {
+        err = -RT_ENOMEM;
+        goto close;
+    }
+
+    /* Submit complete blocks through the same replay queue as other writers. */
+    rt_memcpy(buffer, pcm, bytes);
+    for (unsigned block = 0; block < blocks; block++)
+    {
+        rt_ssize_t sent = rt_device_write(dev, 0, buffer, RT_AUDIO_REPLAY_MP_BLOCK_SIZE);
+
+        if (sent != RT_AUDIO_REPLAY_MP_BLOCK_SIZE)
+        {
+            err = sent < 0 ? sent : -RT_EIO;
+            break;
+        }
+    }
+    rt_free(buffer);
+
+close:
+    rt_device_close(dev);
+    return err;
 }
 
 static void h616_ahub_enable_dma(struct sunxi_audio_output *output,
@@ -223,6 +306,26 @@ static struct rt_ofw_node *h616_ahub_find_cpudai(rt_uint32_t id)
     return RT_NULL;
 }
 
+static struct rt_reset_control *h616_ahub_get_shared_reset(rt_uint64_t address)
+{
+    struct rt_ofw_node *node;
+    rt_uint64_t base;
+
+    rt_ofw_foreach_node_by_compatible(node, "allwinner,sunxi-ahub")
+    {
+        if (rt_ofw_node_is_available(node) &&
+            !rt_ofw_get_address(node, 0, &base, RT_NULL) && base == address)
+        {
+            struct rt_reset_control *reset =
+                    rt_ofw_get_reset_control_by_index(node, 0);
+
+            rt_ofw_node_put(node);
+            return reset;
+        }
+    }
+    return RT_NULL;
+}
+
 static void h616_ahub_release(struct h616_ahub *ahub)
 {
     sunxi_audio_output_release(&ahub->output);
@@ -232,7 +335,8 @@ static void h616_ahub_release(struct h616_ahub *ahub)
     }
     if (!rt_is_err_or_null(ahub->reset))
     {
-        rt_reset_control_assert(ahub->reset);
+        if (!ahub->shared_reset && ahub->clks_enabled)
+            rt_reset_control_assert(ahub->reset);
         rt_reset_control_put(ahub->reset);
     }
     if (!rt_is_err_or_null(ahub->codec_clk))
@@ -264,6 +368,7 @@ static rt_err_t h616_ahub_probe(struct rt_platform_device *pdev)
     struct h616_ahub *ahub = rt_calloc(1, sizeof(*ahub));
     rt_uint32_t apbif = H616_AHUB_HDMI_APBIF;
     rt_uint32_t tdm = H616_AHUB_HDMI_I2S;
+    rt_uint64_t address;
     rt_err_t err;
 
     if (!ahub)
@@ -283,6 +388,9 @@ static rt_err_t h616_ahub_probe(struct rt_platform_device *pdev)
     ahub->output.dev = dev;
     ahub->apbif = apbif;
     ahub->i2s = tdm;
+    err = rt_ofw_get_address(dev->ofw_node, 0, &address, RT_NULL);
+    if (err)
+        goto fail;
     ahub->base = rt_dm_dev_iomap(dev, 0);
     ahub->clks = rt_clk_get_array(dev);
     ahub->codec_clk = rt_clk_get_by_name(dev, "audio-codec-1x");
@@ -314,14 +422,17 @@ static rt_err_t h616_ahub_probe(struct rt_platform_device *pdev)
         LOG_E("AHUB: missing audio-hub clock");
         goto fail;
     }
+    if (!ahub->reset || (rt_is_err(ahub->reset) &&
+                        rt_ptr_err(ahub->reset) == -RT_ENOENT))
+    {
+        ahub->reset = h616_ahub_get_shared_reset(address);
+        ahub->shared_reset = RT_TRUE;
+    }
     if (rt_is_err_or_null(ahub->reset))
     {
-        /*
-         * Vendor H616 DTs put the shared AHUB reset on the sunxi-ahub
-         * node, not on individual sunxi-ahub-daudio endpoints.  Firmware
-         * has already released that reset before handing over to us.
-         */
-        LOG_W("AHUB: no endpoint reset; using shared AHUB state");
+        err = ahub->reset ? rt_ptr_err(ahub->reset) : -RT_ENOENT;
+        LOG_E("AHUB: cannot get reset for %08lx: %d", (unsigned long)address, err);
+        goto fail;
     }
     if (!ahub->cpudai_np)
     {
@@ -356,13 +467,24 @@ static rt_err_t h616_ahub_probe(struct rt_platform_device *pdev)
         LOG_E("AHUB: enable clocks failed: %d", err);
         goto fail;
     }
-    if (!rt_is_err_or_null(ahub->reset) &&
-        (err = rt_reset_control_deassert(ahub->reset)))
+    ahub->clks_enabled = RT_TRUE;
+    if ((err = rt_reset_control_deassert(ahub->reset)))
     {
         LOG_E("AHUB: deassert reset failed: %d", err);
         goto fail;
     }
-    ahub->clks_enabled = RT_TRUE;
+    err = h616_ahub_init(&ahub->output);
+    if (err)
+        goto fail;
+    rt_uint32_t route = h616_ahub_readl(ahub, AHUB_I2S_RXCONT(ahub->i2s));
+    rt_uint32_t clkd = h616_ahub_readl(ahub, AHUB_I2S_CLKD(ahub->i2s));
+    LOG_D("HDMI AHUB reset=%s route=%08x clkd=%08x",
+          ahub->shared_reset ? "shared" : "endpoint", route, clkd);
+    if (!(route & AHUB_I2S_RX_APBIF0) || !clkd)
+    {
+        err = -RT_EIO;
+        goto fail;
+    }
     ahub->output.config.samplerate = 48000;
     ahub->output.config.channels = 2;
     ahub->output.config.samplebits = 16;
@@ -382,8 +504,7 @@ static rt_err_t h616_ahub_probe(struct rt_platform_device *pdev)
     }
     ahub->output.dma_tx->callback = sunxi_audio_output_dma_done;
     ahub->output.dma_tx->priv = &ahub->output;
-    ahub->output.fifo_dma = (rt_ubase_t)rt_kmem_v2p(ahub->base) +
-                            AHUB_APBIF_TXFIFO(ahub->apbif);
+    ahub->output.fifo_dma = (rt_ubase_t)address + AHUB_APBIF_TXFIFO(ahub->apbif);
     if ((err = sunxi_audio_output_register(&ahub->output, "hdmi-sound", ahub)))
     {
         goto fail;

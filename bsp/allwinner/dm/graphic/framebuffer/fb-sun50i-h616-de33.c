@@ -88,6 +88,7 @@
 #define HDMI_FC_AUDICONF1            0x1026
 #define HDMI_FC_AUDICONF2            0x1027
 #define HDMI_FC_AUDICONF3            0x1028
+#define HDMI_FC_AUDSV                0x1065
 #define HDMI_FC_AUDSCONF             0x1063
 #define HDMI_FC_AUDSCHNLS0           0x1067
 #define HDMI_FC_AUDSCHNLS2           0x1069
@@ -155,7 +156,7 @@
 #define HDMI_AUD_CONF0_I2S        RT_BIT(5)
 #define HDMI_AUD_CONF1_WIDTH_16   0x10
 #define HDMI_AUD_CONF1_WIDTH_24   0x18
-#define HDMI_AUD_INPUTCLKFS_512FS 2
+#define HDMI_AUD_INPUTCLKFS_64FS  4
 
 #define H616_HDMI_PHY_REXT_CTRL 0x0004
 #define H616_HDMI_PHY_REXT_EN   RT_BIT(31)
@@ -190,6 +191,9 @@ struct h616_fb
     rt_bool_t timing_from_dt;
     rt_bool_t hpd;
     rt_bool_t edid_valid;
+    rt_uint32_t audio_rate;
+    rt_uint32_t audio_channels;
+    rt_uint32_t audio_samplebits;
     rt_uint8_t edid[sizeof(struct edid)];
 };
 
@@ -466,11 +470,17 @@ rt_err_t sunxi_h616_hdmi_audio_configure(rt_uint32_t samplerate,
     {
         return -RT_EINVAL;
     }
+    if (fb->audio_rate == samplerate && fb->audio_channels == channels &&
+        fb->audio_samplebits == samplebits)
+    {
+        return RT_EOK;
+    }
+
     n = h616_hdmi_audio_n(samplerate, fb->timing.pixelclock);
     lanes = RT_BIT((channels - 1) / 2 + 1) - 1;
     h616_hdmi_write(fb, HDMI_AUD_CONF0, 0x80);
     h616_hdmi_write(fb, HDMI_AUD_CONF1, samplebits == 16 ? HDMI_AUD_CONF1_WIDTH_16 : HDMI_AUD_CONF1_WIDTH_24);
-    h616_hdmi_write(fb, HDMI_AUD_INPUTCLKFS, HDMI_AUD_INPUTCLKFS_512FS);
+    h616_hdmi_write(fb, HDMI_AUD_INPUTCLKFS, HDMI_AUD_INPUTCLKFS_64FS);
     h616_hdmi_write(fb, HDMI_AUD_N1, n);
     h616_hdmi_write(fb, HDMI_AUD_N2, n >> 8);
     h616_hdmi_write(fb, HDMI_AUD_N3, n >> 16);
@@ -478,7 +488,8 @@ rt_err_t sunxi_h616_hdmi_audio_configure(rt_uint32_t samplerate,
     h616_hdmi_write(fb, HDMI_AUD_CTS2, 0);
     h616_hdmi_write(fb, HDMI_AUD_CTS3, 0);
     h616_hdmi_write(fb, HDMI_FC_AUDICONF0, (channels - 1) << 4);
-    h616_hdmi_write(fb, HDMI_FC_AUDICONF1, h616_hdmi_audio_frequency(samplerate));
+    /* Signal the sample rate and size through the LPCM channel status. */
+    h616_hdmi_write(fb, HDMI_FC_AUDICONF1, 0);
     h616_hdmi_write(fb, HDMI_FC_AUDICONF2, h616_hdmi_channel_allocation(channels));
     h616_hdmi_write(fb, HDMI_FC_AUDICONF3, 0);
     h616_hdmi_write(fb, HDMI_FC_AUDSCONF, channels > 2 ? 1 : 0);
@@ -489,10 +500,14 @@ rt_err_t sunxi_h616_hdmi_audio_configure(rt_uint32_t samplerate,
     h616_hdmi_write(fb, HDMI_FC_AUDSCHNLS5, 0x11);
     h616_hdmi_write(fb, HDMI_FC_AUDSCHNLS6, 0x11);
     h616_hdmi_write(fb, HDMI_FC_AUDSCHNLS7,
-                    0x30 | h616_hdmi_audio_frequency(samplerate));
+                    h616_hdmi_audio_frequency(samplerate));
     h616_hdmi_write(fb, HDMI_FC_AUDSCHNLS8,
-                    (h616_hdmi_audio_original_frequency(samplerate) << 4) | 0x0b);
+                    (h616_hdmi_audio_original_frequency(samplerate) << 4) |
+                    (samplebits == 16 ? 0x02 : 0x0b));
     h616_hdmi_write(fb, HDMI_AUD_CONF0, HDMI_AUD_CONF0_I2S | lanes);
+    fb->audio_rate = samplerate;
+    fb->audio_channels = channels;
+    fb->audio_samplebits = samplebits;
     return RT_EOK;
 }
 
@@ -504,8 +519,10 @@ void sunxi_h616_hdmi_audio_enable(rt_bool_t enable)
     {
         return;
     }
-    h616_hdmi_update(fb, HDMI_MC_CLKDIS, HDMI_MC_CLKDIS_AUDCLK,
-                     enable ? 0 : HDMI_MC_CLKDIS_AUDCLK);
+    /* Keep the HDMI audio clock running between streams. */
+    h616_hdmi_write(fb, HDMI_FC_AUDSV, enable ? 0 : 0xff);
+    if (enable)
+        h616_hdmi_update(fb, HDMI_MC_CLKDIS, HDMI_MC_CLKDIS_AUDCLK, 0);
 }
 
 static rt_err_t h616_hdmi_ddc_read_byte(struct h616_fb *fb, rt_uint8_t offset,
@@ -794,6 +811,8 @@ static void h616_hdmi_program(struct h616_fb *fb)
     h616_hdmi_write(fb, HDMI_FC_CH1PREAM, 0x16);
     h616_hdmi_write(fb, HDMI_FC_CH2PREAM, 0x21);
     h616_hdmi_write(fb, HDMI_MC_FLOWCTRL, 0);
+    fb->audio_rate = 0;
+    h616_hdmi_write(fb, HDMI_FC_AUDSV, 0xff);
     h616_hdmi_write(fb, HDMI_MC_CLKDIS, 0x7c);
     h616_hdmi_write(fb, HDMI_MC_SWRSTZ, 0xfd);
 }
@@ -1000,18 +1019,10 @@ static rt_err_t h616_block_get(struct h616_fb_block *block, const char *compatib
     {
         return -RT_ENOENT;
     }
-    if ((err = rt_platform_ofw_request(block->node)))
-    {
-        goto fail;
-    }
-    if (!block->node->dev)
-    {
-        err = -RT_EIO;
-        goto fail;
-    }
+    /* DE33 owns these blocks. They do not require separate platform drivers. */
     block->base = rt_ofw_iomap(block->node, 0);
-    block->clks = rt_clk_get_array(block->node->dev);
-    block->resets = rt_reset_control_get_array(block->node->dev);
+    block->clks = rt_ofw_get_clk_array(block->node);
+    block->resets = rt_ofw_get_reset_control_array(block->node);
     if (!block->base || rt_is_err_or_null(block->clks) || rt_is_err_or_null(block->resets))
     {
         err = -RT_EIO;
@@ -1038,12 +1049,17 @@ static rt_err_t h616_block_set_rate(struct h616_fb_block *block,
     struct rt_clk *clk;
     rt_err_t err;
 
-    clk = rt_clk_get_by_name(block->node->dev, name);
+    clk = rt_ofw_get_clk_by_name(block->node, name);
     if (rt_is_err_or_null(clk))
     {
         return clk ? rt_ptr_err(clk) : -RT_ENOENT;
     }
     err = rt_clk_set_rate(clk, rate);
+    if (err)
+    {
+        LOG_E("HDMI clock %s set rate %lu Hz failed: %d", name,
+                (unsigned long)rate, err);
+    }
     rt_clk_put(clk);
     return err;
 }
@@ -1115,6 +1131,7 @@ static rt_err_t h616_fb_probe(struct rt_platform_device *pdev)
     rt_err_t err;
     rt_uint64_t clocks;
     rt_uint32_t refresh;
+    const char *stage = "display timing";
 
     if (!fb)
     {
@@ -1126,6 +1143,7 @@ static rt_err_t h616_fb_probe(struct rt_platform_device *pdev)
     {
         goto fail;
     }
+    stage = "mixer resources";
     fb->layer = rt_ofw_iomap(fb->dev->ofw_node, 0);
     fb->top = rt_ofw_iomap(fb->dev->ofw_node, 1);
     fb->display = rt_ofw_iomap(fb->dev->ofw_node, 2);
@@ -1137,16 +1155,19 @@ static rt_err_t h616_fb_probe(struct rt_platform_device *pdev)
         err = -RT_EIO;
         goto fail;
     }
+    stage = "mixer clocks";
     if ((err = rt_clk_array_prepare_enable(fb->mixer_clks)))
     {
         goto fail;
     }
     fb->mixer_enabled = RT_TRUE;
+    stage = "mixer reset";
     if ((err = rt_reset_control_deassert(fb->mixer_resets)))
     {
         goto fail;
     }
 
+    stage = "TCON routing";
     fb->top_np = rt_ofw_find_node_by_compatible(RT_NULL, "allwinner,sun50i-h6-tcon-top");
     if (!fb->top_np)
     {
@@ -1157,22 +1178,26 @@ static rt_err_t h616_fb_probe(struct rt_platform_device *pdev)
     {
         goto fail;
     }
+    stage = "TCON TV resources";
     if ((err = h616_block_get(&fb->tcon, "allwinner,sun50i-h6-tcon-tv")))
     {
         goto fail;
     }
+    stage = "HDMI resources";
     if ((err = h616_block_get(&fb->hdmi, "allwinner,sun50i-h616-dw-hdmi")))
     {
         goto fail;
     }
+    stage = "HDMI PHY resources";
     if ((err = h616_block_get(&fb->hdmi_phy, "allwinner,sun50i-h616-hdmi-phy")))
     {
         goto fail;
     }
+    stage = "HDMI mode";
     fb->phy = fb->hdmi_phy.base;
     if ((err = h616_hdmi_apply_mode(fb)))
     {
-        LOG_E("HDMI PHY setup failed: %s", rt_strerror(err));
+        LOG_E("HDMI initial mode setup failed: %s", rt_strerror(err));
         goto fail;
     }
     h616_hdmi_setup_hpd(fb);
@@ -1182,7 +1207,7 @@ static rt_err_t h616_fb_probe(struct rt_platform_device *pdev)
         LOG_E("HDMI EDID mode setup failed: %s", rt_strerror(err));
         goto fail;
     }
-    fb->hpd_irq = rt_dm_dev_get_irq(fb->hdmi.node->dev, 0);
+    fb->hpd_irq = rt_ofw_get_irq(fb->hdmi.node, 0);
     if (fb->hpd_irq >= 0)
     {
         rt_hw_interrupt_install(fb->hpd_irq, h616_hdmi_hpd_isr, fb, "hdmi-hpd");
@@ -1190,6 +1215,7 @@ static rt_err_t h616_fb_probe(struct rt_platform_device *pdev)
     }
     clocks = (rt_uint64_t)fb->timing.htotal * fb->timing.vtotal;
     refresh = clocks ? fb->timing.pixelclock / clocks : 0;
+    stage = "framebuffer registration";
     if ((err = rt_graphic_device_simple_register(&fb->parent, fb->timing.hactive,
                                                  fb->timing.vactive, refresh, &h616_plane_ops, h616_fb_modes,
                                                  RT_ARRAY_SIZE(h616_fb_modes))))
@@ -1206,6 +1232,7 @@ static rt_err_t h616_fb_probe(struct rt_platform_device *pdev)
           fb->timing.vactive, refresh, fb->hpd, fb->edid_valid ? "valid" : "unavailable");
     return RT_EOK;
 fail:
+    LOG_E("DE33 HDMI probe failed at %s: %s (%d)", stage, rt_strerror(err), err);
     h616_hw_disable(fb);
     if (!rt_is_err_or_null(fb->mixer_resets))
     {

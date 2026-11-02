@@ -21,6 +21,7 @@
 #define CST3530_MAX_HEIGHT         4096
 #define CST3530_REPORT_SIZE        64
 #define CST3530_POLL_INTERVAL_MS   20
+#define CST3530_STACK_SIZE         ((DM_THREAD_STACK_SIZE > 4096) ? DM_THREAD_STACK_SIZE : 4096)
 
 #define CST3530_DATA_START_REG     0xd0070000U
 #define CST3530_DATA_CLEAR_REG     0xd00002abU
@@ -233,7 +234,7 @@ static rt_err_t cst3530_reset(struct cst3530_ts *ts)
 
     rt_pin_mode(ts->reset_pin, PIN_MODE_OUTPUT);
     rt_pin_write(ts->reset_pin, ts->reset_active);
-    rt_thread_mdelay(20);
+    rt_thread_mdelay(200);
     rt_pin_write(ts->reset_pin, !ts->reset_active);
     rt_thread_mdelay(200);
 
@@ -304,7 +305,6 @@ static rt_err_t cst3530_probe(struct rt_i2c_client *client)
     struct rt_touch_info touch_info = {};
     struct cst3530_ts *ts;
     rt_uint8_t irq_active = 0;
-    rt_uint8_t report[CST3530_REPORT_SIZE];
     rt_err_t err;
 
     ts = rt_calloc(1, sizeof(*ts));
@@ -332,15 +332,7 @@ static rt_err_t cst3530_probe(struct rt_i2c_client *client)
         goto _free;
     }
 
-    /* CST3530 has no public chip-ID register; an idle report is its probe. */
-    if ((err = cst3530_i2c_read(ts, CST3530_DATA_START_REG, report, sizeof(report))))
-    {
-        LOG_E("I2C communication failed at 0x%02x: %s",
-              client->client_addr, rt_strerror(err));
-        goto _free;
-    }
-    cst3530_i2c_write_address(ts, CST3530_DATA_CLEAR_REG);
-
+    /* An idle controller may NACK until the first touch report. */
     err = rt_input_set_capability(&ts->parent, EV_ABS, ABS_MT_SLOT);
     err |= rt_input_set_capability(&ts->parent, EV_ABS, ABS_MT_TRACKING_ID);
     err |= rt_input_set_capability(&ts->parent, EV_ABS, ABS_MT_POSITION_X);
@@ -392,7 +384,7 @@ static rt_err_t cst3530_probe(struct rt_i2c_client *client)
     {
         ts->use_irq = RT_TRUE;
         ts->worker = rt_thread_create(rt_dm_dev_get_name(dev), cst3530_worker_entry,
-                                      ts, DM_THREAD_STACK_SIZE,
+                                      ts, CST3530_STACK_SIZE,
                                       RT_THREAD_PRIORITY_MAX / 2, 10);
         if (!ts->worker)
         {
@@ -420,7 +412,7 @@ static rt_err_t cst3530_probe(struct rt_i2c_client *client)
         rt_thread_startup(ts->worker);
     }
 
-    LOG_I("CST3530 touch ready at 0x%02x (%s)", client->client_addr,
+    LOG_I("CST3530 registered at 0x%02x (%s)", client->client_addr,
           ts->use_irq ? "interrupt" : "polling");
 
     return RT_EOK;
