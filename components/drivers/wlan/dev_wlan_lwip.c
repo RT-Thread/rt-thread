@@ -209,7 +209,10 @@ static void netif_set_connected(void *parameter)
             char netif_name[RT_NAME_MAX];
             rt_memset(netif_name, 0, sizeof(netif_name));
             rt_memcpy(netif_name, lwip_prot->eth.netif->name, sizeof(lwip_prot->eth.netif->name));
-            dhcpd_stop(netif_name);
+            if (dhcpd_stop(netif_name) != ERR_OK)
+            {
+                LOG_E("F:%s L:%d dhcpd stop failed", __FUNCTION__, __LINE__);
+            }
         }
 #endif
     }
@@ -545,7 +548,11 @@ static void rt_wlan_lwip_protocol_unregister(struct rt_wlan_prot *prot, struct r
         char netif_name[RT_NAME_MAX];
         rt_memset(netif_name, 0, sizeof(netif_name));
         rt_memcpy(netif_name, lwip_prot->eth.netif->name, sizeof(lwip_prot->eth.netif->name));
-        dhcpd_stop(netif_name);
+        if (dhcpd_stop(netif_name) != ERR_OK)
+        {
+            LOG_E("F:%s L:%d dhcpd stop failed, netif kept", __FUNCTION__, __LINE__);
+            return;
+        }
     }
 #endif
     eth_device_deinit(&lwip_prot->eth);
