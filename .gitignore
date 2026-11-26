@@ -48,7 +48,6 @@ tags
 
 .idea
 **/.cache/
-.vscode
 *.code-workspace
 *.eide.*
 .history
@@ -71,3 +70,5 @@ vdso.lds
 
 # mac
 .DS_Store
+config.bat
+node_modules
