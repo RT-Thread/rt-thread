@@ -34,21 +34,21 @@
 #endif /* RT_SFUD_DEFAULT_SPI_CFG */
 
 #ifdef SFUD_USING_QSPI
-#define RT_SFUD_DEFAULT_QSPI_CFG     \
-    {                                \
-        RT_SFUD_DEFAULT_SPI_CFG,     \
-            .medium_size = 0x800000, \
-            .ddr_mode = 0,           \
-            .qspi_dl_width = 4,      \
+#define RT_SFUD_DEFAULT_QSPI_CFG \
+    {                            \
+        RT_SFUD_DEFAULT_SPI_CFG, \
+        .medium_size = 0x800000, \
+        .ddr_mode = 0,           \
+        .qspi_dl_width = 4,      \
     }
 #endif /* SFUD_USING_QSPI */
 
 #ifdef SFUD_USING_OSPI
-#define RT_SFUD_DEFAULT_OSPI_CFG      \
-    {                                 \
-        RT_SFUD_DEFAULT_SPI_CFG,      \
-            .medium_size = 0x2000000, \
-            .dtr_mode = 0,            \
+#define RT_SFUD_DEFAULT_OSPI_CFG  \
+    {                             \
+        RT_SFUD_DEFAULT_SPI_CFG,  \
+        .medium_size = 0x2000000, \
+        .dtr_mode = 0,            \
     }
 #endif /* SFUD_USING_OSPI */
 
@@ -601,7 +601,7 @@ static rt_spi_flash_device_t rt_sfud_flash_probe_internal(const char *spi_flash_
             else
 #endif
 #ifdef SFUD_USING_QSPI
-            /* set the qspi line number and configure the QSPI bus */
+                /* set the qspi line number and configure the QSPI bus */
                 if (rtt_dev->rt_spi_device->bus->mode & RT_SPI_BUS_MODE_QSPI)
                 {
                     qspi_dev = (struct rt_qspi_device *)rtt_dev->rt_spi_device;

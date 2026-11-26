@@ -162,9 +162,9 @@ typedef struct
  * SFUD can use this table to select the most appropriate read instruction for flash.
  * | mf_id | type_id | capacity_id | qspi_read_mode |
  */
-#define SFUD_FLASH_EXT_INFO_TABLE                                                                                               \
-    {                                                                                                                           \
-        /* W25Q40BV */                                                                                                          \
+#define SFUD_FLASH_EXT_INFO_TABLE                                                                                            \
+    {                                                                                                                        \
+        /* W25Q40BV */                                                                                                       \
         { SFUD_MF_ID_WINBOND, 0x40, 0x13, NORMAL_SPI_READ | DUAL_OUTPUT },    /* W25Q80JV */                                    \
         { SFUD_MF_ID_WINBOND, 0x40, 0x14, NORMAL_SPI_READ | DUAL_OUTPUT },    /* W25Q16BV */                                    \
         { SFUD_MF_ID_WINBOND, 0x40, 0x15, NORMAL_SPI_READ | DUAL_OUTPUT },    /* W25Q32BV */                                    \
@@ -179,7 +179,7 @@ typedef struct
         { SFUD_MF_ID_MACRONIX, 0x20, 0x16, NORMAL_SPI_READ | DUAL_OUTPUT },    /* MX25L51245G */                                \
         { SFUD_MF_ID_MACRONIX, 0x20, 0x1A, NORMAL_SPI_READ | DUAL_OUTPUT | DUAL_IO | QUAD_OUTPUT | QUAD_IO },    /* GD25Q64B */ \
         { SFUD_MF_ID_GIGADEVICE, 0x40, 0x17, NORMAL_SPI_READ | DUAL_OUTPUT },    /* NM25Q128EVB */                              \
-        { SFUD_MF_ID_NOR_MEM, 0x21, 0x18, NORMAL_SPI_READ | DUAL_OUTPUT | DUAL_IO | QUAD_OUTPUT | QUAD_IO },                    \
+        { SFUD_MF_ID_NOR_MEM, 0x21, 0x18, NORMAL_SPI_READ | DUAL_OUTPUT | DUAL_IO | QUAD_OUTPUT | QUAD_IO },                 \
     }
 #endif /* SFUD_USING_QSPI */
 
