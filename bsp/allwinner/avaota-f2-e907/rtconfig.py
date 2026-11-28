@@ -36,8 +36,8 @@ if PLATFORM == 'gcc':
     OBJCPY = PREFIX + 'objcopy'
 
     DEVICE = ' -march=rv32imac -mabi=ilp32 -mcmodel=medany -msmall-data-limit=8 -ffunction-sections -fdata-sections'
-    CFLAGS = DEVICE + ' -Wall -Wno-unused-function -fno-builtin -fno-strict-aliasing -g -D__STACKSIZE__=8192'
-    AFLAGS = ' -c' + DEVICE + ' -x assembler-with-cpp -D__STACKSIZE__=8192'
+    CFLAGS = DEVICE + ' -Wall -Wno-unused-function -fno-builtin -fno-strict-aliasing -g'
+    AFLAGS = ' -c' + DEVICE + ' -x assembler-with-cpp'
     LFLAGS = DEVICE + ' -nostartfiles -Wl,--gc-sections,-Map=rtthread.map,-cref -T ' + LINK_FILE
     CPATH = ''
     LPATH = ''
@@ -50,3 +50,10 @@ if PLATFORM == 'gcc':
 
     CXXFLAGS = CFLAGS
     POST_ACTION = OBJCPY + ' -O binary $TARGET ' + TARGET_NAME + '\n' + SIZE + ' $TARGET \n'
+
+
+def dist_handle(BSP_ROOT, dist_dir):
+    import sys
+    sys.path.append(os.path.join(os.path.dirname(BSP_ROOT), 'tools'))
+    from sdk_dist import dist_do_building
+    dist_do_building(BSP_ROOT, dist_dir)

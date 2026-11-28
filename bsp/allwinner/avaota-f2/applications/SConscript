@@ -1,6 +1,12 @@
 from building import *
 
+import os
+
 cwd = GetCurrentDir()
+board_cwd = os.path.normpath(os.path.join(cwd, '..', 'board'))
+avaota_drv_dist = os.path.normpath(os.path.join(cwd, '..', 'libraries', 'drivers', 'avaota'))
+avaota_drv_tree = os.path.normpath(os.path.join(cwd, '..', '..', 'libraries', 'drivers', 'avaota'))
+avaota_drv = avaota_drv_dist if os.path.isdir(avaota_drv_dist) else avaota_drv_tree
 src = Glob('*.c')
-group = DefineGroup('Applications', src, depend = [''], CPPPATH = [cwd])
+group = DefineGroup('Applications', src, depend = [''], CPPPATH = [cwd, board_cwd, avaota_drv])
 Return('group')

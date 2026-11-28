@@ -27,7 +27,6 @@
 #define AMP_C2E_SEQ      (AMP_SLOT_BASE + 0x90U)
 #define AMP_C2E_DATA     (AMP_SLOT_BASE + 0x94U)
 #define AMP_C2E_ACK      (AMP_SLOT_BASE + 0x98U)
-#define AMP_MSGBOX_PROBE (AMP_SLOT_BASE + 0xA0U)
 
 #define AMP_MAGIC_C907 0xC907A11CU
 #define AMP_MAGIC_E907 0xE907A11CU
@@ -44,9 +43,6 @@
 #define AMP_MHCR                0x7c1U
 #define AMP_MHCR_DE             (1UL << 1)
 #define AMP_MHCR_WB             (1UL << 3)
-
-#define AMP_MSGBOX_BASE 0x03003000U
-#define AMP_MSGBOX_VER  (AMP_MSGBOX_BASE + 0x10U)
 
 static inline void amp_fence(void)
 {

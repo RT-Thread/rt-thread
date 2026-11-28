@@ -60,6 +60,9 @@ scons -j8
 - 收到数据时 UART 触发中断，`v861_uart0_isr()` 调 `rt_hw_serial_isr(..., RT_SERIAL_EVENT_RX_IND)`，
   由串口框架把 FIFO 读空；
 - `uart_getc()` 在 FIFO 空时返回 `-1`（不阻塞）。
+- 异构模式（`AMP_SLOT_E907 == AMP_MAGIC_E907`）下，UART0 的初始化与接收端归 E907：
+  C907 只保留发送，不装 PLIC 接收中断、不使能 `IER.RDI`、`uart_getc()` 直接返回 `-1`。
+  C907 先于 E907 启动时，`main` 检测到 E907 上线后调用 `rt_hw_uart_release_rx()` 交出接收端。
 
 ## 烧录提示
 

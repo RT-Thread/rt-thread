@@ -9,9 +9,6 @@
 
 #include <rtconfig.h>
 
-/* Must match __STACKSIZE__ in link.lds */
-.equ STACK_SIZE, 8192
-
     .section .start, "ax"
     .globl _start
     .align 2
@@ -33,11 +30,10 @@ _start:
     .option pop
 
     csrr    a0, mhartid
-    la      sp, __stack_start__
-    addi    t1, a0, 1
-    li      t2, STACK_SIZE
-    mul     t1, t1, t2
-    add     sp, sp, t1
+    la      sp, __stack_cpu0
+    beqz    a0, .Lstack_ready
+    la      sp, __stack_cpu1
+.Lstack_ready:
 
     bnez    a0, secondary_cpu_entry
     j       primary_cpu_entry

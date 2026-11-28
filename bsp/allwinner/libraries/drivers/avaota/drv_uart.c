@@ -16,6 +16,10 @@
 #include "drv_fdt.h"
 #include "plic.h"
 
+#ifdef BOARD_AVAOTA_F2_C907
+#include "amp_mbox.h"
+#endif
+
 #define UART_RBR         0x00
 #define UART_THR         0x00
 #define UART_DLL         0x00
@@ -40,6 +44,8 @@
 static struct rt_serial_device serial0;
 static struct v861_uart_fdt g_uart_fdt;
 static rt_ubase_t g_uart_base = V861_UART0_BASE;
+static rt_bool_t g_uart_hw_ready = RT_FALSE;
+static rt_bool_t g_uart_rx_owner = RT_TRUE;
 
 static rt_uint32_t uart_read(rt_ubase_t offset)
 {
@@ -76,10 +82,16 @@ static void v861_apply_pin(rt_uint32_t port, rt_uint32_t pin, rt_uint32_t func)
     *(volatile rt_uint32_t *)cfg = value;
 }
 
-static void v861_uart0_hw_init(const struct v861_uart_fdt *cfg)
+static void v861_uart0_hw_init(const struct v861_uart_fdt *cfg, rt_bool_t full_hw)
 {
     rt_uint32_t divisor;
     rt_uint32_t i;
+
+    g_uart_base = cfg->reg;
+    if (!full_hw)
+    {
+        return;
+    }
 
     /* Match SyterKit/SPL: gate off, reset assert, release reset, gate on. */
     mmio_clr_bit(cfg->gate_reg, cfg->gate_bit);
@@ -96,7 +108,6 @@ static void v861_uart0_hw_init(const struct v861_uart_fdt *cfg)
         v861_apply_pin(cfg->pin_port[i], cfg->pin_num[i], cfg->pin_func[i]);
     }
 
-    g_uart_base = cfg->reg;
     divisor = cfg->clk_hz / (16U * cfg->baud);
     if (divisor == 0)
     {
@@ -124,6 +135,11 @@ static rt_err_t uart_control(struct rt_serial_device *serial, int cmd, void *arg
     rt_uint32_t ctrl_arg = (rt_uint32_t)(rt_ubase_t)arg;
 
     RT_UNUSED(serial);
+
+    if (!g_uart_rx_owner && (cmd == RT_DEVICE_CTRL_SET_INT || cmd == RT_DEVICE_CTRL_CLR_INT))
+    {
+        return RT_EOK;
+    }
 
     switch (cmd)
     {
@@ -171,6 +187,11 @@ static int uart_getc(struct rt_serial_device *serial)
 {
     RT_UNUSED(serial);
 
+    if (!g_uart_rx_owner)
+    {
+        return -1;
+    }
+
     /* Non-blocking: the serial framework drains the FIFO until getc() == -1. */
     if ((uart_read(UART_LSR) & UART_LSR_DR) == 0)
     {
@@ -205,9 +226,14 @@ static const struct rt_uart_ops uart_ops = {
     uart_dma_transmit,
 };
 
-int rt_hw_uart_init(void)
+int rt_hw_uart_hw_init(void)
 {
-    struct serial_configure config = RT_SERIAL_CONFIG_DEFAULT;
+    rt_bool_t full_hw = RT_TRUE;
+
+    if (g_uart_hw_ready)
+    {
+        return 0;
+    }
 
     if (rt_hw_fdt_load_uart(&g_uart_fdt) != 0)
     {
@@ -232,8 +258,45 @@ int rt_hw_uart_init(void)
         rt_strncpy(g_uart_fdt.stdout_path, "board.h", sizeof(g_uart_fdt.stdout_path) - 1);
     }
 
-    v861_uart0_hw_init(&g_uart_fdt);
-    v861_plic_install_irq((int)g_uart_fdt.irq, v861_uart0_isr, RT_NULL);
+#ifdef BOARD_AVAOTA_F2_C907
+    amp_coherent_begin();
+    if (amp_read(AMP_SLOT_E907) == AMP_MAGIC_E907)
+    {
+        full_hw = RT_FALSE;
+        g_uart_rx_owner = RT_FALSE;
+    }
+#endif
+
+    v861_uart0_hw_init(&g_uart_fdt, full_hw);
+    if (g_uart_rx_owner)
+    {
+        v861_plic_install_irq((int)g_uart_fdt.irq, v861_uart0_isr, RT_NULL);
+    }
+    g_uart_hw_ready = RT_TRUE;
+    return 0;
+}
+
+void rt_hw_uart_release_rx(void)
+{
+    if (!g_uart_rx_owner)
+    {
+        return;
+    }
+
+    v861_plic_disable_irq((int)g_uart_fdt.irq);
+    g_uart_rx_owner = RT_FALSE;
+}
+
+int rt_hw_uart_init(void)
+{
+    struct serial_configure config = RT_SERIAL_CONFIG_DEFAULT;
+
+    if (rt_device_find("uart0") != RT_NULL)
+    {
+        return 0;
+    }
+
+    rt_hw_uart_hw_init();
     config.baud_rate = g_uart_fdt.baud;
     serial0.ops = &uart_ops;
     serial0.config = config;

@@ -19,6 +19,7 @@ config BOARD_AVAOTA_F2_E907
 
 config RT_CPUS_NR
     int
+    range 1 1
     default 1
 
 config __STACKSIZE__

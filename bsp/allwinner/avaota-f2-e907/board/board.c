@@ -17,6 +17,7 @@ void rt_hw_board_init(void)
 {
     rt_hw_interrupt_init();
     v861_plic_init();
+    rt_hw_uart_hw_init();
     rt_hw_uart_init();
 
 #if defined(RT_USING_CONSOLE) && defined(RT_USING_DEVICE)

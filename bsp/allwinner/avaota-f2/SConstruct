@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import rtconfig
 
@@ -26,4 +27,14 @@ Export('RTT_ROOT')
 Export('rtconfig')
 
 objs = PrepareBuilding(env, RTT_ROOT)
+
+
+def _stack_size():
+    path = os.path.join(Dir('#').abspath, 'rtconfig.h')
+    with open(path) as f:
+        match = re.search(r'^#define\s+__STACKSIZE__\s+(\d+)', f.read(), re.M)
+    return int(match.group(1)) if match else 8192
+
+
+env.Append(LINKFLAGS=' -Wl,--defsym=__STACKSIZE__=%d' % _stack_size())
 DoBuilding(TARGET, objs)

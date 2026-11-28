@@ -24,3 +24,6 @@ config RT_CPUS_NR
 config __STACKSIZE__
     int "stack size for interrupt"
     default 8192
+    help
+        Shared by the interrupt/context entry (via rtconfig.h) and link.lds
+        (via the SConstruct --defsym).

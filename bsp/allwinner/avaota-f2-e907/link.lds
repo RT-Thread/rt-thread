@@ -1,7 +1,5 @@
 OUTPUT_ARCH("riscv")
 
-__STACKSIZE__ = 8192;
-
 MEMORY
 {
     /* Leave 0x40000000 for C907; E907 lives here for hetero cold chain. */
