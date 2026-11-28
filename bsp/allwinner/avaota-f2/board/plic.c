@@ -97,7 +97,7 @@ void v861_plic_init(void)
     {
         plic_write(PLIC_PRIORITY_OFFSET + irq * 4U, 1U);
     }
-    for (irq = 0; irq < (V861_PLIC_IRQ_NUM / 32U); irq++)
+    for (irq = 0; irq < ((V861_PLIC_IRQ_NUM + 31U) / 32U); irq++)
     {
         plic_write(PLIC_ENABLE_OFFSET + irq * 4U, 0U);
     }

@@ -11,6 +11,13 @@
 #include "board_smp.h"
 #include "clint.h"
 
+int rt_hw_cpu_id(void)
+{
+    unsigned long id;
+    __asm__ volatile("csrr %0, mhartid" : "=r"(id));
+    return (int)id;
+}
+
 #ifdef RT_USING_SMP
 
 extern char _start[];
@@ -18,13 +25,6 @@ extern volatile rt_ubase_t secondary_boot_flag;
 extern int rt_hw_tick_init(void);
 
 #define MIE_MSIE (1U << 3)
-
-int rt_hw_cpu_id(void)
-{
-    unsigned long id;
-    __asm__ volatile("csrr %0, mhartid" : "=r"(id));
-    return (int)id;
-}
 
 void rt_hw_spin_lock_init(rt_hw_spinlock_t *lock)
 {

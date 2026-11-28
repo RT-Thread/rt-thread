@@ -23,7 +23,7 @@ config RT_USING_SMP
 
 config RT_CPUS_NR
     int
-    default 2 if RT_USING_SMP
+    range 2 2 if RT_USING_SMP
 
 config __STACKSIZE__
     int "stack size for interrupt"
