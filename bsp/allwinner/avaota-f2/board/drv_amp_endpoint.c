@@ -11,7 +11,7 @@
 
 #include "amp_mbox.h"
 #include "drv_hw_msgbox.h"
-#include "drv_openamp.h"
+#include "drv_amp_endpoint.h"
 
 #define OA_MAGIC       0x0A11C0DEU
 #define OA_LINK_IDLE   0U
@@ -42,6 +42,11 @@ static void oa_w32(uint32_t off, uint32_t v)
 static uint32_t oa_r32(uint32_t off)
 {
     return amp_read(OA_SHM_BASE + off);
+}
+
+static int oa_acked(uint32_t ack_off, uint32_t seq)
+{
+    return seq != 0 && (oa_r32(ack_off) & 0xffU) == (seq & 0xffU);
 }
 
 static void oa_write_bytes(uint32_t off, const uint8_t *src, uint32_t len)
@@ -133,7 +138,7 @@ static int oa_wait_evt(uint32_t local_view, uint32_t want, uint32_t spins)
     return -1;
 }
 
-int openamp_master_start(uint32_t spins)
+int amp_endpoint_master_start(uint32_t spins)
 {
     g_is_master = 1;
     g_tx_seq = 0;
@@ -172,25 +177,14 @@ int openamp_master_start(uint32_t spins)
     return 0;
 }
 
-int openamp_slave_start(uint32_t spins)
+int amp_endpoint_slave_start(uint32_t spins)
 {
-    uint32_t tok;
     uint8_t name[16];
-    uint32_t i;
 
     g_is_master = 0;
     g_tx_seq = 0;
 
     rt_hw_msgbox_clk_enable();
-
-    /* Drain stale Phase1 doorbell tokens. */
-    for (i = 0; i < 8U; i++)
-    {
-        if (rt_hw_msgbox_wait(MSGBOX_VIEW_C907, &tok, 100U) != 0)
-        {
-            break;
-        }
-    }
 
     if (oa_wait_evt(MSGBOX_VIEW_C907, OA_EVT_LINK, spins) != 0)
     {
@@ -217,7 +211,7 @@ int openamp_slave_start(uint32_t spins)
     return 0;
 }
 
-int openamp_send(const void *data, uint32_t len, uint32_t spins)
+int amp_endpoint_send(const void *data, uint32_t len, uint32_t spins)
 {
     uint32_t seq;
     uint32_t peer;
@@ -240,20 +234,27 @@ int openamp_send(const void *data, uint32_t len, uint32_t spins)
         local = MSGBOX_VIEW_E907;
         rt_hw_msgbox_kick(peer, OA_EVT_QUEUE | (seq << 8));
 
-        while (spins--)
+        while (spins)
         {
             if (rt_hw_msgbox_wait(local, &tok, 1000U) == 0)
             {
-                if ((tok & 0xffU) == (OA_EVT_QUEUE_ACK & 0xffU) &&
-                    ((tok >> 8) & 0xffU) == (seq & 0xffU))
+                if ((tok & 0xffU) == (OA_EVT_QUEUE_ACK & 0xffU))
                 {
-                    return 0;
+                    if (((tok >> 8) & 0xffU) == (seq & 0xffU))
+                    {
+                        return 0;
+                    }
+                    if (oa_acked(OFF_M2S_ACK, (tok >> 8) & 0xffU))
+                    {
+                        continue;
+                    }
                 }
             }
             if (oa_r32(OFF_M2S_ACK) == seq)
             {
                 return 0;
             }
+            spins--;
         }
         return -2;
     }
@@ -266,7 +267,7 @@ int openamp_send(const void *data, uint32_t len, uint32_t spins)
     return 0;
 }
 
-int openamp_recv(void *data, uint32_t *len, uint32_t spins)
+int amp_endpoint_recv(void *data, uint32_t *len, uint32_t spins)
 {
     uint32_t tok;
     uint32_t seq;
@@ -283,7 +284,7 @@ int openamp_recv(void *data, uint32_t *len, uint32_t spins)
     {
         local = MSGBOX_VIEW_E907;
         peer = MSGBOX_VIEW_C907;
-        while (spins--)
+        while (spins)
         {
             if (rt_hw_msgbox_wait(local, &tok, 1000U) == 0)
             {
@@ -291,7 +292,16 @@ int openamp_recv(void *data, uint32_t *len, uint32_t spins)
                 {
                     continue;
                 }
+                if (oa_acked(OFF_S2M_ACK, (tok >> 8) & 0xffU))
+                {
+                    continue;
+                }
                 seq = oa_r32(OFF_S2M_SEQ);
+                if (seq == 0 || (uint8_t)(tok >> 8) != (uint8_t)seq ||
+                    oa_acked(OFF_S2M_ACK, seq))
+                {
+                    continue;
+                }
                 n = oa_r32(OFF_S2M_LEN);
                 if (n == 0 || n > OA_PAYLOAD_MAX)
                 {
@@ -303,6 +313,20 @@ int openamp_recv(void *data, uint32_t *len, uint32_t spins)
                 rt_hw_msgbox_kick(peer, OA_EVT_QUEUE_ACK | (seq << 8));
                 return 0;
             }
+            seq = oa_r32(OFF_S2M_SEQ);
+            if (seq != 0 && !oa_acked(OFF_S2M_ACK, seq))
+            {
+                n = oa_r32(OFF_S2M_LEN);
+                if (n && n <= OA_PAYLOAD_MAX)
+                {
+                    oa_read_bytes(OFF_S2M_PAY, (uint8_t *)data, n);
+                    *len = n;
+                    oa_w32(OFF_S2M_ACK, seq);
+                    rt_hw_msgbox_kick(peer, OA_EVT_QUEUE_ACK | (seq << 8));
+                    return 0;
+                }
+            }
+            spins--;
         }
         return -3;
     }
@@ -310,7 +334,7 @@ int openamp_recv(void *data, uint32_t *len, uint32_t spins)
     /* Slave recv from m2s */
     local = MSGBOX_VIEW_C907;
     peer = MSGBOX_VIEW_E907;
-    while (spins--)
+    while (spins)
     {
         if (rt_hw_msgbox_wait(local, &tok, 1000U) == 0)
         {
@@ -318,7 +342,16 @@ int openamp_recv(void *data, uint32_t *len, uint32_t spins)
             {
                 continue;
             }
+            if (oa_acked(OFF_M2S_ACK, (tok >> 8) & 0xffU))
+            {
+                continue;
+            }
             seq = oa_r32(OFF_M2S_SEQ);
+            if (seq == 0 || (uint8_t)(tok >> 8) != (uint8_t)seq ||
+                oa_acked(OFF_M2S_ACK, seq))
+            {
+                continue;
+            }
             n = oa_r32(OFF_M2S_LEN);
             if (n == 0 || n > OA_PAYLOAD_MAX)
             {
@@ -327,7 +360,7 @@ int openamp_recv(void *data, uint32_t *len, uint32_t spins)
             oa_read_bytes(OFF_M2S_PAY, (uint8_t *)data, n);
             *len = n;
             /* Echo the payload back, then publish the ack last: the peer's
-             * openamp_send() returns as soon as it sees OFF_M2S_ACK, so the
+             * amp_endpoint_send() returns as soon as it sees OFF_M2S_ACK, so the
              * reply (len, payload, seq) must be fully written before it. */
             oa_w32(OFF_S2M_LEN, n);
             oa_write_bytes(OFF_S2M_PAY, (const uint8_t *)data, n);
@@ -338,7 +371,7 @@ int openamp_recv(void *data, uint32_t *len, uint32_t spins)
         }
         /* DRAM-only fallback if kick missed */
         seq = oa_r32(OFF_M2S_SEQ);
-        if (seq != 0 && oa_r32(OFF_M2S_ACK) != seq)
+        if (seq != 0 && !oa_acked(OFF_M2S_ACK, seq))
         {
             n = oa_r32(OFF_M2S_LEN);
             if (n && n <= OA_PAYLOAD_MAX)
@@ -354,16 +387,22 @@ int openamp_recv(void *data, uint32_t *len, uint32_t spins)
                 return 0;
             }
         }
+        spins--;
     }
     return -3;
 }
 
-int openamp_echo_once(uint32_t spins)
+uint32_t amp_endpoint_tx_seq(void)
+{
+    return g_tx_seq;
+}
+
+int amp_endpoint_echo_once(uint32_t spins)
 {
     uint8_t buf[OA_PAYLOAD_MAX];
     uint32_t len = 0;
 
-    if (openamp_recv(buf, &len, spins) != 0)
+    if (amp_endpoint_recv(buf, &len, spins) != 0)
     {
         return -1;
     }
