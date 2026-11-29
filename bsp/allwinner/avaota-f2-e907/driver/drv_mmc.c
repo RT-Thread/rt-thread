@@ -72,11 +72,13 @@ extern const unsigned char rt_hw_builtin_fdt[];
 #define SMHC_CMD_UPCLK     (1U << 21)
 #define SMHC_CMD_START     (1U << 31)
 
-#define SMHC_RINT_CMD_DONE  (1U << 2)
-#define SMHC_RINT_DATA_OVER (1U << 3)
-#define SMHC_RINT_ERR                                            \
-    ((1U << 1) | (1U << 6) | (1U << 7) | (1U << 8) | (1U << 9) | \
-     (1U << 11) | (1U << 12) | (1U << 13) | (1U << 15))
+#define SMHC_RINT_RESP_ERR     (1U << 1)
+#define SMHC_RINT_CMD_DONE     (1U << 2)
+#define SMHC_RINT_DATA_OVER    (1U << 3)
+#define SMHC_RINT_RESP_TIMEOUT (1U << 8)
+#define SMHC_RINT_ERR                                                  \
+    (SMHC_RINT_RESP_ERR | (1U << 6) | (1U << 7) | SMHC_RINT_RESP_TIMEOUT | \
+     (1U << 9) | (1U << 11) | (1U << 12) | (1U << 13) | (1U << 15))
 
 #define RSP_NONE 0
 #define RSP_R1   (SMHC_CMD_RESP | SMHC_CMD_CHK_CRC)
@@ -365,6 +367,8 @@ static int smhc_update_clk(uint32_t base)
     return 0;
 }
 
+static uint32_t smhc_last_rint;
+
 static int smhc_send_cmd(uint32_t base, uint32_t idx, uint32_t arg, uint32_t rsp_flags, uint32_t *resp)
 {
     /* SyterKit: WAIT_PRE only with data; command-only uses START (+ INIT for CMD0). */
@@ -386,7 +390,8 @@ static int smhc_send_cmd(uint32_t base, uint32_t idx, uint32_t arg, uint32_t rsp
         rint = mmio_r(base + SMHC_RINT);
         if (rint & SMHC_RINT_ERR)
         {
-            return -1; /* leave RINT for caller log */
+            smhc_last_rint = rint;
+            return -1;
         }
         if (rint & SMHC_RINT_CMD_DONE)
         {
@@ -395,6 +400,7 @@ static int smhc_send_cmd(uint32_t base, uint32_t idx, uint32_t arg, uint32_t rsp
     }
     if ((mmio_r(base + SMHC_RINT) & SMHC_RINT_CMD_DONE) == 0)
     {
+        smhc_last_rint = mmio_r(base + SMHC_RINT);
         return -2;
     }
 
@@ -414,6 +420,7 @@ static int smhc_send_cmd(uint32_t base, uint32_t idx, uint32_t arg, uint32_t rsp
     }
 
     mmio_w(base + SMHC_RINT, 0xffffffffU);
+    smhc_last_rint = 0;
     return 0;
 }
 
@@ -506,12 +513,16 @@ static int smhc_identify(uint32_t base, uint32_t *ocr_out, uint32_t *rca_out)
     uint32_t ocr = 0;
     uint32_t acmd41_arg = OCR_VOLTAGE | OCR_HCS;
     uint32_t i;
+    uint32_t cmd55_fail = 0;
+    uint32_t cmd8_noresp = 0;
     int ret;
+
+    busy_mdelay(2);
 
     ret = smhc_send_cmd(base, MMC_CMD_GO_IDLE, 0, RSP_NONE, RT_NULL);
     if (ret != 0)
     {
-        rt_kprintf("DT: mmc0 CMD0 fail %d\n", ret);
+        rt_kprintf("DT: mmc0 CMD0 fail %d rint=0x%08x\n", ret, smhc_last_rint);
         return -20;
     }
     busy_mdelay(2);
@@ -523,7 +534,16 @@ static int smhc_identify(uint32_t base, uint32_t *ocr_out, uint32_t *rca_out)
     ret = smhc_send_cmd(base, SD_CMD_SEND_IF_COND, 0x1aaU, RSP_R7, resp);
     if (ret != 0)
     {
-        rt_kprintf("DT: mmc0 CMD8 fail %d — try SDSC (no HCS)\n", ret);
+        uint32_t rint = smhc_last_rint;
+
+        rt_kprintf("DT: mmc0 CMD8 fail ret=%d rint=0x%08x\n", ret, rint);
+        if (rint & (SMHC_RINT_ERR &
+                    ~(SMHC_RINT_RESP_ERR | SMHC_RINT_RESP_TIMEOUT)))
+        {
+            return -22;
+        }
+        rt_kprintf("DT: mmc0 CMD8 no resp — try SDSC (no HCS)\n");
+        cmd8_noresp = 1;
         acmd41_arg = OCR_VOLTAGE;
     }
     else if ((resp[0] & 0xffU) != 0xaaU)
@@ -532,16 +552,27 @@ static int smhc_identify(uint32_t base, uint32_t *ocr_out, uint32_t *rca_out)
         return -22;
     }
 
-    for (i = 0; i < 1000U; i++)
+    for (i = 0; i < 2000U; i++)
     {
         ret = smhc_send_cmd(base, MMC_CMD_APP_CMD, 0, RSP_R1, resp);
         if (ret != 0)
         {
-            return -23;
+            if (++cmd55_fail < 500U)
+            {
+                busy_mdelay(1);
+                continue;
+            }
+            rt_kprintf("DT: mmc0 CMD55 fail ret=%d rint=0x%08x try=%u cmd8_noresp=%u\n",
+                       ret, smhc_last_rint, i, cmd8_noresp);
+            return cmd8_noresp ? -28 : -23;
         }
+        cmd55_fail = 0;
+
         ret = smhc_send_cmd(base, SD_CMD_APP_OP_COND, acmd41_arg, RSP_R3, resp);
         if (ret != 0)
         {
+            rt_kprintf("DT: mmc0 ACMD41 fail ret=%d rint=0x%08x arg=0x%08x try=%u\n",
+                       ret, smhc_last_rint, acmd41_arg, i);
             return -24;
         }
         ocr = resp[0];
