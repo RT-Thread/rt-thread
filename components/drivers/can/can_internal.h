@@ -230,23 +230,25 @@ rt_err_t rt_can_rx_open(struct rt_can_device *can);
  * @brief Detach and release the Generic RX runtime.
  *
  * The caller must first close RX admission and wait until rx_active_isr reaches
- * zero. This function refuses teardown while an ISR/callback lifetime pin remains.
+ * zero. An outstanding ISR/callback pin leaves the RX runtime attached.
  *
  * @param can CAN device being closed.
- * @return RT_EOK on success, -RT_EBUSY while RX is pinned, or another error.
+ * @return RT_EOK on success, -RT_EBUSY while RX is pinned, or -RT_EINVAL for a null device.
  * @note Thread context only; does not disable the BSP RX interrupt by itself.
  */
 rt_err_t rt_can_rx_close(struct rt_can_device *can);
 
 /**
- * @brief Pause RX admission and wait for already-entered RX work to finish.
+ * @brief Disable the BSP RX IRQ, close admission, and wait for pinned RX work.
  *
- * Admission is closed under can->rx_lock before the BSP RX interrupt is disabled.
- * Disabling an IRQ does not force an ISR already executing on another CPU to exit,
- * so the function waits on idle_completion until every recvmsg/callback pin drains.
+ * If admission is open and the BSP provides interrupt control, the BSP RX IRQ
+ * is disabled first. A BSP IRQ-disable error leaves admission unchanged.
+ * The function then closes admission under can->rx_lock and drains any pins,
+ * including pins that remain when admission is already closed.
  *
  * @param can CAN device entering a management operation.
- * @return RT_EOK after RX is quiescent, or a BSP/IPC error.
+ * @return RT_EOK after RX is quiescent, -RT_EINVAL for a null device or ISR
+ *         context, or the BSP interrupt-control or completion wait error.
  * @note Thread context only; this function may block.
  */
 rt_err_t rt_can_rx_pause(struct rt_can_device *can);

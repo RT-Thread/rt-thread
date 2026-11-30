@@ -26,8 +26,8 @@
  *
  * The lifetime pin covers both recvmsg() and the callback. This matters on SMP:
  * disabling the RX interrupt prevents new delivery but does not make an ISR that
- * already entered on another CPU disappear. rt_can_rx_pause() therefore closes
- * admission first, disables the BSP IRQ, then waits for the existing pins to drain.
+ * already entered on another CPU disappear. rt_can_rx_pause() closes admission
+ * under rx_lock after any required BSP RX IRQ disable and drains existing pins.
  *
  * can->rx_lock protects FIFO/HDR ownership, runtime publication and rx_active_isr.
  * It is deliberately not held while touching hardware through recvmsg() or while
@@ -128,12 +128,11 @@ rt_err_t rt_can_rx_open(struct rt_can_device *can)
 }
 
 /**
- * @brief Close RX admission, disable RX IRQ delivery, and wait for pinned RX ISR work.
+ * @brief Disable RX IRQ delivery, close RX admission, and wait for pinned RX ISR work.
  *
- * Admission is cleared before the BSP IRQ is disabled, so no new RX handler can
- * acquire a lifetime pin. If an ISR is already outside rx_lock in recvmsg() or a
- * callback, its final unpin completes idle_completion and wakes this management
- * waiter without polling.
+ * A BSP IRQ-disable error is returned before changing admission. Clearing
+ * admission under rx_lock prevents new lifetime pins. The last pinned ISR
+ * signals idle_completion under that lock after recvmsg() and its callback finish.
  */
 rt_err_t rt_can_rx_pause(struct rt_can_device *can)
 {
@@ -254,7 +253,7 @@ rt_err_t rt_can_rx_resume(struct rt_can_device *can)
  * @brief Detach and free an RX FIFO after all pinned ISR/callback work has drained.
  *
  * @param can CAN device whose RX runtime is released.
- * @return RT_EOK on success or -RT_EBUSY if an RX lifetime pin unexpectedly remains.
+ * @return RT_EOK on success, -RT_EBUSY while RX is pinned, or -RT_EINVAL for a null device.
  */
 rt_err_t rt_can_rx_close(struct rt_can_device *can)
 {
@@ -270,7 +269,11 @@ rt_err_t rt_can_rx_close(struct rt_can_device *can)
     }
 
     level = rt_spin_lock_irqsave(&can->rx_lock);
-    RT_ASSERT(can->rx_active_isr == 0);
+    if (can->rx_active_isr != 0)
+    {
+        rt_spin_unlock_irqrestore(&can->rx_lock, level);
+        return -RT_EBUSY;
+    }
     rx_fifo = can->can_rx;
     can->can_rx = RT_NULL;
     can->parent.open_flag &= ~RT_DEVICE_FLAG_INT_RX;
@@ -396,7 +399,6 @@ void rt_can_rx_isr_core(struct rt_can_device *can, int event, rt_bool_t overflow
     rt_uint32_t fifo;
     rt_ssize_t result;
     rt_base_t level;
-    rt_bool_t wake_idle = RT_FALSE;
 #ifdef RT_CAN_USING_HDR
     rt_int32_t hdr = -1;
     rt_err_t (*hdr_ind)(rt_device_t, void *, rt_int32_t, rt_size_t) = RT_NULL;
@@ -506,22 +508,12 @@ void rt_can_rx_isr_core(struct rt_can_device *can, int event, rt_bool_t overflow
 release_pin_locked:
     RT_ASSERT(can->rx_active_isr > 0);
     can->rx_active_isr--;
-    /*
-        * pause() reinitializes idle_completion while holding rx_lock before it
-        * starts waiting. The final pinned ISR must signal exactly when admission
-        * is closed and the active count reaches zero; otherwise the management
-        * thread could wait forever after an ISR/callback race.
-        */
+    /* Finish accessing idle_completion before close can observe zero pins. */
     if (can->rx_active_isr == 0 && !(can->parent.open_flag & RT_DEVICE_FLAG_INT_RX))
-    {
-        wake_idle = RT_TRUE;
-    }
-    rt_spin_unlock_irqrestore(&can->rx_lock, level);
-
-    if (wake_idle)
     {
         rt_completion_done(&rx_fifo->idle_completion);
     }
+    rt_spin_unlock_irqrestore(&can->rx_lock, level);
 }
 
 #ifdef RT_CAN_USING_HDR

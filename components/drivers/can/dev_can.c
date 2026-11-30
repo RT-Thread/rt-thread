@@ -136,9 +136,9 @@ static rt_err_t _can_hdr_open(struct rt_can_device *can)
 /**
  * @brief Allocate requested Generic CAN RX/TX resources and enable BSP interrupts.
  *
- * Runtime pointers are published before their IRQ sources become visible. Any
- * partial-open failure disables acquired IRQ sources and rolls back only resources
- * created by this open attempt.
+ * Runtime pointers are published before their IRQ sources become visible.
+ * Partial-open rollback releases the new RX FIFO after draining its pins.
+ * If a pin remains, the FIFO and its HDR table are retained.
  *
  * @param dev RT-Thread CAN device object.
  * @param oflag Requested device open flags.
@@ -148,10 +148,10 @@ static rt_err_t rt_can_open(struct rt_device *dev, rt_uint16_t oflag)
 {
     struct rt_can_device *can;
     rt_uint16_t previous_open_flag;
+    rt_base_t level; /* Saved local interrupt state while rolling back RX admission. */
     rt_bool_t tx_created = RT_FALSE;
     rt_bool_t rx_created = RT_FALSE;
     rt_bool_t tx_irq_enabled = RT_FALSE;
-    rt_bool_t rx_irq_enabled = RT_FALSE;
     rt_bool_t err_irq_enabled = RT_FALSE;
 #ifdef RT_CAN_USING_HDR
     rt_bool_t hdr_created = RT_FALSE;
@@ -233,7 +233,6 @@ static rt_err_t rt_can_open(struct rt_device *dev, rt_uint16_t oflag)
         {
             goto fail;
         }
-        rx_irq_enabled = RT_TRUE;
     }
 
     if (tx_created)
@@ -277,16 +276,21 @@ fail:
         (void)can->ops->control(can, RT_DEVICE_CTRL_CLR_INT,
                                 (void *)RT_DEVICE_FLAG_INT_TX);
     }
-    if (rx_irq_enabled)
-    {
-        (void)rt_can_rx_pause(can);
-    }
     if (rx_created)
     {
+        /* A failed RX IRQ enable can still leave an already-entered ISR. */
+        if (rt_can_rx_pause(can) != RT_EOK)
+        {
+            /* Close software admission before retrying the pin drain. */
+            level = rt_spin_lock_irqsave(&can->rx_lock);
+            dev->open_flag &= ~RT_DEVICE_FLAG_INT_RX;
+            rt_spin_unlock_irqrestore(&can->rx_lock, level);
+            (void)rt_can_rx_pause(can);
+        }
         (void)rt_can_rx_close(can);
     }
 #ifdef RT_CAN_USING_HDR
-    if (hdr_created)
+    if (hdr_created && (!rx_created || can->can_rx == RT_NULL))
     {
         rt_free(can->hdr);
         can->hdr = RT_NULL;
@@ -296,7 +300,10 @@ fail:
     {
         rt_can_tx_close(can);
     }
+    /* Restore RX admission under the same lock used to acquire ISR pins. */
+    level = rt_spin_lock_irqsave(&can->rx_lock);
     dev->open_flag = previous_open_flag;
+    rt_spin_unlock_irqrestore(&can->rx_lock, level);
 
 out_unlock:
     CAN_UNLOCK(can);
@@ -309,15 +316,15 @@ out_unlock:
  * Recoverable drain/abort/recovery decisions belong before rt_device_close(). The
  * RT-Thread device core owns ref_count and decrements the final reference before
  * entering this callback, so Generic CAN never writes ref_count to manufacture a
- * retry. Non-STOP cleanup errors are collected while teardown proceeds. A BSP
- * STOP failure is different: it is returned immediately after the quiet/IRQ-off
- * boundary, with Generic runtimes still allocated, so recovery remains user/BSP
- * policy instead of being hidden behind framework retry or state shadowing.
+ * retry. An RX pause failure, BSP STOP failure, or remaining RX pin aborts
+ * teardown with Generic runtimes still allocated. Other cleanup errors are
+ * collected while teardown proceeds.
  */
 static rt_err_t rt_can_close(struct rt_device *dev)
 {
     struct rt_can_device *can;
     rt_uint16_t close_open_flag;
+    rt_base_t level; /* Local interrupt state saved by rx_lock. */
     rt_err_t result = RT_EOK;
     rt_err_t tmp_result;
 
@@ -359,9 +366,9 @@ static rt_err_t rt_can_close(struct rt_device *dev)
 #endif
 
     tmp_result = rt_can_rx_pause(can);
-    if (result == RT_EOK && tmp_result != RT_EOK)
+    if (tmp_result != RT_EOK)
     {
-        result = tmp_result;
+        goto fail;
     }
 
     if (close_open_flag & RT_DEVICE_FLAG_INT_TX)
@@ -389,14 +396,13 @@ static rt_err_t rt_can_close(struct rt_device *dev)
     tmp_result = can->ops->control(can, RT_CAN_CMD_START, (void *)(rt_ubase_t)0);
     if (tmp_result != RT_EOK)
     {
-        CAN_UNLOCK(can);
-        return tmp_result;
+        goto fail;
     }
 
     tmp_result = rt_can_rx_close(can);
-    if (result == RT_EOK && tmp_result != RT_EOK)
+    if (tmp_result != RT_EOK)
     {
-        result = tmp_result;
+        goto fail;
     }
 #ifdef RT_CAN_USING_HDR
     if (can->hdr != RT_NULL)
@@ -424,6 +430,17 @@ static rt_err_t rt_can_close(struct rt_device *dev)
     dev->open_flag = RT_DEVICE_OFLAG_CLOSE;
     CAN_UNLOCK(can);
     return result;
+
+fail:
+    /*
+     * Force the next open through the retained-runtime check. Update OPEN
+     * under rx_lock because the same flag word controls RX admission.
+     */
+    level = rt_spin_lock_irqsave(&can->rx_lock);
+    dev->open_flag &= ~RT_DEVICE_OFLAG_OPEN;
+    rt_spin_unlock_irqrestore(&can->rx_lock, level);
+    CAN_UNLOCK(can);
+    return tmp_result;
 }
 
 /**
