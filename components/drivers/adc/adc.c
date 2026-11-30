@@ -167,28 +167,44 @@ rt_int16_t rt_adc_voltage(rt_adc_device_t dev, rt_int8_t channel)
     RT_ASSERT(dev);
 
     rt_uint32_t value;
-    rt_int16_t  vref, voltage = 0;
-    rt_uint8_t  resolution;
-    rt_err_t    result;
+    rt_int16_t vref, voltage = 0;
+    rt_uint8_t resolution;
+    rt_err_t disable_result;
+    rt_err_t result;
+
+    if (dev->ops->get_resolution == RT_NULL || dev->ops->get_vref == RT_NULL ||
+        dev->ops->enabled == RT_NULL)
+    {
+        goto _voltage_exit;
+    }
 
     /*get the resolution in bits*/
     resolution = dev->ops->get_resolution(dev);
+    if (resolution == 0 || resolution > 32)
+    {
+        goto _voltage_exit;
+    }
+
     /*get the reference voltage*/
     vref = dev->ops->get_vref(dev);
-    if (vref == 0)
+    if (vref <= 0)
+    {
         goto _voltage_exit;
+    }
 
     /*read the value and convert to voltage*/
     result = dev->ops->enabled(dev, channel, RT_TRUE);
     if (result != RT_EOK)
+    {
         goto _voltage_exit;
+    }
     result = dev->ops->convert(dev, channel, &value);
-    if (result != RT_EOK)
+    disable_result = dev->ops->enabled(dev, channel, RT_FALSE);
+    if (result != RT_EOK || disable_result != RT_EOK)
+    {
         goto _voltage_exit;
-    result = dev->ops->enabled(dev, channel, RT_FALSE);
-    if (result != RT_EOK)
-        goto _voltage_exit;
-    voltage = value * vref / ((1 << resolution) - 1);
+    }
+    voltage = (rt_uint64_t)value * vref / (((rt_uint64_t)1 << resolution) - 1);
 
 _voltage_exit:
     return voltage;
