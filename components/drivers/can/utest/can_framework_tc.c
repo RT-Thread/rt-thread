@@ -99,17 +99,17 @@
 /** Simulated BSP state, reached through rt_device.user_data. */
 struct can_tc_sim
 {
-    rt_ssize_t sendmsg_result; /**< Result returned by the simulated sendmsg. */
-    rt_uint32_t sendmsg_calls; /**< Number of hardware submit attempts in both TX modes. */
-    rt_uint32_t last_mailbox;  /**< Most recent logical mailbox passed to sendmsg. */
-    rt_uint32_t rx_calls;      /**< Number of simulated recvmsg calls. */
-    rt_uint32_t start_count;   /**< Number of START(1) requests. */
-    rt_uint32_t stop_count;    /**< Number of START(0) requests. */
-    rt_err_t stop_result;      /**< Result returned by the simulated START(0). */
+    rt_ssize_t sendmsg_result;    /**< Result returned by the simulated sendmsg. */
+    rt_uint32_t sendmsg_calls;    /**< Number of hardware submit attempts in both TX modes. */
+    rt_uint32_t last_mailbox;     /**< Most recent logical mailbox passed to sendmsg. */
+    rt_uint32_t rx_calls;         /**< Number of simulated recvmsg calls. */
+    rt_uint32_t start_count;      /**< Number of START(1) requests. */
+    rt_uint32_t stop_count;       /**< Number of START(0) requests. */
+    rt_err_t stop_result;         /**< Result returned by the simulated START(0). */
     rt_err_t rx_irq_clear_result; /**< Error returned before changing simulated RX IRQ state. */
-    rt_uint32_t irq_clear_calls; /**< Number of simulated interrupt-mask requests. */
-    rt_uint32_t abort_count;   /**< Number of valid ABORT_TX requests. */
-    rt_event_t submit_event;   /**< Optional progress event for the concurrent TX test. */
+    rt_uint32_t irq_clear_calls;  /**< Number of simulated interrupt-mask requests. */
+    rt_uint32_t abort_count;      /**< Number of valid ABORT_TX requests. */
+    rt_event_t submit_event;      /**< Optional progress event for the concurrent TX test. */
 };
 
 /** Context for one private-mailbox test writer. */
