@@ -34,18 +34,17 @@ static const struct gd32_baudrate_tbl can_baudrate_tbl[] = {
     { CAN20kBaud, 1, 14, 25, 10, 300 },
     { CAN10kBaud, 1, 14, 25, 10, 600 },
 };
-#elif defined(GD32F405) || defined(GD32F407)                                          /* 42MHz(max) */
-static const struct gd32_baudrate_tbl can_baudrate_tbl[] =
-{
-    {CAN1MBaud,     CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 3},
-    {CAN800kBaud,   CAN_BT_SJW_1TQ, CAN_BT_BS1_8TQ,  CAN_BT_BS2_1TQ, 5},
-    {CAN500kBaud,   CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 6},
-    {CAN250kBaud,   CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 12},
-    {CAN125kBaud,   CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 24},
-    {CAN100kBaud,   CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 30},
-    {CAN50kBaud,    CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 60},
-    {CAN20kBaud,    CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 150},
-    {CAN10kBaud,    CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 300},
+#elif defined(GD32F405) || defined(GD32F407)                                           /* 42MHz(max) */
+static const struct gd32_baudrate_tbl can_baudrate_tbl[] = {
+    { CAN1MBaud, CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 3 },
+    { CAN800kBaud, CAN_BT_SJW_1TQ, CAN_BT_BS1_8TQ, CAN_BT_BS2_1TQ, 5 },
+    { CAN500kBaud, CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 6 },
+    { CAN250kBaud, CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 12 },
+    { CAN125kBaud, CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 24 },
+    { CAN100kBaud, CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 30 },
+    { CAN50kBaud, CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 60 },
+    { CAN20kBaud, CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 150 },
+    { CAN10kBaud, CAN_BT_SJW_1TQ, CAN_BT_BS1_11TQ, CAN_BT_BS2_2TQ, 300 },
 };
 #elif defined(GD32F425) || defined(GD32F427) || defined(GD32F450) || defined(GD32F527) /* 50MHz(max) */
 static const struct gd32_baudrate_tbl can_baudrate_tbl[] = {
@@ -76,8 +75,7 @@ static const struct gd32_baudrate_tbl can_baudrate_tbl[] = {
 #endif
 
 #if defined(BSP_USING_CAN0) && !defined(SOC_SERIES_GD32H77x_H78X)
-static struct gd32_can_device dev_can0 =
-{
+static struct gd32_can_device dev_can0 = {
     .name = "can0",
     .can_x = CAN0,
 };
@@ -627,7 +625,7 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
     switch (cmd)
     {
     case RT_DEVICE_CTRL_CLR_INT:
-        argval = (rt_uint32_t) arg;
+        argval = (rt_uint32_t)arg;
 #if defined(SOC_SERIES_GD32H77x_H78X)
         if (argval == RT_DEVICE_FLAG_INT_RX)
         {
@@ -713,7 +711,7 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
 #endif
         break;
     case RT_DEVICE_CTRL_SET_INT:
-        argval = (rt_uint32_t) arg;
+        argval = (rt_uint32_t)arg;
 #if defined(SOC_SERIES_GD32H77x_H78X)
         if (argval == RT_DEVICE_FLAG_INT_RX)
         {
