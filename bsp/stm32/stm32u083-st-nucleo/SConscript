@@ -1,0 +1,13 @@
+import os
+from building import *
+
+Import('env')
+env.Append(CPPDEFINES=['STM32U083xx'])
+
+objs = []
+for name in sorted(os.listdir(GetCurrentDir())):
+    script = os.path.join(name, 'SConscript')
+    if os.path.isfile(os.path.join(GetCurrentDir(), script)):
+        objs += SConscript(script)
+
+Return('objs')
