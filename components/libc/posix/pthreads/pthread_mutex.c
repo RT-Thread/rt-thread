@@ -14,6 +14,13 @@
 #define  MUTEXATTR_SHARED_MASK 0x0010
 #define  MUTEXATTR_TYPE_MASK   0x000f
 
+/* State of a statically initialized mutex (PTHREAD_MUTEX_INITIALIZER). */
+#define  PTHREAD_MUTEX_UNINITIALIZED  (-1)
+#define  PTHREAD_MUTEX_INITIALIZING   (-2)
+
+#define  PTHREAD_MUTEX_ATTR(mutex) \
+    ((volatile rt_atomic_t *)&((mutex)->attr))
+
 const pthread_mutexattr_t pthread_default_mutexattr = PTHREAD_PROCESS_PRIVATE;
 
 /**
@@ -297,17 +304,14 @@ int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr)
 {
     rt_err_t result;
     char name[RT_NAME_MAX];
-    static rt_uint16_t pthread_mutex_number = 0;
+    static rt_atomic_t pthread_mutex_number = 0;
 
     if (!mutex)
         return EINVAL;
 
     /* build mutex name */
-    rt_snprintf(name, sizeof(name), "pmtx%02d", pthread_mutex_number ++);
-    if (attr == RT_NULL)
-        mutex->attr = pthread_default_mutexattr;
-    else
-        mutex->attr = *attr;
+    rt_snprintf(name, sizeof(name), "pmtx%02d",
+                (int)rt_atomic_add(&pthread_mutex_number, 1));
 
     /* init mutex lock */
     result = rt_mutex_init(&(mutex->lock), name, RT_IPC_FLAG_PRIO);
@@ -318,9 +322,50 @@ int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr)
     rt_object_detach(&(mutex->lock.parent.parent));
     mutex->lock.parent.parent.type = RT_Object_Class_Mutex;
 
+    /*
+     * Publish the attributes only after the underlying mutex is fully
+     * initialized, so that a concurrent lazy initialization cannot observe
+     * a half-initialized mutex.
+     */
+    rt_atomic_store(PTHREAD_MUTEX_ATTR(mutex),
+                    (rt_atomic_t)((attr == RT_NULL) ? pthread_default_mutexattr : *attr));
+
     return 0;
 }
 RTM_EXPORT(pthread_mutex_init);
+
+/* Lazy initialization of a mutex declared with PTHREAD_MUTEX_INITIALIZER. */
+static int pthread_mutex_lazy_init(pthread_mutex_t *mutex)
+{
+    for (;;)
+    {
+        rt_atomic_t state = rt_atomic_load(PTHREAD_MUTEX_ATTR(mutex));
+
+        if (state != PTHREAD_MUTEX_UNINITIALIZED)
+        {
+            if (state != PTHREAD_MUTEX_INITIALIZING)
+                return 0;
+
+            /* another thread is initializing this mutex, wait for it */
+            rt_thread_delay(1);
+            continue;
+        }
+
+        rt_atomic_t expected = PTHREAD_MUTEX_UNINITIALIZED;
+        if (rt_atomic_compare_exchange_strong(PTHREAD_MUTEX_ATTR(mutex),
+                                              &expected,
+                                              PTHREAD_MUTEX_INITIALIZING))
+        {
+            int result = pthread_mutex_init(mutex, RT_NULL);
+
+            if (result != 0)
+                rt_atomic_store(PTHREAD_MUTEX_ATTR(mutex), PTHREAD_MUTEX_UNINITIALIZED);
+
+            return result;
+        }
+        /* lost the race, re-check the state */
+    }
+}
 
 /**
  * @brief Destroys a mutex object.
@@ -399,11 +444,10 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
     if (!mutex)
         return EINVAL;
 
-    if (mutex->attr == -1)
-    {
-        /* init mutex */
-        pthread_mutex_init(mutex, RT_NULL);
-    }
+    /* lazy initialization for PTHREAD_MUTEX_INITIALIZER */
+    result = pthread_mutex_lazy_init(mutex);
+    if (result != 0)
+        return EINVAL;
 
     mtype = mutex->attr & MUTEXATTR_TYPE_MASK;
     rt_enter_critical();
@@ -457,11 +501,10 @@ int pthread_mutex_unlock(pthread_mutex_t *mutex)
 
     if (!mutex)
         return EINVAL;
-    if (mutex->attr == -1)
-    {
-        /* init mutex */
-        pthread_mutex_init(mutex, RT_NULL);
-    }
+    /* lazy initialization for PTHREAD_MUTEX_INITIALIZER */
+    result = pthread_mutex_lazy_init(mutex);
+    if (result != 0)
+        return EINVAL;
 
     if (mutex->lock.owner != rt_thread_self())
     {
@@ -517,11 +560,10 @@ int pthread_mutex_trylock(pthread_mutex_t *mutex)
 
     if (!mutex)
         return EINVAL;
-    if (mutex->attr == -1)
-    {
-        /* init mutex */
-        pthread_mutex_init(mutex, RT_NULL);
-    }
+    /* lazy initialization for PTHREAD_MUTEX_INITIALIZER */
+    result = pthread_mutex_lazy_init(mutex);
+    if (result != 0)
+        return EINVAL;
 
     mtype = mutex->attr & MUTEXATTR_TYPE_MASK;
     rt_enter_critical();
