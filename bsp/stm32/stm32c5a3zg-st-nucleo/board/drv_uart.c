@@ -17,6 +17,55 @@
 static struct rt_serial_device uart2;
 static hal_uart_handle_t huart2;
 
+enum uart2_state
+{
+    UART2_CLOSED,
+    UART2_READY,
+    UART2_CONFIGURING,
+    UART2_CLOSING
+};
+static volatile enum uart2_state uart2_state;
+static rt_bool_t tx_deferred;
+
+/* A buffered write has already placed its bytes in the Serial V2 TX ring. */
+static rt_err_t uart2_start_tx(void)
+{
+    rt_base_t level = rt_hw_interrupt_disable();
+    if (uart2_state == UART2_READY)
+    {
+        LL_USART_EnableIT_TXE_TXFNF(USART2);
+        NVIC_EnableIRQ(USART2_IRQn);
+    }
+    else if (uart2_state == UART2_CONFIGURING)
+    {
+        tx_deferred = RT_TRUE;
+    }
+    else
+    {
+        rt_hw_interrupt_enable(level);
+        return -RT_EBUSY;
+    }
+    rt_hw_interrupt_enable(level);
+    return RT_EOK;
+}
+
+static void uart2_ready(uint32_t irq_enabled)
+{
+    rt_base_t level = rt_hw_interrupt_disable();
+    uart2_state = UART2_READY;
+    if (tx_deferred)
+    {
+        LL_USART_EnableIT_TXE_TXFNF(USART2);
+        tx_deferred = RT_FALSE;
+        irq_enabled = 1U;
+    }
+    if (irq_enabled)
+    {
+        NVIC_EnableIRQ(USART2_IRQn);
+    }
+    rt_hw_interrupt_enable(level);
+}
+
 static rt_err_t uart2_msp_init(void)
 {
     hal_gpio_config_t pins = {
@@ -96,8 +145,17 @@ static rt_err_t uart2_reconfigure(const hal_uart_config_t *config, rt_uint32_t o
         return result;
     }
 
+    rt_base_t level = rt_hw_interrupt_disable();
+    if (uart2_state != UART2_READY || !LL_USART_IsActiveFlag_TC(USART2) ||
+        LL_USART_IsEnabledIT_TXE_TXFNF(USART2) || LL_USART_IsEnabledIT_TC(USART2))
+    {
+        rt_hw_interrupt_enable(level);
+        return -RT_EBUSY;
+    }
+    uart2_state = UART2_CONFIGURING;
     uint32_t irq_enabled = NVIC_GetEnableIRQ(USART2_IRQn);
     NVIC_DisableIRQ(USART2_IRQn);
+    rt_hw_interrupt_enable(level);
 
     /* HAL can disable UE and change framing before reporting a clock error. */
     uint32_t cr1 = USART2->CR1;
@@ -115,10 +173,7 @@ static rt_err_t uart2_reconfigure(const hal_uart_config_t *config, rt_uint32_t o
         USART2->BRR = brr;
         USART2->CR1 = cr1;
     }
-    if (irq_enabled)
-    {
-        NVIC_EnableIRQ(USART2_IRQn);
-    }
+    uart2_ready(irq_enabled);
     return result;
 }
 
@@ -159,10 +214,15 @@ static rt_err_t uart2_configure(struct rt_serial_device *serial, struct serial_c
     config.word_length = (cfg->parity == PARITY_NONE) ? HAL_UART_WORD_LENGTH_8_BIT : HAL_UART_WORD_LENGTH_9_BIT;
     config.stop_bits = (cfg->stop_bits == STOP_BITS_1) ? HAL_UART_STOP_BIT_1 : HAL_UART_STOP_BIT_2;
 
-    if (HAL_UART_GetState(&huart2) == HAL_UART_STATE_CONFIGURED)
+    rt_base_t level = rt_hw_interrupt_disable();
+    if (uart2_state != UART2_CLOSED)
     {
-        return uart2_reconfigure(&config, serial->config.baud_rate);
+        rt_bool_t ready = (uart2_state == UART2_READY);
+        rt_hw_interrupt_enable(level);
+        return ready ? uart2_reconfigure(&config, serial->config.baud_rate) : -RT_EBUSY;
     }
+    uart2_state = UART2_CONFIGURING;
+    rt_hw_interrupt_enable(level);
 
     rt_err_t result = -RT_ERROR;
     if (uart2_msp_init() == RT_EOK && HAL_UART_Init(&huart2, HAL_UART2) == HAL_OK)
@@ -172,9 +232,14 @@ static rt_err_t uart2_configure(struct rt_serial_device *serial, struct serial_c
     if (result != RT_EOK)
     {
         uart2_release();
+        level = rt_hw_interrupt_disable();
+        tx_deferred = RT_FALSE;
+        uart2_state = UART2_CLOSED;
+        rt_hw_interrupt_enable(level);
         return result;
     }
     NVIC_SetPriority(USART2_IRQn, 1U);
+    uart2_ready(0);
     return RT_EOK;
 }
 
@@ -200,10 +265,9 @@ static rt_err_t uart2_control(struct rt_serial_device *serial, int cmd, void *ar
             NVIC_EnableIRQ(USART2_IRQn);
         }
         /* A buffered TX starts when transmit() has queued data. */
-        if (tx && cmd == RT_DEVICE_CTRL_SET_INT)
+        if (tx && cmd == RT_DEVICE_CTRL_SET_INT && serial->config.tx_bufsz)
         {
-            LL_USART_EnableIT_TXE_TXFNF(USART2);
-            NVIC_EnableIRQ(USART2_IRQn);
+            return uart2_start_tx();
         }
         break;
     case RT_DEVICE_CTRL_CLR_INT:
@@ -213,14 +277,23 @@ static rt_err_t uart2_control(struct rt_serial_device *serial, int cmd, void *ar
         }
         if (tx)
         {
+            rt_base_t level = rt_hw_interrupt_disable();
+            tx_deferred = RT_FALSE;
             LL_USART_DisableIT_TXE_TXFNF(USART2);
             LL_USART_DisableIT_TC(USART2);
+            rt_hw_interrupt_enable(level);
         }
         break;
     case RT_DEVICE_CTRL_CLOSE:
     {
+        rt_base_t level = rt_hw_interrupt_disable();
+        uart2_state = UART2_CLOSING;
+        tx_deferred = RT_FALSE;
+        NVIC_DisableIRQ(USART2_IRQn);
+        rt_hw_interrupt_enable(level);
         rt_err_t result = uart2_drain(serial->config.baud_rate);
         uart2_release();
+        uart2_state = UART2_CLOSED;
         return result;
     }
     default:
@@ -237,9 +310,17 @@ static int uart2_putc(struct rt_serial_device *serial, char c)
     {
         while (!LL_USART_IsActiveFlag_TXE_TXFNF(USART2))
         {
-            /* The transmitter frees TDR independently of the UART interrupt. */
+            if (uart2_state != UART2_READY)
+            {
+                return -RT_EBUSY;
+            }
         }
         level = rt_hw_interrupt_disable();
+        if (uart2_state != UART2_READY)
+        {
+            rt_hw_interrupt_enable(level);
+            return -RT_EBUSY;
+        }
         if (LL_USART_IsActiveFlag_TXE_TXFNF(USART2))
         {
             LL_USART_TransmitData8(USART2, c);
@@ -258,13 +339,12 @@ static int uart2_getc(struct rt_serial_device *serial)
 static rt_ssize_t uart2_transmit(struct rt_serial_device *serial, rt_uint8_t *buf,
                                  rt_size_t size, rt_uint32_t tx_flag)
 {
-    if (size)
+    if (!size)
     {
-        /* Serial V2 owns the TX ring. The ISR fetches each byte with GETC. */
-        LL_USART_EnableIT_TXE_TXFNF(USART2);
-        NVIC_EnableIRQ(USART2_IRQn);
+        return 0;
     }
-    return size;
+    rt_err_t result = uart2_start_tx();
+    return result == RT_EOK ? (rt_ssize_t)size : result;
 }
 
 static void uart2_tx_irq(void)
