@@ -111,6 +111,23 @@ void stm32_board_uart_deinit(USART_TypeDef *instance, hal_uart_handle_t *handle)
 #define STM32_UART_DISABLE_IT(u, it)    STM32_ATOMIC_CLEAR_BIT_32((u)->config->Instance->CR1, USART_CR1_##it##IE)
 #define STM32_UART_WRITE(u, data)       ((u)->config->Instance->TDR = (data))
 #define STM32_UART_READ(u, mask)        ((u)->config->Instance->RDR & (mask))
+
+/* A polling writer or TXE ISR may have filled TDR since the first TXE check.
+ * On success the caller owns the slot until it restores the saved IRQ state. */
+rt_inline rt_bool_t stm32_uart_tx_try_lock(struct stm32_uart *uart, rt_base_t *level, rt_bool_t from_isr)
+{
+    *level = rt_hw_interrupt_disable();
+    if (STM32_UART_FLAG(uart, TXE) && (!from_isr || STM32_UART_IT_ENABLED(uart, TXE)))
+    {
+        return RT_TRUE;
+    }
+    rt_hw_interrupt_enable(*level);
+    return RT_FALSE;
+}
+
+#define STM32_UART_TX_ISR_ENTER(u, level) \
+    (STM32_UART_FLAG(u, TXE) && STM32_UART_IT_ENABLED(u, TXE) && stm32_uart_tx_try_lock(u, &(level), RT_TRUE))
+#define STM32_UART_TX_ISR_LEAVE(level) rt_hw_interrupt_enable(level)
 #else
 #define STM32_UART_FLAG(u, flag)        __HAL_UART_GET_FLAG(&(u)->handle, UART_FLAG_##flag)
 #define STM32_UART_CLEAR(u, flag)       UART_INSTANCE_CLEAR_FUNCTION(&(u)->handle, UART_FLAG_##flag)
@@ -120,6 +137,9 @@ void stm32_board_uart_deinit(USART_TypeDef *instance, hal_uart_handle_t *handle)
 #define STM32_UART_DISABLE_IT(u, it)    __HAL_UART_DISABLE_IT(&(u)->handle, UART_IT_##it)
 #define STM32_UART_WRITE(u, data)       UART_SET_TDR(&(u)->handle, data)
 #define STM32_UART_READ(u, mask)        UART_GET_RDR(&(u)->handle, mask)
+
+#define STM32_UART_TX_ISR_ENTER(u, level) (STM32_UART_FLAG(u, TXE) && STM32_UART_IT_ENABLED(u, TXE))
+#define STM32_UART_TX_ISR_LEAVE(level)    ((void)sizeof(level))
 #endif
 
 #endif  /* __DRV_USART_H__ */

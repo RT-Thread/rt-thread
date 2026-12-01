@@ -357,17 +357,17 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
 
     uart = rt_container_of(serial, struct stm32_uart, serial);
 #ifdef SOC_SERIES_STM32C5
-    /* The buffered TX ISR owns TC. Reserve a free TDR for a polling writer. */
+    /* Poll in the caller's IRQ state before claiming a free TDR slot. */
     for (;;)
     {
-        rt_base_t level = rt_hw_interrupt_disable();
-        if (STM32_UART_FLAG(uart, TXE))
+        rt_base_t level;
+
+        if (STM32_UART_FLAG(uart, TXE) && stm32_uart_tx_try_lock(uart, &level, RT_FALSE))
         {
             STM32_UART_WRITE(uart, c);
             rt_hw_interrupt_enable(level);
             break;
         }
-        rt_hw_interrupt_enable(level);
     }
 #else
     STM32_UART_CLEAR(uart, TC);
@@ -635,8 +635,8 @@ static void uart_isr(struct rt_serial_device *serial)
             rx_drain_limit--;
         } while (STM32_UART_FLAG(uart, RXNE) && rx_drain_limit > 0);
     }
-    /* If the Transmit data register is empty and the TXE interrupt enable is enabled  (TDR) */
-    if (STM32_UART_FLAG(uart, TXE) && STM32_UART_IT_ENABLED(uart, TXE))
+    rt_base_t tx_level;
+    if (STM32_UART_TX_ISR_ENTER(uart, tx_level))
     {
         rt_uint8_t put_char = 0;
         if (rt_hw_serial_control_isr(serial, RT_HW_SERIAL_CTRL_GETC, (void *)&put_char) == RT_EOK)
@@ -648,6 +648,7 @@ static void uart_isr(struct rt_serial_device *serial)
             STM32_UART_DISABLE_IT(uart, TXE);
             STM32_UART_ENABLE_IT(uart, TC);
         }
+        STM32_UART_TX_ISR_LEAVE(tx_level);
     }
     if (STM32_UART_FLAG(uart, TC) && (STM32_UART_IT_ENABLED(uart, TC)))
     {
@@ -660,7 +661,6 @@ static void uart_isr(struct rt_serial_device *serial)
         else
 #endif
         {
-            /* Transmission complete interrupt disable ( CR1 Register) */
             STM32_UART_DISABLE_IT(uart, TC);
             rt_hw_serial_isr(serial, RT_SERIAL_EVENT_TX_DONE);
             /* Clear Transmission complete interrupt flag ( ISR Register ) */
