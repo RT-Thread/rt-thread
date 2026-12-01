@@ -20,10 +20,13 @@ src = Split('''
 # .incbin, which scons cannot scan. Build the object here so that it can depend
 # on the generated DTB: a clean tree compiles the DTS before assembling, and
 # editing the DTS rebuilds both. Requires dtc (device-tree-compiler).
+if env.WhereIs('dtc') is None:
+    print('board.dtb: dtc not found, install device-tree-compiler (apt/brew/pacman: dtc)')
+
 dtb = env.Command(os.path.join(cwd, 'board.dtb'),
                   os.path.join(cwd, 'board.dts'),
                   'dtc -I dts -O dtb -o $TARGET $SOURCE')
-fdt_obj = env.Object(os.path.join(cwd, 'builtin_fdt.S'))
+fdt_obj = env.Object('builtin_fdt.S')
 env.Depends(fdt_obj, dtb)
 
 group = DefineGroup('Drivers', src, depend = [''], CPPPATH = [cwd])
