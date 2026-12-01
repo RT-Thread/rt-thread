@@ -41,9 +41,10 @@
  * automatically abort active TX to make a
  * configuration command succeed.
  *
- * Final close follows the same ownership rule: stop new TX, drain accepted TX,
- * pause RX, disable IRQ/controller activity, then detach/free Generic runtimes.
- * can->lock is the sleeping management mutex; tx_lock/rx_lock remain the IRQ-safe
+ * Final close stops new TX and bounds the wait for accepted TX before pausing RX,
+ * stopping the controller and releasing the runtimes. A pending close retains
+ * the runtimes for explicit recovery. can->lock is the sleeping management mutex.
+ * tx_lock and rx_lock remain the IRQ-safe
  * publication/ownership boundaries used by the data paths.
  */
 
@@ -51,6 +52,9 @@
 
 #define CAN_LOCK(can)   rt_mutex_take(&(can)->lock, RT_WAITING_FOREVER)
 #define CAN_UNLOCK(can) rt_mutex_release(&(can)->lock)
+
+/** @brief TX drain budget in milliseconds for final close and drain recovery. */
+#define RT_CAN_CLOSE_TX_TIMEOUT_MS 1000U
 
 #if defined(RT_CAN_USING_STATUS_POLLING) || defined(RT_CAN_USING_BUS_HOOK)
 static void cantimeout(void *arg);
@@ -142,7 +146,7 @@ static rt_err_t _can_hdr_open(struct rt_can_device *can)
  *
  * @param dev RT-Thread CAN device object.
  * @param oflag Requested device open flags.
- * @return RT_EOK on success or the first allocation/BSP control error.
+ * @return RT_EOK on success, -RT_EBUSY while a close is pending, or a setup error.
  */
 static rt_err_t rt_can_open(struct rt_device *dev, rt_uint16_t oflag)
 {
@@ -173,6 +177,12 @@ static rt_err_t rt_can_open(struct rt_device *dev, rt_uint16_t oflag)
     if (result != RT_EOK)
     {
         return result;
+    }
+
+    if (can->close_pending)
+    {
+        result = -RT_EBUSY;
+        goto out_unlock;
     }
 
     previous_open_flag = dev->open_flag;
@@ -311,47 +321,32 @@ out_unlock:
 }
 
 /**
- * @brief Perform final CAN software teardown after the application has stopped TX producers.
+ * @brief Quiesce the controller and finish Generic CAN teardown.
  *
- * Recoverable drain/abort/recovery decisions belong before rt_device_close(). The
- * RT-Thread device core owns ref_count and decrements the final reference before
- * entering this callback, so Generic CAN never writes ref_count to manufacture a
- * retry. An RX pause failure, BSP STOP failure, or remaining RX pin aborts
- * teardown with Generic runtimes still allocated. Other cleanup errors are
- * collected while teardown proceeds.
+ * Before final close or a retry, the application stops TX producers,
+ * including ISR submitters, prevents new drain calls, and waits for all
+ * in-flight rt_device_write() and rt_can_tx_drain() calls to return. This
+ * helper then waits for the hardware TX mailboxes to drain before stopping
+ * the controller and releasing the runtimes. If teardown cannot finish,
+ * the runtimes stay available for a later retry.
+ *
+ * @param can CAN device whose last reference has been released.
+ * @return RT_EOK, -RT_ETIMEOUT while TX remains pending, or another teardown error.
+ * @note Thread context. The caller holds can->lock.
  */
-static rt_err_t rt_can_close(struct rt_device *dev)
+static rt_err_t _can_finish_close_locked(struct rt_can_device *can)
 {
-    struct rt_can_device *can;
-    rt_uint16_t close_open_flag;
-    rt_base_t level; /* Local interrupt state saved by rx_lock. */
-    rt_err_t result = RT_EOK;
-    rt_err_t tmp_result;
+    struct rt_device *dev = &can->parent; /* Device flags shared with the core. */
+    rt_base_t level;                      /* Local interrupt state saved by rx_lock. */
+    rt_err_t result = RT_EOK;             /* First cleanup error after which teardown can continue. */
+    rt_err_t tmp_result;                  /* Result of the current teardown step. */
 
-    if (dev == RT_NULL)
-    {
-        return -RT_EINVAL;
-    }
-
-    can = (struct rt_can_device *)dev;
-    tmp_result = CAN_LOCK(can);
-    if (tmp_result != RT_EOK)
-    {
-        return tmp_result;
-    }
-
-    close_open_flag = dev->open_flag;
     (void)rt_can_tx_set_accepting(can, RT_FALSE);
 
-    /*
-     * Recoverable finite drain/abort policy belongs before rt_device_close().
-     * Final close waits for ownership retirement instead of modifying core-owned
-     * ref_count to manufacture a retry path.
-     */
-    tmp_result = rt_can_tx_drain_core(can, RT_WAITING_FOREVER);
-    if (result == RT_EOK && tmp_result != RT_EOK)
+    tmp_result = rt_can_tx_drain_core(can, rt_tick_from_millisecond(RT_CAN_CLOSE_TX_TIMEOUT_MS));
+    if (tmp_result != RT_EOK)
     {
-        result = tmp_result;
+        goto fail;
     }
 
 #if defined(RT_CAN_USING_STATUS_POLLING) || defined(RT_CAN_USING_BUS_HOOK)
@@ -371,7 +366,7 @@ static rt_err_t rt_can_close(struct rt_device *dev)
         goto fail;
     }
 
-    if (close_open_flag & RT_DEVICE_FLAG_INT_TX)
+    if (dev->open_flag & RT_DEVICE_FLAG_INT_TX)
     {
         tmp_result = can->ops->control(can, RT_DEVICE_CTRL_CLR_INT,
                                        (void *)RT_DEVICE_FLAG_INT_TX);
@@ -388,11 +383,7 @@ static rt_err_t rt_can_close(struct rt_device *dev)
         result = tmp_result;
     }
 
-    /*
-     * STOP failure is reported directly to the caller. Generic CAN does not retry,
-     * roll back the quiet window, recover the controller, or keep a second
-     * START/STOP state shadow. The user/BSP owns the recovery decision.
-     */
+    /* BSP STOP must quiesce the controller before Generic can release its runtime. */
     tmp_result = can->ops->control(can, RT_CAN_CMD_START, (void *)(rt_ubase_t)0);
     if (tmp_result != RT_EOK)
     {
@@ -428,19 +419,102 @@ static rt_err_t rt_can_close(struct rt_device *dev)
     */
     dev->flag &= ~RT_DEVICE_FLAG_ACTIVATED;
     dev->open_flag = RT_DEVICE_OFLAG_CLOSE;
-    CAN_UNLOCK(can);
+    can->close_pending = RT_FALSE;
     return result;
 
 fail:
+    can->close_pending = RT_TRUE;
     /*
-     * Force the next open through the retained-runtime check. Update OPEN
-     * under rx_lock because the same flag word controls RX admission.
+     * Make the next open reach the CAN callback. Preserve the RX admission
+     * in the same flag word under rx_lock.
      */
     level = rt_spin_lock_irqsave(&can->rx_lock);
     dev->open_flag &= ~RT_DEVICE_OFLAG_OPEN;
     rt_spin_unlock_irqrestore(&can->rx_lock, level);
-    CAN_UNLOCK(can);
     return tmp_result;
+}
+
+/**
+ * @brief Handle the core's final CAN close callback after it drops the last reference.
+ *
+ * A pending -RT_ENOSYS becomes -RT_EIO so the core preserves the RX admission
+ * flag. Use RT_CAN_CMD_RECOVER_CLOSE to continue teardown with zero references.
+ *
+ * @param dev RT-Thread CAN device object.
+ * @return RT_EOK on success or a teardown error.
+ * @note Thread context. The application serializes open, close, and recovery.
+ * @pre The application has quiesced TX callers as documented in dev_can.h.
+ */
+static rt_err_t rt_can_close(struct rt_device *dev)
+{
+    struct rt_can_device *can; /* Generic state containing the device object. */
+    rt_err_t result;           /* Lock or teardown result returned to the device core. */
+
+    if (dev == RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
+
+    can = (struct rt_can_device *)dev;
+    result = CAN_LOCK(can);
+    if (result != RT_EOK)
+    {
+        return result;
+    }
+
+    result = _can_finish_close_locked(can);
+    if (can->close_pending && result == -RT_ENOSYS)
+    {
+        /* The device core clears all open flags on -RT_ENOSYS. */
+        result = -RT_EIO;
+    }
+    CAN_UNLOCK(can);
+
+    return result;
+}
+
+/**
+ * @brief Retry a pending close after the device core has released all references.
+ *
+ * The caller serializes device open, close, and retries.
+ *
+ * @pre The application has quiesced TX callers as documented for
+ *      RT_CAN_CMD_RECOVER_CLOSE.
+ * @param can CAN device with a pending final close.
+ * @param args Must be RT_NULL.
+ * @return RT_EOK on success or the validation, lock, or underlying teardown error.
+ * @note Thread context only.
+ */
+static rt_err_t _can_recover_close(struct rt_can_device *can, const void *args)
+{
+    rt_err_t result; /* Validation, lock, or teardown result returned to the caller. */
+
+    if (rt_interrupt_get_nest() > 0 || args != RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
+
+    result = CAN_LOCK(can);
+    if (result != RT_EOK)
+    {
+        return result;
+    }
+
+    if (can->parent.ref_count != 0)
+    {
+        result = -RT_EBUSY;
+    }
+    else if (!can->close_pending)
+    {
+        result = -RT_EINVAL;
+    }
+    else
+    {
+        result = _can_finish_close_locked(can);
+    }
+    CAN_UNLOCK(can);
+
+    return result;
 }
 
 /**
@@ -598,6 +672,12 @@ static rt_err_t _can_reconfigure(struct rt_can_device *can, int cmd, void *args,
         return result;
     }
 
+    if (can->close_pending)
+    {
+        result = -RT_EBUSY;
+        goto out_unlock;
+    }
+
     if (use_configure)
     {
         const struct can_configure *config = (const struct can_configure *)args;
@@ -641,6 +721,15 @@ static rt_err_t _can_reconfigure(struct rt_can_device *can, int cmd, void *args,
         result = rt_can_rx_pause(can);
         if (result != RT_EOK)
         {
+            /*
+             * -RT_ENOSYS means the BSP changed no IRQ state. An open RX gate
+             * confirms the failure happened before the pin drain.
+             */
+            if (!force && result == -RT_ENOSYS &&
+                (can->parent.open_flag & RT_DEVICE_FLAG_INT_RX))
+            {
+                (void)rt_can_tx_set_accepting(can, was_accepting);
+            }
             goto out_unlock;
         }
     }
@@ -825,6 +914,10 @@ static rt_err_t rt_can_control(struct rt_device *dev, int cmd, void *args)
         result = _can_reconfigure(can, cmd, args, RT_FALSE, RT_TRUE);
         break;
 
+    case RT_CAN_CMD_RECOVER_CLOSE:
+        result = _can_recover_close(can, args);
+        break;
+
     case RT_CAN_CMD_ABORT_TX:
         result = rt_can_tx_abort(can, (rt_uint32_t)(rt_ubase_t)args);
         break;
@@ -952,6 +1045,7 @@ rt_err_t rt_hw_can_register(struct rt_can_device *can,
     device->tx_complete = RT_NULL;
 
     can->ops = ops;
+    can->close_pending = RT_FALSE;
     can->can_rx = RT_NULL;
     can->can_tx = RT_NULL;
     can->rx_active_isr = 0;

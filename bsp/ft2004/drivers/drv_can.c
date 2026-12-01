@@ -126,8 +126,27 @@ static rt_err_t _can_config(struct rt_can_device *can, struct can_configure *cfg
     return RT_EOK;
 }
 
+/**
+ * @brief Handle FT2004 CAN controls.
+ *
+ * IRQ masking and STOP are unsupported. Generic close must retain its runtime
+ * if the BSP cannot confirm that the controller and its interrupts are quiescent.
+ *
+ * @param can CAN device associated with the request.
+ * @param cmd Device control command.
+ * @param arg Command argument. A zero START argument requests STOP.
+ * @return -RT_ENOSYS for IRQ masking or STOP, or RT_EOK for other commands.
+ */
 static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
 {
+    RT_UNUSED(can);
+
+    if (cmd == RT_DEVICE_CTRL_CLR_INT ||
+        (cmd == RT_CAN_CMD_START && (rt_ubase_t)arg == 0U))
+    {
+        return -RT_ENOSYS;
+    }
+
     return RT_EOK;
 }
 

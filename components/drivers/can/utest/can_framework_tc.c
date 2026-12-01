@@ -105,6 +105,9 @@ struct can_tc_sim
     rt_uint32_t rx_calls;      /**< Number of simulated recvmsg calls. */
     rt_uint32_t start_count;   /**< Number of START(1) requests. */
     rt_uint32_t stop_count;    /**< Number of START(0) requests. */
+    rt_err_t stop_result;      /**< Result returned by the simulated START(0). */
+    rt_err_t rx_irq_clear_result; /**< Error returned before changing simulated RX IRQ state. */
+    rt_uint32_t irq_clear_calls; /**< Number of simulated interrupt-mask requests. */
     rt_uint32_t abort_count;   /**< Number of valid ABORT_TX requests. */
     rt_event_t submit_event;   /**< Optional progress event for the concurrent TX test. */
 };
@@ -144,8 +147,7 @@ static rt_err_t can_tc_configure(struct rt_can_device *can, struct can_configure
 /**
  * @brief Simulate the BSP control surface required by the Generic CAN lifecycle.
  *
- * START(0) returns success on purpose: the framework requires a BSP-confirmed
- * controller stop before it retires stale TX ownership during final close.
+ * START(0) and RX IRQ masking have independent results to exercise failure ordering.
  */
 static rt_err_t can_tc_control(struct rt_can_device *can, int cmd, void *arg)
 {
@@ -154,19 +156,24 @@ static rt_err_t can_tc_control(struct rt_can_device *can, int cmd, void *arg)
     switch (cmd)
     {
     case RT_DEVICE_CTRL_SET_INT:
+        return RT_EOK;
+
     case RT_DEVICE_CTRL_CLR_INT:
+        sim->irq_clear_calls++;
+        if ((rt_ubase_t)arg == RT_DEVICE_FLAG_INT_RX)
+        {
+            return sim->rx_irq_clear_result;
+        }
         return RT_EOK;
 
     case RT_CAN_CMD_START:
         if ((rt_ubase_t)arg != 0)
         {
             sim->start_count++;
+            return RT_EOK;
         }
-        else
-        {
-            sim->stop_count++;
-        }
-        return RT_EOK;
+        sim->stop_count++;
+        return sim->stop_result;
 
     case RT_CAN_CMD_GET_STATUS:
     case RT_CAN_CMD_SET_PRIV:
@@ -262,20 +269,57 @@ static rt_err_t can_framework_init(void)
 }
 
 /**
- * @brief Drop every outstanding user reference so the next run starts cleanly.
+ * @brief Check whether the simulated controller still owes a TX terminal.
+ * @param mailbox Logical mailbox index.
+ * @return RT_TRUE if the mailbox is pending.
+ */
+static rt_bool_t can_tc_tx_pending(rt_uint32_t mailbox)
+{
+    rt_base_t level = rt_spin_lock_irqsave(&can_tc_dev.tx_lock);
+    rt_bool_t pending = can_tc_dev.can_tx != RT_NULL &&
+                        can_tc_dev.can_tx->slots[mailbox].pending;
+
+    rt_spin_unlock_irqrestore(&can_tc_dev.tx_lock, level);
+    return pending;
+}
+
+/**
+ * @brief Release outstanding references and complete any simulated pending close.
+ * @return RT_EOK after cleanup or the close or recovery error.
  */
 static rt_err_t can_framework_cleanup(void)
 {
     rt_device_t dev = rt_device_find(CAN_TC_DEV_NAME);
+    rt_err_t result;
 
+    can_tc_sim.stop_result = RT_EOK;
+    can_tc_sim.rx_irq_clear_result = RT_EOK;
     if (dev != RT_NULL)
     {
+        rt_uint32_t mailbox;
+
+        /* Complete simulated hardware requests so cleanup can drain TX. */
+        for (mailbox = 0; mailbox < can_tc_dev.config.sndboxnumber; mailbox++)
+        {
+            if (can_tc_tx_pending(mailbox))
+            {
+                rt_hw_can_isr(&can_tc_dev, RT_CAN_EVENT_TX_FAIL | (mailbox << 8));
+            }
+        }
+
         while (dev->ref_count > 0)
         {
-            if (rt_device_close(dev) != RT_EOK)
+            result = rt_device_close(dev);
+            if (result != RT_EOK && dev->ref_count > 0)
             {
-                break;
+                return result;
             }
+        }
+
+        result = rt_device_control(dev, RT_CAN_CMD_RECOVER_CLOSE, RT_NULL);
+        if (result != -RT_EINVAL)
+        {
+            return result;
         }
     }
 
@@ -788,6 +832,216 @@ static void test_nonblocking_terminal(void)
 }
 
 /**
+ * @brief Release a simulated TX slot if a close regression waits past its deadline.
+ * @param parameter Logical mailbox index carried as a pointer-sized value.
+ */
+static void can_tc_close_watchdog(void *parameter)
+{
+    rt_hw_can_isr(&can_tc_dev, RT_CAN_EVENT_TX_DONE | ((int)(rt_ubase_t)parameter << 8));
+}
+
+/**
+ * @brief Verify that close or its retry times out with the TX request intact.
+ * @param dev Simulated device with a pending TX request.
+ * @param recover RT_TRUE to retry a pending close, RT_FALSE for final close.
+ * @return Close or retry result, or a watchdog start error.
+ */
+static rt_err_t can_tc_expect_close_timeout(rt_device_t dev, rt_bool_t recover)
+{
+    static struct rt_timer watchdog;
+    rt_uint32_t mailbox = can_tc_sim.last_mailbox;
+    rt_uint32_t irq_clear_calls = can_tc_sim.irq_clear_calls;
+    rt_uint32_t stop_count = can_tc_sim.stop_count;
+    rt_uint16_t directions = RT_DEVICE_FLAG_INT_RX | RT_DEVICE_FLAG_INT_TX;
+    rt_tick_t start, elapsed;
+    rt_err_t result;
+
+    /* If close lost its deadline, let the fake controller unblock it for the test. */
+    rt_timer_init(&watchdog, "canclos", can_tc_close_watchdog, (void *)(rt_ubase_t)mailbox,
+                  2U * RT_TICK_PER_SECOND, RT_TIMER_FLAG_ONE_SHOT);
+    result = rt_timer_start(&watchdog);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        (void)rt_timer_detach(&watchdog);
+        can_tc_close_watchdog((void *)(rt_ubase_t)mailbox);
+        return result;
+    }
+
+    start = rt_tick_get();
+    result = recover ? rt_device_control(dev, RT_CAN_CMD_RECOVER_CLOSE, RT_NULL)
+                     : rt_device_close(dev);
+    elapsed = rt_tick_get() - start;
+    uassert_int_equal(rt_timer_detach(&watchdog), RT_EOK);
+    uassert_int_equal(result, -RT_ETIMEOUT);
+    uassert_value_greater_equal(elapsed, RT_TICK_PER_SECOND);
+    uassert_value_less_equal(elapsed, RT_TICK_PER_SECOND + RT_TICK_PER_SECOND / 4U);
+    uassert_int_equal(dev->ref_count, 0);
+    uassert_int_equal(dev->open_flag & (directions | RT_DEVICE_OFLAG_OPEN), directions);
+    uassert_null(rt_mutex_get_owner(&can_tc_dev.lock));
+    uassert_int_equal(can_tc_sim.irq_clear_calls, irq_clear_calls);
+    uassert_int_equal(can_tc_sim.stop_count, stop_count);
+    uassert_not_null(can_tc_dev.can_rx);
+    if (result == -RT_ETIMEOUT)
+    {
+        uassert_true(can_tc_tx_pending(mailbox));
+    }
+
+    return result;
+}
+
+/** @brief Verify bounded close and retry, then finish close after a late terminal. */
+static void test_close_recover_drain(void)
+{
+    rt_device_t dev = rt_device_find(CAN_TC_DEV_NAME);
+    struct rt_can_msg msg = { 0 };
+    rt_uint16_t directions = RT_DEVICE_FLAG_INT_RX | RT_DEVICE_FLAG_INT_TX;
+    rt_uint32_t stop_count = can_tc_sim.stop_count;
+    rt_uint32_t irq_clear_calls = can_tc_sim.irq_clear_calls;
+    rt_err_t result;
+    rt_ssize_t written;
+
+    uassert_not_null(dev);
+    if (dev == RT_NULL)
+    {
+        return;
+    }
+    uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_RECOVER_CLOSE, RT_NULL), -RT_EINVAL);
+    result = rt_device_open(dev, directions);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        goto out;
+    }
+    uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_RECOVER_CLOSE, RT_NULL), -RT_EBUSY);
+
+    /* A blocking writer can return while the fake controller still owns its frame. */
+    msg.id = CAN_TC_TX_ID;
+    msg.len = CAN_TC_DLC;
+    can_tc_sim.sendmsg_result = RT_EOK;
+    written = rt_device_write(dev, 0, &msg, sizeof(msg));
+    uassert_int_equal(written, -RT_ETIMEOUT);
+    if (written != -RT_ETIMEOUT || can_tc_expect_close_timeout(dev, RT_FALSE) != -RT_ETIMEOUT)
+    {
+        goto out;
+    }
+
+    result = rt_device_open(dev, directions);
+    uassert_int_equal(result, -RT_EBUSY);
+    if (result != -RT_EBUSY)
+    {
+        goto out;
+    }
+    uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_START, (void *)(rt_ubase_t)1), -RT_EBUSY);
+    uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_RECOVER_CLOSE,
+                                        (void *)(rt_ubase_t)1U),
+                      -RT_EINVAL);
+    uassert_int_equal(can_tc_sim.irq_clear_calls, irq_clear_calls);
+    uassert_int_equal(can_tc_sim.stop_count, stop_count);
+
+    /* Retry while the simulated controller still owes the TX terminal. */
+    if (can_tc_expect_close_timeout(dev, RT_TRUE) != -RT_ETIMEOUT)
+    {
+        goto out;
+    }
+
+    /* A late terminal still reaches Generic CAN while the final close is pending. */
+    rt_hw_can_isr(&can_tc_dev, RT_CAN_EVENT_TX_DONE | (can_tc_sim.last_mailbox << 8));
+    uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_RECOVER_CLOSE, RT_NULL), RT_EOK);
+    uassert_null(can_tc_dev.can_tx);
+    uassert_null(can_tc_dev.can_rx);
+    uassert_int_equal(dev->ref_count, 0);
+    uassert_int_equal(dev->flag & RT_DEVICE_FLAG_ACTIVATED, 0);
+    uassert_int_equal(can_tc_sim.stop_count, stop_count + 1);
+    uassert_int_equal(rt_device_open(dev, directions), RT_EOK);
+
+out:
+    uassert_int_equal(can_framework_cleanup(), RT_EOK);
+}
+
+/** @brief Verify final-close error mapping and the original error on recovery. */
+static void test_close_unsupported_stop(void)
+{
+    rt_device_t dev = rt_device_find(CAN_TC_DEV_NAME);
+    rt_err_t result;
+
+    uassert_not_null(dev);
+    if (dev == RT_NULL)
+    {
+        return;
+    }
+    result = rt_device_open(dev, RT_DEVICE_FLAG_INT_TX);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        return;
+    }
+
+    can_tc_sim.stop_result = -RT_ENOSYS;
+    uassert_int_equal(rt_device_close(dev), -RT_EIO);
+    uassert_int_equal(dev->ref_count, 0);
+    uassert_int_equal(dev->open_flag & (RT_DEVICE_FLAG_INT_TX | RT_DEVICE_OFLAG_OPEN),
+                      RT_DEVICE_FLAG_INT_TX);
+    uassert_not_null(can_tc_dev.can_tx);
+    uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_RECOVER_CLOSE, RT_NULL), -RT_ENOSYS);
+
+    can_tc_sim.stop_result = RT_EOK;
+    uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_RECOVER_CLOSE, RT_NULL), RT_EOK);
+    uassert_null(can_tc_dev.can_tx);
+    uassert_int_equal(can_framework_cleanup(), RT_EOK);
+}
+
+/** @brief Restore prior TX admission only after an unsupported RX mask request. */
+static void test_reconfigure_rx_irq_error(void)
+{
+    rt_device_t dev = rt_device_find(CAN_TC_DEV_NAME);
+    struct can_configure config;
+    struct rt_can_msg msg = { 0 };
+    rt_uint32_t sendmsg_calls;
+    rt_err_t result;
+
+    uassert_not_null(dev);
+    if (dev == RT_NULL)
+    {
+        return;
+    }
+    result = rt_device_open(dev, RT_DEVICE_FLAG_INT_RX | RT_DEVICE_FLAG_INT_TX);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        return;
+    }
+
+    config = can_tc_dev.config;
+    config.baud_rate = CAN125kBaud;
+    msg.id = CAN_TC_TX_ID;
+    msg.len = CAN_TC_DLC;
+    msg.nonblocking = 1;
+
+    /* An unimplemented mask request leaves the original configuration usable. */
+    sendmsg_calls = can_tc_sim.sendmsg_calls;
+    can_tc_sim.rx_irq_clear_result = -RT_ENOSYS;
+    uassert_int_equal(rt_device_control(dev, RT_DEVICE_CTRL_CONFIG, &config), -RT_ENOSYS);
+    uassert_int_equal(config.baud_rate, CAN125kBaud);
+    uassert_int_equal(can_tc_dev.config.baud_rate, CAN500kBaud);
+    uassert_true(dev->open_flag & RT_DEVICE_FLAG_INT_RX);
+    uassert_int_equal(rt_device_write(dev, 0, &msg, sizeof(msg)), (rt_ssize_t)sizeof(msg));
+    uassert_int_equal(can_tc_sim.sendmsg_calls, sendmsg_calls + 1U);
+    rt_hw_can_isr(&can_tc_dev, RT_CAN_EVENT_TX_DONE | (can_tc_sim.last_mailbox << 8));
+
+    /* An uncertain BSP error keeps TX closed even if a later request is unsupported. */
+    sendmsg_calls = can_tc_sim.sendmsg_calls;
+    can_tc_sim.rx_irq_clear_result = -RT_EIO;
+    uassert_int_equal(rt_device_control(dev, RT_DEVICE_CTRL_CONFIG, &config), -RT_EIO);
+    uassert_int_equal(rt_device_write(dev, 0, &msg, sizeof(msg)), -RT_EBUSY);
+    can_tc_sim.rx_irq_clear_result = -RT_ENOSYS;
+    uassert_int_equal(rt_device_control(dev, RT_DEVICE_CTRL_CONFIG, &config), -RT_ENOSYS);
+    uassert_int_equal(rt_device_write(dev, 0, &msg, sizeof(msg)), -RT_EBUSY);
+    uassert_int_equal(can_tc_sim.sendmsg_calls, sendmsg_calls);
+    uassert_int_equal(can_framework_cleanup(), RT_EOK);
+}
+
+/**
  * @brief Check the simulated RX ISR to software FIFO to read path.
  */
 static void test_rx_fifo(void)
@@ -828,6 +1082,9 @@ static void can_framework_tc(void)
     UTEST_UNIT_RUN(test_tx_busy_timeout);
     UTEST_UNIT_RUN(test_private_mailbox_wait);
     UTEST_UNIT_RUN(test_nonblocking_terminal);
+    UTEST_UNIT_RUN(test_close_recover_drain);
+    UTEST_UNIT_RUN(test_close_unsupported_stop);
+    UTEST_UNIT_RUN(test_reconfigure_rx_irq_error);
     UTEST_UNIT_RUN(test_rx_fifo);
 }
 

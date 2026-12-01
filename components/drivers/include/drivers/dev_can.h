@@ -57,8 +57,13 @@
  * - can->lock: sleeping thread-side management serialization.
  * - tx_lock: TX runtime publication, per-mailbox ownership and admission.
  * - rx_lock: RX FIFO/HDR publication and rx_active_isr lifetime pins.
- * - can_rx/can_tx are typed dynamic-runtime pointers; the locks live in the
- *   statically registered rt_can_device so detach/free remains race-safe.
+ * - can_rx/can_tx are dynamically allocated runtimes. Their locks live in
+ *   the registered rt_can_device.
+ * - Before the final rt_device_close() or any RT_CAN_CMD_RECOVER_CLOSE retry,
+ *   the application must stop all TX producers, including ISR submitters,
+ *   prevent new drain calls, and wait for all in-flight rt_device_write()
+ *   and rt_can_tx_drain() calls to return. The driver waits for the hardware
+ *   mailboxes to drain before releasing the TX runtime.
  */
 
 #ifndef __DEV_CAN_H_
@@ -535,6 +540,22 @@ struct rt_can_ops;
  */
 #define RT_CAN_CMD_FORCE_STOP 0x22
 
+/**
+ * @brief Finish a pending final CAN close after the device core drops the last reference.
+ *
+ * Call rt_device_control() in thread context with RT_NULL. Serialize open,
+ * close, and retries in the application. Before the final close and each
+ * retry, stop all TX producers, including ISR submitters, prevent new drain
+ * calls, and wait for all in-flight rt_device_write() and rt_can_tx_drain()
+ * calls to return. The command then waits up to one second for the hardware
+ * TX mailboxes to drain before continuing normal close.
+ *
+ * A TX timeout returns -RT_ETIMEOUT and leaves the close pending. The command
+ * returns -RT_EINVAL for invalid context, non-NULL arguments, or no pending
+ * close, and -RT_EBUSY while references remain. It propagates teardown errors.
+ */
+#define RT_CAN_CMD_RECOVER_CLOSE 0x23
+
 #define RT_DEVICE_CAN_INT_ERR 0x1000
 
 enum RT_CAN_STATUS_MODE
@@ -676,6 +697,7 @@ struct rt_can_device
     rt_can_bus_hook bus_hook;           /**< The user-registered periodic bus hook function. */
 #endif /*RT_CAN_USING_BUS_HOOK*/
     struct rt_mutex lock;               /**< A mutex for thread-safe access to the device. */
+    rt_bool_t close_pending;            /**< Final close retained its runtime, protected by lock. */
     struct rt_can_rx_fifo *can_rx;      /**< Dynamically allocated software RX runtime. */
     struct rt_can_tx *can_tx;           /**< Dynamically allocated TX mailbox runtime. */
 
@@ -750,6 +772,10 @@ struct rt_can_ops
     rt_err_t (*configure)(struct rt_can_device *can, struct can_configure *cfg);
     /**
      * @brief Sends control commands to the CAN device.
+     *
+     * RT_DEVICE_CTRL_CLR_INT may return -RT_ENOSYS only if the operation
+     * is unsupported and the controller and its interrupts are unchanged.
+     *
      * @param[in] can A pointer to the CAN device structure.
      * @param[in] cmd The control command (e.g., RT_CAN_CMD_SET_FILTER).
      * @param[in] arg A pointer to the arguments for the command.
@@ -821,10 +847,11 @@ void rt_hw_can_isr(struct rt_can_device *can, int event);
 /**
  * @brief Wait for all hardware-owned TX to retire.
  *
- * The caller must stop all TX producers before calling this management helper and
- * serialize it against final device close. drain waits hardware ownership, not
- * concurrent TX API-call lifetime. A close that has already dropped ref_count to
- * zero is rejected defensively, but racing close after this check remains caller misuse.
+ * Stop all TX producers, including ISR submitters, before calling this
+ * helper. It waits for hardware mailbox ownership to retire. Before the
+ * final rt_device_close() or RT_CAN_CMD_RECOVER_CLOSE retry, the application
+ * must also prevent new drain calls and ensure all in-flight rt_device_write()
+ * and rt_can_tx_drain() calls have returned.
  *
  * @param can CAN device to drain.
  * @param timeout Maximum wait in OS ticks, or RT_WAITING_FOREVER.
