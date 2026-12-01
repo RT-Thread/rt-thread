@@ -119,7 +119,7 @@ static rt_err_t stm32_configure(struct rt_serial_device *serial, struct serial_c
 
     uart = rt_container_of(serial, struct stm32_uart, serial);
 #ifdef SOC_SERIES_STM32C5
-    return stm32_uart_hal2_configure(uart, cfg);
+    return stm32_board_uart_configure(uart->config->Instance, &uart->handle, cfg);
 #else
     uart->handle.Instance = uart->config->Instance;
     uart->handle.Init.BaudRate = cfg->baud_rate;
@@ -329,8 +329,7 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         uart->error_indicate = RT_NULL;
 #ifdef SOC_SERIES_STM32C5
         NVIC_DisableIRQ(uart->config->irq_type);
-        HAL_UART_DeInit(&uart->handle);
-        stm32_uart_msp_deinit(uart->config->Instance);
+        stm32_board_uart_deinit(uart->config->Instance, &uart->handle);
 #else
         HAL_StatusTypeDef status = HAL_UART_DeInit(&uart->handle);
         if (status != HAL_OK)

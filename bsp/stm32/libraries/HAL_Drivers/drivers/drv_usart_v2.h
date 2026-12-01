@@ -90,9 +90,10 @@ struct stm32_uart
 };
 
 #ifdef SOC_SERIES_STM32C5
-rt_err_t stm32_uart_hal2_configure(struct stm32_uart *uart, const struct serial_configure *cfg);
-rt_err_t stm32_uart_msp_init(USART_TypeDef *instance);
-void stm32_uart_msp_deinit(USART_TypeDef *instance);
+/* HAL2 board hooks used when the serial device is configured or closed. */
+rt_err_t stm32_board_uart_configure(USART_TypeDef *instance, hal_uart_handle_t *handle,
+                                    const struct serial_configure *cfg);
+void stm32_board_uart_deinit(USART_TypeDef *instance, hal_uart_handle_t *handle);
 
 #define STM32_UART_FLAG_RXNE            USART_ISR_RXNE
 #define STM32_UART_FLAG_TXE             USART_ISR_TXE
