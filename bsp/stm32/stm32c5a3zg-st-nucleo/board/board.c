@@ -5,10 +5,6 @@
 #include <rthw.h>
 #include <stm32_hal.h>
 
-#if defined(BSP_USING_UART2) && defined(RT_USING_SERIAL_V2)
-#include "drv_usart_v2.h"
-#endif
-
 void SysTick_Handler(void)
 {
     rt_interrupt_enter();

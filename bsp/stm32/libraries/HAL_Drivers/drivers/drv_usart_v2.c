@@ -27,7 +27,7 @@
 /* this driver can be disabled at menuconfig -> RT-Thread Components -> Device Drivers */
 #endif
 
-#ifdef STM32_UART_V2_USING_DMA
+#ifdef RT_SERIAL_USING_DMA
 static rt_err_t stm32_uart_dma_config(struct rt_serial_device *serial, rt_ubase_t flag);
 #endif
 
@@ -118,9 +118,6 @@ static rt_err_t stm32_configure(struct rt_serial_device *serial, struct serial_c
     RT_ASSERT(cfg != RT_NULL);
 
     uart = rt_container_of(serial, struct stm32_uart, serial);
-#ifdef SOC_SERIES_STM32C5
-    return stm32_board_uart_configure(uart->config->Instance, &uart->handle, cfg);
-#else
     uart->handle.Instance = uart->config->Instance;
     uart->handle.Init.BaudRate = cfg->baud_rate;
     uart->handle.Init.Mode = UART_MODE_TX_RX;
@@ -192,7 +189,7 @@ static rt_err_t stm32_configure(struct rt_serial_device *serial, struct serial_c
         break;
     }
 
-#ifdef STM32_UART_V2_USING_DMA
+#ifdef RT_SERIAL_USING_DMA
     uart->dma_rx.remaining_cnt = serial->config.dma_ping_bufsz;
 #endif
 
@@ -202,7 +199,6 @@ static rt_err_t stm32_configure(struct rt_serial_device *serial, struct serial_c
     }
 
     return RT_EOK;
-#endif
 }
 
 static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *arg)
@@ -242,24 +238,19 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
     /* disable interrupt */
     case RT_DEVICE_CTRL_CLR_INT:
 
-#ifndef SOC_SERIES_STM32C5
         NVIC_DisableIRQ(uart->config->irq_type);
-#endif
         if (ctrl_arg == RT_DEVICE_FLAG_INT_RX)
         {
-            STM32_UART_DISABLE_IT(uart, RXNE);
+            __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_RXNE);
         }
         else if (ctrl_arg == RT_DEVICE_FLAG_INT_TX)
         {
-            STM32_UART_DISABLE_IT(uart, TXE);
-#ifdef SOC_SERIES_STM32C5
-            STM32_UART_DISABLE_IT(uart, TC);
-#endif
+            __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_TXE);
         }
-#ifdef STM32_UART_V2_USING_DMA
+#ifdef RT_SERIAL_USING_DMA
         else if (ctrl_arg == RT_DEVICE_FLAG_DMA_RX)
         {
-            STM32_UART_DISABLE_IT(uart, RXNE);
+            __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_RXNE);
 
             if (stm32_dma_deinit(&(uart->dma_rx.handle), uart->config->dma_rx, RT_TRUE) != RT_EOK)
             {
@@ -268,7 +259,7 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         }
         else if (ctrl_arg == RT_DEVICE_FLAG_DMA_TX)
         {
-            STM32_UART_DISABLE_IT(uart, TC);
+            __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_TC);
 
             if (stm32_dma_deinit(&(uart->dma_tx.handle), uart->config->dma_tx, RT_TRUE) != RT_EOK)
             {
@@ -280,28 +271,23 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
 
     case RT_DEVICE_CTRL_SET_INT:
 
-#ifdef SOC_SERIES_STM32C5
-        NVIC_SetPriority(uart->config->irq_type, 1U);
-        NVIC_EnableIRQ(uart->config->irq_type);
-#else
         HAL_NVIC_SetPriority(uart->config->irq_type, 1, 0);
         HAL_NVIC_EnableIRQ(uart->config->irq_type);
-#endif
 
         if (ctrl_arg == RT_DEVICE_FLAG_INT_RX)
         {
-            STM32_UART_ENABLE_IT(uart, RXNE);
+            __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_RXNE);
         }
         else if (ctrl_arg == RT_DEVICE_FLAG_INT_TX)
         {
-            STM32_UART_ENABLE_IT(uart, TXE);
+            __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_TXE);
         }
         break;
 
     case RT_DEVICE_CTRL_CONFIG:
         if (ctrl_arg & (RT_DEVICE_FLAG_DMA_RX | RT_DEVICE_FLAG_DMA_TX))
         {
-#ifdef STM32_UART_V2_USING_DMA
+#ifdef RT_SERIAL_USING_DMA
             return stm32_uart_dma_config(serial, ctrl_arg);
 #else
             return -RT_ENOSYS;
@@ -327,17 +313,11 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
     case RT_DEVICE_CTRL_CLOSE:
     {
         uart->error_indicate = RT_NULL;
-#ifdef SOC_SERIES_STM32C5
-        /* Mask the IRQ before the board disables the peripheral clock. */
-        NVIC_DisableIRQ(uart->config->irq_type);
-        stm32_board_uart_deinit(uart->config->Instance, &uart->handle);
-#else
         HAL_StatusTypeDef status = HAL_UART_DeInit(&uart->handle);
         if (status != HAL_OK)
         {
             LOG_E("(%s) serial deinit error %d!", serial->parent.parent.name, status);
         }
-#endif
         break;
     }
     case UART_CTRL_SET_ERROR_CALLBACK:
@@ -356,29 +336,13 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
     RT_ASSERT(serial != RT_NULL);
 
     uart = rt_container_of(serial, struct stm32_uart, serial);
-#ifdef SOC_SERIES_STM32C5
-    /* Poll in the caller's IRQ state before claiming a free TDR slot. */
-    for (;;)
-    {
-        rt_base_t level;
-
-        if (STM32_UART_FLAG(uart, TXE) && stm32_uart_tx_try_lock(uart, &level, RT_FALSE))
-        {
-            STM32_UART_WRITE(uart, c);
-            rt_hw_interrupt_enable(level);
-            break;
-        }
-    }
-#else
-    STM32_UART_CLEAR(uart, TC);
-    STM32_UART_WRITE(uart, c);
-    while (!STM32_UART_FLAG(uart, TC));
-#endif
+    UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_TC);
+    UART_SET_TDR(&uart->handle, c);
+    while (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_TC) == RESET);
 
     return 1;
 }
 
-#ifndef SOC_SERIES_STM32C5
 rt_uint32_t stm32_uart_get_mask(rt_uint32_t word_length, rt_uint32_t parity)
 {
     rt_uint32_t mask = 0;
@@ -425,11 +389,6 @@ rt_uint32_t stm32_uart_get_mask(rt_uint32_t word_length, rt_uint32_t parity)
 #endif
     return mask;
 }
-#define STM32_UART_RX_MASK(uart) stm32_uart_get_mask((uart)->handle.Init.WordLength, (uart)->handle.Init.Parity)
-#else
-/* The HAL2 backend accepts eight data bits, with optional hardware parity. */
-#define STM32_UART_RX_MASK(uart) 0xffU
-#endif
 
 static int stm32_getc(struct rt_serial_device *serial)
 {
@@ -439,9 +398,9 @@ static int stm32_getc(struct rt_serial_device *serial)
     uart = rt_container_of(serial, struct stm32_uart, serial);
 
     ch = -1;
-    if (STM32_UART_FLAG(uart, RXNE))
+    if (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_RXNE) != RESET)
     {
-        ch = STM32_UART_READ(uart, STM32_UART_RX_MASK(uart));
+        ch = UART_GET_RDR(&uart->handle, stm32_uart_get_mask(uart->handle.Init.WordLength, uart->handle.Init.Parity));
     }
     return ch;
 }
@@ -451,11 +410,11 @@ static rt_ssize_t stm32_transmit(struct rt_serial_device *serial,
                                  rt_size_t size,
                                  rt_uint32_t tx_flag)
 {
+    struct stm32_uart *uart;
+
     RT_ASSERT(serial != RT_NULL);
     RT_ASSERT(buf != RT_NULL);
-
-#if defined(RT_SERIAL_USING_DMA) && !defined(STM32_UART_NO_DMA)
-    struct stm32_uart *uart = rt_container_of(serial, struct stm32_uart, serial);
+    uart = rt_container_of(serial, struct stm32_uart, serial);
 
     if (uart->uart_dma_flag & RT_DEVICE_FLAG_DMA_TX)
     {
@@ -466,7 +425,6 @@ static rt_ssize_t stm32_transmit(struct rt_serial_device *serial,
 
         return size;
     }
-#endif
 
     /* NOLINTNEXTLINE(performance-no-int-to-ptr) */
     if (stm32_control(serial, RT_DEVICE_CTRL_SET_INT, (void *)tx_flag) != RT_EOK)
@@ -477,7 +435,7 @@ static rt_ssize_t stm32_transmit(struct rt_serial_device *serial,
     return size;
 }
 
-#ifdef STM32_UART_V2_USING_DMA
+#ifdef RT_SERIAL_USING_DMA
 /**
  * @brief Resolve effective STM32 UART RX DMA event mode.
  * @param request Requested RX DMA event mode.
@@ -608,7 +566,7 @@ static void dma_recv_isr(struct rt_serial_device *serial, rt_uint8_t isr_flag)
         rt_hw_serial_isr(serial, RT_SERIAL_EVENT_RX_DMADONE | (recv_len << 8));
     }
 }
-#endif /* STM32_UART_V2_USING_DMA */
+#endif /* RT_SERIAL_USING_DMA */
 
 /**
  * Uart common interrupt process. This need add to uart ISR.
@@ -622,76 +580,74 @@ static void uart_isr(struct rt_serial_device *serial)
     RT_ASSERT(serial != RT_NULL);
     uart = rt_container_of(serial, struct stm32_uart, serial);
     /* If the Read data register is not empty and the RXNE interrupt is enabled  (RDR) */
-    if (STM32_UART_FLAG(uart, RXNE) && STM32_UART_IT_ENABLED(uart, RXNE))
+    if ((__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_RXNE)) && (__HAL_UART_GET_IT_SOURCE(&(uart->handle), UART_IT_RXNE)))
     {
         rt_uint8_t chr;
         rt_uint32_t rx_drain_limit = 1024;
-        rt_uint32_t mask = STM32_UART_RX_MASK(uart);
+        rt_uint32_t mask = stm32_uart_get_mask(uart->handle.Init.WordLength, uart->handle.Init.Parity);
         do
         {
-            chr = STM32_UART_READ(uart, mask);
+            chr = UART_GET_RDR(&uart->handle, mask);
             rt_hw_serial_control_isr(serial, RT_HW_SERIAL_CTRL_PUTC, (void *)&chr);
             rt_hw_serial_isr(serial, RT_SERIAL_EVENT_RX_IND);
             rx_drain_limit--;
-        } while (STM32_UART_FLAG(uart, RXNE) && rx_drain_limit > 0);
+        } while (__HAL_UART_GET_FLAG(&uart->handle, UART_FLAG_RXNE) && rx_drain_limit > 0);
     }
-    rt_base_t tx_level;
-    if (STM32_UART_TX_ISR_ENTER(uart, tx_level))
+    /* If the Transmit data register is empty and the TXE interrupt enable is enabled  (TDR) */
+    if ((__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_TXE)) && (__HAL_UART_GET_IT_SOURCE(&(uart->handle), UART_IT_TXE)))
     {
         rt_uint8_t put_char = 0;
         if (rt_hw_serial_control_isr(serial, RT_HW_SERIAL_CTRL_GETC, (void *)&put_char) == RT_EOK)
         {
-            STM32_UART_WRITE(uart, put_char);
+            UART_SET_TDR(&uart->handle, put_char);
         }
         else
         {
-            STM32_UART_DISABLE_IT(uart, TXE);
-            STM32_UART_ENABLE_IT(uart, TC);
+            __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_TXE);
+            __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_TC);
         }
-        STM32_UART_TX_ISR_LEAVE(tx_level);
     }
-    if (STM32_UART_FLAG(uart, TC) && (STM32_UART_IT_ENABLED(uart, TC)))
+    if (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_TC) && (__HAL_UART_GET_IT_SOURCE(&(uart->handle), UART_IT_TC)))
     {
-#ifdef STM32_UART_V2_USING_DMA
         if (uart->uart_dma_flag & RT_DEVICE_FLAG_DMA_TX)
         {
             /* The HAL_UART_TxCpltCallback will be triggered */
             HAL_UART_IRQHandler(&(uart->handle));
         }
         else
-#endif
         {
-            STM32_UART_DISABLE_IT(uart, TC);
+            /* Transmission complete interrupt disable ( CR1 Register) */
+            __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_TC);
             rt_hw_serial_isr(serial, RT_SERIAL_EVENT_TX_DONE);
             /* Clear Transmission complete interrupt flag ( ISR Register ) */
-            STM32_UART_CLEAR(uart, TC);
+            UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_TC);
         }
     }
 
-#ifdef STM32_UART_V2_USING_DMA
-    if ((uart->uart_dma_flag & RT_DEVICE_FLAG_DMA_RX) && (STM32_UART_FLAG(uart, IDLE)) && (STM32_UART_IT_ENABLED(uart, IDLE)))
+#ifdef RT_SERIAL_USING_DMA
+    if ((uart->uart_dma_flag & RT_DEVICE_FLAG_DMA_RX) && (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_IDLE)) && (__HAL_UART_GET_IT_SOURCE(&(uart->handle), UART_IT_IDLE)))
     {
         dma_recv_isr(serial, UART_RX_DMA_IT_IDLE_FLAG);
         __HAL_UART_CLEAR_IDLEFLAG(&uart->handle);
     }
-#endif /* STM32_UART_V2_USING_DMA */
+#endif /* RT_SERIAL_USING_DMA */
 
-    if (STM32_UART_FLAG(uart, ORE))
+    if (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_ORE))
     {
         LOG_E("(%s) serial device Overrun error!", serial->parent.parent.name);
-        STM32_UART_CLEAR_ERROR(uart, ORE);
+        __HAL_UART_CLEAR_OREFLAG(&uart->handle);
     }
-    if (STM32_UART_FLAG(uart, NE))
+    if (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_NE))
     {
-        STM32_UART_CLEAR_ERROR(uart, NE);
+        __HAL_UART_CLEAR_NEFLAG(&uart->handle);
     }
-    if (STM32_UART_FLAG(uart, FE))
+    if (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_FE))
     {
-        STM32_UART_CLEAR_ERROR(uart, FE);
+        __HAL_UART_CLEAR_FEFLAG(&uart->handle);
     }
-    if (STM32_UART_FLAG(uart, PE))
+    if (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_PE))
     {
-        STM32_UART_CLEAR_ERROR(uart, PE);
+        __HAL_UART_CLEAR_PEFLAG(&uart->handle);
     }
 #if !defined(SOC_SERIES_STM32L4) && !defined(SOC_SERIES_STM32WL) && !defined(SOC_SERIES_STM32F7) && !defined(SOC_SERIES_STM32F0) && !defined(SOC_SERIES_STM32L0) && !defined(SOC_SERIES_STM32G0) && !defined(SOC_SERIES_STM32H7) && !defined(SOC_SERIES_STM32G4) && !defined(SOC_SERIES_STM32MP1) && !defined(SOC_SERIES_STM32WB) && !defined(SOC_SERIES_STM32L5) && !defined(SOC_SERIES_STM32U5) && !defined(SOC_SERIES_STM32H5) && !defined(SOC_SERIES_STM32H7RS) && !defined(SOC_SERIES_STM32N6)
 #ifdef SOC_SERIES_STM32F3
@@ -699,16 +655,16 @@ static void uart_isr(struct rt_serial_device *serial)
     {
         UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_LBDF);
     }
-#elif defined(UART_FLAG_LBD)
+#else
     if (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_LBD))
     {
         UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_LBD);
     }
 #endif
 #endif
-    if (STM32_UART_FLAG(uart, CTS))
+    if (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_CTS))
     {
-        STM32_UART_CLEAR(uart, CTS);
+        UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_CTS);
     }
 }
 
@@ -1071,7 +1027,7 @@ void USART3_4_5_6_LPUART1_IRQHandler(void)
 #endif
 }
 #endif /* defined(BSP_USING_UART3) || defined(BSP_USING_UART4) || defined(BSP_USING_UART5) || defined(BSP_USING_UART6) */
-#if defined(STM32_UART_V2_USING_DMA)
+#if defined(RT_SERIAL_USING_DMA)
 void UART_DMA_RX_TX_IRQHandler(void)
 {
 #if defined(BSP_USING_UART1) && defined(BSP_UART1_TX_USING_DMA)
@@ -1087,7 +1043,7 @@ void UART_DMA_RX_TX_IRQHandler(void)
     UART2_DMA_RX_IRQHandler();
 #endif
 }
-#endif /* defined(STM32_UART_V2_USING_DMA) */
+#endif /* defined(RT_SERIAL_USING_DMA) */
 #endif /* defined(SOC_SERIES_STM32G0) */
 
 static void stm32_uart_get_config(void)
@@ -1277,7 +1233,7 @@ static void stm32_uart_get_config(void)
 #endif
 }
 
-#ifdef STM32_UART_V2_USING_DMA
+#ifdef RT_SERIAL_USING_DMA
 static rt_err_t stm32_uart_dma_config(struct rt_serial_device *serial, rt_ubase_t flag)
 {
     DMA_HandleTypeDef *DMA_Handle;
@@ -1350,7 +1306,7 @@ static rt_err_t stm32_uart_dma_config(struct rt_serial_device *serial, rt_ubase_
         }
         stm32_uart_configure_rx_dma_events(DMA_Handle, event_mode);
         CLEAR_BIT(uart->handle.Instance->CR3, USART_CR3_EIE);
-        STM32_UART_ENABLE_IT(uart, IDLE);
+        __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_IDLE);
     }
 
     HAL_NVIC_SetPriority(uart->config->irq_type, 1, 0);
@@ -1441,7 +1397,7 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 
     rt_hw_serial_isr(serial, RT_SERIAL_EVENT_TX_DMADONE);
 }
-#endif /* STM32_UART_V2_USING_DMA */
+#endif /* RT_SERIAL_USING_DMA */
 
 static const struct rt_uart_ops stm32_uart_ops = {
     .configure = stm32_configure,
