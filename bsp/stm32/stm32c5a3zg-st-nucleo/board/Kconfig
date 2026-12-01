@@ -1,0 +1,20 @@
+menu "On-chip Peripheral Drivers"
+
+config BSP_USING_UART2
+    bool "Enable UART2 (ST-LINK virtual COM port)"
+    select RT_USING_SERIAL
+    default y
+
+if BSP_USING_UART2 && RT_USING_SERIAL_V2
+    config BSP_UART2_RX_BUFSIZE
+        int "UART2 RX buffer size"
+        range 64 65535
+        default 256
+
+    config BSP_UART2_TX_BUFSIZE
+        int "UART2 TX buffer size"
+        range 0 65535
+        default 0
+endif
+
+endmenu

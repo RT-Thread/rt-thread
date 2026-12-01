@@ -1,0 +1,16 @@
+import os
+from building import *
+from env_package import find_package_path
+
+cwd = GetCurrentDir()
+bsp = os.path.dirname(cwd)
+device = find_package_path(bsp, 'stm32c5_cmsis_driver-v2.1.0', marker='Include/stm32c5xx.h')
+core = find_package_path(bsp, 'stm32_cmsis6_core-v6.3.0', marker='CMSIS/Core/Include/core_cm33.h')
+device_src = os.path.join(os.path.relpath(device, cwd), 'Source')
+src = ['board.c', os.path.join(device_src, 'startup_stm32c5a3xx.c'),
+       os.path.join(device_src, 'Templates', 'system_stm32c5xx.c')]
+group = DefineGroup('Board', src, depend=[''],
+                    CPPPATH=[cwd, os.path.join(device, 'Include'),
+                             os.path.join(core, 'CMSIS', 'Core', 'Include')],
+                    CPPDEFINES=['STM32C5A3xx'])
+Return('group')

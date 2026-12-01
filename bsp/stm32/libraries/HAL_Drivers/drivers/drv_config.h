@@ -20,7 +20,9 @@
 extern "C" {
 #endif /* __cplusplus */
 
-#if defined(SOC_SERIES_STM32F0)
+#if defined(SOC_SERIES_STM32C5)
+#include "c5/uart_config.h"
+#elif defined(SOC_SERIES_STM32F0)
 #include "f0/dma_config.h"
 #include "f0/uart_config.h"
 #include "f0/spi_config.h"

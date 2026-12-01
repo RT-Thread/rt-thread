@@ -4,6 +4,14 @@ from building import *
 import os
 
 cwd = GetCurrentDir()
+# The C5 BSP provides its HAL2 time base and CMSIS 6 device support.
+if GetDepend('SOC_SERIES_STM32C5'):
+    drivers = os.path.join(cwd, 'drivers')
+    src = ['drivers/drv_usart_v2.c', 'drivers/drv_usart_v2_hal2.c']
+    group = DefineGroup('Drivers', src, depend=['RT_USING_SERIAL_V2', 'BSP_USING_UART2'],
+                        CPPPATH=[cwd, drivers, os.path.join(drivers, 'config')])
+    Return('group')
+
 group = []
 src = ['drv_common.c']
 path = [cwd]
