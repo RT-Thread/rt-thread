@@ -9,7 +9,7 @@
 #ifdef BSP_USING_GPIO
 #include <drv_gpio.h>
 
-#define LED_PIN    GET_PIN(A, 5)
+#define LED_PIN GET_PIN(A, 5)
 #endif
 
 int main(void)

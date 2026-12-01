@@ -9,11 +9,11 @@
 
 #ifdef BSP_USING_UART1
 #ifndef UART1_CONFIG
-#define UART1_CONFIG                 \
-    {                                \
-        .name = "uart1",             \
-        .Instance = USART1,          \
-        .irq_type = USART1_IRQn,     \
+#define UART1_CONFIG             \
+    {                            \
+        .name = "uart1",         \
+        .Instance = USART1,      \
+        .irq_type = USART1_IRQn, \
     }
 #endif
 #endif

@@ -14,8 +14,8 @@ void HAL_MspInit(void)
 
 void SystemClock_Config(void)
 {
-    RCC_OscInitTypeDef osc = {0};
-    RCC_ClkInitTypeDef clk = {0};
+    RCC_OscInitTypeDef osc = { 0 };
+    RCC_ClkInitTypeDef clk = { 0 };
 
     /* EPOD and voltage range 1 are required before raising MSIS to 96 MHz. */
     if (HAL_RCCEx_EpodBoosterClkConfig(RCC_EPODBOOSTER_SOURCE_MSIS, RCC_EPODBOOSTER_DIV1) != HAL_OK ||
@@ -51,7 +51,7 @@ void SystemClock_Config(void)
 #ifdef BSP_USING_UART1
 void HAL_UART_MspInit(UART_HandleTypeDef *huart)
 {
-    GPIO_InitTypeDef gpio = {0};
+    GPIO_InitTypeDef gpio = { 0 };
 
     if (huart->Instance == USART1)
     {
