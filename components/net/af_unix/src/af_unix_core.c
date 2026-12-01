@@ -13,7 +13,7 @@
 #include <af_unix.h>
 #include "af_unix_internal.h"
 
-#ifdef RT_USING_LWP
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
 #include <lwp.h>
 #include <lwp_user_mm.h>
 #endif
@@ -908,7 +908,7 @@ static int af_unix_shutdown(int handle, int how)
 /* Read an int ioctl argument, translating it from user space if needed. */
 static int af_unix_ioctl_get_int(void *argument, int *value)
 {
-#ifdef RT_USING_LWP
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
     if (lwp_self() != RT_NULL)
     {
         if (!lwp_user_accessable(argument, sizeof(*value)))
@@ -927,7 +927,7 @@ static int af_unix_ioctl_get_int(void *argument, int *value)
 /* Write an int ioctl argument, translating it to user space if needed. */
 static int af_unix_ioctl_put_int(void *argument, int value)
 {
-#ifdef RT_USING_LWP
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
     if (lwp_self() != RT_NULL)
     {
         if (!lwp_user_accessable(argument, sizeof(value)))
