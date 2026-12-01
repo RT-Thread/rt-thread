@@ -70,8 +70,32 @@ static rt_err_t uart2_apply_config(const hal_uart_config_t *config)
     return -RT_ETIMEOUT;
 }
 
-static rt_err_t uart2_reconfigure(const hal_uart_config_t *config)
+/* With the hardware FIFO disabled, at most two 12-bit frames are in flight. */
+static rt_err_t uart2_drain(rt_uint32_t baud_rate)
 {
+    uint32_t budget = (SystemCoreClock / baud_rate + 1U) * 24U;
+    while (budget--)
+    {
+        if (LL_USART_IsActiveFlag_TC(USART2))
+        {
+            return RT_EOK;
+        }
+    }
+    return -RT_ETIMEOUT;
+}
+
+static rt_err_t uart2_reconfigure(const hal_uart_config_t *config, rt_uint32_t old_baud_rate)
+{
+    if (LL_USART_IsEnabledIT_TXE_TXFNF(USART2) || LL_USART_IsEnabledIT_TC(USART2))
+    {
+        return -RT_EBUSY;
+    }
+    rt_err_t result = uart2_drain(old_baud_rate);
+    if (result != RT_EOK)
+    {
+        return result;
+    }
+
     uint32_t irq_enabled = NVIC_GetEnableIRQ(USART2_IRQn);
     NVIC_DisableIRQ(USART2_IRQn);
 
@@ -81,7 +105,7 @@ static rt_err_t uart2_reconfigure(const hal_uart_config_t *config)
     uint32_t cr3 = USART2->CR3;
     uint32_t presc = USART2->PRESC;
     uint32_t brr = USART2->BRR;
-    rt_err_t result = uart2_apply_config(config);
+    result = uart2_apply_config(config);
     if (result != RT_EOK)
     {
         LL_USART_Disable(USART2);
@@ -137,7 +161,7 @@ static rt_err_t uart2_configure(struct rt_serial_device *serial, struct serial_c
 
     if (HAL_UART_GetState(&huart2) == HAL_UART_STATE_CONFIGURED)
     {
-        return uart2_reconfigure(&config);
+        return uart2_reconfigure(&config, serial->config.baud_rate);
     }
 
     rt_err_t result = -RT_ERROR;
@@ -194,8 +218,11 @@ static rt_err_t uart2_control(struct rt_serial_device *serial, int cmd, void *ar
         }
         break;
     case RT_DEVICE_CTRL_CLOSE:
+    {
+        rt_err_t result = uart2_drain(serial->config.baud_rate);
         uart2_release();
-        break;
+        return result;
+    }
     default:
         return -RT_ENOSYS;
     }
@@ -265,8 +292,8 @@ static void uart2_tx_irq(void)
     }
     if (LL_USART_IsEnabledIT_TC(USART2) && LL_USART_IsActiveFlag_TC(USART2))
     {
+        /* Keep TC available to drain(). The next TDR write clears it. */
         LL_USART_DisableIT_TC(USART2);
-        LL_USART_ClearFlag_TC(USART2);
         rt_hw_serial_isr(&uart2, RT_SERIAL_EVENT_TX_DONE);
     }
 }
