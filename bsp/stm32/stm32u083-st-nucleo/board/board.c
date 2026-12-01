@@ -15,8 +15,8 @@ void HAL_MspInit(void)
 
 void SystemClock_Config(void)
 {
-    RCC_OscInitTypeDef osc = {0};
-    RCC_ClkInitTypeDef clk = {0};
+    RCC_OscInitTypeDef osc = { 0 };
+    RCC_ClkInitTypeDef clk = { 0 };
 
     HAL_PWREx_ControlVoltageScaling(PWR_REGULATOR_VOLTAGE_SCALE2);
 
@@ -42,7 +42,7 @@ void SystemClock_Config(void)
 #ifdef BSP_USING_UART2
 void HAL_UART_MspInit(UART_HandleTypeDef *huart)
 {
-    GPIO_InitTypeDef gpio = {0};
+    GPIO_InitTypeDef gpio = { 0 };
 
     if (huart->Instance == USART2)
     {

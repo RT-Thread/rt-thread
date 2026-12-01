@@ -9,11 +9,11 @@
 
 #ifdef BSP_USING_UART2
 #define USART2_IRQHandler USART2_LPUART2_IRQHandler
-#define UART2_CONFIG                           \
-    {                                          \
-        .name = "uart2",                       \
-        .Instance = USART2,                    \
-        .irq_type = USART2_LPUART2_IRQn,       \
+#define UART2_CONFIG                     \
+    {                                    \
+        .name = "uart2",                 \
+        .Instance = USART2,              \
+        .irq_type = USART2_LPUART2_IRQn, \
     }
 #endif
 
