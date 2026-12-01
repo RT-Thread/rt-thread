@@ -512,7 +512,7 @@ void lwp_signal_thread_exit(struct rt_lwp *lwp, struct rt_thread *thread)
         return;
     }
 
-    LWP_LOCK(lwp);
+    LWP_LOCK_NESTED(lwp);
     for (i = 0; i < _LWP_NSIG; i++)
     {
         if (lwp->signal.sig_dispatch_thr[i] == thread)
