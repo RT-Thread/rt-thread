@@ -41,8 +41,19 @@ static int smp_bringup_check(void)
     rt_thread_t self;
     int cpu0;
 
+    if (RT_CPUS_NR < 2)
+    {
+        rt_kprintf("[C907] SMP-FAIL ncpu=%d\n", RT_CPUS_NR);
+        return -1;
+    }
+
     self = rt_thread_self();
-    rt_thread_control(self, RT_THREAD_CTRL_BIND_CPU, (void *)(rt_ubase_t)0);
+    if (rt_thread_control(self, RT_THREAD_CTRL_BIND_CPU,
+                          (void *)(rt_ubase_t)0) != RT_EOK)
+    {
+        rt_kprintf("[C907] SMP-FAIL bind_main\n");
+        return -1;
+    }
     rt_thread_mdelay(1);
     cpu0 = rt_hw_cpu_id();
     rt_kprintf("[C907] SMP cpus=%d main_cpu=%d\n", RT_CPUS_NR, cpu0);
@@ -55,13 +66,23 @@ static int smp_bringup_check(void)
         rt_kprintf("[C907] SMP-FAIL create\n");
         return -1;
     }
-    rt_thread_control(tid, RT_THREAD_CTRL_BIND_CPU, (void *)(rt_ubase_t)1);
-    rt_thread_startup(tid);
+    if (rt_thread_control(tid, RT_THREAD_CTRL_BIND_CPU,
+                          (void *)(rt_ubase_t)1) != RT_EOK)
+    {
+        rt_thread_delete(tid);
+        rt_kprintf("[C907] SMP-FAIL bind_hart1\n");
+        return -1;
+    }
+    if (rt_thread_startup(tid) != RT_EOK)
+    {
+        rt_thread_delete(tid);
+        rt_kprintf("[C907] SMP-FAIL start\n");
+        return -1;
+    }
 
-    /* Cross-hart publish needs a completion, not a volatile poll. */
     if (rt_completion_wait(&g_smp_hart1_done, rt_tick_from_millisecond(2000)) != RT_EOK)
     {
-        rt_kprintf("[C907] SMP-FAIL timeout hart1_seen=%d\n", g_smp_hart1);
+        rt_kprintf("[C907] SMP-FAIL timeout\n");
         return -1;
     }
 
