@@ -328,6 +328,7 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
     {
         uart->error_indicate = RT_NULL;
 #ifdef SOC_SERIES_STM32C5
+        /* Mask the IRQ before the board disables the peripheral clock. */
         NVIC_DisableIRQ(uart->config->irq_type);
         stm32_board_uart_deinit(uart->config->Instance, &uart->handle);
 #else
