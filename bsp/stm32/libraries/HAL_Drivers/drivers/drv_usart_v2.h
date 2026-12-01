@@ -94,14 +94,14 @@ rt_err_t stm32_uart_hal2_configure(struct stm32_uart *uart, const struct serial_
 rt_err_t stm32_uart_msp_init(USART_TypeDef *instance);
 void stm32_uart_msp_deinit(USART_TypeDef *instance);
 
-#define STM32_UART_FLAG_RXNE USART_ISR_RXNE
-#define STM32_UART_FLAG_TXE  USART_ISR_TXE
-#define STM32_UART_FLAG_TC   USART_ISR_TC
-#define STM32_UART_FLAG_ORE  USART_ISR_ORE
-#define STM32_UART_FLAG_NE   USART_ISR_NE
-#define STM32_UART_FLAG_FE   USART_ISR_FE
-#define STM32_UART_FLAG_PE   USART_ISR_PE
-#define STM32_UART_FLAG_CTS  USART_ISR_CTSIF
+#define STM32_UART_FLAG_RXNE            USART_ISR_RXNE
+#define STM32_UART_FLAG_TXE             USART_ISR_TXE
+#define STM32_UART_FLAG_TC              USART_ISR_TC
+#define STM32_UART_FLAG_ORE             USART_ISR_ORE
+#define STM32_UART_FLAG_NE              USART_ISR_NE
+#define STM32_UART_FLAG_FE              USART_ISR_FE
+#define STM32_UART_FLAG_PE              USART_ISR_PE
+#define STM32_UART_FLAG_CTS             USART_ISR_CTSIF
 #define STM32_UART_FLAG(u, flag)        ((u)->config->Instance->ISR & STM32_UART_FLAG_##flag)
 #define STM32_UART_CLEAR(u, flag)       ((u)->config->Instance->ICR = USART_ICR_##flag##CF)
 #define STM32_UART_CLEAR_ERROR(u, flag) STM32_UART_CLEAR(u, flag)
