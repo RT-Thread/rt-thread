@@ -94,6 +94,8 @@ STM32 系列 BSP 目前支持情况如下表所示：
 | [stm32l552-st-nucleo](stm32l552-st-nucleo)                     | ST 官方 STM32L552-Nucleo 开发板                        |
 | **U5 系列**                                                      |                                                   |
 | [stm32u575-st-nucleo](stm32u575-st-nucleo)                     | ST 官方 STM32U575ZI-Nucleo 开发板                      |
+| **U3 系列**                                                      |                                                   |
+| [stm32u385rg-st-nucleo](stm32u385rg-st-nucleo)                 | ST 官方 NUCLEO-U385RG-Q 开发板                         |
 | **H5 系列**                                                      |                                                   |
 | [stm32h563-st-nucleo](stm32h563-st-nucleo)                     | ST 官方 STM32H563ZI-Nucleo 开发板                      |
 | **MP1 系列**                                                     |                                                   |

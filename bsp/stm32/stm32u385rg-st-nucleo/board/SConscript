@@ -1,0 +1,16 @@
+import os
+from building import *
+from env_package import find_package_path
+
+cwd = GetCurrentDir()
+device = find_package_path(os.path.dirname(cwd), 'stm32u3_cmsis_driver-v1.4.0',
+                           marker='Include/stm32u385xx.h')
+templates = os.path.join(device, 'Source', 'Templates')
+
+VariantDir('cmsis_device', templates, duplicate=0)
+src = ['board.c', 'startup_gcc.S', 'cmsis_device/system_stm32u3xx.c']
+group = DefineGroup('Board', src, depend=[''],
+                    CPPPATH=[cwd, os.path.join(cwd, 'CubeMX_Config', 'Inc'),
+                             os.path.join(device, 'Include'), os.path.join(templates, 'gcc')])
+
+Return('group')
