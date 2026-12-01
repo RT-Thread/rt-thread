@@ -6,9 +6,9 @@ cwd = GetCurrentDir()
 bsp = os.path.dirname(cwd)
 device = find_package_path(bsp, 'stm32c5_cmsis_driver-v2.1.0', marker='Include/stm32c5xx.h')
 core = find_package_path(bsp, 'stm32_cmsis6_core-v6.3.0', marker='CMSIS/Core/Include/core_cm33.h')
-device_src = os.path.join(os.path.relpath(device, cwd), 'Source')
-src = ['board.c', os.path.join(device_src, 'startup_stm32c5a3xx.c'),
-       os.path.join(device_src, 'Templates', 'system_stm32c5xx.c')]
+VariantDir('cmsis_device', os.path.join(device, 'Source'), duplicate=0)
+src = ['board.c', 'cmsis_device/startup_stm32c5a3xx.c',
+       'cmsis_device/Templates/system_stm32c5xx.c']
 path = [cwd, os.path.join(device, 'Include'), os.path.join(core, 'CMSIS', 'Core', 'Include')]
 
 if GetDepend(['BSP_USING_UART2', 'RT_USING_SERIAL_V2']):
