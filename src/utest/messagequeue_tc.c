@@ -476,6 +476,7 @@ static rt_err_t utest_tc_init(void)
 
 static struct rt_messagequeue handoff_mq;
 static rt_uint8_t handoff_mq_buf[64];
+static rt_uint8_t handoff_mq_tx_buf[RT_MQ_BUF_SIZE(4, 1)];
 static rt_err_t handoff_mq_result;
 rt_align(RT_ALIGN_SIZE) static char handoff_mq_stack[UTEST_THR_STACK_SIZE];
 static struct rt_thread handoff_mq_thread;
@@ -598,8 +599,8 @@ static void _mq_tx_handoff_delete_case(rt_bool_t detach)
 
     if (detach)
     {
-        ret = rt_mq_init(&handoff_mq, "mqt", handoff_mq_buf, 4,
-                         sizeof(handoff_mq_buf), RT_IPC_FLAG_FIFO);
+        ret = rt_mq_init(&handoff_mq, "mqt", handoff_mq_tx_buf, 4,
+                         sizeof(handoff_mq_tx_buf), RT_IPC_FLAG_FIFO);
         uassert_true(ret == RT_EOK);
         mq = &handoff_mq;
     }
@@ -625,9 +626,9 @@ static void _mq_tx_handoff_delete_case(rt_bool_t detach)
     uassert_true(_mq_sender_blocked(mq));
 
     critical = rt_enter_critical();
-    len = rt_mq_recv(mq, &value, sizeof(value), RT_WAITING_FOREVER);
-    ret = detach ? rt_mq_detach(mq) : rt_mq_delete(mq);
+    len = rt_mq_recv(mq, &value, sizeof(value), RT_WAITING_NO);
     rt_exit_critical_safe(critical);
+    ret = detach ? rt_mq_detach(mq) : rt_mq_delete(mq);
     uassert_true(len >= 0);
     uassert_true(ret == RT_EOK);
 

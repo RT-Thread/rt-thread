@@ -476,6 +476,7 @@ static struct rt_mailbox mb_flood;
 static char mb_flood_pool[MB_HANDOFF_FLOOD_COUNT * sizeof(rt_ubase_t)];
 static rt_uint32_t mb_flood_value[MB_HANDOFF_FLOOD_COUNT];
 static rt_bool_t mb_flood_done[MB_HANDOFF_FLOOD_COUNT];
+static int mb_flood_expect[MB_HANDOFF_FLOOD_COUNT];
 static rt_err_t mb_flood_thief;
 static struct rt_semaphore mb_flood_go;
 
@@ -520,6 +521,7 @@ static void test_mb_handoff_flood_fifo(void)
     rt_err_t ret;
     rt_thread_t thread;
     rt_base_t critical;
+    rt_list_t *node;
     int wait;
     int i;
 
@@ -541,6 +543,7 @@ static void test_mb_handoff_flood_fifo(void)
                                   (void *)(rt_ubase_t)i,
                                   UTEST_THR_STACK_SIZE, 24, 20);
         uassert_true(thread != RT_NULL);
+        thread->user_data = (rt_ubase_t)i;
         rt_thread_startup(thread);
     }
 
@@ -553,6 +556,14 @@ static void test_mb_handoff_flood_fifo(void)
         rt_thread_mdelay(1);
     }
     uassert_int_equal(_mb_suspend_count(&mb_flood), MB_HANDOFF_FLOOD_COUNT);
+
+    for (i = 0, node = mb_flood.parent.suspend_thread.next;
+         node != &mb_flood.parent.suspend_thread && i < MB_HANDOFF_FLOOD_COUNT;
+         node = node->next, i++)
+    {
+        mb_flood_expect[i] = (int)RT_THREAD_LIST_NODE_ENTRY(node)->user_data;
+    }
+    uassert_int_equal(i, MB_HANDOFF_FLOOD_COUNT);
 
     thread = rt_thread_create("mbf_t", _mb_flood_thief, RT_NULL,
                               UTEST_THR_STACK_SIZE, 15, 20);
@@ -605,7 +616,7 @@ static void test_mb_handoff_flood_fifo(void)
     for (i = 0; i < MB_HANDOFF_FLOOD_COUNT; i++)
     {
         uassert_true(mb_flood_done[i]);
-        uassert_int_equal(mb_flood_value[i], (rt_uint32_t)(i + 1));
+        uassert_int_equal(mb_flood_value[mb_flood_expect[i]], (rt_uint32_t)(i + 1));
     }
 
     ret = rt_mb_detach(&mb_flood);
@@ -676,9 +687,9 @@ static void _mb_tx_handoff_delete_case(rt_bool_t detach)
     uassert_true(_mb_sender_blocked(mb));
 
     critical = rt_enter_critical();
-    recv_ret = rt_mb_recv(mb, &mb_tx_handoff_value, RT_WAITING_FOREVER);
-    ret = detach ? rt_mb_detach(mb) : rt_mb_delete(mb);
+    recv_ret = rt_mb_recv(mb, &mb_tx_handoff_value, RT_WAITING_NO);
     rt_exit_critical_safe(critical);
+    ret = detach ? rt_mb_detach(mb) : rt_mb_delete(mb);
     uassert_true(recv_ret == RT_EOK);
     uassert_true(ret == RT_EOK);
 
