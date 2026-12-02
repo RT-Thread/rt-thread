@@ -150,7 +150,10 @@ static void alarm_wakeup(struct rt_alarm *alarm, struct tm *now)
         case RT_ALARM_MINUTE:
         {
             alarm->wktime.tm_hour = now->tm_hour;
-            if (alarm->wktime.tm_sec == now->tm_sec)
+            /* wktime stores the next trigger time; compare the minute as well
+             * so a reschedule triggered by another alarm cannot fire it early */
+            if ((alarm->wktime.tm_min == now->tm_min) &&
+                (alarm->wktime.tm_sec == now->tm_sec))
             {
                 alarm->wktime.tm_min = now->tm_min + 1;
                 if (alarm->wktime.tm_min > 59)
@@ -168,7 +171,8 @@ static void alarm_wakeup(struct rt_alarm *alarm, struct tm *now)
         break;
         case RT_ALARM_HOUR:
         {
-            if ((alarm->wktime.tm_min == now->tm_min) &&
+            if ((alarm->wktime.tm_hour == now->tm_hour) &&
+                (alarm->wktime.tm_min == now->tm_min) &&
                 (alarm->wktime.tm_sec == now->tm_sec))
             {
                 alarm->wktime.tm_hour = now->tm_hour + 1;
