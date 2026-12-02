@@ -422,8 +422,8 @@ def MDK5Project(env, target, script):
                 active_target_name = target_name.text
             print('target_name:', active_target_name)
 
-            # Use the actual generated project file name (honors --project-name).
-            uvprojx_name = os.path.basename(target)
+            # Preserve the output directory supplied through --project-name.
+            uvprojx_name = os.path.abspath(target)
 
             log_file_path = 'keil.log'
             if os.path.exists(log_file_path):
