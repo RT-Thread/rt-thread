@@ -125,7 +125,7 @@ static rt_err_t _workqueue_submit_work(struct rt_workqueue *queue,
                                        struct rt_work *work, rt_tick_t ticks)
 {
     rt_base_t       level;
-    rt_base_t       owner_level;
+    rt_base_t owner_level;
     rt_err_t        err = RT_EOK;
     struct rt_work *work_tmp;
     rt_list_t      *list_tmp;
