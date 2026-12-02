@@ -8,14 +8,6 @@
 #define V861_DRAM_BASE 0x40000000
 #define V861_DRAM_SIZE 0x00200000
 
-#define V861_UART0_BASE        0x02500000
-#define V861_UART0_CLOCK_HZ    24000000
-#define V861_UART0_BAUD        115200
-#define V861_UART0_IRQ         2
-#define V861_PIO_PH_CFG1       0x02000154
-#define V861_PH9_PH10_MUX_MASK 0xFFFFF00F
-#define V861_PH9_PH10_MUX5     0x00000550
-
 extern unsigned int __bss_end;
 extern unsigned int __stack_start__;
 

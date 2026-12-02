@@ -11,7 +11,6 @@
 #include <rtthread.h>
 #include <rtdevice.h>
 
-#include "board.h"
 #include "drv_uart.h"
 #include "drv_fdt.h"
 #include "plic.h"
@@ -33,13 +32,11 @@
 #define UART_FCR_EN      0x07
 #define UART_MCR_DTR_RTS 0x03
 
-/* sun252iw1 GPIO bank stride (PH_CFG1 is 0x02000154). */
-#define SUNXI_GPIO_BASE        0x02000000U
 #define SUNXI_GPIO_PORT_STRIDE 0x30U
 
 static struct rt_serial_device serial0;
 static struct v861_uart_fdt g_uart_fdt;
-static rt_ubase_t g_uart_base = V861_UART0_BASE;
+static rt_ubase_t g_uart_base;
 
 static rt_uint32_t uart_read(rt_ubase_t offset)
 {
@@ -63,13 +60,13 @@ static void mmio_clr_bit(rt_ubase_t addr, rt_uint32_t bit)
     *(volatile rt_uint32_t *)addr = v & ~(1U << bit);
 }
 
-static void v861_apply_pin(rt_uint32_t port, rt_uint32_t pin, rt_uint32_t func)
+static void v861_apply_pin(rt_uint32_t base, rt_uint32_t port, rt_uint32_t pin, rt_uint32_t func)
 {
     rt_ubase_t cfg;
     rt_uint32_t shift;
     rt_uint32_t value;
 
-    cfg = SUNXI_GPIO_BASE + port * SUNXI_GPIO_PORT_STRIDE + (pin / 8U) * 4U;
+    cfg = base + port * SUNXI_GPIO_PORT_STRIDE + (pin / 8U) * 4U;
     shift = (pin % 8U) * 4U;
     value = *(volatile rt_uint32_t *)cfg;
     value = (value & ~(0xFU << shift)) | ((func & 0xFU) << shift);
@@ -93,7 +90,7 @@ static void v861_uart0_hw_init(const struct v861_uart_fdt *cfg)
 
     for (i = 0; i < cfg->pin_count; i++)
     {
-        v861_apply_pin(cfg->pin_port[i], cfg->pin_num[i], cfg->pin_func[i]);
+        v861_apply_pin(cfg->pinctrl_reg, cfg->pin_port[i], cfg->pin_num[i], cfg->pin_func[i]);
     }
 
     g_uart_base = cfg->reg;
@@ -211,25 +208,7 @@ int rt_hw_uart_init(void)
 
     if (rt_hw_fdt_load_uart(&g_uart_fdt) != 0)
     {
-        /* Fall back to board.h constants if DTB is missing. */
-        g_uart_fdt.reg = V861_UART0_BASE;
-        g_uart_fdt.irq = V861_UART0_IRQ;
-        g_uart_fdt.baud = V861_UART0_BAUD;
-        g_uart_fdt.clk_hz = V861_UART0_CLOCK_HZ;
-        g_uart_fdt.gate_reg = 0x0200190cU;
-        g_uart_fdt.gate_bit = 0;
-        g_uart_fdt.reset_reg = 0x0200190cU;
-        g_uart_fdt.reset_bit = 16;
-        g_uart_fdt.pin_count = 2;
-        g_uart_fdt.pin_port[0] = 7;
-        g_uart_fdt.pin_num[0] = 9;
-        g_uart_fdt.pin_func[0] = 5;
-        g_uart_fdt.pin_port[1] = 7;
-        g_uart_fdt.pin_num[1] = 10;
-        g_uart_fdt.pin_func[1] = 5;
-        g_uart_fdt.valid = 0;
-        rt_strncpy(g_uart_fdt.compatible, "(fallback)", sizeof(g_uart_fdt.compatible) - 1);
-        rt_strncpy(g_uart_fdt.stdout_path, "board.h", sizeof(g_uart_fdt.stdout_path) - 1);
+        return -RT_ERROR;
     }
 
     v861_uart0_hw_init(&g_uart_fdt);

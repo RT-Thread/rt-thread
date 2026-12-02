@@ -19,6 +19,7 @@ struct v861_uart_fdt
     uint32_t gate_bit;
     uint32_t reset_reg;
     uint32_t reset_bit;
+    uint32_t pinctrl_reg;
     uint32_t pin_port[2];
     uint32_t pin_num[2];
     uint32_t pin_func[2];
