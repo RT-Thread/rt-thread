@@ -593,8 +593,8 @@ struct rt_timer
     rt_bool_t delete_pending;                           /**< deleted while dispatched, released after dispatch */
     rt_atomic_t detach_pending;                         /**< detached while dispatched, owner waits before release */
 #ifdef RT_USING_HEAP
-    rt_list_t        reclaim_node;                      /**< node of the deferred release list */
-#endif /* RT_USING_HEAP */
+    rt_list_t reclaim_node; /**< node of the deferred release list */
+#endif                      /* RT_USING_HEAP */
 
     rt_tick_t        init_tick;                         /**< timer timeout tick */
     rt_tick_t        timeout_tick;                      /**< timeout tick */
