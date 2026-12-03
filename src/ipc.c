@@ -62,6 +62,587 @@ extern void (*rt_object_take_hook)(struct rt_object *object);
 extern void (*rt_object_put_hook)(struct rt_object *object);
 #endif /* RT_USING_HOOK */
 
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC push_options
+#pragma GCC optimize("Os")
+#endif
+void rt_ipc_handoff_thread_cleanup(rt_thread_t thread);
+
+#define _IPC_HANDOFF_MB_RX 0
+#define _IPC_HANDOFF_MB_TX 1
+#define _IPC_HANDOFF_MQ_RX 2
+#define _IPC_HANDOFF_MQ_TX 3
+
+#define _IPC_HANDOFF_CLAIMED ((rt_ubase_t)1)
+#define _IPC_HANDOFF_TAKE    0
+#define _IPC_HANDOFF_CLAIM   1
+#define _IPC_HANDOFF_FINISH  2
+
+static rt_list_t _ipc_handoffs = RT_LIST_OBJECT_INIT(_ipc_handoffs);
+RT_DEFINE_SPINLOCK(_ipc_handoff_lock);
+
+/* The handoff table records only a raw object pointer. A thread that reclaims
+ * an in-flight handoff leaves the table lock before it takes the object lock,
+ * so it must hold an object reference across that window: an object delete
+ * waits for in_flight to drain before it frees the object. */
+#define _ipc_handoff_object_get(ipc) \
+    rt_atomic_add(&((struct rt_ipc_object *)(ipc))->in_flight, 1)
+#define _ipc_handoff_object_put(ipc) \
+    rt_atomic_sub(&((struct rt_ipc_object *)(ipc))->in_flight, 1)
+
+static rt_bool_t _ipc_handoff_take_ex(void *ipc, rt_thread_t thread,
+                                      rt_uint8_t kind, rt_ubase_t *value,
+                                      rt_bool_t *urgent, rt_uint8_t op)
+{
+    rt_base_t level;
+    struct rt_thread_handoff *handoff;
+    rt_bool_t taken = RT_FALSE;
+    rt_ubase_t claimed = (rt_ubase_t)thread | _IPC_HANDOFF_CLAIMED;
+    rt_ubase_t match = (op == _IPC_HANDOFF_FINISH) ? claimed : (rt_ubase_t)thread;
+
+    handoff = &thread->handoff;
+
+    level = rt_spin_lock_irqsave(&_ipc_handoff_lock);
+    if (handoff->thread == match &&
+        handoff->ipc == ipc &&
+        handoff->kind == kind)
+    {
+        if (value != RT_NULL)
+        {
+            *value = handoff->value;
+        }
+        if (urgent != RT_NULL)
+        {
+            *urgent = handoff->urgent ? RT_TRUE : RT_FALSE;
+        }
+        if (op == _IPC_HANDOFF_CLAIM)
+        {
+            handoff->thread = claimed;
+            _ipc_handoff_object_get(ipc);
+        }
+        else
+        {
+            rt_list_remove(&handoff->node);
+            handoff->thread = RT_NULL;
+            handoff->urgent = 0;
+        }
+        taken = RT_TRUE;
+    }
+    rt_spin_unlock_irqrestore(&_ipc_handoff_lock, level);
+
+    return taken;
+}
+
+/* Register the handoff record and make the first FIFO waiter runnable as one
+ * atomic step.
+ *
+ * The record has to exist before the receiver can run: on SMP the receiver
+ * becomes schedulable as soon as it is ready, and if it is detached or exits
+ * in that window rt_ipc_handoff_thread_cleanup() would not see the record and
+ * the value would be handed to a closed thread (and the record slot lost).
+ * Registering first, with the suspend-list removal and the ready transition
+ * under the scheduler lock, keeps the record and the wakeup in the same
+ * critical section and makes the cleanup path able to reclaim it.
+ *
+ * @param susp_list suspend list of the IPC object, caller holds its spinlock
+ * @param urgent    mark the handoff as urgent (message queue priority order)
+ * @return the woken thread, or RT_NULL when no record could be registered or
+ *         the waiter lost the race with its timeout; the caller then falls
+ *         back to the plain suspend-list wakeup or the shared queue.
+ */
+static struct rt_thread *_ipc_handoff_wakeup(rt_list_t *susp_list, void *ipc,
+                                             rt_ubase_t value, rt_uint8_t kind,
+                                             rt_bool_t urgent)
+{
+    rt_sched_lock_level_t slvl;
+    rt_base_t level;
+    struct rt_thread *thread;
+    struct rt_thread_handoff *handoff;
+
+    rt_sched_lock(&slvl);
+
+    if (rt_list_isempty(susp_list))
+    {
+        rt_sched_unlock(slvl);
+        return RT_NULL;
+    }
+
+    thread = RT_THREAD_LIST_NODE_ENTRY(susp_list->next);
+    handoff = &thread->handoff;
+
+    level = rt_spin_lock_irqsave(&_ipc_handoff_lock);
+    if (handoff->thread != RT_NULL)
+    {
+        rt_spin_unlock_irqrestore(&_ipc_handoff_lock, level);
+        rt_sched_unlock(slvl);
+        return RT_NULL;
+    }
+
+    handoff->ipc = ipc;
+    handoff->value = value;
+    handoff->kind = kind;
+    handoff->urgent = urgent ? 1 : 0;
+    handoff->thread = (rt_ubase_t)thread;
+    rt_list_insert_before(&_ipc_handoffs, &handoff->node);
+    rt_spin_unlock_irqrestore(&_ipc_handoff_lock, level);
+
+    if (rt_sched_thread_ready(thread) != RT_EOK)
+    {
+        /* lost the race with the thread timer: give the record back */
+        _ipc_handoff_take_ex(ipc, thread, kind, RT_NULL, RT_NULL, _IPC_HANDOFF_TAKE);
+        rt_sched_unlock(slvl);
+        return RT_NULL;
+    }
+
+    thread->error = RT_EOK;
+    rt_sched_unlock(slvl);
+
+    return thread;
+}
+
+static void _ipc_handoff_clear(void *ipc)
+{
+    rt_base_t level;
+    rt_list_t *node;
+    rt_list_t *next;
+    struct rt_thread_handoff *handoff;
+
+    level = rt_spin_lock_irqsave(&_ipc_handoff_lock);
+    for (node = _ipc_handoffs.next; node != &_ipc_handoffs; node = next)
+    {
+        next = node->next;
+        handoff = rt_container_of(node, struct rt_thread_handoff, node);
+
+        if (handoff->ipc == ipc)
+        {
+            rt_ubase_t waiter = handoff->thread;
+
+#ifdef RT_USING_MESSAGEQUEUE
+            if (handoff->kind == _IPC_HANDOFF_MQ_RX ||
+                handoff->kind == _IPC_HANDOFF_MQ_TX)
+            {
+                struct rt_mq_message *msg = (struct rt_mq_message *)handoff->value;
+                msg->next = (struct rt_mq_message *)((rt_mq_t)ipc)->msg_queue_free;
+                ((rt_mq_t)ipc)->msg_queue_free = msg;
+            }
+#endif
+            if ((waiter & _IPC_HANDOFF_CLAIMED) == 0)
+            {
+                ((rt_thread_t)waiter)->error = -RT_ERROR;
+            }
+            rt_list_remove(&handoff->node);
+            handoff->thread = RT_NULL;
+            handoff->urgent = 0;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_ipc_handoff_lock, level);
+}
+
+static rt_bool_t _ipc_handoff_replace_urgent(void *ipc, rt_uint8_t kind,
+                                             rt_ubase_t value, rt_ubase_t *prev)
+{
+    rt_base_t level;
+    rt_list_t *node;
+    struct rt_thread_handoff *handoff;
+
+    level = rt_spin_lock_irqsave(&_ipc_handoff_lock);
+    for (node = _ipc_handoffs.next; node != &_ipc_handoffs; node = node->next)
+    {
+        handoff = rt_container_of(node, struct rt_thread_handoff, node);
+
+        if (handoff->thread != RT_NULL &&
+            handoff->ipc == ipc &&
+            handoff->kind == kind &&
+            (handoff->thread & _IPC_HANDOFF_CLAIMED) == 0)
+        {
+            *prev = handoff->value;
+            handoff->value = value;
+            handoff->urgent = 1;
+            rt_spin_unlock_irqrestore(&_ipc_handoff_lock, level);
+            return RT_TRUE;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_ipc_handoff_lock, level);
+    return RT_FALSE;
+}
+
+#ifdef RT_USING_MAILBOX
+static rt_uint32_t _ipc_handoff_count(void *ipc)
+{
+    rt_base_t level;
+    rt_list_t *node;
+    struct rt_thread_handoff *handoff;
+    rt_uint32_t count = 0;
+
+    level = rt_spin_lock_irqsave(&_ipc_handoff_lock);
+    for (node = _ipc_handoffs.next; node != &_ipc_handoffs; node = node->next)
+    {
+        handoff = rt_container_of(node, struct rt_thread_handoff, node);
+
+        if (handoff->ipc == ipc)
+        {
+            count++;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_ipc_handoff_lock, level);
+
+    return count;
+}
+
+static rt_uint32_t _mb_occupied_count(rt_mailbox_t mb)
+{
+    return mb->entry + _ipc_handoff_count(mb);
+}
+
+static rt_bool_t _mb_rx_handoff_replace_urgent(rt_mailbox_t mb, rt_ubase_t urgent_val)
+{
+    rt_ubase_t prev_val;
+
+    if (!_ipc_handoff_replace_urgent(mb, _IPC_HANDOFF_MB_RX, urgent_val, &prev_val))
+    {
+        return RT_FALSE;
+    }
+
+    /* insert previous normal value to queue head */
+    if (mb->out_offset > 0)
+    {
+        mb->out_offset--;
+    }
+    else
+    {
+        mb->out_offset = mb->size - 1;
+    }
+    mb->msg_pool[mb->out_offset] = prev_val;
+    mb->entry++;
+
+    return RT_TRUE;
+}
+#endif /* RT_USING_MAILBOX */
+
+#ifdef RT_USING_MESSAGEQUEUE
+#ifdef RT_USING_MESSAGEQUEUE_PRIORITY
+/* The messages reclaimed from a handoff record or from a retiring receiver
+ * arrived before everything still queued, so they must be placed ahead of
+ * messages sharing the same priority. */
+static void _mq_prio_insert(rt_mq_t mq, struct rt_mq_message *msg)
+{
+    struct rt_mq_message *curr;
+    struct rt_mq_message *prev = RT_NULL;
+
+    for (curr = mq->msg_queue_head; curr != RT_NULL; curr = curr->next)
+    {
+        if (curr->prio <= msg->prio)
+        {
+            break;
+        }
+        prev = curr;
+    }
+
+    msg->next = curr;
+    if (prev == RT_NULL)
+    {
+        mq->msg_queue_head = msg;
+    }
+    else
+    {
+        prev->next = msg;
+    }
+
+    if (curr == RT_NULL)
+    {
+        mq->msg_queue_tail = msg;
+    }
+}
+#endif /* RT_USING_MESSAGEQUEUE_PRIORITY */
+
+static rt_bool_t _mq_rx_handoff_replace_urgent(rt_mq_t mq, struct rt_mq_message *urgent_msg)
+{
+    rt_ubase_t prev;
+    struct rt_mq_message *prev_msg;
+
+    if (!_ipc_handoff_replace_urgent(mq, _IPC_HANDOFF_MQ_RX, (rt_ubase_t)urgent_msg, &prev))
+    {
+        return RT_FALSE;
+    }
+
+    prev_msg = (struct rt_mq_message *)prev;
+    /* the urgent message is delivered before the reserved one, so put
+     * the normal message back into priority order */
+#ifdef RT_USING_MESSAGEQUEUE_PRIORITY
+    _mq_prio_insert(mq, prev_msg);
+#else
+    prev_msg->next = (struct rt_mq_message *)mq->msg_queue_head;
+    mq->msg_queue_head = prev_msg;
+    if (mq->msg_queue_tail == RT_NULL)
+    {
+        mq->msg_queue_tail = prev_msg;
+    }
+#endif
+    mq->entry++;
+
+    return RT_TRUE;
+}
+
+/* Take back the message reserved for this receiver. Under message queue
+ * priority the reserved message was sent before anything still queued, so it
+ * is re-inserted and the receiver gets the real queue head instead; otherwise
+ * a higher priority message sent afterwards could never be received first.
+ * The caller holds the object lock. */
+static struct rt_mq_message *_mq_handoff_reorder(rt_mq_t mq,
+                                                 struct rt_mq_message *msg,
+                                                 rt_bool_t urgent)
+{
+#ifdef RT_USING_MESSAGEQUEUE_PRIORITY
+    if (!urgent && mq->msg_queue_head != RT_NULL &&
+        mq->entry < mq->max_msgs)
+    {
+        _mq_prio_insert(mq, msg);
+        mq->entry++;
+
+        msg = (struct rt_mq_message *)mq->msg_queue_head;
+        mq->msg_queue_head = msg->next;
+        if (mq->msg_queue_tail == msg)
+        {
+            mq->msg_queue_tail = RT_NULL;
+        }
+        if (mq->entry > 0)
+        {
+            mq->entry--;
+        }
+    }
+#else
+    RT_UNUSED(urgent);
+#endif
+
+    return msg;
+}
+
+static rt_bool_t _mq_take_handoff(rt_mq_t mq, rt_thread_t thread,
+                                  struct rt_mq_message **msg_out)
+{
+    rt_ubase_t value;
+    rt_bool_t urgent = RT_FALSE;
+
+    if (!_ipc_handoff_take_ex(mq, thread, _IPC_HANDOFF_MQ_RX, &value, &urgent, _IPC_HANDOFF_TAKE))
+    {
+        return RT_FALSE;
+    }
+
+    *msg_out = _mq_handoff_reorder(mq, (struct rt_mq_message *)value, urgent);
+
+    return RT_TRUE;
+}
+#endif /* RT_USING_MESSAGEQUEUE */
+
+static void _ipc_handoff_release(void *ipc, rt_thread_t thread, rt_uint8_t kind,
+                                 rt_ubase_t value, rt_bool_t urgent)
+{
+    rt_base_t level;
+    struct rt_thread *next;
+
+#ifdef RT_USING_MAILBOX
+    if (kind == _IPC_HANDOFF_MB_RX || kind == _IPC_HANDOFF_MB_TX)
+    {
+        rt_mailbox_t mb = (rt_mailbox_t)ipc;
+
+        level = rt_spin_lock_irqsave(&(mb->spinlock));
+        if (!_ipc_handoff_take_ex(mb, thread, kind, RT_NULL, RT_NULL, _IPC_HANDOFF_FINISH))
+        {
+            rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+            _ipc_handoff_object_put(mb);
+            return;
+        }
+        if (kind == _IPC_HANDOFF_MB_TX)
+        {
+            if (mb->parent.parent.flag == RT_IPC_FLAG_FIFO &&
+                !rt_list_isempty(&(mb->suspend_sender_thread)) &&
+                _mb_occupied_count(mb) < mb->size)
+            {
+                next = _ipc_handoff_wakeup(&(mb->suspend_sender_thread), mb, 0,
+                                           kind, RT_FALSE);
+                if (next == RT_NULL)
+                {
+                    rt_susp_list_dequeue(&(mb->suspend_sender_thread), RT_EOK);
+                }
+            }
+        }
+        else
+        {
+            if (!rt_list_isempty(&(mb->parent.suspend_thread)))
+            {
+                next = _ipc_handoff_wakeup(&(mb->parent.suspend_thread), mb, value,
+                                           kind, urgent);
+                if (next != RT_NULL)
+                {
+                    rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+                    _ipc_handoff_object_put(mb);
+                    rt_schedule();
+                    return;
+                }
+            }
+            if (mb->entry < mb->size)
+            {
+                if (mb->out_offset == 0)
+                {
+                    mb->out_offset = mb->size - 1;
+                }
+                else
+                {
+                    mb->out_offset--;
+                }
+                mb->msg_pool[mb->out_offset] = value;
+                mb->entry++;
+            }
+            if (!rt_list_isempty(&(mb->parent.suspend_thread)))
+            {
+                rt_susp_list_dequeue(&(mb->parent.suspend_thread), RT_EOK);
+            }
+        }
+        rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+        _ipc_handoff_object_put(mb);
+        rt_schedule();
+        return;
+    }
+#endif
+#ifdef RT_USING_MESSAGEQUEUE
+    if (kind == _IPC_HANDOFF_MQ_RX || kind == _IPC_HANDOFF_MQ_TX)
+    {
+        rt_mq_t mq = (rt_mq_t)ipc;
+        struct rt_mq_message *msg;
+
+        level = rt_spin_lock_irqsave(&(mq->spinlock));
+        if (!_ipc_handoff_take_ex(mq, thread, kind, RT_NULL, RT_NULL, _IPC_HANDOFF_FINISH))
+        {
+            rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+            _ipc_handoff_object_put(mq);
+            return;
+        }
+        msg = (struct rt_mq_message *)value;
+        if (kind == _IPC_HANDOFF_MQ_TX)
+        {
+            if (mq->parent.parent.flag == RT_IPC_FLAG_FIFO &&
+                !rt_list_isempty(&(mq->suspend_sender_thread)))
+            {
+                next = _ipc_handoff_wakeup(&(mq->suspend_sender_thread), mq, value,
+                                           kind, RT_FALSE);
+                if (next != RT_NULL)
+                {
+                    rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+                    _ipc_handoff_object_put(mq);
+                    rt_schedule();
+                    return;
+                }
+                rt_susp_list_dequeue(&(mq->suspend_sender_thread), RT_EOK);
+            }
+            msg->next = (struct rt_mq_message *)mq->msg_queue_free;
+            mq->msg_queue_free = msg;
+        }
+        else
+        {
+            if (!rt_list_isempty(&(mq->parent.suspend_thread)))
+            {
+                next = _ipc_handoff_wakeup(&(mq->parent.suspend_thread), mq, value,
+                                           kind, urgent);
+                if (next != RT_NULL)
+                {
+                    rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+                    _ipc_handoff_object_put(mq);
+                    rt_schedule();
+                    return;
+                }
+            }
+            if (mq->entry < mq->max_msgs)
+            {
+#ifdef RT_USING_MESSAGEQUEUE_PRIORITY
+                if (!urgent)
+                {
+                    _mq_prio_insert(mq, msg);
+                }
+                else
+                {
+                    msg->next = (struct rt_mq_message *)mq->msg_queue_head;
+                    mq->msg_queue_head = msg;
+                    if (mq->msg_queue_tail == RT_NULL)
+                    {
+                        mq->msg_queue_tail = msg;
+                    }
+                }
+#else
+                msg->next = (struct rt_mq_message *)mq->msg_queue_head;
+                mq->msg_queue_head = msg;
+                if (mq->msg_queue_tail == RT_NULL)
+                {
+                    mq->msg_queue_tail = msg;
+                }
+#endif
+                mq->entry++;
+            }
+            else
+            {
+                msg->next = (struct rt_mq_message *)mq->msg_queue_free;
+                mq->msg_queue_free = msg;
+            }
+        }
+        rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+        _ipc_handoff_object_put(mq);
+        rt_schedule();
+        return;
+    }
+#endif
+}
+
+void rt_ipc_handoff_thread_cleanup(rt_thread_t thread)
+{
+    rt_base_t level;
+    struct rt_thread_handoff *handoff;
+    rt_ubase_t owner;
+    void *ipc;
+    rt_ubase_t value;
+    rt_bool_t urgent;
+    rt_bool_t claimed;
+    rt_uint8_t kind;
+
+    if (thread == RT_NULL)
+    {
+        return;
+    }
+
+    handoff = &thread->handoff;
+    owner = (rt_ubase_t)thread;
+
+    level = rt_spin_lock_irqsave(&_ipc_handoff_lock);
+    if (handoff->thread != owner &&
+        handoff->thread != (owner | _IPC_HANDOFF_CLAIMED))
+    {
+        rt_spin_unlock_irqrestore(&_ipc_handoff_lock, level);
+        return;
+    }
+    ipc = handoff->ipc;
+    kind = handoff->kind;
+    value = handoff->value;
+    urgent = handoff->urgent ? RT_TRUE : RT_FALSE;
+    claimed = (handoff->thread & _IPC_HANDOFF_CLAIMED) ? RT_TRUE : RT_FALSE;
+    rt_spin_unlock_irqrestore(&_ipc_handoff_lock, level);
+
+    if (claimed)
+    {
+        _ipc_handoff_release(ipc, thread, kind, value, urgent);
+        return;
+    }
+
+    if (!_ipc_handoff_take_ex(ipc, thread, kind, &value, &urgent, _IPC_HANDOFF_CLAIM))
+    {
+        return;
+    }
+
+    _ipc_handoff_release(ipc, thread, kind, value, urgent);
+}
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC pop_options
+#endif
+#endif /* RT_USING_MAILBOX || RT_USING_MESSAGEQUEUE */
+
 /**
  * @addtogroup group_thread_comm
  * @{
@@ -83,6 +664,7 @@ rt_inline rt_err_t _ipc_object_init(struct rt_ipc_object *ipc)
 {
     /* initialize ipc object */
     rt_list_init(&(ipc->suspend_thread));
+    rt_atomic_store(&(ipc->in_flight), 0);
 
     return RT_EOK;
 }
@@ -2442,12 +3024,26 @@ rt_err_t rt_mb_detach(rt_mailbox_t mb)
     RT_ASSERT(rt_object_get_type(&mb->parent.parent) == RT_Object_Class_MailBox);
     RT_ASSERT(rt_object_is_systemobject(&mb->parent.parent));
 
+    /* the handoff drain below blocks, like the one in rt_mb_delete() */
+    RT_DEBUG_NOT_IN_INTERRUPT;
+
     level = rt_spin_lock_irqsave(&(mb->spinlock));
     /* resume all suspended thread */
     rt_susp_list_resume_all(&(mb->parent.suspend_thread), RT_ERROR);
     /* also resume all mailbox private suspended thread */
     rt_susp_list_resume_all(&(mb->suspend_sender_thread), RT_ERROR);
+    _ipc_handoff_clear(mb);
     rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+
+    /* A handoff reclaim that left the handoff table before the clear above
+     * still takes this object's lock (rt_ipc_handoff_thread_cleanup()): the
+     * static object is about to be reusable by the caller, so its in-flight
+     * references must be gone before detach returns - symmetric with
+     * rt_mb_delete(). */
+    while (rt_atomic_load(&(mb->parent.in_flight)) != 0)
+    {
+        rt_thread_mdelay(1);
+    }
 
     /* detach mailbox object */
     rt_object_detach(&(mb->parent.parent));
@@ -2565,7 +3161,17 @@ rt_err_t rt_mb_delete(rt_mailbox_t mb)
     /* also resume all mailbox private suspended thread */
     rt_susp_list_resume_all(&(mb->suspend_sender_thread), RT_ERROR);
 
+    _ipc_handoff_clear(mb);
+
     rt_spin_unlock(&(mb->spinlock));
+
+    /* Wait for handoff reclaims that are already past the table lock: they
+     * still take this object's lock (rt_ipc_handoff_thread_cleanup()), so the
+     * object must not be freed while in_flight is non-zero. */
+    while (rt_atomic_load(&(mb->parent.in_flight)) != 0)
+    {
+        rt_thread_mdelay(1);
+    }
 
     /* free mailbox pool */
     RT_KERNEL_FREE(mb->msg_pool);
@@ -2607,9 +3213,13 @@ static rt_err_t _rt_mb_send_wait(rt_mailbox_t mb,
                                  int suspend_flag)
 {
     struct rt_thread *thread;
+    struct rt_thread *receiver = RT_NULL;
     rt_base_t level;
     rt_uint32_t tick_delta;
     rt_err_t ret;
+    rt_bool_t has_tx_slot = RT_FALSE;
+    rt_bool_t held_ref = RT_FALSE;
+    rt_ubase_t handoff;
 
     /* parameter check */
     RT_ASSERT(mb != RT_NULL);
@@ -2629,14 +3239,15 @@ static rt_err_t _rt_mb_send_wait(rt_mailbox_t mb,
     level = rt_spin_lock_irqsave(&(mb->spinlock));
 
     /* for non-blocking call */
-    if (mb->entry == mb->size && timeout == 0)
+    if (_mb_occupied_count(mb) >= mb->size && timeout == 0)
     {
         rt_spin_unlock_irqrestore(&(mb->spinlock), level);
         return -RT_EFULL;
     }
 
     /* mailbox is full */
-    while (mb->entry == mb->size)
+    while ((_mb_occupied_count(mb) >= mb->size) &&
+           !has_tx_slot)
     {
         /* reset error number in thread */
         thread->error = -RT_EINTR;
@@ -2681,13 +3292,32 @@ static rt_err_t _rt_mb_send_wait(rt_mailbox_t mb,
         rt_schedule();
 
         /* resume from suspend state */
-        if (thread->error != RT_EOK)
+        if (_ipc_handoff_take_ex(mb, thread, _IPC_HANDOFF_MB_TX, &handoff, RT_NULL, _IPC_HANDOFF_CLAIM))
         {
-            /* return error */
-            return thread->error;
-        }
+            if (thread->error != RT_EOK)
+            {
+                _ipc_handoff_release(mb, thread, _IPC_HANDOFF_MB_TX, handoff, RT_FALSE);
+                return thread->error;
+            }
 
-        level = rt_spin_lock_irqsave(&(mb->spinlock));
+            level = rt_spin_lock_irqsave(&(mb->spinlock));
+            if (!_ipc_handoff_take_ex(mb, thread, _IPC_HANDOFF_MB_TX, RT_NULL, RT_NULL, _IPC_HANDOFF_FINISH))
+            {
+                rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+                _ipc_handoff_object_put(mb);
+                return -RT_ERROR;
+            }
+            has_tx_slot = RT_TRUE;
+            held_ref = RT_TRUE;
+        }
+        else
+        {
+            if (thread->error != RT_EOK)
+            {
+                return thread->error;
+            }
+            level = rt_spin_lock_irqsave(&(mb->spinlock));
+        }
 
         /* if it's not waiting forever and then re-calculate timeout tick */
         if (timeout > 0)
@@ -2698,6 +3328,24 @@ static rt_err_t _rt_mb_send_wait(rt_mailbox_t mb,
             {
                 timeout = 0;
             }
+        }
+    }
+
+    /* hand the value directly to the first FIFO receiver, if possible */
+    if (mb->parent.parent.flag == RT_IPC_FLAG_FIFO && mb->entry == 0 &&
+        !rt_list_isempty(&(mb->parent.suspend_thread)))
+    {
+        receiver = _ipc_handoff_wakeup(&(mb->parent.suspend_thread), mb, value,
+                                       _IPC_HANDOFF_MB_RX, RT_FALSE);
+        if (receiver != RT_NULL)
+        {
+            rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+            if (held_ref)
+            {
+                _ipc_handoff_object_put(mb);
+            }
+            rt_schedule();
+            return RT_EOK;
         }
     }
 
@@ -2718,21 +3366,40 @@ static rt_err_t _rt_mb_send_wait(rt_mailbox_t mb,
     else
     {
         rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+        if (held_ref)
+        {
+            _ipc_handoff_object_put(mb);
+        }
         return -RT_EFULL; /* value overflowed */
     }
 
     /* resume suspended thread */
-    if (!rt_list_isempty(&mb->parent.suspend_thread))
+    if (receiver == RT_NULL && !rt_list_isempty(&mb->parent.suspend_thread))
     {
         rt_susp_list_dequeue(&(mb->parent.suspend_thread), RT_EOK);
 
         rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+
+        if (held_ref)
+        {
+            _ipc_handoff_object_put(mb);
+        }
 
         rt_schedule();
 
         return RT_EOK;
     }
     rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+
+    if (held_ref)
+    {
+        _ipc_handoff_object_put(mb);
+    }
+
+    if (receiver)
+    {
+        rt_schedule();
+    }
 
     return RT_EOK;
 }
@@ -2813,6 +3480,7 @@ RTM_EXPORT(rt_mb_send_killable);
  */
 rt_err_t rt_mb_urgent(rt_mailbox_t mb, rt_ubase_t value)
 {
+    struct rt_thread *receiver = RT_NULL;
     rt_base_t level;
 
     /* parameter check */
@@ -2823,10 +3491,32 @@ rt_err_t rt_mb_urgent(rt_mailbox_t mb, rt_ubase_t value)
 
     level = rt_spin_lock_irqsave(&(mb->spinlock));
 
-    if (mb->entry == mb->size)
+    if (_mb_occupied_count(mb) >= mb->size)
     {
         rt_spin_unlock_irqrestore(&(mb->spinlock), level);
         return -RT_EFULL;
+    }
+
+    /* hand the urgent value directly to the first FIFO receiver or replace normal in-flight handoff */
+    if (mb->parent.parent.flag == RT_IPC_FLAG_FIFO)
+    {
+        if (_mb_rx_handoff_replace_urgent(mb, value))
+        {
+            rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+            return RT_EOK;
+        }
+
+        if (mb->entry == 0 && !rt_list_isempty(&(mb->parent.suspend_thread)))
+        {
+            receiver = _ipc_handoff_wakeup(&(mb->parent.suspend_thread), mb, value,
+                                           _IPC_HANDOFF_MB_RX, RT_TRUE);
+            if (receiver != RT_NULL)
+            {
+                rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+                rt_schedule();
+                return RT_EOK;
+            }
+        }
     }
 
     /* rewind to the previous position */
@@ -2846,7 +3536,7 @@ rt_err_t rt_mb_urgent(rt_mailbox_t mb, rt_ubase_t value)
     mb->entry++;
 
     /* resume suspended thread */
-    if (!rt_list_isempty(&mb->parent.suspend_thread))
+    if (receiver == RT_NULL && !rt_list_isempty(&mb->parent.suspend_thread))
     {
         rt_susp_list_dequeue(&(mb->parent.suspend_thread), RT_EOK);
 
@@ -2857,6 +3547,11 @@ rt_err_t rt_mb_urgent(rt_mailbox_t mb, rt_ubase_t value)
         return RT_EOK;
     }
     rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+
+    if (receiver)
+    {
+        rt_schedule();
+    }
 
     return RT_EOK;
 }
@@ -2890,9 +3585,11 @@ RTM_EXPORT(rt_mb_urgent);
 static rt_err_t _rt_mb_recv(rt_mailbox_t mb, rt_ubase_t *value, rt_int32_t timeout, int suspend_flag)
 {
     struct rt_thread *thread;
+    struct rt_thread *sender;
     rt_base_t level;
     rt_uint32_t tick_delta;
     rt_err_t ret;
+    rt_ubase_t handoff;
 
     /* parameter check */
     RT_ASSERT(mb != RT_NULL);
@@ -2909,6 +3606,34 @@ static rt_err_t _rt_mb_recv(rt_mailbox_t mb, rt_ubase_t *value, rt_int32_t timeo
     RT_OBJECT_HOOK_CALL(rt_object_trytake_hook, (&(mb->parent.parent)));
 
     level = rt_spin_lock_irqsave(&(mb->spinlock));
+
+    if (_ipc_handoff_take_ex(mb, thread, _IPC_HANDOFF_MB_RX, &handoff, RT_NULL, _IPC_HANDOFF_TAKE))
+    {
+        *value = handoff;
+        sender = RT_NULL;
+        if (!rt_list_isempty(&(mb->suspend_sender_thread)))
+        {
+            if (mb->parent.parent.flag == RT_IPC_FLAG_FIFO)
+            {
+                sender = _ipc_handoff_wakeup(&(mb->suspend_sender_thread), mb, 0,
+                                             _IPC_HANDOFF_MB_TX, RT_FALSE);
+            }
+            if (sender == RT_NULL)
+            {
+                sender = rt_susp_list_dequeue(&(mb->suspend_sender_thread), RT_EOK);
+            }
+        }
+        rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+
+        RT_OBJECT_HOOK_CALL(rt_object_take_hook, (&(mb->parent.parent)));
+
+        if (sender)
+        {
+            rt_schedule();
+        }
+
+        return RT_EOK;
+    }
 
     /* for non-blocking call */
     if (mb->entry == 0 && timeout == 0)
@@ -2965,12 +3690,53 @@ static rt_err_t _rt_mb_recv(rt_mailbox_t mb, rt_ubase_t *value, rt_int32_t timeo
         /* re-schedule */
         rt_schedule();
 
+        /* A delete/detach that woke this thread has already cleared the
+         * record and may have released the object, so take the reserved value
+         * with an object reference before touching the object. */
+        if (_ipc_handoff_take_ex(mb, thread, _IPC_HANDOFF_MB_RX, &handoff, RT_NULL, _IPC_HANDOFF_CLAIM))
+        {
+            level = rt_spin_lock_irqsave(&(mb->spinlock));
+            if (!_ipc_handoff_take_ex(mb, thread, _IPC_HANDOFF_MB_RX, RT_NULL, RT_NULL, _IPC_HANDOFF_FINISH))
+            {
+                rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+                _ipc_handoff_object_put(mb);
+                return -RT_ERROR;
+            }
+
+            *value = handoff;
+            sender = RT_NULL;
+            if (!rt_list_isempty(&(mb->suspend_sender_thread)))
+            {
+                if (mb->parent.parent.flag == RT_IPC_FLAG_FIFO)
+                {
+                    sender = _ipc_handoff_wakeup(&(mb->suspend_sender_thread), mb, 0,
+                                                 _IPC_HANDOFF_MB_TX, RT_FALSE);
+                }
+                if (sender == RT_NULL)
+                {
+                    sender = rt_susp_list_dequeue(&(mb->suspend_sender_thread), RT_EOK);
+                }
+            }
+            rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+
+            RT_OBJECT_HOOK_CALL(rt_object_take_hook, (&(mb->parent.parent)));
+
+            _ipc_handoff_object_put(mb);
+
+            if (sender)
+            {
+                rt_schedule();
+            }
+
+            return RT_EOK;
+        }
+
         /* resume from suspend state */
         if (thread->error != RT_EOK)
         {
-            /* return error */
             return thread->error;
         }
+
         level = rt_spin_lock_irqsave(&(mb->spinlock));
 
         /* if it's not waiting forever and then re-calculate timeout tick */
@@ -3004,7 +3770,16 @@ static rt_err_t _rt_mb_recv(rt_mailbox_t mb, rt_ubase_t *value, rt_int32_t timeo
     /* resume suspended thread */
     if (!rt_list_isempty(&(mb->suspend_sender_thread)))
     {
-        rt_susp_list_dequeue(&(mb->suspend_sender_thread), RT_EOK);
+        sender = RT_NULL;
+        if (mb->parent.parent.flag == RT_IPC_FLAG_FIFO)
+        {
+            sender = _ipc_handoff_wakeup(&(mb->suspend_sender_thread), mb, 0,
+                                         _IPC_HANDOFF_MB_TX, RT_FALSE);
+        }
+        if (sender == RT_NULL)
+        {
+            sender = rt_susp_list_dequeue(&(mb->suspend_sender_thread), RT_EOK);
+        }
 
         rt_spin_unlock_irqrestore(&(mb->spinlock), level);
 
@@ -3071,6 +3846,8 @@ rt_err_t rt_mb_control(rt_mailbox_t mb, int cmd, void *arg)
         rt_susp_list_resume_all(&(mb->parent.suspend_thread), RT_ERROR);
         /* also resume all mailbox private suspended thread */
         rt_susp_list_resume_all(&(mb->suspend_sender_thread), RT_ERROR);
+
+        _ipc_handoff_clear(mb);
 
         /* re-init mailbox */
         mb->entry = 0;
@@ -3228,12 +4005,26 @@ rt_err_t rt_mq_detach(rt_mq_t mq)
     RT_ASSERT(rt_object_get_type(&mq->parent.parent) == RT_Object_Class_MessageQueue);
     RT_ASSERT(rt_object_is_systemobject(&mq->parent.parent));
 
+    /* the handoff drain below blocks, like the one in rt_mq_delete() */
+    RT_DEBUG_NOT_IN_INTERRUPT;
+
     level = rt_spin_lock_irqsave(&(mq->spinlock));
     /* resume all suspended thread */
     rt_susp_list_resume_all(&mq->parent.suspend_thread, RT_ERROR);
     /* also resume all message queue private suspended thread */
     rt_susp_list_resume_all(&(mq->suspend_sender_thread), RT_ERROR);
+    _ipc_handoff_clear(mq);
     rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+
+    /* The object lock is released above: a handoff reclaim that is already
+     * past the handoff table lock still takes it
+     * (rt_ipc_handoff_thread_cleanup()), so the caller may only reuse the
+     * static object once in-flight references drained - symmetric with
+     * rt_mq_delete(). */
+    while (rt_atomic_load(&(mq->parent.in_flight)) != 0)
+    {
+        rt_thread_mdelay(1);
+    }
 
     /* detach message queue object */
     rt_object_detach(&(mq->parent.parent));
@@ -3376,8 +4167,17 @@ rt_err_t rt_mq_delete(rt_mq_t mq)
     rt_susp_list_resume_all(&(mq->parent.suspend_thread), RT_ERROR);
     /* also resume all message queue private suspended thread */
     rt_susp_list_resume_all(&(mq->suspend_sender_thread), RT_ERROR);
+    _ipc_handoff_clear(mq);
 
     rt_spin_unlock(&(mq->spinlock));
+
+    /* Wait for handoff reclaims that are already past the table lock: they
+     * still take this object's lock, so the object must not be freed while
+     * in_flight is non-zero. */
+    while (rt_atomic_load(&(mq->parent.in_flight)) != 0)
+    {
+        rt_thread_mdelay(1);
+    }
 
     /* free message queue pool */
     RT_KERNEL_FREE(mq->msg_pool);
@@ -3432,9 +4232,13 @@ static rt_err_t _rt_mq_send_wait(rt_mq_t mq,
 {
     rt_base_t level;
     struct rt_mq_message *msg;
-    rt_uint32_t tick_delta;
     struct rt_thread *thread;
+    struct rt_thread *receiver = RT_NULL;
+    rt_uint32_t tick_delta;
     rt_err_t ret;
+    rt_bool_t has_tx_slot = RT_FALSE;
+    rt_bool_t held_ref = RT_FALSE;
+    rt_ubase_t handoff;
 
     RT_UNUSED(prio);
 
@@ -3473,7 +4277,8 @@ static rt_err_t _rt_mq_send_wait(rt_mq_t mq,
     }
 
     /* message queue is full */
-    while ((msg = (struct rt_mq_message *)mq->msg_queue_free) == RT_NULL)
+    while (!has_tx_slot &&
+           (msg = (struct rt_mq_message *)mq->msg_queue_free) == RT_NULL)
     {
         /* reset error number in thread */
         thread->error = -RT_EINTR;
@@ -3518,12 +4323,33 @@ static rt_err_t _rt_mq_send_wait(rt_mq_t mq,
         rt_schedule();
 
         /* resume from suspend state */
-        if (thread->error != RT_EOK)
+        if (_ipc_handoff_take_ex(mq, thread, _IPC_HANDOFF_MQ_TX, &handoff, RT_NULL, _IPC_HANDOFF_CLAIM))
         {
-            /* return error */
-            return thread->error;
+            if (thread->error != RT_EOK)
+            {
+                _ipc_handoff_release(mq, thread, _IPC_HANDOFF_MQ_TX, handoff, RT_FALSE);
+                return thread->error;
+            }
+
+            level = rt_spin_lock_irqsave(&(mq->spinlock));
+            if (!_ipc_handoff_take_ex(mq, thread, _IPC_HANDOFF_MQ_TX, RT_NULL, RT_NULL, _IPC_HANDOFF_FINISH))
+            {
+                rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+                _ipc_handoff_object_put(mq);
+                return -RT_ERROR;
+            }
+            has_tx_slot = RT_TRUE;
+            held_ref = RT_TRUE;
+            msg = (struct rt_mq_message *)handoff;
         }
-        level = rt_spin_lock_irqsave(&(mq->spinlock));
+        else
+        {
+            if (thread->error != RT_EOK)
+            {
+                return thread->error;
+            }
+            level = rt_spin_lock_irqsave(&(mq->spinlock));
+        }
 
         /* if it's not waiting forever and then re-calculate timeout tick */
         if (timeout > 0)
@@ -3538,7 +4364,10 @@ static rt_err_t _rt_mq_send_wait(rt_mq_t mq,
     }
 
     /* move free list pointer */
-    mq->msg_queue_free = msg->next;
+    if (!has_tx_slot)
+    {
+        mq->msg_queue_free = msg->next;
+    }
 
     rt_spin_unlock_irqrestore(&(mq->spinlock), level);
 
@@ -3552,8 +4381,29 @@ static rt_err_t _rt_mq_send_wait(rt_mq_t mq,
 
     /* disable interrupt */
     level = rt_spin_lock_irqsave(&(mq->spinlock));
+
 #ifdef RT_USING_MESSAGEQUEUE_PRIORITY
     msg->prio = prio;
+#endif
+    if (mq->parent.parent.flag == RT_IPC_FLAG_FIFO &&
+        mq->entry == 0 &&
+        !rt_list_isempty(&(mq->parent.suspend_thread)))
+    {
+        receiver = _ipc_handoff_wakeup(&(mq->parent.suspend_thread), mq,
+                                       (rt_ubase_t)msg, _IPC_HANDOFF_MQ_RX, RT_FALSE);
+        if (receiver != RT_NULL)
+        {
+            rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+            if (held_ref)
+            {
+                _ipc_handoff_object_put(mq);
+            }
+            rt_schedule();
+            return RT_EOK;
+        }
+    }
+
+#ifdef RT_USING_MESSAGEQUEUE_PRIORITY
     if (mq->msg_queue_head == RT_NULL)
     {
         mq->msg_queue_head = msg;
@@ -3611,21 +4461,40 @@ static rt_err_t _rt_mq_send_wait(rt_mq_t mq,
     else
     {
         rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+        if (held_ref)
+        {
+            _ipc_handoff_object_put(mq);
+        }
         return -RT_EFULL; /* value overflowed */
     }
 
     /* resume suspended thread */
-    if (!rt_list_isempty(&mq->parent.suspend_thread))
+    if (receiver == RT_NULL && !rt_list_isempty(&mq->parent.suspend_thread))
     {
         rt_susp_list_dequeue(&(mq->parent.suspend_thread), RT_EOK);
 
         rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+
+        if (held_ref)
+        {
+            _ipc_handoff_object_put(mq);
+        }
 
         rt_schedule();
 
         return RT_EOK;
     }
     rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+
+    if (held_ref)
+    {
+        _ipc_handoff_object_put(mq);
+    }
+
+    if (receiver)
+    {
+        rt_schedule();
+    }
 
     return RT_EOK;
 }
@@ -3717,6 +4586,7 @@ rt_err_t rt_mq_urgent(rt_mq_t mq, const void *buffer, rt_size_t size)
 {
     rt_base_t level;
     struct rt_mq_message *msg;
+    struct rt_thread *receiver = RT_NULL;
 
     /* parameter check */
     RT_ASSERT(mq != RT_NULL);
@@ -3755,6 +4625,27 @@ rt_err_t rt_mq_urgent(rt_mq_t mq, const void *buffer, rt_size_t size)
 
     level = rt_spin_lock_irqsave(&(mq->spinlock));
 
+    if (mq->parent.parent.flag == RT_IPC_FLAG_FIFO)
+    {
+        if (_mq_rx_handoff_replace_urgent(mq, msg))
+        {
+            rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+            return RT_EOK;
+        }
+
+        if (mq->entry == 0 && !rt_list_isempty(&(mq->parent.suspend_thread)))
+        {
+            receiver = _ipc_handoff_wakeup(&(mq->parent.suspend_thread), mq,
+                                           (rt_ubase_t)msg, _IPC_HANDOFF_MQ_RX, RT_TRUE);
+            if (receiver != RT_NULL)
+            {
+                rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+                rt_schedule();
+                return RT_EOK;
+            }
+        }
+    }
+
     /* link msg to the beginning of message queue */
     msg->next = (struct rt_mq_message *)mq->msg_queue_head;
     mq->msg_queue_head = msg;
@@ -3777,7 +4668,7 @@ rt_err_t rt_mq_urgent(rt_mq_t mq, const void *buffer, rt_size_t size)
     }
 
     /* resume suspended thread */
-    if (!rt_list_isempty(&mq->parent.suspend_thread))
+    if (receiver == RT_NULL && !rt_list_isempty(&mq->parent.suspend_thread))
     {
         rt_susp_list_dequeue(&(mq->parent.suspend_thread), RT_EOK);
 
@@ -3789,6 +4680,11 @@ rt_err_t rt_mq_urgent(rt_mq_t mq, const void *buffer, rt_size_t size)
     }
 
     rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+
+    if (receiver)
+    {
+        rt_schedule();
+    }
 
     return RT_EOK;
 }
@@ -3832,6 +4728,10 @@ static rt_ssize_t _rt_mq_recv(rt_mq_t mq,
                               int suspend_flag)
 {
     struct rt_thread *thread;
+    struct rt_thread *sender;
+    rt_ubase_t handoff;
+    rt_bool_t urgent = RT_FALSE;
+    rt_bool_t held_ref = RT_FALSE;
     rt_base_t level;
     struct rt_mq_message *msg;
     rt_uint32_t tick_delta;
@@ -3856,6 +4756,11 @@ static rt_ssize_t _rt_mq_recv(rt_mq_t mq,
     RT_OBJECT_HOOK_CALL(rt_object_trytake_hook, (&(mq->parent.parent)));
 
     level = rt_spin_lock_irqsave(&(mq->spinlock));
+
+    if (_mq_take_handoff(mq, thread, &msg))
+    {
+        goto _mq_recv_copy;
+    }
 
     /* for non-blocking call */
     if (mq->entry == 0 && timeout == 0)
@@ -3913,10 +4818,26 @@ static rt_ssize_t _rt_mq_recv(rt_mq_t mq,
         /* re-schedule */
         rt_schedule();
 
+        /* A delete/detach that woke this thread has already cleared the
+         * record and may have released the object, so take the reserved
+         * message with an object reference before touching the object. */
+        if (_ipc_handoff_take_ex(mq, thread, _IPC_HANDOFF_MQ_RX, &handoff, &urgent, _IPC_HANDOFF_CLAIM))
+        {
+            level = rt_spin_lock_irqsave(&(mq->spinlock));
+            if (!_ipc_handoff_take_ex(mq, thread, _IPC_HANDOFF_MQ_RX, RT_NULL, RT_NULL, _IPC_HANDOFF_FINISH))
+            {
+                rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+                _ipc_handoff_object_put(mq);
+                return -RT_ERROR;
+            }
+            msg = _mq_handoff_reorder(mq, (struct rt_mq_message *)handoff, urgent);
+            held_ref = RT_TRUE;
+            goto _mq_recv_copy;
+        }
+
         /* recv message */
         if (thread->error != RT_EOK)
         {
-            /* return error */
             return thread->error;
         }
 
@@ -3951,6 +4872,7 @@ static rt_ssize_t _rt_mq_recv(rt_mq_t mq,
         mq->entry--;
     }
 
+_mq_recv_copy:
     rt_spin_unlock_irqrestore(&(mq->spinlock), level);
 
     /* get real message length */
@@ -3970,27 +4892,71 @@ static rt_ssize_t _rt_mq_recv(rt_mq_t mq,
     }
 #endif
     level = rt_spin_lock_irqsave(&(mq->spinlock));
-    /* put message to free list */
-    msg->next = (struct rt_mq_message *)mq->msg_queue_free;
-    mq->msg_queue_free = msg;
 
-    /* resume suspended thread */
+    sender = RT_NULL;
     if (!rt_list_isempty(&(mq->suspend_sender_thread)))
     {
-        rt_susp_list_dequeue(&(mq->suspend_sender_thread), RT_EOK);
+        if (mq->parent.parent.flag == RT_IPC_FLAG_FIFO)
+        {
+            sender = _ipc_handoff_wakeup(&(mq->suspend_sender_thread), mq,
+                                         (rt_ubase_t)msg, _IPC_HANDOFF_MQ_TX, RT_FALSE);
+            if (sender != RT_NULL)
+            {
+                rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+
+                RT_OBJECT_HOOK_CALL(rt_object_take_hook, (&(mq->parent.parent)));
+
+                if (held_ref)
+                {
+                    _ipc_handoff_object_put(mq);
+                }
+
+                rt_schedule();
+
+                return len;
+            }
+        }
+
+        /* put message to free list */
+        msg->next = (struct rt_mq_message *)mq->msg_queue_free;
+        mq->msg_queue_free = msg;
+
+        if (sender == RT_NULL)
+        {
+            sender = rt_susp_list_dequeue(&(mq->suspend_sender_thread), RT_EOK);
+        }
 
         rt_spin_unlock_irqrestore(&(mq->spinlock), level);
 
         RT_OBJECT_HOOK_CALL(rt_object_take_hook, (&(mq->parent.parent)));
+
+        if (held_ref)
+        {
+            _ipc_handoff_object_put(mq);
+        }
 
         rt_schedule();
 
         return len;
     }
 
+    /* put message to free list */
+    msg->next = (struct rt_mq_message *)mq->msg_queue_free;
+    mq->msg_queue_free = msg;
+
     rt_spin_unlock_irqrestore(&(mq->spinlock), level);
 
     RT_OBJECT_HOOK_CALL(rt_object_take_hook, (&(mq->parent.parent)));
+
+    if (held_ref)
+    {
+        _ipc_handoff_object_put(mq);
+    }
+
+    if (sender)
+    {
+        rt_schedule();
+    }
 
     return len;
 }
@@ -4074,6 +5040,7 @@ rt_err_t rt_mq_control(rt_mq_t mq, int cmd, void *arg)
         rt_susp_list_resume_all(&mq->parent.suspend_thread, RT_ERROR);
         /* also resume all message queue private suspended thread */
         rt_susp_list_resume_all(&(mq->suspend_sender_thread), RT_ERROR);
+        _ipc_handoff_clear(mq);
 
         /* release all message in the queue */
         while (mq->msg_queue_head != RT_NULL)
