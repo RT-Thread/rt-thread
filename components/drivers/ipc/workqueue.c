@@ -451,6 +451,7 @@ rt_err_t rt_workqueue_cancel_work(struct rt_workqueue *queue, struct rt_work *wo
  */
 rt_err_t rt_workqueue_cancel_work_sync(struct rt_workqueue *queue, struct rt_work *work)
 {
+    rt_base_t owner_level;
     rt_err_t err;
     rt_bool_t migrated;
 
@@ -463,8 +464,13 @@ rt_err_t rt_workqueue_cancel_work_sync(struct rt_workqueue *queue, struct rt_wor
         {
             /* wait for work completion */
             rt_sem_take(&(queue->sem), RT_WAITING_FOREVER);
+
             /* Note that because work items are automatically deleted after execution, they do not need to be deleted again */
-            return RT_EOK;
+            owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+            migrated = (work->workqueue != RT_NULL) && (work->workqueue != queue);
+            rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+
+            return migrated ? -RT_EBUSY : RT_EOK;
         }
 
         err = _workqueue_cancel_work_ex(queue, work, &migrated);
