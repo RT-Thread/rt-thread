@@ -1,0 +1,25 @@
+menu "On-chip Peripheral Drivers"
+
+config BSP_USING_GPIO
+    bool "Enable GPIO"
+    select RT_USING_PIN
+    default y
+
+config BSP_USING_UART1
+    bool "Enable USART1 (ST-LINK virtual COM port)"
+    select RT_USING_SERIAL
+    default y
+
+if BSP_USING_UART1 && RT_USING_SERIAL_V2
+    config BSP_UART1_RX_BUFSIZE
+        int "UART1 RX buffer size"
+        range 64 65535
+        default 256
+
+    config BSP_UART1_TX_BUFSIZE
+        int "UART1 TX buffer size"
+        range 0 65535
+        default 0
+endif
+
+endmenu

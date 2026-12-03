@@ -166,6 +166,8 @@ extern "C" {
 #include "u5/sdio_config.h"
 #include "u5/pwm_config.h"
 #include "u5/usbd_config.h"
+#elif defined(SOC_SERIES_STM32U3)
+#include "u3/uart_config.h"
 #elif defined(SOC_SERIES_STM32H5)
 #include "h5/uart_config.h"
 #include "h5/pwm_config.h"

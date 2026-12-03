@@ -91,7 +91,7 @@ static const struct pin_irq_map pin_irq_map[] = {
     { GPIO_PIN_13, EXTI4_15_IRQn },
     { GPIO_PIN_14, EXTI4_15_IRQn },
     { GPIO_PIN_15, EXTI4_15_IRQn },
-#elif defined(SOC_SERIES_STM32MP1) || defined(SOC_SERIES_STM32L5) || defined(SOC_SERIES_STM32U5) || defined(SOC_SERIES_STM32H5) || defined(SOC_SERIES_STM32H7RS) || defined(SOC_SERIES_STM32N6)
+#elif defined(SOC_SERIES_STM32MP1) || defined(SOC_SERIES_STM32L5) || defined(SOC_SERIES_STM32U3) || defined(SOC_SERIES_STM32U5) || defined(SOC_SERIES_STM32H5) || defined(SOC_SERIES_STM32H7RS) || defined(SOC_SERIES_STM32N6)
     { GPIO_PIN_0, EXTI0_IRQn },
     { GPIO_PIN_1, EXTI1_IRQn },
     { GPIO_PIN_2, EXTI2_IRQn },
@@ -483,6 +483,8 @@ static rt_err_t stm32_pin_irq_enable(struct rt_device *device, rt_base_t pin,
         {
             HAL_NVIC_DisableIRQ(irqmap->irqno);
         }
+#elif defined(SOC_SERIES_STM32U3)
+        HAL_NVIC_DisableIRQ(irqmap->irqno);
 #else
         if ((irqmap->pinbit >= GPIO_PIN_5) && (irqmap->pinbit <= GPIO_PIN_9))
         {
@@ -531,7 +533,7 @@ rt_inline void pin_irq_hdr(int irqno)
     }
 }
 
-#if defined(SOC_SERIES_STM32G0) || defined(SOC_SERIES_STM32MP1) || defined(SOC_SERIES_STM32U5) || defined(SOC_SERIES_STM32N6)
+#if defined(SOC_SERIES_STM32G0) || defined(SOC_SERIES_STM32MP1) || defined(SOC_SERIES_STM32U5) || defined(SOC_SERIES_STM32N6) || defined(SOC_SERIES_STM32U0) || defined(SOC_SERIES_STM32U3)
 void HAL_GPIO_EXTI_Rising_Callback(uint16_t GPIO_Pin)
 {
     pin_irq_hdr(bit2bitno(GPIO_Pin));
@@ -582,7 +584,7 @@ void EXTI4_15_IRQHandler(void)
     rt_interrupt_leave();
 }
 
-#elif defined(SOC_SERIES_STM32MP1) || defined(SOC_SERIES_STM32U5) || defined(SOC_SERIES_STM32H7RS) || defined(SOC_SERIES_STM32N6)
+#elif defined(SOC_SERIES_STM32MP1) || defined(SOC_SERIES_STM32U3) || defined(SOC_SERIES_STM32U5) || defined(SOC_SERIES_STM32H7RS) || defined(SOC_SERIES_STM32N6)
 void EXTI0_IRQHandler(void)
 {
     rt_interrupt_enter();

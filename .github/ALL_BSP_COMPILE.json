@@ -224,6 +224,7 @@
         "stm32/stm32n657-st-nucleo",
         "stm32/stm32u575-st-nucleo",
         "stm32/stm32u585-iot02a",
+        "stm32/stm32u385rg-st-nucleo",
         "stm32/stm32wb55-st-nucleo"
       ]
     },
