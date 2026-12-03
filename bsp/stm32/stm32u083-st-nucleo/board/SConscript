@@ -1,0 +1,23 @@
+import os
+from building import *
+from env_package import find_package_path
+
+Import('rtconfig')
+cwd = GetCurrentDir()
+device = find_package_path(os.path.dirname(cwd), 'stm32u0_cmsis_driver-v1.3.0',
+                           marker='Include/stm32u083xx.h')
+templates = os.path.join(device, 'Source', 'Templates')
+VariantDir('cmsis_device', templates, duplicate=0)
+src = ['board.c', 'cmsis_device/system_stm32u0xx.c']
+path = [cwd, os.path.join(cwd, 'CubeMX_Config', 'Inc'), os.path.join(device, 'Include')]
+
+if rtconfig.PLATFORM in ['gcc', 'llvm-arm']:
+    src += ['startup.S']
+    path += [os.path.join(templates, 'gcc')]
+elif rtconfig.PLATFORM in ['armcc', 'armclang']:
+    src += ['cmsis_device/arm/startup_stm32u083xx.s']
+elif rtconfig.PLATFORM == 'iccarm':
+    src += ['cmsis_device/iar/startup_stm32u083xx.s']
+
+group = DefineGroup('Drivers', src, depend=[''], CPPPATH=path)
+Return('group')

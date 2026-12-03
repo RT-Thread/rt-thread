@@ -410,11 +410,11 @@ static rt_ssize_t stm32_transmit(struct rt_serial_device *serial,
                                  rt_size_t size,
                                  rt_uint32_t tx_flag)
 {
-    struct stm32_uart *uart;
-
     RT_ASSERT(serial != RT_NULL);
     RT_ASSERT(buf != RT_NULL);
-    uart = rt_container_of(serial, struct stm32_uart, serial);
+
+#if defined(RT_SERIAL_USING_DMA) && !defined(STM32_UART_NO_DMA)
+    struct stm32_uart *uart = rt_container_of(serial, struct stm32_uart, serial);
 
     if (uart->uart_dma_flag & RT_DEVICE_FLAG_DMA_TX)
     {
@@ -425,6 +425,7 @@ static rt_ssize_t stm32_transmit(struct rt_serial_device *serial,
 
         return size;
     }
+#endif
 
     /* NOLINTNEXTLINE(performance-no-int-to-ptr) */
     if (stm32_control(serial, RT_DEVICE_CTRL_SET_INT, (void *)tx_flag) != RT_EOK)
@@ -655,7 +656,7 @@ static void uart_isr(struct rt_serial_device *serial)
     {
         UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_LBDF);
     }
-#else
+#elif defined(UART_FLAG_LBD)
     if (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_LBD))
     {
         UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_LBD);
