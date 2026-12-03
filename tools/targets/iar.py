@@ -173,15 +173,23 @@ def _prepare_existing_project(tree, template_tree):
         templates[name] = config
 
     existing_names = set()
+    matched_templates = set()
     for config in root.findall('configuration'):
         name = config.findtext('name')
         if not name or name in existing_names:
             raise ValueError('Missing or duplicate IAR project configuration name: %s' % name)
         existing_names.add(name)
-        if name not in templates:
+        template_name = name
+        # Keep the legacy project name so existing debugger settings still match.
+        if name == 'rt-thread' and name not in templates and 'rtthread' in templates:
+            template_name = 'rtthread'
+        if template_name not in templates:
             raise ValueError('IAR project configuration %s is missing from template.ewp' % name)
+        if template_name in matched_templates:
+            raise ValueError('IAR template configuration %s matches multiple project configurations' % template_name)
+        matched_templates.add(template_name)
         existing_options = get_options(config)
-        template_options = get_options(templates[name])
+        template_options = get_options(templates[template_name])
         if existing_options.keys() != template_options.keys():
             raise ValueError('IAR generated options for configuration %s do not match template.ewp' % name)
         for key, (data, option) in existing_options.items():
@@ -190,7 +198,7 @@ def _prepare_existing_project(tree, template_tree):
             data.insert(index, deepcopy(template_options[key][1]))
 
     for name, config in templates.items():
-        if name not in existing_names:
+        if name not in matched_templates:
             root.append(deepcopy(config))
 
     for group in root.findall('group'):
