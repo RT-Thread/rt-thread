@@ -93,6 +93,8 @@ class Folder(object):
             else:
                 return -1
         from functools import cmp_to_key
+import utils.transport
+import utils.session
         self._children.sort(key=cmp_to_key(_sort))
 
         # sort recursively
