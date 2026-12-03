@@ -114,8 +114,8 @@ def AddOptions():
                 dest = 'global-macros',
                 type = 'string',
                 help = 'attach global macros in the project. '+\
-                'e.g. scons --global-config=RT_USING_XX,RT_USING_YY'+\
-                ' or scons --global-config="RT_USING_XX, RT_USING_YY"')
+                'e.g. scons --global-macros=RT_USING_XX,RT_USING_YY'+\
+                ' or scons --global-macros="RT_USING_XX, RT_USING_YY"')
     AddOption('--reset-project-config',
                 dest = 'reset-project-config',
                 action = 'store_true',

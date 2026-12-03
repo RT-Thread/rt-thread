@@ -381,7 +381,7 @@ def PrepareBuilding(env, root_directory, has_libcpu=False, remove_components = [
 
     attach_global_macros = GetOption('global-macros')
     if attach_global_macros:
-        attach_global_macros = attach_global_macros.split(',')
+        attach_global_macros = [config.strip() for config in attach_global_macros.split(',')]
         if isinstance(attach_global_macros, list):
             for config in attach_global_macros:
                 if isinstance(config, str):
