@@ -76,7 +76,7 @@ extern const unsigned char rt_hw_builtin_fdt[];
 #define SMHC_RINT_CMD_DONE     (1U << 2)
 #define SMHC_RINT_DATA_OVER    (1U << 3)
 #define SMHC_RINT_RESP_TIMEOUT (1U << 8)
-#define SMHC_RINT_ERR                                                  \
+#define SMHC_RINT_ERR                                                      \
     (SMHC_RINT_RESP_ERR | (1U << 6) | (1U << 7) | SMHC_RINT_RESP_TIMEOUT | \
      (1U << 9) | (1U << 11) | (1U << 12) | (1U << 13) | (1U << 15))
 
