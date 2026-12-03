@@ -112,15 +112,48 @@ static void _workqueue_thread_entry(void *parameter)
     }
 }
 
+/* lock order: _workqueue_owner_lock first, then at most one queue->spinlock */
+static RT_DEFINE_SPINLOCK(_workqueue_owner_lock);
+
+static rt_err_t _workqueue_cancel_work(struct rt_workqueue *queue, struct rt_work *work);
+/* same as _workqueue_cancel_work() but queue->spinlock must be held */
+static rt_err_t _workqueue_cancel_work_locked(struct rt_workqueue *queue, struct rt_work *work);
+static rt_err_t _workqueue_cancel_work_ex(struct rt_workqueue *queue, struct rt_work *work,
+                                          rt_bool_t *migrated);
+
 static rt_err_t _workqueue_submit_work(struct rt_workqueue *queue,
                                        struct rt_work *work, rt_tick_t ticks)
 {
     rt_base_t       level;
+    rt_base_t owner_level;
     rt_err_t        err = RT_EOK;
     struct rt_work *work_tmp;
     rt_list_t      *list_tmp;
+    struct rt_workqueue *owner;
 
-    level = rt_spin_lock_irqsave(&(queue->spinlock));
+    owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+
+    for (;;)
+    {
+        owner = work->workqueue;
+        if (owner != RT_NULL && owner != queue)
+        {
+            level = rt_spin_lock_irqsave(&(owner->spinlock));
+            if (work->workqueue == owner)
+            {
+                _workqueue_cancel_work_locked(owner, work);
+            }
+            rt_spin_unlock_irqrestore(&(owner->spinlock), level);
+        }
+
+        level = rt_spin_lock_irqsave(&(queue->spinlock));
+        if (work->workqueue == RT_NULL || work->workqueue == queue)
+        {
+            break;
+        }
+
+        rt_spin_unlock_irqrestore(&(queue->spinlock), level);
+    }
     /* remove list */
     rt_list_remove(&(work->list));
     work->flags = 0;
@@ -162,21 +195,60 @@ static rt_err_t _workqueue_submit_work(struct rt_workqueue *queue,
         err = -RT_ERROR;
     }
     rt_spin_unlock_irqrestore(&(queue->spinlock), level);
+    rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+
+    return err;
+}
+
+static rt_err_t _workqueue_cancel_work_locked(struct rt_workqueue *queue, struct rt_work *work)
+{
+    rt_err_t err;
+
+    rt_list_remove(&(work->list));
+    work->flags = 0;
+    err = queue->work_current != work ? RT_EOK : -RT_EBUSY;
+    work->workqueue = RT_NULL;
+    return err;
+}
+
+static rt_err_t _workqueue_cancel_work_ex(struct rt_workqueue *queue, struct rt_work *work,
+                                          rt_bool_t *migrated)
+{
+    rt_base_t level;
+    rt_base_t owner_level;
+    rt_err_t err;
+
+    if (migrated != RT_NULL)
+    {
+        *migrated = RT_FALSE;
+    }
+
+    owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+    level = rt_spin_lock_irqsave(&(queue->spinlock));
+
+    if ((work->workqueue != RT_NULL) && (work->workqueue != queue))
+    {
+        /* the list node belongs to another queue, its lock is not held here */
+        err = -RT_EBUSY;
+        if (migrated != RT_NULL)
+        {
+            *migrated = RT_TRUE;
+        }
+    }
+    else
+    {
+        err = _workqueue_cancel_work_locked(queue, work);
+    }
+
+    rt_spin_unlock_irqrestore(&(queue->spinlock), level);
+    rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+
     return err;
 }
 
 static rt_err_t _workqueue_cancel_work(struct rt_workqueue *queue, struct rt_work *work)
 {
-    rt_base_t level;
-    rt_err_t  err;
-
-    level = rt_spin_lock_irqsave(&(queue->spinlock));
-    rt_list_remove(&(work->list));
-    work->flags     = 0;
-    err             = queue->work_current != work ? RT_EOK : -RT_EBUSY;
-    work->workqueue = RT_NULL;
-    rt_spin_unlock_irqrestore(&(queue->spinlock), level);
-    return err;
+    return _workqueue_cancel_work_ex(queue, work, RT_NULL);
 }
 
 /**
@@ -315,17 +387,34 @@ rt_err_t rt_workqueue_submit_work(struct rt_workqueue *queue, struct rt_work *wo
 rt_err_t rt_workqueue_urgent_work(struct rt_workqueue *queue, struct rt_work *work)
 {
     rt_base_t level;
+    rt_base_t owner_level;
+    struct rt_workqueue *owner;
 
     RT_ASSERT(queue != RT_NULL);
     RT_ASSERT(work != RT_NULL);
+
+    owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+
+    owner = work->workqueue;
+    if (owner != RT_NULL && owner != queue)
+    {
+        level = rt_spin_lock_irqsave(&(owner->spinlock));
+        if (work->workqueue == owner)
+        {
+            _workqueue_cancel_work_locked(owner, work);
+        }
+        rt_spin_unlock_irqrestore(&(owner->spinlock), level);
+    }
 
     level = rt_spin_lock_irqsave(&(queue->spinlock));
     /* NOTE: the work MUST be initialized firstly */
     rt_list_remove(&(work->list));
     rt_list_insert_after(&queue->work_list, &(work->list));
+    work->workqueue = queue;
 
     rt_completion_done(&(queue->wakeup_completion));
     rt_spin_unlock_irqrestore(&(queue->spinlock), level);
+    rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
 
     return RT_EOK;
 }
@@ -338,7 +427,8 @@ rt_err_t rt_workqueue_urgent_work(struct rt_workqueue *queue, struct rt_work *wo
  * @param work is a pointer to the work item object.
  *
  * @return RT_EOK       Success.
- *         -RT_EBUSY    This work item is executing.
+ *         -RT_EBUSY    This work item is executing, or it is owned by another
+ *                      work queue and was therefore not cancelled.
  */
 rt_err_t rt_workqueue_cancel_work(struct rt_workqueue *queue, struct rt_work *work)
 {
@@ -356,24 +446,44 @@ rt_err_t rt_workqueue_cancel_work(struct rt_workqueue *queue, struct rt_work *wo
  * @param work is a pointer to the work item object.
  *
  * @return RT_EOK       Success.
+ *         -RT_EBUSY    This work item is owned by another work queue, so it was
+ *                      not cancelled and may still run.
  */
 rt_err_t rt_workqueue_cancel_work_sync(struct rt_workqueue *queue, struct rt_work *work)
 {
+    rt_base_t owner_level;
+    rt_err_t err;
+    rt_bool_t migrated;
+
     RT_ASSERT(queue != RT_NULL);
     RT_ASSERT(work != RT_NULL);
 
-    if (queue->work_current == work) /* it's current work in the queue */
+    for (;;)
     {
-        /* wait for work completion */
-        rt_sem_take(&(queue->sem), RT_WAITING_FOREVER);
-        /* Note that because work items are automatically deleted after execution, they do not need to be deleted again */
-    }
-    else
-    {
-        _workqueue_cancel_work(queue, work);
-    }
+        if (queue->work_current == work) /* it's current work in the queue */
+        {
+            /* wait for work completion */
+            rt_sem_take(&(queue->sem), RT_WAITING_FOREVER);
 
-    return RT_EOK;
+            /* Note that because work items are automatically deleted after execution, they do not need to be deleted again */
+            owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+            migrated = (work->workqueue != RT_NULL) && (work->workqueue != queue);
+            rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+
+            return migrated ? -RT_EBUSY : RT_EOK;
+        }
+
+        err = _workqueue_cancel_work_ex(queue, work, &migrated);
+        if (err != -RT_EBUSY)
+        {
+            return err;
+        }
+
+        if (migrated)
+        {
+            return -RT_EBUSY;
+        }
+    }
 }
 
 /**
