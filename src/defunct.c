@@ -91,6 +91,11 @@ rt_thread_t rt_thread_defunct_dequeue(void)
  */
 void rt_defunct_execute(void)
 {
+#ifdef RT_USING_HEAP
+    /* Timers deleted from an interrupt can only be released here. */
+    rt_timer_reclaim_execute();
+#endif /* RT_USING_HEAP */
+
     /* Loop until there is no dead thread. So one call to rt_defunct_execute
      * will do all the cleanups. */
     while (1)

@@ -474,6 +474,59 @@ rt_timer_t rt_timer_create(const char *name,
 }
 RTM_EXPORT(rt_timer_create);
 
+#ifdef RT_USING_HEAP
+static rt_list_t _timer_reclaim_list = RT_LIST_OBJECT_INIT(_timer_reclaim_list);
+static struct rt_spinlock _timer_reclaim_lock;
+
+static void _timer_release(rt_timer_t timer)
+{
+    rt_base_t level;
+
+    if (rt_interrupt_get_nest() != 0)
+    {
+        level = rt_spin_lock_irqsave(&_timer_reclaim_lock);
+        rt_list_insert_after(&_timer_reclaim_list, &timer->reclaim_node);
+        rt_spin_unlock_irqrestore(&_timer_reclaim_lock, level);
+
+        rt_defunct_wakeup();
+        return;
+    }
+
+    rt_object_delete(&(timer->parent));
+}
+
+/**
+ * @brief Release timers deleted from an interrupt context
+ *
+ * Called by rt_defunct_execute() only, which runs in a thread context.
+ */
+void rt_timer_reclaim_execute(void)
+{
+    while (1)
+    {
+        rt_timer_t timer = RT_NULL;
+        rt_base_t level;
+
+        level = rt_spin_lock_irqsave(&_timer_reclaim_lock);
+        if (!rt_list_isempty(&_timer_reclaim_list))
+        {
+            rt_list_t *node = _timer_reclaim_list.next;
+
+            rt_list_remove(node);
+            timer = rt_container_of(node, struct rt_timer, reclaim_node);
+        }
+        rt_spin_unlock_irqrestore(&_timer_reclaim_lock, level);
+
+        if (timer == RT_NULL)
+        {
+            break;
+        }
+
+        rt_object_delete(&(timer->parent));
+    }
+}
+#endif /* RT_USING_HEAP */
+
 /**
  * @brief This function will delete a timer and release timer memory
  *
@@ -484,8 +537,8 @@ RTM_EXPORT(rt_timer_create);
  * @note A timeout function is allowed to delete its own timer. _timer_check()
  *       still dereferences the timer after the callback returns, so such a
  *       timer is only marked for release here and the actual rt_object_delete()
- *       is performed by _timer_check() when it drops the last dispatch
- *       reference.
+ *       is performed when the last dispatch reference is dropped. Deletion from
+ *       an interrupt context is handed over to rt_timer_reclaim_execute().
  */
 rt_err_t rt_timer_delete(rt_timer_t timer)
 {
@@ -525,8 +578,11 @@ rt_err_t rt_timer_delete(rt_timer_t timer)
         return RT_EOK;
     }
 
+    timer->closing = RT_TRUE;
+    timer->delete_pending = RT_TRUE;
     rt_spin_unlock_irqrestore(spinlock, level);
-    rt_object_delete(&(timer->parent));
+
+    _timer_release(timer);
 
     return RT_EOK;
 }
@@ -687,9 +743,10 @@ static rt_err_t _timer_start(rt_list_t *timer_list, rt_timer_t timer)
  *
  * A timer whose timeout function called rt_timer_delete() only gets marked for
  * release there, because _timer_check() still dereferences it after the
- * callback returns. The last dispatch reference dropped here then performs the
- * actual rt_object_delete(), with the timer list lock dropped because that call
- * deallocates the timer object.
+ * callback returns. The last dispatch reference dropped here then hands the
+ * timer over to _timer_release(), which frees it here when this runs in a
+ * thread context, or queues it for rt_timer_reclaim_execute() when the dispatch
+ * itself runs in an interrupt.
  *
  * A timeout function that detaches its own timer never reaches here: its
  * dispatch reference was consumed by _timer_detach() and the dispatch frame
@@ -708,9 +765,8 @@ static void _timer_dispatch_put(rt_timer_t timer, struct rt_spinlock *lock, rt_b
     {
         /* rt_timer_delete() ran while the callback was in flight: the timer is
          * already detached, and the dispatch path is done with it now. */
-        timer->delete_pending = RT_FALSE;
         rt_spin_unlock_irqrestore(lock, *level);
-        rt_object_delete(&(timer->parent));
+        _timer_release(timer);
         *level = rt_spin_lock_irqsave(lock);
         return;
     }
@@ -1166,6 +1222,10 @@ void rt_system_timer_init(void)
 
     rt_spin_lock_init(&_htimer_lock);
 #endif
+
+#ifdef RT_USING_HEAP
+    rt_spin_lock_init(&_timer_reclaim_lock);
+#endif /* RT_USING_HEAP */
 }
 
 /**

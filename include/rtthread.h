@@ -104,6 +104,7 @@ void rt_tick_sethook(void (*hook)(void));
 
 void rt_system_timer_init(void);
 void rt_system_timer_thread_init(void);
+void rt_timer_reclaim_execute(void);
 
 void rt_timer_init(rt_timer_t  timer,
                    const char *name,
