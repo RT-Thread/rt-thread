@@ -8,6 +8,7 @@
  * 2016-09-28     armink       first version.
  * 2025-10-30     wdfk-prog    enable interrupt-safe operations using spinlocks
  * 2026-09-03     CliffLL      add OSPI operations
+ * 2026-11-30     CXSforHPU    use rt_strdup() to copy SFUD device names
  */
 
 #include <stdint.h>
@@ -548,10 +549,10 @@ static rt_spi_flash_device_t rt_sfud_flash_probe_internal(const char *spi_flash_
     RT_ASSERT(spi_flash_dev_name);
     RT_ASSERT(spi_dev_name);
 
-    rtt_dev = (rt_spi_flash_device_t)rt_malloc(sizeof(struct spi_flash_device));
-    sfud_dev = (sfud_flash_t)rt_malloc(sizeof(sfud_flash));
-    spi_flash_dev_name_bak = (char *)rt_malloc(rt_strlen(spi_flash_dev_name) + 1);
-    spi_dev_name_bak = (char *)rt_malloc(rt_strlen(spi_dev_name) + 1);
+    rtt_dev = (rt_spi_flash_device_t) rt_malloc(sizeof(struct spi_flash_device));
+    sfud_dev = (sfud_flash_t) rt_malloc(sizeof(sfud_flash));
+    spi_flash_dev_name_bak = rt_strdup(spi_flash_dev_name);
+    spi_dev_name_bak = rt_strdup(spi_dev_name);
 
     if (rtt_dev)
     {
@@ -566,11 +567,6 @@ static rt_spi_flash_device_t rt_sfud_flash_probe_internal(const char *spi_flash_
     if (rtt_dev && sfud_dev && spi_flash_dev_name_bak && spi_dev_name_bak)
     {
         rt_memset(sfud_dev, 0, sizeof(sfud_flash));
-        rt_strncpy(spi_flash_dev_name_bak, spi_flash_dev_name, rt_strlen(spi_flash_dev_name));
-        rt_strncpy(spi_dev_name_bak, spi_dev_name, rt_strlen(spi_dev_name));
-        /* make string end sign */
-        spi_flash_dev_name_bak[rt_strlen(spi_flash_dev_name)] = '\0';
-        spi_dev_name_bak[rt_strlen(spi_dev_name)] = '\0';
         /* SPI configure */
         {
             /* RT-Thread SPI device initialize */
