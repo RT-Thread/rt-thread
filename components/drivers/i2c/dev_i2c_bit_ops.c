@@ -449,6 +449,16 @@ out:
     {
         LOG_D("send stop condition");
         i2c_stop(ops);
+#ifdef RT_I2C_BITOPS_BUS_RECOVERY
+        /* Probe the physical lines only after an error. A normal NACK with
+         * both lines released needs no additional clocks.
+         */
+        if (ret < 0 && ops->get_scl && ops->get_sda &&
+            GET_SCL(ops) > 0 && GET_SDA(ops) == 0)
+        {
+            (void)rt_i2c_bus_clear(ops);
+        }
+#endif
     }
 
     return ret;
