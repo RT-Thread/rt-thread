@@ -35,6 +35,21 @@ struct rt_i2c_bit_ops
 rt_err_t rt_i2c_bit_add_bus(struct rt_i2c_bus_device *bus,
                             const char               *bus_name);
 
+/**
+ * @brief Clear a stuck I2C data line using open-drain line operations.
+ *
+ * The caller must own the physical bus and serialize recovery with transfers.
+ * A hardware backend must stop its controller and DMA before giving up its
+ * pins. The set callbacks must release a line on 1 and pull it low on 0.
+ * Both get callbacks must sample the pins and return 0 for low or a positive
+ * value for high. udelay must wait at least the requested time in microseconds.
+ * The function may block in these callbacks.
+ *
+ * @return RT_EOK if both lines are released, -RT_EBUSY if SCL remains low,
+ *         -RT_EIO if SDA cannot be cleared, or -RT_ENOSYS for missing callbacks.
+ */
+rt_err_t rt_i2c_bus_clear(const struct rt_i2c_bit_ops *ops);
+
 #ifdef __cplusplus
 }
 #endif

@@ -366,6 +366,16 @@ static rt_err_t i2c_bit_send_address(struct rt_i2c_bus_device *bus,
     return RT_EOK;
 }
 
+/** @brief Configure the bus on first use by a transfer or explicit recovery. */
+rt_inline void i2c_bit_prepare_pins(struct rt_i2c_bit_ops *ops)
+{
+    if (!ops->i2c_pin_init_flag && ops->pin_init != RT_NULL)
+    {
+        ops->pin_init();
+        ops->i2c_pin_init_flag = RT_TRUE;
+    }
+}
+
 static rt_ssize_t i2c_bit_xfer(struct rt_i2c_bus_device *bus,
                               struct rt_i2c_msg         msgs[],
                               rt_uint32_t               num)
@@ -376,11 +386,7 @@ static rt_ssize_t i2c_bit_xfer(struct rt_i2c_bus_device *bus,
     rt_uint32_t i;
     rt_uint16_t ignore_nack;
 
-    if((ops->i2c_pin_init_flag == RT_FALSE) && (ops->pin_init != RT_NULL))
-    {
-        ops->pin_init();
-        ops->i2c_pin_init_flag = RT_TRUE;
-    }
+    i2c_bit_prepare_pins(ops);
 
     if (num == 0) return 0;
 
@@ -448,11 +454,23 @@ out:
     return ret;
 }
 
-static const struct rt_i2c_bus_device_ops i2c_bit_bus_ops =
+/** @brief Run explicit bus recovery under the lock held by rt_i2c_control. */
+static rt_err_t i2c_bit_control(struct rt_i2c_bus_device *bus, int cmd, void *args)
 {
+    RT_UNUSED(args);
+    if (cmd == RT_I2C_DEV_CTRL_UNLOCK)
+    {
+        struct rt_i2c_bit_ops *ops = bus->priv;
+        i2c_bit_prepare_pins(ops);
+        return rt_i2c_bus_clear(ops);
+    }
+    return -RT_EINVAL;
+}
+
+static const struct rt_i2c_bus_device_ops i2c_bit_bus_ops = {
     i2c_bit_xfer,
     RT_NULL,
-    RT_NULL
+    i2c_bit_control
 };
 
 rt_err_t rt_i2c_bit_add_bus(struct rt_i2c_bus_device *bus,
