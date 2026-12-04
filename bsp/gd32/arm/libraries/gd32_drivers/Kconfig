@@ -25,6 +25,15 @@ if BSP_USING_USBD
 endif
 
 if BSP_USING_HARD_I2C
+    config BSP_GD32H7_I2C_BUS_RECOVERY
+        bool "Recover stuck SDA on single-controller GD32H7 I2C buses"
+        depends on SOC_SERIES_GD32H7xx
+        help
+          Attempt one open-drain bus clear after a failed transfer if SDA
+          remains low and SCL is free. Enable only when this MCU is the sole
+          controller on every enabled hardware I2C bus and can drive its pins
+          as GPIOs. The failed transfer still returns an error.
+
     choice BSP_RECEIVING_SEL
         prompt "Select I2C Receiving Scheme"
         default BSP_USING_RECEIVING_A
