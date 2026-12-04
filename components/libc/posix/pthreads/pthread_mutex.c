@@ -31,8 +31,14 @@
 #define PTHREAD_MUTEX_PUBLISH_BARRIER() rt_hw_dmb()
 #define PTHREAD_MUTEX_ACQUIRE_BARRIER() rt_hw_dmb()
 #else
-#define PTHREAD_MUTEX_PUBLISH_BARRIER() do { } while (0)
-#define PTHREAD_MUTEX_ACQUIRE_BARRIER() do { } while (0)
+#define PTHREAD_MUTEX_PUBLISH_BARRIER() \
+    do                                  \
+    {                                   \
+    } while (0)
+#define PTHREAD_MUTEX_ACQUIRE_BARRIER() \
+    do                                  \
+    {                                   \
+    } while (0)
 #endif
 
 const pthread_mutexattr_t pthread_default_mutexattr = PTHREAD_PROCESS_PRIVATE;
