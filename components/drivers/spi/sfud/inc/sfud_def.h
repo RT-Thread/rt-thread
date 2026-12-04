@@ -37,7 +37,8 @@
 #include "sfud_flash_def.h"
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
 /* debug print function. Must be implement by user. */
@@ -223,9 +224,9 @@ extern "C" {
  */
 enum
 {
-    SFUD_STATUS_REGISTER_BUSY = (1 << 0),                  /**< busing */
-    SFUD_STATUS_REGISTER_WEL = (1 << 1),                   /**< write enable latch */
-    SFUD_STATUS_REGISTER_SRP = (1 << 7),                   /**< status register protect */
+    SFUD_STATUS_REGISTER_BUSY = (1 << 0), /**< busing */
+    SFUD_STATUS_REGISTER_WEL = (1 << 1),  /**< write enable latch */
+    SFUD_STATUS_REGISTER_SRP = (1 << 7),  /**< status register protect */
 };
 
 /**
@@ -233,12 +234,12 @@ enum
  */
 typedef enum
 {
-    SFUD_SUCCESS = 0,                                      /**< success */
-    SFUD_ERR_NOT_FOUND = 1,                                /**< not found or not supported */
-    SFUD_ERR_WRITE = 2,                                    /**< write error */
-    SFUD_ERR_READ = 3,                                     /**< read error */
-    SFUD_ERR_TIMEOUT = 4,                                  /**< timeout error */
-    SFUD_ERR_ADDR_OUT_OF_BOUND = 5,                        /**< address is out of flash bound */
+    SFUD_SUCCESS = 0,               /**< success */
+    SFUD_ERR_NOT_FOUND = 1,         /**< not found or not supported */
+    SFUD_ERR_WRITE = 2,             /**< write error */
+    SFUD_ERR_READ = 3,              /**< read error */
+    SFUD_ERR_TIMEOUT = 4,           /**< timeout error */
+    SFUD_ERR_ADDR_OUT_OF_BOUND = 5, /**< address is out of flash bound */
 } sfud_err;
 
 #ifdef SFUD_USING_QSPI
@@ -295,26 +296,26 @@ typedef sfud_err (*spi_write_read_func)(const uint8_t *write_buf, size_t write_s
  */
 typedef struct
 {
-    bool available;                              /**< available when read SFDP OK */
-    uint8_t major_rev;                           /**< SFDP Major Revision */
-    uint8_t minor_rev;                           /**< SFDP Minor Revision */
-    uint16_t write_gran;                         /**< write granularity (bytes) */
-    uint8_t erase_4k;                            /**< 4 kilobyte erase is supported throughout the device */
-    uint8_t erase_4k_cmd;                        /**< 4 Kilobyte erase command */
-    bool sr_is_non_vola;                         /**< status register is supports non-volatile */
-    uint8_t vola_sr_we_cmd;                      /**< volatile status register write enable command */
-    bool addr_3_byte;                            /**< supports 3-Byte addressing */
-    bool addr_4_byte;                            /**< supports 4-Byte addressing */
-    uint32_t capacity;                           /**< flash capacity (bytes) */
+    bool available;         /**< available when read SFDP OK */
+    uint8_t major_rev;      /**< SFDP Major Revision */
+    uint8_t minor_rev;      /**< SFDP Minor Revision */
+    uint16_t write_gran;    /**< write granularity (bytes) */
+    uint8_t erase_4k;       /**< 4 kilobyte erase is supported throughout the device */
+    uint8_t erase_4k_cmd;   /**< 4 Kilobyte erase command */
+    bool sr_is_non_vola;    /**< status register is supports non-volatile */
+    uint8_t vola_sr_we_cmd; /**< volatile status register write enable command */
+    bool addr_3_byte;       /**< supports 3-Byte addressing */
+    bool addr_4_byte;       /**< supports 4-Byte addressing */
+    uint32_t capacity;      /**< flash capacity (bytes) */
     struct
     {
-        uint32_t size;                           /**< erase sector size (bytes). 0x00: not available */
-        uint8_t cmd;                             /**< erase command */
+        uint32_t size; /**< erase sector size (bytes). 0x00: not available */
+        uint8_t cmd;   /**< erase command */
 #ifdef SFUD_USING_OSPI
-        uint8_t cmd_4b;                          /**< erase command for 4-byte addressing */
-        uint8_t type_index;                      /**< erase type index (0-based) in the BFPT */
+        uint8_t cmd_4b;     /**< erase command for 4-byte addressing */
+        uint8_t type_index; /**< erase type index (0-based) in the BFPT */
 #endif
-    } eraser[SFUD_SFDP_ERASE_TYPE_MAX_NUM];      /**< supported eraser types table */
+    } eraser[SFUD_SFDP_ERASE_TYPE_MAX_NUM]; /**< supported eraser types table */
     //TODO lots of fast read-related stuff (like modes supported and number of wait states/dummy cycles needed in each)
 } sfud_sfdp, *sfud_sfdp_t;
 #endif
@@ -356,25 +357,25 @@ typedef struct __sfud_spi
  */
 typedef struct
 {
-    char *name;                                  /**< serial flash name */
-    size_t index;                                /**< index of flash device information table  @see flash_table */
-    sfud_flash_chip chip;                        /**< flash chip information */
-    sfud_spi spi;                                /**< SPI device */
-    bool init_ok;                                /**< initialize OK flag */
-    bool addr_in_4_byte;                         /**< flash is in 4-Byte addressing */
+    char *name;           /**< serial flash name */
+    size_t index;         /**< index of flash device information table  @see flash_table */
+    sfud_flash_chip chip; /**< flash chip information */
+    sfud_spi spi;         /**< SPI device */
+    bool init_ok;         /**< initialize OK flag */
+    bool addr_in_4_byte;  /**< flash is in 4-Byte addressing */
     struct
     {
-        void (*delay)(void);                     /**< every retry's delay */
-        size_t times;                            /**< default times for error retry */
+        void (*delay)(void); /**< every retry's delay */
+        size_t times;        /**< default times for error retry */
     } retry;
-    void *user_data;                             /**< some user data */
+    void *user_data; /**< some user data */
 
 #ifdef SFUD_USING_QSPI
-    sfud_qspi_read_cmd_format read_cmd_format;   /**< fast read cmd format */
+    sfud_qspi_read_cmd_format read_cmd_format; /**< fast read cmd format */
 #endif
 
 #ifdef SFUD_USING_SFDP
-    sfud_sfdp sfdp;                              /**< serial flash discoverable parameters by JEDEC standard */
+    sfud_sfdp sfdp; /**< serial flash discoverable parameters by JEDEC standard */
 #endif
 
 } sfud_flash, *sfud_flash_t;

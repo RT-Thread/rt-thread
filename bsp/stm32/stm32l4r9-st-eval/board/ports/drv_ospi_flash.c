@@ -266,7 +266,6 @@ static rt_err_t mx25lm51245g_enter_ospi_str_mode(struct rt_ospi_device *device)
         rt_thread_mdelay(10);
     }
 
-
     device->config.dtr_mode = 0;
     result = rt_ospi_configure(device, &device->config);
     if (result != RT_EOK)
@@ -406,7 +405,6 @@ static rt_err_t mx25lm51245g_enter_ospi_dtr_mode(struct rt_ospi_device *device)
         rt_thread_mdelay(10);
     }
 
-
     device->config.dtr_mode = 1;
     result = rt_ospi_configure(device, &device->config);
     if (result != RT_EOK)
@@ -436,4 +434,4 @@ static int rt_hw_ospi_flash_with_sfud_init(void)
 }
 INIT_DEVICE_EXPORT(rt_hw_ospi_flash_with_sfud_init);
 
-#endif/* BSP_USING_OSPI_FLASH */
+#endif /* BSP_USING_OSPI_FLASH */

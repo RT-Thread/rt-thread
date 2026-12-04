@@ -394,7 +394,7 @@ static rt_ssize_t ospixfer(struct rt_spi_device *device, struct rt_spi_message *
         /* rt_ospi_transfer_message() treats zero as failure, return a positive value for a successful command-only transfer */
         return 1;
     }
-    else if (sndb)/* send data */
+    else if (sndb) /* send data */
     {
         if (HAL_OSPI_Transmit(&ospi_bus->OSPI_Handler, (rt_uint8_t *)sndb, 5000) == HAL_OK)
         {
@@ -410,7 +410,7 @@ static rt_ssize_t ospixfer(struct rt_spi_device *device, struct rt_spi_message *
             return -RT_EIO;
         }
     }
-    else if (rcvb)/* recv data */
+    else if (rcvb) /* recv data */
     {
         if (HAL_OSPI_Receive(&ospi_bus->OSPI_Handler, rcvb, 5000) == HAL_OK)
         {

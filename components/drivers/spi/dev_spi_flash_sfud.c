@@ -105,7 +105,6 @@ static rt_err_t rt_sfud_control(rt_device_t dev, int cmd, void *args)
     return RT_EOK;
 }
 
-
 static rt_ssize_t rt_sfud_read(rt_device_t dev, rt_off_t pos, void *buffer, rt_size_t size)
 {
     struct spi_flash_device *rtt_dev = (struct spi_flash_device *)(dev->user_data);
@@ -549,8 +548,8 @@ static rt_spi_flash_device_t rt_sfud_flash_probe_internal(const char *spi_flash_
     RT_ASSERT(spi_flash_dev_name);
     RT_ASSERT(spi_dev_name);
 
-    rtt_dev = (rt_spi_flash_device_t) rt_malloc(sizeof(struct spi_flash_device));
-    sfud_dev = (sfud_flash_t) rt_malloc(sizeof(sfud_flash));
+    rtt_dev = (rt_spi_flash_device_t)rt_malloc(sizeof(struct spi_flash_device));
+    sfud_dev = (sfud_flash_t)rt_malloc(sizeof(sfud_flash));
     spi_flash_dev_name_bak = rt_strdup(spi_flash_dev_name);
     spi_dev_name_bak = rt_strdup(spi_dev_name);
 
