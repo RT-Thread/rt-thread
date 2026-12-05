@@ -47,6 +47,25 @@ rt_inline rt_uint32_t alarm_mkdaysec(struct tm *time)
     return (sec);
 }
 
+/*
+ * Return the elapsed seconds from @alarm to @now.  Minute and hour alarms
+ * keep their pending trigger at most one period away, so a negative result
+ * means the trigger is still in the future.  A large negative result can only
+ * come from a trigger set before midnight; adjust it so an alarm missed
+ * around 00:00:00 is still treated as overdue.
+ */
+rt_inline rt_int32_t alarm_daysec_diff(rt_uint32_t now, rt_uint32_t alarm)
+{
+    rt_int32_t diff = (rt_int32_t)now - (rt_int32_t)alarm;
+
+    if (diff < -(12 * 3600))
+    {
+        diff += 24 * 3600;
+    }
+
+    return (diff);
+}
+
 static rt_err_t alarm_set(struct rt_alarm *alarm)
 {
     rt_device_t device;
@@ -149,9 +168,15 @@ static void alarm_wakeup(struct rt_alarm *alarm, struct tm *now)
         break;
         case RT_ALARM_MINUTE:
         {
-            alarm->wktime.tm_hour = now->tm_hour;
-            if (alarm->wktime.tm_sec == now->tm_sec)
+            /* wktime stores the next trigger time. Match the configured second
+             * and require the stored trigger to be due, so a reschedule caused
+             * by another alarm cannot fire this alarm early.  Advancing the
+             * next trigger from the current time also lets a scan that missed
+             * the exact second recover on the following period. */
+            if ((now->tm_sec == alarm->wktime.tm_sec) &&
+                (alarm_daysec_diff(sec_now, sec_alarm) >= 0))
             {
+                alarm->wktime.tm_hour = now->tm_hour;
                 alarm->wktime.tm_min = now->tm_min + 1;
                 if (alarm->wktime.tm_min > 59)
                 {
@@ -168,8 +193,12 @@ static void alarm_wakeup(struct rt_alarm *alarm, struct tm *now)
         break;
         case RT_ALARM_HOUR:
         {
-            if ((alarm->wktime.tm_min == now->tm_min) &&
-                (alarm->wktime.tm_sec == now->tm_sec))
+            /* Match the configured minute and second, and require the stored
+             * trigger to be due so a scan delayed past the exact second still
+             * fires on a later period instead of waiting for the next day. */
+            if ((now->tm_min == alarm->wktime.tm_min) &&
+                (now->tm_sec == alarm->wktime.tm_sec) &&
+                (alarm_daysec_diff(sec_now, sec_alarm) >= 0))
             {
                 alarm->wktime.tm_hour = now->tm_hour + 1;
                 if (alarm->wktime.tm_hour > 23)
