@@ -48,11 +48,13 @@ rt_inline rt_uint32_t alarm_mkdaysec(struct tm *time)
 }
 
 /*
- * Return the elapsed seconds from @alarm to @now.  Minute and hour alarms
- * keep their pending trigger at most one period away, so a negative result
- * means the trigger is still in the future.  A large negative result can only
- * come from a trigger set before midnight; adjust it so an alarm missed
- * around 00:00:00 is still treated as overdue.
+ * Return the signed seconds from @alarm to @now, normalized to the nearest
+ * day.  Minute and hour alarms keep their pending trigger at most one period
+ * away, so a negative result means the trigger is still in the future.  A
+ * result beyond 12 hours in either direction can only come from a trigger on
+ * the other side of midnight; wrap it so the trigger keeps its real order.
+ * Wrapping only the negative side would treat the next-day trigger produced
+ * just before midnight as overdue and fire the alarm twice in the same second.
  */
 rt_inline rt_int32_t alarm_daysec_diff(rt_uint32_t now, rt_uint32_t alarm)
 {
@@ -61,6 +63,10 @@ rt_inline rt_int32_t alarm_daysec_diff(rt_uint32_t now, rt_uint32_t alarm)
     if (diff < -(12 * 3600))
     {
         diff += 24 * 3600;
+    }
+    else if (diff > (12 * 3600))
+    {
+        diff -= 24 * 3600;
     }
 
     return (diff);
