@@ -92,12 +92,14 @@ rt_bool_t rt_page_is_member(rt_base_t page_pa);
 
 void rt_page_ref_inc(void *addr, rt_uint32_t size_bits);
 
+/* Returns -RT_EINVAL if size_bits is greater than or equal to RT_PAGE_MAX_ORDER. */
 int rt_page_ref_get(void *addr, rt_uint32_t size_bits);
 
 int rt_pages_free(void *addr, rt_uint32_t size_bits);
 
 int rt_page_list(void);
 
+/* Returns RT_PAGE_MAX_ORDER as an invalid-order sentinel when size is zero. */
 rt_size_t rt_page_bits(rt_size_t size);
 
 void rt_page_get_info(rt_size_t *total_nr, rt_size_t *free_nr);
