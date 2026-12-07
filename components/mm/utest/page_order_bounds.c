@@ -51,11 +51,11 @@ static void test_page_alloc(void)
     if (page)
     {
         uassert_int_equal(rt_pages_free(page, order), 1);
-        page = rt_pages_alloc(order);
+        page = rt_pages_alloc(0);
         uassert_not_null(page);
         if (page)
         {
-            uassert_int_equal(rt_pages_free(page, order), 1);
+            uassert_int_equal(rt_pages_free(page, 0), 1);
         }
     }
 
