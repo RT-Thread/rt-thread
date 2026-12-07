@@ -99,7 +99,10 @@ int rt_pages_free(void *addr, rt_uint32_t size_bits);
 
 int rt_page_list(void);
 
-/* Returns RT_PAGE_MAX_ORDER as an invalid-order sentinel when size is zero. */
+/*
+ * Any return value >= RT_PAGE_MAX_ORDER represents an invalid order, including
+ * those for size == 0 or oversized inputs. Callers must validate the result.
+ */
 rt_size_t rt_page_bits(rt_size_t size);
 
 void rt_page_get_info(rt_size_t *total_nr, rt_size_t *free_nr);

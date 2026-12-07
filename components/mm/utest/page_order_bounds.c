@@ -25,13 +25,38 @@ static void test_page_bits(void)
 static void test_page_alloc(void)
 {
     const rt_uint32_t invalid_orders[] = { RT_PAGE_MAX_ORDER, UINT32_MAX };
-    void *page = rt_pages_alloc(RT_PAGE_MAX_ORDER - 1);
+    rt_uint32_t order = RT_PAGE_MAX_ORDER;
+    void *page = RT_NULL;
+    rt_size_t total_nr, free_nr;
     rt_size_t i;
+
+    rt_page_get_info(&total_nr, &free_nr);
+    while (order > 0 && page == RT_NULL)
+    {
+        order--;
+        if (order >= sizeof(rt_size_t) * 8 || ((rt_size_t)1 << order) > free_nr)
+        {
+            continue;
+        }
+        page = rt_pages_alloc_tagged(order, 0, 0);
+    }
+
+    if (page == RT_NULL)
+    {
+        order = 0;
+        page = rt_pages_alloc(order);
+    }
 
     uassert_not_null(page);
     if (page)
     {
-        uassert_int_equal(rt_pages_free(page, RT_PAGE_MAX_ORDER - 1), 1);
+        uassert_int_equal(rt_pages_free(page, order), 1);
+        page = rt_pages_alloc(order);
+        uassert_not_null(page);
+        if (page)
+        {
+            uassert_int_equal(rt_pages_free(page, order), 1);
+        }
     }
 
     for (i = 0; i < sizeof(invalid_orders) / sizeof(invalid_orders[0]); i++)
