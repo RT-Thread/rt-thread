@@ -1,0 +1,24 @@
+from building import *
+
+cwd     = GetCurrentDir()
+src     = []
+CPPPATH = [cwd]
+
+if GetDepend(['RT_USING_ULOG']):
+    src += ['ulog_utest_console.c']
+
+if GetDepend(['RT_UTEST_ULOG_ISR_LOG']):
+    src += ['ulog_isr_tc.c']
+
+if GetDepend(['RT_UTEST_ULOG_HEX_DUMP']):
+    src += ['ulog_hexdump_tc.c']
+
+if GetDepend(['RT_UTEST_ULOG_RAW']):
+    src += ['ulog_raw_tc.c']
+
+if GetDepend(['RT_UTEST_ULOG_OUTPUT']):
+    src += ['ulog_output_tc.c']
+
+group = DefineGroup('utestcases', src, depend = ['RT_USING_UTESTCASES'], CPPPATH = CPPPATH)
+
+Return('group')

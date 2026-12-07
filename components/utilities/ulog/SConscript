@@ -3,6 +3,7 @@ from building import *
 cwd  = GetCurrentDir()
 src  = Glob('*.c')
 path = [cwd]
+objs = []
 
 if GetDepend('ULOG_BACKEND_USING_CONSOLE'):
     src += ['backend/console_be.c']
@@ -15,6 +16,9 @@ if GetDepend('ULOG_USING_SYSLOG'):
     path +=  [cwd + '/syslog']
     src  += Glob('syslog/*.c')
 
-group = DefineGroup('Utilities', src, depend = ['RT_USING_ULOG'], CPPPATH = path)
+objs += DefineGroup('Utilities', src, depend = ['RT_USING_ULOG'], CPPPATH = path)
 
-Return('group')
+# include the utest SConscript explicitly, it defines the utestcases group
+objs = objs + SConscript('utest/SConscript')
+
+Return('objs')
