@@ -48,28 +48,20 @@ rt_inline rt_uint32_t alarm_mkdaysec(struct tm *time)
 }
 
 /*
- * Return the signed seconds from @alarm to @now, normalized to the nearest
- * day.  Minute and hour alarms keep their pending trigger at most one period
- * away, so a negative result means the trigger is still in the future.  A
- * result beyond 12 hours in either direction can only come from a trigger on
- * the other side of midnight; wrap it so the trigger keeps its real order.
- * Wrapping only the negative side would treat the next-day trigger produced
- * just before midnight as overdue and fire the alarm twice in the same second.
+ * Return true when the pending trigger is due.  Minute and hour alarms keep
+ * their next trigger at most one period away, so a trigger in [0, 24h) is
+ * either due or produced by a wrap around midnight.  Treat only the last
+ * period before the 24h mark as a future trigger: that range can only be the
+ * next-day trigger created just before midnight.  Anything older is stale
+ * (for example the RTC was set forward), and must fire on the next matching
+ * period instead of stalling until the same time-of-day on the next day.
  */
-rt_inline rt_int32_t alarm_daysec_diff(rt_uint32_t now, rt_uint32_t alarm)
+rt_inline rt_bool_t alarm_is_due(rt_uint32_t now, rt_uint32_t alarm,
+                                 rt_uint32_t period)
 {
     rt_int32_t diff = (rt_int32_t)now - (rt_int32_t)alarm;
 
-    if (diff < -(12 * 3600))
-    {
-        diff += 24 * 3600;
-    }
-    else if (diff > (12 * 3600))
-    {
-        diff -= 24 * 3600;
-    }
-
-    return (diff);
+    return (diff >= 0) && (diff < (rt_int32_t)(24 * 3600 - period));
 }
 
 static rt_err_t alarm_set(struct rt_alarm *alarm)
@@ -180,7 +172,7 @@ static void alarm_wakeup(struct rt_alarm *alarm, struct tm *now)
              * next trigger from the current time also lets a scan that missed
              * the exact second recover on the following period. */
             if ((now->tm_sec == alarm->wktime.tm_sec) &&
-                (alarm_daysec_diff(sec_now, sec_alarm) >= 0))
+                alarm_is_due(sec_now, sec_alarm, 60))
             {
                 alarm->wktime.tm_hour = now->tm_hour;
                 alarm->wktime.tm_min = now->tm_min + 1;
@@ -204,7 +196,7 @@ static void alarm_wakeup(struct rt_alarm *alarm, struct tm *now)
              * fires on a later period instead of waiting for the next day. */
             if ((now->tm_min == alarm->wktime.tm_min) &&
                 (now->tm_sec == alarm->wktime.tm_sec) &&
-                (alarm_daysec_diff(sec_now, sec_alarm) >= 0))
+                alarm_is_due(sec_now, sec_alarm, 3600))
             {
                 alarm->wktime.tm_hour = now->tm_hour + 1;
                 if (alarm->wktime.tm_hour > 23)
