@@ -26,10 +26,21 @@
  * Some hardware atomic backends (e.g. ARM LDREX/STREX) provide no ordering,
  * so publish the initialized mutex with a release barrier and acquire it
  * before the first use. Single-core builds need no barrier.
+ *
+ * Do not use rt_hw_dmb() here: it expands to nothing when RT_USING_CACHE is
+ * disabled (e.g. the dual-core K210 configuration), and the hardware atomic
+ * load/store helpers do not imply acquire/release ordering on RISC-V. The
+ * compiler atomic fence emits the architecture barrier regardless of the
+ * cache configuration.
  */
 #if defined(RT_USING_SMP)
+#if defined(__GNUC__) || defined(__clang__)
+#define PTHREAD_MUTEX_PUBLISH_BARRIER() __atomic_thread_fence(__ATOMIC_RELEASE)
+#define PTHREAD_MUTEX_ACQUIRE_BARRIER() __atomic_thread_fence(__ATOMIC_ACQUIRE)
+#else
 #define PTHREAD_MUTEX_PUBLISH_BARRIER() rt_hw_dmb()
 #define PTHREAD_MUTEX_ACQUIRE_BARRIER() rt_hw_dmb()
+#endif
 #else
 #define PTHREAD_MUTEX_PUBLISH_BARRIER() \
     do                                  \
