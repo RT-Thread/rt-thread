@@ -1,0 +1,53 @@
+menu "Ulog Test"
+    config RT_UTEST_ULOG_ISR_LOG
+        bool "ISR Log Test"
+        depends on ULOG_USING_ISR_LOG
+        depends on !ULOG_USING_SYSLOG
+        depends on !ULOG_USING_ASYNC_OUTPUT || ULOG_ASYNC_OUTPUT_BY_THREAD
+        default n
+        help
+            Check standalone ISR logging and asynchronous output when enabled.
+
+    config RT_UTEST_ULOG_ISR_INTERLEAVE
+        bool "Check ISR logs that interrupt synchronous log output"
+        depends on RT_UTEST_ULOG_ISR_LOG
+        depends on ULOG_BACKEND_USING_CONSOLE && RT_USING_DEVICE && RT_USING_CONSOLE && RT_USING_DEVICE_OPS
+        default n
+        help
+            Disabled until the upstream nested ISR fallback is fixed. An ISR log
+            that interrupts thread output takes the fallback path, which passes
+            the va_list to rt_kprintf(format, args) as an ordinary argument.
+            Enable this check on the branch that fixes that fallback.
+            The console backend and the device operations table are required:
+            the test redirects the kernel console and counts its writes, the
+            same condition as UTEST_ULOG_CONSOLE_HOOK of ulog_isr_tc.c.
+
+    config RT_UTEST_ULOG_HEX_DUMP
+        bool "Hex Dump Test"
+        depends on RT_USING_ULOG
+        default n
+
+    config RT_UTEST_ULOG_HEX_DUMP_ZERO_WIDTH
+        bool "Check hexdump default width"
+        depends on RT_UTEST_ULOG_HEX_DUMP
+        default n
+        help
+            Requires the hexdump zero-width fix. Without it the test hangs.
+
+    config RT_UTEST_ULOG_RAW
+        bool "Raw Output Test"
+        depends on RT_USING_ULOG
+        default n
+
+    config RT_UTEST_ULOG_RAW_RECURSION
+        bool "Check nested raw output"
+        depends on RT_UTEST_ULOG_RAW
+        default n
+        help
+            Requires the raw recursion fix for calls from a formatted log callback.
+
+    config RT_UTEST_ULOG_OUTPUT
+        bool "Output Path Test"
+        depends on RT_USING_ULOG && !ULOG_USING_SYSLOG
+        default n
+endmenu
