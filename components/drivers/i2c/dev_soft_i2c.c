@@ -220,7 +220,7 @@ int rt_soft_i2c_init(void)
          * begin a transfer during recovery. Leave a failed bus registered
          * so that a caller can request recovery again when the lines release.
          */
-        if (get_sda(cfg) == PIN_LOW && rt_i2c_bus_clear(&obj->ops) != RT_EOK)
+        if (get_sda(cfg) == PIN_LOW && rt_i2c_bit_bus_clear(&obj->ops) != RT_EOK)
         {
             LOG_W("Software I2C bus %s could not be cleared", cfg->bus_name);
         }

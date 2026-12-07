@@ -11,7 +11,6 @@
  */
 
 #include <rtdevice.h>
-#include <drivers/dev_i2c_bit_ops.h>
 
 #define DBG_TAG               "I2C"
 #ifdef RT_I2C_DEBUG
@@ -104,7 +103,7 @@ rt_err_t rt_i2c_control(struct rt_i2c_bus_device *bus,
     rt_err_t ret = RT_EOK;
     rt_err_t err;
 
-    /* Serialize configuration changes with transfers on this bus. */
+    /* Serialize configuration and explicit recovery with transfers. */
     err = rt_mutex_take(&bus->lock, RT_WAITING_FOREVER);
     if (err != RT_EOK)
     {
@@ -154,9 +153,10 @@ rt_err_t rt_i2c_control(struct rt_i2c_bus_device *bus,
     return ret;
 }
 
-rt_err_t rt_i2c_bus_clear(const struct rt_i2c_bit_ops *ops)
+rt_err_t rt_i2c_bus_clear(const struct rt_i2c_bus_clear_ops *ops, rt_uint32_t delay_us)
 {
-    rt_uint32_t delay_us;
+    rt_int32_t scl;
+    rt_int32_t sda;
     rt_uint8_t pulse;
     rt_err_t result = -RT_EIO;
 
@@ -167,15 +167,16 @@ rt_err_t rt_i2c_bus_clear(const struct rt_i2c_bit_ops *ops)
     }
 
     /* Use at least standard-mode timing for the recovery pulses and STOP. */
-    delay_us = ops->delay_us < 5 ? 5 : ops->delay_us;
-    ops->set_sda(ops->data, 1);
-    ops->set_scl(ops->data, 1);
+    delay_us = delay_us < 5 ? 5 : delay_us;
+    ops->set_sda(ops->ctx, 1);
+    ops->set_scl(ops->ctx, 1);
     ops->udelay(delay_us);
-    if (ops->get_scl(ops->data) <= 0)
+    scl = ops->get_scl(ops->ctx);
+    if (scl <= 0)
     {
-        return -RT_EBUSY;
+        return scl == 0 ? -RT_EBUSY : -RT_EIO;
     }
-    rt_int32_t sda = ops->get_sda(ops->data);
+    sda = ops->get_sda(ops->ctx);
     if (sda != 0)
     {
         return sda > 0 ? RT_EOK : -RT_EIO;
@@ -186,29 +187,31 @@ rt_err_t rt_i2c_bus_clear(const struct rt_i2c_bit_ops *ops)
      */
     for (pulse = 0; pulse < 9; pulse++)
     {
-        ops->set_scl(ops->data, 0);
+        ops->set_scl(ops->ctx, 0);
         ops->udelay(delay_us);
-        if (ops->get_scl(ops->data))
+        if (ops->get_scl(ops->ctx) != 0)
         {
             break;
         }
-        ops->set_sda(ops->data, 0);
+        ops->set_sda(ops->ctx, 0);
         ops->udelay(delay_us);
-        ops->set_scl(ops->data, 1);
+        ops->set_scl(ops->ctx, 1);
         ops->udelay(delay_us);
-        if (ops->get_scl(ops->data) <= 0)
+        scl = ops->get_scl(ops->ctx);
+        if (scl <= 0)
         {
-            result = -RT_EBUSY;
+            result = scl == 0 ? -RT_EBUSY : -RT_EIO;
             break;
         }
-        ops->set_sda(ops->data, 1);
+        ops->set_sda(ops->ctx, 1);
         ops->udelay(delay_us);
-        if (ops->get_scl(ops->data) <= 0)
+        scl = ops->get_scl(ops->ctx);
+        if (scl <= 0)
         {
-            result = -RT_EBUSY;
+            result = scl == 0 ? -RT_EBUSY : -RT_EIO;
             break;
         }
-        sda = ops->get_sda(ops->data);
+        sda = ops->get_sda(ops->ctx);
         if (sda > 0)
         {
             return RT_EOK;
@@ -219,8 +222,8 @@ rt_err_t rt_i2c_bus_clear(const struct rt_i2c_bit_ops *ops)
         }
     }
 
-    ops->set_sda(ops->data, 1);
-    ops->set_scl(ops->data, 1);
+    ops->set_sda(ops->ctx, 1);
+    ops->set_scl(ops->ctx, 1);
     return result;
 }
 

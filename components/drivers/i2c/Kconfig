@@ -15,14 +15,6 @@ if RT_USING_I2C
         config RT_I2C_BITOPS_DEBUG
             bool "Use simulate I2C debug message"
             default n
-
-        config RT_I2C_BITOPS_BUS_RECOVERY
-            bool "Automatically clear stuck SDA on software I2C buses"
-            help
-              Attempt one open-drain bus clear after a failed transfer if SDA
-              remains low and SCL is free. Enable only when this MCU is the sole
-              controller on every enabled bit-banged I2C bus. The failed
-              transfer still returns an error.
     endif
 
     menuconfig RT_USING_SOFT_I2C

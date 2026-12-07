@@ -182,146 +182,6 @@ static void gd32_i2c_gpio_init(const struct gd32_i2c_bus *i2c)
 #endif
 }
 
-#if defined(SOC_SERIES_GD32H7xx) && defined(BSP_GD32H7_I2C_BUS_RECOVERY)
-#include <drivers/dev_i2c_bit_ops.h>
-
-/** @brief GPIO configuration borrowed only while the controller is disabled. */
-struct gd32_i2c_recovery_pins
-{
-    rt_uint32_t scl_port, scl_pin;
-    rt_uint32_t sda_port, sda_pin;
-};
-
-/** @brief Release or pull down the open-drain clock line. */
-static void gd32_i2c_recovery_set_scl(void *ctx, rt_int32_t release)
-{
-    const struct gd32_i2c_recovery_pins *pins = ctx;
-    gpio_bit_write(pins->scl_port, pins->scl_pin, release ? SET : RESET);
-}
-
-/** @brief Release or pull down the open-drain data line. */
-static void gd32_i2c_recovery_set_sda(void *ctx, rt_int32_t release)
-{
-    const struct gd32_i2c_recovery_pins *pins = ctx;
-    gpio_bit_write(pins->sda_port, pins->sda_pin, release ? SET : RESET);
-}
-
-/** @brief Sample the physical clock line. */
-static rt_int32_t gd32_i2c_recovery_get_scl(void *ctx)
-{
-    const struct gd32_i2c_recovery_pins *pins = ctx;
-    return gpio_input_bit_get(pins->scl_port, pins->scl_pin) == SET;
-}
-
-/** @brief Sample the physical data line. */
-static rt_int32_t gd32_i2c_recovery_get_sda(void *ctx)
-{
-    const struct gd32_i2c_recovery_pins *pins = ctx;
-    return gpio_input_bit_get(pins->sda_port, pins->sda_pin) == SET;
-}
-
-/** @brief Sleep in the error path so boards can recover without a us timer. */
-static void gd32_i2c_recovery_delay(rt_uint32_t us)
-{
-    /* The extra tick preserves the minimum delay across a tick boundary. */
-    rt_thread_delay(rt_tick_from_millisecond((us + 999) / 1000) + 1);
-}
-
-/**
- * @brief Prepare the pins for common bus clear and restore the peripheral.
- * The RT-Thread bus lock is held and the board opts into single-controller
- * recovery. This is a polling backend, with no asynchronous DMA to stop.
- */
-static rt_err_t gd32_i2c_recover_bus(const struct gd32_i2c_bus *i2c)
-{
-    const rt_uint32_t periph = i2c->i2c_periph;
-    struct gd32_i2c_recovery_pins pins;
-    rcu_periph_enum gpio_clk;
-    rt_uint32_t ctl0, scl_latch, sda_latch;
-    rt_base_t level;
-    rt_err_t result;
-    const struct rt_i2c_bit_ops ops = {
-        .data = &pins,
-        .set_scl = gd32_i2c_recovery_set_scl,
-        .set_sda = gd32_i2c_recovery_set_sda,
-        .get_scl = gd32_i2c_recovery_get_scl,
-        .get_sda = gd32_i2c_recovery_get_sda,
-        .udelay = gd32_i2c_recovery_delay,
-        .delay_us = 5,
-    };
-
-    /* An arbitration failure may indicate the bus is still in use. */
-    if (I2C_STAT(periph) & I2C_STAT_LOSTARB)
-    {
-        return -RT_EBUSY;
-    }
-    if (get_pin_config(i2c->scl_pin_name, &pins.scl_port, &pins.scl_pin, &gpio_clk) != RT_EOK ||
-        get_pin_config(i2c->sda_pin_name, &pins.sda_port, &pins.sda_pin, &gpio_clk) != RT_EOK)
-    {
-        return -RT_EINVAL;
-    }
-    if (!(I2C_STAT(periph) & I2C_STAT_I2CBSY) &&
-        gd32_i2c_recovery_get_scl(&pins) && gd32_i2c_recovery_get_sda(&pins))
-    {
-        return RT_EOK;
-    }
-
-    ctl0 = I2C_CTL0(periph);
-    i2c_disable(periph);
-    /* Read back PE before touching the pins or re-enabling the peripheral. */
-    if (I2C_CTL0(periph) & I2C_CTL0_I2CEN)
-    {
-        return -RT_EIO;
-    }
-    I2C_CTL1(periph) = 0;
-
-    /* The GPIO mode registers are shared. Protect only the short changes
-     * and keep the open-drain output configuration selected at init.
-     */
-    level = rt_hw_interrupt_disable();
-    scl_latch = GPIO_OCTL(pins.scl_port) & pins.scl_pin;
-    sda_latch = GPIO_OCTL(pins.sda_port) & pins.sda_pin;
-    gd32_i2c_recovery_set_scl(&pins, 1);
-    gd32_i2c_recovery_set_sda(&pins, 1);
-    gpio_mode_set(pins.scl_port, GPIO_MODE_OUTPUT, GPIO_PUPD_PULLUP, pins.scl_pin);
-    gpio_mode_set(pins.sda_port, GPIO_MODE_OUTPUT, GPIO_PUPD_PULLUP, pins.sda_pin);
-    __DSB();
-    rt_hw_interrupt_enable(level);
-
-    result = rt_i2c_bus_clear(&ops);
-
-    level = rt_hw_interrupt_disable();
-    gpio_mode_set(pins.scl_port, GPIO_MODE_AF, GPIO_PUPD_PULLUP, pins.scl_pin);
-    gpio_mode_set(pins.sda_port, GPIO_MODE_AF, GPIO_PUPD_PULLUP, pins.sda_pin);
-    GPIO_BC(pins.scl_port) = pins.scl_pin & ~scl_latch;
-    GPIO_BC(pins.sda_port) = pins.sda_pin & ~sda_latch;
-    __DSB();
-    rt_hw_interrupt_enable(level);
-
-    I2C_STATC(periph) = I2C_STATC_NACKC | I2C_STATC_STPDETC | I2C_STATC_BERRC |
-                        I2C_STATC_LOSTARBC | I2C_STATC_OUERRC | I2C_STATC_TIMEOUTC;
-    I2C_CTL0(periph) = ctl0;
-    gd32_i2c_recovery_delay(5);
-    if (result == RT_EOK && ((I2C_STAT(periph) & I2C_STAT_I2CBSY) ||
-                             !gd32_i2c_recovery_get_scl(&pins) || !gd32_i2c_recovery_get_sda(&pins)))
-    {
-        result = -RT_EBUSY;
-    }
-    return result;
-}
-
-/** @brief Run explicit bus recovery under the lock held by rt_i2c_control. */
-static rt_err_t gd32_i2c_control(struct rt_i2c_bus_device *bus, int cmd, void *args)
-{
-    RT_UNUSED(args);
-    if (cmd == RT_I2C_DEV_CTRL_UNLOCK)
-    {
-        return gd32_i2c_recover_bus(bus->priv);
-    }
-    return -RT_EINVAL;
-}
-#endif
-
 #if (defined(SOC_SERIES_GD32H7xx) || defined(SOC_SERIES_GD32H77x_H78X))
 static void gd32_i2c_clock_source_config(rt_uint32_t i2c_periph)
 {
@@ -898,23 +758,13 @@ out:
         }
 #endif
     }
-#if defined(SOC_SERIES_GD32H7xx) && defined(BSP_GD32H7_I2C_BUS_RECOVERY)
-    if (ret < 0 && !(msg->flags & RT_I2C_NO_STOP))
-    {
-        (void)gd32_i2c_recover_bus(gd32_i2c);
-    }
-#endif
     return ret;
 }
 
 static const struct rt_i2c_bus_device_ops i2c_ops = {
     .master_xfer = gd32_i2c_master_xfer,
     .slave_xfer = RT_NULL,
-#if defined(SOC_SERIES_GD32H7xx) && defined(BSP_GD32H7_I2C_BUS_RECOVERY)
-    .i2c_bus_control = gd32_i2c_control
-#else
     .i2c_bus_control = RT_NULL
-#endif
 };
 
 /**

@@ -449,19 +449,25 @@ out:
     {
         LOG_D("send stop condition");
         i2c_stop(ops);
-#ifdef RT_I2C_BITOPS_BUS_RECOVERY
-        /* Probe the physical lines only after an error. A normal NACK with
-         * both lines released needs no additional clocks.
-         */
-        if (ret < 0 && ops->get_scl && ops->get_sda &&
-            GET_SCL(ops) > 0 && GET_SDA(ops) == 0)
-        {
-            (void)rt_i2c_bus_clear(ops);
-        }
-#endif
     }
 
     return ret;
+}
+
+rt_err_t rt_i2c_bit_bus_clear(struct rt_i2c_bit_ops *ops)
+{
+    const struct rt_i2c_bus_clear_ops lines =
+    {
+        .ctx = ops->data,
+        .set_scl = ops->set_scl,
+        .set_sda = ops->set_sda,
+        .get_scl = ops->get_scl,
+        .get_sda = ops->get_sda,
+        .udelay = ops->udelay,
+    };
+
+    i2c_bit_prepare_pins(ops);
+    return rt_i2c_bus_clear(&lines, ops->delay_us);
 }
 
 /** @brief Run explicit bus recovery under the lock held by rt_i2c_control. */
@@ -470,9 +476,7 @@ static rt_err_t i2c_bit_control(struct rt_i2c_bus_device *bus, int cmd, void *ar
     RT_UNUSED(args);
     if (cmd == RT_I2C_DEV_CTRL_UNLOCK)
     {
-        struct rt_i2c_bit_ops *ops = bus->priv;
-        i2c_bit_prepare_pins(ops);
-        return rt_i2c_bus_clear(ops);
+        return rt_i2c_bit_bus_clear(bus->priv);
     }
     return -RT_EINVAL;
 }
