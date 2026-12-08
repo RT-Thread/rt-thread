@@ -998,6 +998,9 @@ struct rt_ipc_object
     struct rt_object parent;                            /**< inherit from rt_object */
 
     rt_list_t suspend_thread;                 /**< threads pended on this resource */
+
+    rt_atomic_t ref_count; /**< owner + in-flight IPC operations */
+    rt_atomic_t deleting;  /**< delete requested, free when ref_count reaches 0 */
 };
 
 /**
@@ -1236,6 +1239,9 @@ struct rt_mempool
 
     rt_list_t           suspend_thread;                    /**< threads pended on this resource */
     struct rt_spinlock  spinlock;
+
+    rt_atomic_t ref_count; /**< owner + in-flight alloc operations */
+    rt_atomic_t deleting;  /**< delete requested, free when ref_count reaches 0 */
 };
 typedef struct rt_mempool *rt_mp_t;
 #endif /* RT_USING_MEMPOOL */

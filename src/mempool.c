@@ -65,6 +65,31 @@ void rt_mp_free_sethook(void (*hook)(struct rt_mempool *mp, void *block))
 
 /**@{*/
 
+static rt_bool_t _mp_get(rt_mp_t mp)
+{
+    if (rt_atomic_load(&(mp->deleting)))
+    {
+        return RT_FALSE;
+    }
+
+    return rt_atomic_inc_not_zero(&(mp->ref_count));
+}
+
+static void _mp_destroy(rt_mp_t mp)
+{
+    rt_free(mp->start_address);
+    rt_object_delete(&(mp->parent));
+}
+
+static void _mp_put(rt_mp_t mp)
+{
+    if (rt_atomic_sub(&(mp->ref_count), 1) == 1 &&
+        rt_atomic_load(&(mp->deleting)))
+    {
+        _mp_destroy(mp);
+    }
+}
+
 /**
  * @brief  This function will initialize a memory pool object, normally which is used
  *         for static object.
@@ -127,6 +152,9 @@ rt_err_t rt_mp_init(struct rt_mempool *mp,
 
     mp->block_list = block_ptr;
     rt_spin_lock_init(&(mp->spinlock));
+
+    rt_atomic_store(&(mp->ref_count), 1);
+    rt_atomic_store(&(mp->deleting), 0);
 
     return RT_EOK;
 }
@@ -229,6 +257,9 @@ rt_mp_t rt_mp_create(const char *name,
     mp->block_list = block_ptr;
     rt_spin_lock_init(&(mp->spinlock));
 
+    rt_atomic_store(&(mp->ref_count), 1);
+    rt_atomic_store(&(mp->deleting), 0);
+
     return mp;
 }
 RTM_EXPORT(rt_mp_create);
@@ -251,17 +282,20 @@ rt_err_t rt_mp_delete(rt_mp_t mp)
     RT_ASSERT(rt_object_get_type(&mp->parent) == RT_Object_Class_MemPool);
     RT_ASSERT(rt_object_is_systemobject(&mp->parent) == RT_FALSE);
 
+    if (rt_atomic_exchange(&(mp->deleting), 1) != 0)
+    {
+        return -RT_EINVAL;
+    }
+
     level = rt_spin_lock_irqsave(&(mp->spinlock));
     /* wake up all suspended threads */
     rt_susp_list_resume_all(&mp->suspend_thread, RT_ERROR);
 
     rt_spin_unlock_irqrestore(&(mp->spinlock), level);
 
-    /* release allocated room */
-    rt_free(mp->start_address);
-
-    /* detach object */
-    rt_object_delete(&(mp->parent));
+    /* Drop the owner reference.  A waiting allocator keeps the pool alive
+     * until it has left rt_mp_alloc(). */
+    _mp_put(mp);
 
     return RT_EOK;
 }
@@ -278,7 +312,7 @@ RTM_EXPORT(rt_mp_delete);
  *
  * @return the allocated memory block or RT_NULL on allocated failed.
  */
-void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
+static void *_rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
 {
     rt_uint8_t *block_ptr;
     rt_base_t level;
@@ -367,6 +401,22 @@ void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
 
     return (rt_uint8_t *)(block_ptr + sizeof(rt_uint8_t *));
 }
+
+void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
+{
+    void *block;
+
+    if (!_mp_get(mp))
+    {
+        rt_set_errno(-RT_EINVAL);
+        return RT_NULL;
+    }
+
+    block = _rt_mp_alloc(mp, time);
+    _mp_put(mp);
+
+    return block;
+}
 RTM_EXPORT(rt_mp_alloc);
 
 /**
@@ -390,6 +440,11 @@ void rt_mp_free(void *block)
     block_ptr = (rt_uint8_t **)((rt_uint8_t *)block - sizeof(rt_uint8_t *));
     mp = (struct rt_mempool *)*block_ptr;
 
+    if (!_mp_get(mp))
+    {
+        return;
+    }
+
     RT_OBJECT_HOOK_CALL(rt_mp_free_hook, (mp, block));
 
     level = rt_spin_lock_irqsave(&(mp->spinlock));
@@ -408,9 +463,11 @@ void rt_mp_free(void *block)
         /* do a schedule */
         rt_schedule();
 
+        _mp_put(mp);
         return;
     }
     rt_spin_unlock_irqrestore(&(mp->spinlock), level);
+    _mp_put(mp);
 }
 RTM_EXPORT(rt_mp_free);
 
