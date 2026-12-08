@@ -930,9 +930,51 @@ static int af_unix_ioctl_put_int(void *argument, int value)
 #if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
     if (lwp_self() != RT_NULL)
     {
+        struct rt_lwp *lwp = lwp_self();
+        rt_varea_t varea;
+        rt_size_t offset;
+
         if (!lwp_user_accessable(argument, sizeof(value)))
         {
             return -1;
+        }
+
+        varea = rt_aspace_query(lwp->aspace, argument);
+        offset = (rt_size_t)argument & ARCH_PAGE_MASK;
+
+        /*
+         * lwp_put_to_user() copies a whole page, updates it and writes the
+         * page back. A word writeback would therefore discard concurrent
+         * updates to other variables in the same page. When the page is
+         * writable and the word does not cross a page boundary, write through
+         * the kernel alias of the user frame instead, after resolving a
+         * pending copy-on-write.
+         */
+        if (varea != RT_NULL &&
+            !((rt_size_t)argument & (sizeof(value) - 1)) &&
+            offset + sizeof(value) <= ARCH_PAGE_SIZE &&
+            rt_hw_mmu_attr_test_perm(varea->attr,
+                                     RT_HW_MMU_PROT_WRITE | RT_HW_MMU_PROT_USER))
+        {
+            struct rt_aspace_fault_msg msg;
+            void *pa, *kaddr;
+
+            msg.fault_op = MM_FAULT_OP_WRITE;
+            msg.fault_type = MM_FAULT_TYPE_GENERIC_MMU;
+            msg.fault_vaddr = argument;
+            msg.off = 0;
+            rt_aspace_fault_try_fix(lwp->aspace, &msg);
+
+            pa = lwp_v2p(lwp, argument);
+            if (pa != ARCH_MAP_FAILED)
+            {
+                kaddr = rt_kmem_p2v(pa);
+                if (kaddr != RT_NULL)
+                {
+                    rt_memcpy(kaddr, &value, sizeof(value));
+                    return 0;
+                }
+            }
         }
 
         return lwp_put_to_user(argument, &value, sizeof(value)) == sizeof(value) ? 0 : -1;
