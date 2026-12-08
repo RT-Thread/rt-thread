@@ -1000,7 +1000,7 @@ void rt_hw_can_isr(struct rt_can_device *can, int event)
 
         no = event >> 8;
         ch = can->ops->recvmsg(can, &tmpmsg, no);
-        if (ch == -1) break;
+        if (ch < 0) break;
 
         /* disable interrupt */
         level = rt_hw_local_irq_disable();
