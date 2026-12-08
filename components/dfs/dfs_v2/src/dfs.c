@@ -329,6 +329,26 @@ int fdt_fd_new(struct dfs_fdtable *fdt)
     return idx;
 }
 
+/* ref_count includes descriptors and references held outside the fd table.
+ * Keep the last reference for final cleanup while active I/O is outstanding.
+ * Callers hold the DFS file lock.
+ */
+static void dfs_file_drop_owner(struct dfs_file *file)
+{
+    if (rt_atomic_load(&file->ref_count) > 1)
+    {
+        rt_atomic_sub(&file->ref_count, 1);
+    }
+    else if (rt_atomic_load(&file->active_count) != 0)
+    {
+        file->release_pending = RT_TRUE;
+    }
+    else
+    {
+        dfs_file_destroy(file);
+    }
+}
+
 /**
  * @brief Release a file descriptor from the file descriptor table
  *
@@ -348,28 +368,12 @@ void fdt_fd_release(struct dfs_fdtable *fdt, int fd)
 
         file = fdt_get_file(fdt, fd);
 
+        fdt->fds[fd] = RT_NULL;
+
         if (file != RT_NULL)
         {
-            if (rt_atomic_load(&(file->ref_count)) == 1)
-            {
-                if (rt_atomic_load(&(file->active_count)) > 0)
-                {
-                    /* The last fd is gone, but an active operation still
-                     * uses the file.  It releases the file when it returns. */
-                    file->closing = RT_TRUE;
-                }
-                else
-                {
-                    dfs_file_destroy(file);
-                }
-            }
-            else
-            {
-                rt_atomic_sub(&(file->ref_count), 1);
-            }
+            dfs_file_drop_owner(file);
         }
-
-        fdt->fds[fd] = RT_NULL;
     }
     dfs_file_unlock();
 }
@@ -517,7 +521,7 @@ struct dfs_file *fd_get_active(int fd)
 
     fdt = dfs_fdtable_get();
     file = fdt_get_file(fdt, fd);
-    if (file != RT_NULL && !file->closing)
+    if (file != RT_NULL && !file->release_pending)
     {
         rt_atomic_add(&(file->active_count), 1);
     }
@@ -540,12 +544,9 @@ void dfs_file_put_active(struct dfs_file *file)
         return;
     }
 
-    if (rt_atomic_sub(&(file->active_count), 1) == 1)
+    if (rt_atomic_sub(&file->active_count, 1) == 1 && file->release_pending)
     {
-        if (file->closing && rt_atomic_load(&(file->ref_count)) == 1)
-        {
-            dfs_file_release(file);
-        }
+        dfs_file_release(file);
     }
 
     dfs_file_unlock();
@@ -639,14 +640,7 @@ void dfs_file_put_ref(struct dfs_file *file)
         rt_atomic_load(&file->ref_count) > 0 &&
         dfs_file_close(file) == 0)
     {
-        if (rt_atomic_load(&file->ref_count) == 1)
-        {
-            dfs_file_destroy(file);
-        }
-        else
-        {
-            rt_atomic_sub(&file->ref_count, 1);
-        }
+        dfs_file_drop_owner(file);
     }
     dfs_file_unlock();
 }

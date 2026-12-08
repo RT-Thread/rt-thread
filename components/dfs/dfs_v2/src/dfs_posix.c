@@ -1195,7 +1195,6 @@ RTM_EXPORT(rewinddir);
 int closedir(DIR *d)
 {
     int result;
-    struct dfs_file *file;
 
     if (d == NULL)
     {
@@ -1203,14 +1202,7 @@ int closedir(DIR *d)
         return -1;
     }
 
-    file = fd_get(d->fd);
-    if (file == NULL)
-    {
-        rt_set_errno(-EBADF);
-        return -1;
-    }
-
-    result = dfs_file_close(file);
+    result = dfs_fdtable_drop_fd(dfs_fdtable_get(), d->fd);
     if (result < 0)
     {
         rt_set_errno(result);
@@ -1219,7 +1211,6 @@ int closedir(DIR *d)
     }
     else
     {
-        fd_release(d->fd);
         rt_free(d);
     }
 
