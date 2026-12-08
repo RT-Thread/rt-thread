@@ -1112,10 +1112,14 @@ static rt_err_t s100_can_basic_control(struct rt_can_device *can, int cmd, void 
                 return s100_can_basic_stop(ctrl->regs);
             }
         }
+        else if (!s100_can_basic_is_enabled(ctrl->regs))
+        {
+            return -RT_ENOSYS;
+        }
         return RT_EOK;
     }
     default:
-        CAN_RET_FMT(-RT_EINVAL, "control unsupported cmd=%d ctrl=%s", cmd, ctrl->name);
+        CAN_RET_FMT(-RT_ENOSYS, "control unsupported cmd=%d ctrl=%s", cmd, ctrl->name);
     }
     return RT_EOK;
 }

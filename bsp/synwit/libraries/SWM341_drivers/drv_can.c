@@ -196,6 +196,10 @@ static rt_err_t swm_can_control(struct rt_can_device *can_device, int cmd, void 
         {
             can_dev->can_cfg->CANx->IE &= ~(CAN_IE_ARBLOST_Msk | CAN_IE_BUSERR_Msk | CAN_IE_ERRWARN_Msk | CAN_IE_ERRPASS_Msk);
         }
+        else
+        {
+            return -RT_ENOSYS;
+        }
         break;
     case RT_DEVICE_CTRL_SET_INT:
         argval = (rt_uint32_t)arg;
@@ -211,7 +215,37 @@ static rt_err_t swm_can_control(struct rt_can_device *can_device, int cmd, void 
         {
             can_dev->can_cfg->CANx->IE |= (CAN_IE_ARBLOST_Msk | CAN_IE_BUSERR_Msk | CAN_IE_ERRWARN_Msk | CAN_IE_ERRPASS_Msk);
         }
+        else
+        {
+            return -RT_ENOSYS;
+        }
         break;
+    case RT_CAN_CMD_START:
+    {
+        CAN_TypeDef *can_x = can_dev->can_cfg->CANx;
+
+        if ((rt_ubase_t)arg != 0U)
+        {
+            CAN_Open(can_x);
+            return (can_x->CR & CAN_CR_RST_Msk) == 0U ? RT_EOK : -RT_EIO;
+        }
+        if ((can_x->CR & CAN_CR_RST_Msk) == 0U &&
+            (can_x->SR & (CAN_SR_TXBR_Msk | CAN_SR_TXBUSY_Msk)) != CAN_SR_TXBR_Msk)
+        {
+            return -RT_EBUSY;
+        }
+
+        can_x->IE = 0U;
+        CAN_Close(can_x);
+        if ((can_x->CR & CAN_CR_RST_Msk) == 0U || can_x->IE != 0U)
+        {
+            return -RT_EIO;
+        }
+        /* IF is read-to-clear, so acknowledge it before a later START. */
+        (void)CAN_INTStat(can_x);
+        NVIC_ClearPendingIRQ(can_x == CAN0 ? CAN0_IRQn : CAN1_IRQn);
+        return RT_EOK;
+    }
     case RT_CAN_CMD_SET_FILTER:
     {
         rt_uint32_t filter_idx = 0;
@@ -314,6 +348,8 @@ static rt_err_t swm_can_control(struct rt_can_device *can_device, int cmd, void 
         rt_memcpy(arg, &can_dev->can_device.status, sizeof(can_dev->can_device.status));
     }
     break;
+    default:
+        return -RT_ENOSYS;
     }
 
     return RT_EOK;
@@ -515,7 +551,7 @@ void CAN0_Handler(void)
 void CAN1_Handler(void)
 {
     rt_interrupt_enter();
-    swm_can_isr(&(can_obj[CAN0_INDEX].can_device));
+    swm_can_isr(&(can_obj[CAN1_INDEX].can_device));
     rt_interrupt_leave();
 }
 #endif /* BSP_USING_CAN1 */

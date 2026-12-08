@@ -710,7 +710,7 @@ static rt_err_t mcan_control(struct rt_can_device *device, int cmd, void *arg)
         return RT_EOK;
 
     default:
-        return -RT_EINVAL;
+        return -RT_ENOSYS;
     }
 
     if (rt_ret == RT_EOK)

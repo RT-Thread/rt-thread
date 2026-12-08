@@ -461,8 +461,19 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
     switch (cmd)
     {
     case RT_DEVICE_CTRL_CLR_INT:
-        Interrupt_disable(drv_can->irqn1);
-        Interrupt_disable(drv_can->irqn2);
+        argval = (rt_uint32_t)(rt_ubase_t)arg;
+        if (argval == RT_DEVICE_FLAG_INT_RX || argval == RT_DEVICE_FLAG_INT_TX)
+        {
+            Interrupt_disable(drv_can->irqn1);
+        }
+        else if (argval == RT_DEVICE_CAN_INT_ERR)
+        {
+            Interrupt_disable(drv_can->irqn2);
+        }
+        else
+        {
+            return -RT_ENOSYS;
+        }
         break;
     case RT_DEVICE_CTRL_SET_INT:
         argval = (rt_uint32_t)arg;
@@ -475,6 +486,10 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
         {
             Interrupt_register(drv_can->irqn2, drv_can->err_irq_handler);
             Interrupt_enable(drv_can->irqn2);
+        }
+        else
+        {
+            return -RT_ENOSYS;
         }
         break;
     case RT_CAN_CMD_SET_FILTER:
@@ -670,13 +685,9 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
     break;
 #endif /* RT_CAN_USING_CANFD */
     case RT_CAN_CMD_START:
-        /* Controller starts automatically during _can_config().
-         * For a true start/stop, re-init would be needed.
-         * This command is a no-op for this driver. */
-        break;
+        /* Controller starts during _can_config(). Standalone start/stop is unsupported. */
     case RT_CAN_CMD_SET_PRIV:
-        return -RT_ERROR;
-        break;
+        return -RT_ENOSYS;
     case RT_CAN_CMD_GET_STATUS:
         drv_can->device.status.rcverrcnt = FLEXCANREG_GetEcrRxerrcnt(canReg);
         drv_can->device.status.snderrcnt = FLEXCANREG_GetEcrTxerrcnt(canReg);
@@ -685,6 +696,8 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
 
         rt_memcpy(arg, &drv_can->device.status, sizeof(drv_can->device.status));
         break;
+    default:
+        return -RT_ENOSYS;
     }
 
     return RT_EOK;

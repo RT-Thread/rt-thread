@@ -10,6 +10,9 @@
 
 #include "drv_can.h"
 #include "interrupt.h"
+#ifdef RT_USING_SMP
+#include "gicv3.h"
+#endif
 #include "ft_can_hw.h"
 #include <string.h>
 
@@ -96,16 +99,18 @@ static void rt_hw_inner_can_isr(int irqno, void *param)
     }
 }
 
+static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg);
+
 static rt_err_t _can_config(struct rt_can_device *can, struct can_configure *cfg)
 {
     struct FCan_Bittiming bit_timing = { 0 };
     struct ft2004_can *drv_can;
+    FCan_Config_t *config;
+    rt_err_t result;
     RT_ASSERT(can);
     RT_ASSERT(cfg);
     drv_can = (struct ft2004_can *)can->parent.user_data;
     RT_ASSERT(drv_can);
-
-    FCan_CfgInitialize(&drv_can->can_handle, FCan_LookupConfig(drv_can->can_handle.Config.InstanceId));
 
     bit_timing.bitrate = cfg->baud_rate;
 
@@ -115,38 +120,120 @@ static rt_err_t _can_config(struct rt_can_device *can, struct can_configure *cfg
         return -RT_ERROR;
     }
 
+    if (can->parent.open_flag & RT_DEVICE_OFLAG_OPEN)
+    {
+        result = _can_control(can, RT_DEVICE_CTRL_CLR_INT, (void *)RT_DEVICE_CAN_INT_ERR);
+        if (result != RT_EOK)
+        {
+            return result;
+        }
+    }
+
+    config = FCan_LookupConfig(drv_can->can_handle.Config.InstanceId);
+    /* The SDK reset requires configuration mode, including during reconfigure. */
+    FCan_ClearBit(config->CanBaseAddress, FCAN_CTRL_OFFSET, FCAN_CTRL_XFER_MASK);
+    if (FCan_ReadReg(config->CanBaseAddress, FCAN_CTRL_OFFSET) & FCAN_CTRL_XFER_MASK)
+    {
+        return -RT_EIO;
+    }
+    FCan_CfgInitialize(&drv_can->can_handle, config);
     FCan_SetTiming(&drv_can->can_handle, &bit_timing);
 
     rt_hw_interrupt_set_priority(drv_can->can_handle.Config.IrqNum, 16);
     rt_hw_interrupt_install(drv_can->can_handle.Config.IrqNum, rt_hw_inner_can_isr, drv_can, drv_can->name);
-    rt_hw_interrupt_umask(drv_can->can_handle.Config.IrqNum);
-
     FCan_Enable(&drv_can->can_handle);
-
+    if ((can->parent.open_flag & RT_DEVICE_OFLAG_OPEN) && can->can_rx == RT_NULL)
+    {
+        /* With RX open, Generic restores the vector after reopening RX admission. */
+        rt_hw_interrupt_umask(drv_can->can_handle.Config.IrqNum);
+    }
     return RT_EOK;
 }
 
 /**
- * @brief Handle FT2004 CAN controls.
- *
- * IRQ masking and STOP are unsupported. Generic close must retain its runtime
- * if the BSP cannot confirm that the controller and its interrupts are quiescent.
- *
+ * @brief Control the shared CAN IRQ and start or stop an idle controller.
  * @param can CAN device associated with the request.
  * @param cmd Device control command.
- * @param arg Command argument. A zero START argument requests STOP.
- * @return -RT_ENOSYS for IRQ masking or STOP, or RT_EOK for other commands.
+ * @param arg Interrupt type, or zero to stop and nonzero to start.
+ * @return RT_EOK on success, -RT_ENOSYS for an unsupported request, or a quiesce error.
  */
 static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
 {
-    RT_UNUSED(can);
+    struct ft2004_can *drv_can = (struct ft2004_can *)can->parent.user_data;
+    rt_uint32_t base = drv_can->can_handle.Config.CanBaseAddress;
+    int irq = drv_can->can_handle.Config.IrqNum;
+    rt_ubase_t value = (rt_ubase_t)arg;
 
-    if (cmd == RT_DEVICE_CTRL_CLR_INT ||
-        (cmd == RT_CAN_CMD_START && (rt_ubase_t)arg == 0U))
+    if (base == 0U)
     {
         return -RT_ENOSYS;
     }
+    switch (cmd)
+    {
+    case RT_DEVICE_CTRL_SET_INT:
+    case RT_DEVICE_CTRL_CLR_INT:
+        if (value != RT_DEVICE_FLAG_INT_RX && value != RT_DEVICE_FLAG_INT_TX &&
+            value != RT_DEVICE_CAN_INT_ERR)
+        {
+            return -RT_ENOSYS;
+        }
+        if (cmd == RT_DEVICE_CTRL_SET_INT)
+        {
+            rt_hw_interrupt_umask(irq);
+            return RT_EOK;
+        }
+        break;
+    case RT_CAN_CMD_START:
+        if (value != 0U)
+        {
+            FCan_SetBit(base, FCAN_CTRL_OFFSET, FCAN_CTRL_XFER_MASK);
+            return (FCan_ReadReg(base, FCAN_CTRL_OFFSET) & FCAN_CTRL_XFER_MASK) ? RT_EOK : -RT_EIO;
+        }
+        if (FCan_ReadReg(base, FCAN_FIFO_CNT_OFFSET) & FCAN_FIFO_CNT_TFN_MASK)
+        {
+            return -RT_EBUSY;
+        }
+        break;
+    default:
+        return -RT_ENOSYS;
+    }
 
+    if (rt_interrupt_get_nest() > 0)
+    {
+        return -RT_EINVAL;
+    }
+    /* Generic pauses the shared vector only after TX is idle. */
+    rt_hw_interrupt_mask(irq);
+    rt_hw_dsb();
+#ifdef RT_USING_SMP
+    {
+        rt_tick_t start = rt_tick_get();
+
+        /* GIC status bit 1 stays set until the handler on the target CPU exits. */
+        while (arm_gic_get_irq_status(0, irq) & 2U)
+        {
+            if (rt_tick_get() - start >= rt_tick_from_millisecond(10))
+            {
+                return -RT_ETIMEOUT;
+            }
+            rt_thread_delay(1);
+        }
+    }
+#endif
+
+    if (cmd == RT_CAN_CMD_START)
+    {
+        FCan_ClearBit(base, FCAN_CTRL_OFFSET, FCAN_CTRL_XFER_MASK | FCAN_CTRL_TXREQ_MASK);
+        if (FCan_ReadReg(base, FCAN_CTRL_OFFSET) & (FCAN_CTRL_XFER_MASK | FCAN_CTRL_TXREQ_MASK))
+        {
+            return -RT_EIO;
+        }
+        /* Acknowledge all W1C causes while keeping the source enables for START(1). */
+        FCan_WriteReg(base, FCAN_INTR_OFFSET,
+                      (FCan_ReadReg(base, FCAN_INTR_OFFSET) & FCAN_INTR_EN_MASK) |
+                      (FCAN_INTR_STATUS_MASK << 16));
+        rt_hw_interrupt_clear_pending(irq);
+    }
     return RT_EOK;
 }
 

@@ -1025,6 +1025,8 @@ static rt_err_t hpm_mcan_control(struct rt_can_device *can, int cmd, void *arg)
             drv_can->can_stat = CAN_RUNNING;
         }
         break;
+    default:
+        return -RT_ENOSYS;
     }
     return err;
 }

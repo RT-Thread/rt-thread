@@ -535,23 +535,6 @@ struct rt_can_ops;
 #define RT_CAN_CMD_ABORT_ALL 0x21
 
 /**
- * @brief Explicitly force the controller to stop and discard outstanding TX ownership.
- *
- * Generic disables TX/error interrupts, then calls the BSP's control(START, 0).
- * This requires the BSP to guarantee that a successful STOP/deinit suppresses all
- * old TX terminals; a BSP without this contract must return an error. The application
- * Before FORCE_STOP, the application must stop all TX producers, including
- * ISR sources, and ensure all in-flight TX API calls have returned.
- * No thread may remain waiting for a mailbox or TX completion.
- * The driver does not guarantee draining concurrent TX writers during FORCE_STOP.
- * On STOP success, Generic retires orphaned requests and wakes active blocking
- * waiters with failure, preserving their slots until they return. On failure,
- * ownership remains intact and TX admission stays closed. Reconfigure and restart
- * explicitly afterward; no automatic retry or recovery is attempted.
- */
-#define RT_CAN_CMD_FORCE_STOP 0x22
-
-/**
  * @brief Finish a pending final CAN close after the device core drops the last reference.
  *
  * Call rt_device_control() in thread context with RT_NULL. Serialize open,
@@ -560,6 +543,7 @@ struct rt_can_ops;
  * calls, and wait for all in-flight rt_device_write() and rt_can_tx_drain()
  * calls to return. The command then waits up to one second for the hardware
  * TX mailboxes to drain before continuing normal close.
+ * After interrupts are disabled, close may finish on a BSP without hardware STOP.
  *
  * A TX timeout returns -RT_ETIMEOUT and leaves the close pending. The command
  * returns -RT_EINVAL for invalid context, non-NULL arguments, or no pending
@@ -776,6 +760,8 @@ struct rt_can_ops
 {
     /**
      * @brief Configures the CAN controller with the specified settings.
+     *
+     * Return -RT_ENOSYS for an unsupported configuration without changing hardware.
      * @param[in] can A pointer to the CAN device structure.
      * @param[in] cfg A pointer to the configuration structure.
      * @return `RT_EOK` on success, or a negative error code on failure.
@@ -784,8 +770,8 @@ struct rt_can_ops
     /**
      * @brief Sends control commands to the CAN device.
      *
-     * RT_DEVICE_CTRL_CLR_INT may return -RT_ENOSYS only if the operation
-     * is unsupported and the controller and its interrupts are unchanged.
+     * Return -RT_ENOSYS for an unsupported command without changing the
+     * controller or its interrupts.
      *
      * @param[in] can A pointer to the CAN device structure.
      * @param[in] cmd The control command (e.g., RT_CAN_CMD_SET_FILTER).

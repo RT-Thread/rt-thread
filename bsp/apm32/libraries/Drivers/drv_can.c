@@ -461,6 +461,8 @@ static rt_err_t apm32_can_control(struct rt_can_device *can, int cmd, void *arg)
         rt_memcpy(arg, &drv_can->device.status, sizeof(drv_can->device.status));
     }
     break;
+    default:
+        return -RT_ENOSYS;
     }
 
     return RT_EOK;
