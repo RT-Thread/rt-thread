@@ -47,10 +47,10 @@ static void _rt_audio_pipe_resume_writer(struct rt_audio_pipe *pipe)
  * @note This function will execute time-consuming or affecting the
  *       system operations like memcpy and disable interrupt.
  */
-static rt_ssize_t rt_audio_pipe_read(rt_device_t dev,
-                              rt_off_t    pos,
-                              void       *buffer,
-                              rt_size_t   size)
+rt_ssize_t rt_audio_pipe_read(rt_device_t dev,
+                              rt_off_t pos,
+                              void *buffer,
+                              rt_size_t size)
 {
     rt_base_t level;
     rt_thread_t thread;
@@ -147,10 +147,10 @@ static void _rt_audio_pipe_resume_reader(struct rt_audio_pipe *pipe)
  *
  * @note The function will disable interrupt and may suspend current thread
  */
-static rt_ssize_t rt_audio_pipe_write(rt_device_t dev,
-                               rt_off_t    pos,
+rt_ssize_t rt_audio_pipe_write(rt_device_t dev,
+                               rt_off_t pos,
                                const void *buffer,
-                               rt_size_t   size)
+                               rt_size_t size)
 {
     rt_base_t level;
     rt_thread_t thread;
@@ -245,29 +245,7 @@ const static struct rt_device_ops audio_pipe_ops =
 };
 #endif
 
-/**
- * @brief Init audio pipe
- *
- * This function will initialize a pipe device and put it under control of
- * resource management.
- *
- * @param pipe the pipe device
- *
- * @param name the name of pipe device
- *
- * @param flag the attribute of the pipe device
- *
- * @param buf  the buffer of pipe device
- *
- * @param size the size of pipe device buffer
- *
- * @return the operation status, RT_EOK on successful
- */
-rt_err_t rt_audio_pipe_init(struct rt_audio_pipe *pipe,
-                            const char *name,
-                            rt_int32_t flag,
-                            rt_uint8_t *buf,
-                            rt_size_t size)
+void rt_audio_pipe_setup(struct rt_audio_pipe *pipe, rt_int32_t flag, rt_uint8_t *buf, rt_size_t size)
 {
     RT_ASSERT(pipe);
     RT_ASSERT(buf);
@@ -293,7 +271,33 @@ rt_err_t rt_audio_pipe_init(struct rt_audio_pipe *pipe,
     pipe->parent.write   = rt_audio_pipe_write;
     pipe->parent.control = rt_audio_pipe_control;
 #endif
+}
 
+/**
+ * @brief Init audio pipe
+ *
+ * This function will initialize a pipe device and put it under control of
+ * resource management.
+ *
+ * @param pipe the pipe device
+ *
+ * @param name the name of pipe device
+ *
+ * @param flag the attribute of the pipe device
+ *
+ * @param buf  the buffer of pipe device
+ *
+ * @param size the size of pipe device buffer
+ *
+ * @return the operation status, RT_EOK on successful
+ */
+rt_err_t rt_audio_pipe_init(struct rt_audio_pipe *pipe,
+                            const char *name,
+                            rt_int32_t flag,
+                            rt_uint8_t *buf,
+                            rt_size_t size)
+{
+    rt_audio_pipe_setup(pipe, flag, buf, size);
     return rt_device_register(&(pipe->parent), name, RT_DEVICE_FLAG_RDWR);
 }
 
