@@ -42,6 +42,7 @@
  */
 
 #include <rtthread.h>
+#include <rthw.h>
 #include <stdlib.h>
 #include "utest.h"
 
@@ -79,6 +80,17 @@ typedef struct test_timer_struct
     rt_bool_t is_static;          /* static or dynamic timer */
 } timer_struct;
 static timer_struct timer;
+
+static rt_err_t start_timed_test(rt_timer_t handle, rt_tick_t interval)
+{
+    rt_err_t result;
+    /* Take the reference tick and arm the timer in the same tick on CPU 0. */
+    rt_base_t level = rt_hw_local_irq_disable();
+    timer.expect_tick = rt_tick_get() + interval;
+    result = rt_timer_start(handle);
+    rt_hw_local_irq_enable(level);
+    return result;
+}
 
 static void timer_oneshot(void *param)
 {
@@ -142,11 +154,7 @@ static void test_static_timer(void)
                           time_out,
                           timer_flag_oneshot[i]);
 
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(&timer.static_timer);
+            result = start_timed_test(&timer.static_timer, time_out);
             uassert_true(result == RT_EOK);
 
             /* wait for timerout */
@@ -173,11 +181,7 @@ static void test_static_timer(void)
                           time_out,
                           timer_flag_periodic[i]);
 
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(&timer.static_timer);
+            result = start_timed_test(&timer.static_timer, time_out);
             uassert_true(result == RT_EOK);
 
             /* wait for timerout */
@@ -212,20 +216,12 @@ static void test_static_timer_start_twice(void)
                           time_out,
                           timer_flag_oneshot[i]);
 
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(&timer.static_timer);
+            result = start_timed_test(&timer.static_timer, time_out);
             uassert_true(result == RT_EOK);
 
             rt_thread_delay(1);
 
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(&timer.static_timer);
+            result = start_timed_test(&timer.static_timer, time_out);
             uassert_true(result == RT_EOK);
 
             /* wait for timerout */
@@ -291,11 +287,7 @@ static void test_static_timer_control(void)
     uassert_true(result == RT_EOK);
     uassert_true(set_data == get_data);
 
-    /* calc expect tick */
-    timer.expect_tick = rt_tick_get() + set_data;
-
-    /* start timer */
-    result = rt_timer_start(&timer.static_timer);
+    result = start_timed_test(&timer.static_timer, set_data);
     uassert_true(result == RT_EOK);
 
     rt_thread_delay(3 * set_data + 1);
@@ -317,13 +309,11 @@ static void timer_start_in_callback(void *param)
 
     if (timer_call->is_static)
     {
-        timer_call->expect_tick = rt_tick_get() + timer_call->static_timer.init_tick;
-        result = rt_timer_start(&timer_call->static_timer);
+        result = start_timed_test(&timer_call->static_timer, timer_call->static_timer.init_tick);
     }
     else
     {
-        timer_call->expect_tick = rt_tick_get() + timer_call->dynamic_timer->init_tick;
-        result = rt_timer_start(timer_call->dynamic_timer);
+        result = start_timed_test(timer_call->dynamic_timer, timer_call->dynamic_timer->init_tick);
     }
 
     uassert_true(result == RT_EOK);
@@ -380,11 +370,7 @@ static void test_static_timer_op_in_callback(void)
                           time_out,
                           timer_flag_oneshot[i]);
 
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(&timer.static_timer);
+            result = start_timed_test(&timer.static_timer, time_out);
             uassert_true(result == RT_EOK);
 
             /* wait for timerout */
@@ -412,11 +398,7 @@ static void test_static_timer_op_in_callback(void)
                           time_out,
                           timer_flag_periodic[i]);
 
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(&timer.static_timer);
+            result = start_timed_test(&timer.static_timer, time_out);
 
             uassert_true(result == RT_EOK);
 
@@ -455,11 +437,7 @@ static void test_dynamic_timer(void)
                                                   time_out,
                                                   timer_flag_oneshot[i]);
 
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(timer.dynamic_timer);
+            result = start_timed_test(timer.dynamic_timer, time_out);
             uassert_true(result == RT_EOK);
 
             /* wait for timerout */
@@ -484,11 +462,7 @@ static void test_dynamic_timer(void)
                                                   time_out,
                                                   timer_flag_periodic[i]);
 
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(timer.dynamic_timer);
+            result = start_timed_test(timer.dynamic_timer, time_out);
             uassert_true(result == RT_EOK);
 
             /* wait for timerout */
@@ -529,11 +503,7 @@ static void test_dynamic_timer_control(void)
     uassert_true(result == RT_EOK);
     uassert_true(set_data == get_data);
 
-    /* calc expect tick */
-    timer.expect_tick = rt_tick_get() + set_data;
-
-    /* start timer */
-    result = rt_timer_start(timer.dynamic_timer);
+    result = start_timed_test(timer.dynamic_timer, set_data);
     uassert_true(result == RT_EOK);
 
     rt_thread_delay(3 * set_data + 1);
@@ -561,20 +531,12 @@ static void test_dynamic_timer_start_twice(void)
                                                   &timer,
                                                   time_out,
                                                   timer_flag_oneshot[i]);
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(timer.dynamic_timer);
+            result = start_timed_test(timer.dynamic_timer, time_out);
             uassert_true(result == RT_EOK);
 
             rt_thread_delay(1);
 
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(timer.dynamic_timer);
+            result = start_timed_test(timer.dynamic_timer, time_out);
             uassert_true(result == RT_EOK);
 
             /* wait for timerout */
@@ -608,11 +570,7 @@ static void test_dynamic_timer_op_in_callback(void)
                                                   time_out,
                                                   timer_flag_oneshot[i]);
 
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(timer.dynamic_timer);
+            result = start_timed_test(timer.dynamic_timer, time_out);
             uassert_true(result == RT_EOK);
 
             /* wait for timerout */
@@ -638,11 +596,7 @@ static void test_dynamic_timer_op_in_callback(void)
                                                   &timer,
                                                   time_out,
                                                   timer_flag_periodic[i]);
-            /* calc expect tick */
-            timer.expect_tick = rt_tick_get() + time_out;
-
-            /* start timer */
-            result = rt_timer_start(timer.dynamic_timer);
+            result = start_timed_test(timer.dynamic_timer, time_out);
 
             uassert_true(result == RT_EOK);
 
@@ -754,6 +708,25 @@ static rt_err_t utest_tc_cleanup(void)
 
 static void testcase(void)
 {
+#ifdef RT_USING_SMP
+    rt_thread_t runner = rt_thread_self();
+    rt_ubase_t runner_affinity = RT_SCHED_CTX(runner).bind_cpu;
+#ifdef RT_USING_TIMER_SOFT
+    rt_thread_t timer_thread = rt_thread_find("timer");
+    rt_ubase_t timer_affinity;
+    uassert_not_null(timer_thread);
+    if (timer_thread == RT_NULL)
+    {
+        return;
+    }
+    timer_affinity = RT_SCHED_CTX(timer_thread).bind_cpu;
+    rt_thread_control(timer_thread, RT_THREAD_CTRL_BIND_CPU, (void *)0);
+#endif
+    /* CPU 0 advances the reference tick and runs hard callbacks. Keep the
+     * timing checks and soft callbacks on that CPU too, so a callback which
+     * restarts its timer finishes before the runner reuses or deletes it. */
+    rt_thread_control(runner, RT_THREAD_CTRL_BIND_CPU, (void *)0);
+#endif
     UTEST_UNIT_RUN(test_static_timer);
     PRINT_PROGRESS(__LINE__);
     UTEST_UNIT_RUN(test_static_timer_control);
@@ -772,6 +745,12 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_dynamic_timer_op_in_callback);
     PRINT_PROGRESS(__LINE__);
 #endif /* RT_USING_HEAP */
+#ifdef RT_USING_SMP
+#ifdef RT_USING_TIMER_SOFT
+    rt_thread_control(timer_thread, RT_THREAD_CTRL_BIND_CPU, (void *)timer_affinity);
+#endif
+    rt_thread_control(runner, RT_THREAD_CTRL_BIND_CPU, (void *)runner_affinity);
+#endif
     UTEST_UNIT_RUN(test_timer_stress);
     PRINT_PROGRESS(__LINE__);
 }

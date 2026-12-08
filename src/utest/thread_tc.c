@@ -426,6 +426,10 @@ static void test_thread_priority(void)
 {
     rt_err_t ret_startup = -RT_ERROR;
     rt_thread_t tid8 = RT_NULL;
+#ifdef RT_USING_SMP
+    rt_thread_t self = rt_thread_self();
+    rt_ubase_t previous_affinity = RT_SCHED_CTX(self).bind_cpu;
+#endif
 
     tid8 = rt_thread_create("thread8",
                             thread8_entry,
@@ -439,16 +443,18 @@ static void test_thread_priority(void)
         uassert_false(tid8 == RT_NULL);
         return;
     }
+#ifdef RT_USING_SMP
+    /* Immediate preemption is observable only when both threads compete for the same CPU. */
+    rt_thread_control(self, RT_THREAD_CTRL_BIND_CPU, (void *)0);
+    rt_thread_control(tid8, RT_THREAD_CTRL_BIND_CPU, (void *)0);
+#endif
     count = 0;
     ret_startup = rt_thread_startup(tid8);
-    if (ret_startup != RT_EOK)
-    {
-        uassert_false(ret_startup != RT_EOK);
-        return;
-    }
+    uassert_int_equal(ret_startup, RT_EOK);
     uassert_true(count == 10);
-
-    return;
+#ifdef RT_USING_SMP
+    rt_thread_control(self, RT_THREAD_CTRL_BIND_CPU, (void *)previous_affinity);
+#endif
 }
 
 static void test_delay_until(void)
