@@ -65,29 +65,45 @@ void rt_mp_free_sethook(void (*hook)(struct rt_mempool *mp, void *block))
 
 /**@{*/
 
+/* The caller must ensure the pool handle is live when entering the API. */
 static rt_bool_t _mp_get(rt_mp_t mp)
 {
-    if (rt_atomic_load(&(mp->deleting)))
-    {
-        return RT_FALSE;
-    }
+    rt_base_t level = rt_spin_lock_irqsave(&mp->spinlock);
+    rt_bool_t available = !mp->deleting;
 
-    return rt_atomic_inc_not_zero(&(mp->ref_count));
+    if (available)
+    {
+        rt_atomic_add(&mp->ref_count, 1);
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+        if (rt_interrupt_get_nest() != 0)
+        {
+            rt_atomic_add(&mp->irq_users, 1);
+        }
+#endif
+    }
+    rt_spin_unlock_irqrestore(&mp->spinlock, level);
+    return available;
 }
 
+#ifdef RT_USING_HEAP
 static void _mp_destroy(rt_mp_t mp)
 {
     rt_free(mp->start_address);
     rt_object_delete(&(mp->parent));
 }
 
+#endif /* RT_USING_HEAP */
+
 static void _mp_put(rt_mp_t mp)
 {
-    if (rt_atomic_sub(&(mp->ref_count), 1) == 1 &&
-        rt_atomic_load(&(mp->deleting)))
+#ifdef RT_USING_HEAP
+    if (rt_atomic_sub(&(mp->ref_count), 1) == 1)
     {
         _mp_destroy(mp);
     }
+#else
+    rt_atomic_sub(&(mp->ref_count), 1);
+#endif
 }
 
 /**
@@ -154,7 +170,10 @@ rt_err_t rt_mp_init(struct rt_mempool *mp,
     rt_spin_lock_init(&(mp->spinlock));
 
     rt_atomic_store(&(mp->ref_count), 1);
-    rt_atomic_store(&(mp->deleting), 0);
+    mp->deleting = RT_FALSE;
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    rt_atomic_store(&mp->irq_users, 0);
+#endif
 
     return RT_EOK;
 }
@@ -258,7 +277,10 @@ rt_mp_t rt_mp_create(const char *name,
     rt_spin_lock_init(&(mp->spinlock));
 
     rt_atomic_store(&(mp->ref_count), 1);
-    rt_atomic_store(&(mp->deleting), 0);
+    mp->deleting = RT_FALSE;
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    rt_atomic_store(&mp->irq_users, 0);
+#endif
 
     return mp;
 }
@@ -269,7 +291,8 @@ RTM_EXPORT(rt_mp_create);
  *
  * @param mp is the memory pool object.
  *
- * @return RT_EOK
+ * @return RT_EOK on success, or -RT_EBUSY if blocks are still allocated.
+ *         Return all allocated blocks before retrying deletion.
  */
 rt_err_t rt_mp_delete(rt_mp_t mp)
 {
@@ -282,12 +305,20 @@ rt_err_t rt_mp_delete(rt_mp_t mp)
     RT_ASSERT(rt_object_get_type(&mp->parent) == RT_Object_Class_MemPool);
     RT_ASSERT(rt_object_is_systemobject(&mp->parent) == RT_FALSE);
 
-    if (rt_atomic_exchange(&(mp->deleting), 1) != 0)
+    level = rt_spin_lock_irqsave(&(mp->spinlock));
+    if (mp->deleting)
     {
+        rt_spin_unlock_irqrestore(&(mp->spinlock), level);
         return -RT_EINVAL;
     }
 
-    level = rt_spin_lock_irqsave(&(mp->spinlock));
+    if (mp->block_free_count != mp->block_total_count)
+    {
+        rt_spin_unlock_irqrestore(&(mp->spinlock), level);
+        return -RT_EBUSY;
+    }
+
+    mp->deleting = RT_TRUE;
     /* wake up all suspended threads */
     rt_susp_list_resume_all(&mp->suspend_thread, RT_ERROR);
 
@@ -295,6 +326,12 @@ rt_err_t rt_mp_delete(rt_mp_t mp)
 
     /* Drop the owner reference.  A waiting allocator keeps the pool alive
      * until it has left rt_mp_alloc(). */
+#ifdef RT_USING_SMP
+    while (rt_atomic_load(&mp->irq_users) != 0)
+    {
+        rt_thread_yield();
+    }
+#endif
     _mp_put(mp);
 
     return RT_EOK;
@@ -327,8 +364,20 @@ static void *_rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
 
     level = rt_spin_lock_irqsave(&(mp->spinlock));
 
-    while (mp->block_free_count == 0)
+    while (1)
     {
+        if (mp->deleting)
+        {
+            rt_spin_unlock_irqrestore(&(mp->spinlock), level);
+            rt_set_errno(-RT_EINVAL);
+            return RT_NULL;
+        }
+
+        if (mp->block_free_count != 0)
+        {
+            break;
+        }
+
         /* memory block is unavailable. */
         if (time == 0)
         {
@@ -406,6 +455,8 @@ void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
 {
     void *block;
 
+    RT_ASSERT(mp != RT_NULL);
+
     if (!_mp_get(mp))
     {
         rt_set_errno(-RT_EINVAL);
@@ -413,6 +464,14 @@ void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
     }
 
     block = _rt_mp_alloc(mp, time);
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    if (rt_interrupt_get_nest() != 0)
+    {
+        rt_atomic_sub(&mp->ref_count, 1);
+        rt_atomic_sub(&mp->irq_users, 1);
+        return block;
+    }
+#endif
     _mp_put(mp);
 
     return block;
@@ -440,11 +499,6 @@ void rt_mp_free(void *block)
     block_ptr = (rt_uint8_t **)((rt_uint8_t *)block - sizeof(rt_uint8_t *));
     mp = (struct rt_mempool *)*block_ptr;
 
-    if (!_mp_get(mp))
-    {
-        return;
-    }
-
     RT_OBJECT_HOOK_CALL(rt_mp_free_hook, (mp, block));
 
     level = rt_spin_lock_irqsave(&(mp->spinlock));
@@ -463,11 +517,9 @@ void rt_mp_free(void *block)
         /* do a schedule */
         rt_schedule();
 
-        _mp_put(mp);
         return;
     }
     rt_spin_unlock_irqrestore(&(mp->spinlock), level);
-    _mp_put(mp);
 }
 RTM_EXPORT(rt_mp_free);
 

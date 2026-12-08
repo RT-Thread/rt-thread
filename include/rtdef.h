@@ -998,9 +998,6 @@ struct rt_ipc_object
     struct rt_object parent;                            /**< inherit from rt_object */
 
     rt_list_t suspend_thread;                 /**< threads pended on this resource */
-
-    rt_atomic_t ref_count; /**< owner + in-flight IPC operations */
-    rt_atomic_t deleting;  /**< delete requested, free when ref_count reaches 0 */
 };
 
 /**
@@ -1085,6 +1082,17 @@ typedef struct rt_event *rt_event_t;
  * @{
  */
 
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+struct rt_ipc_lifetime
+{
+    rt_atomic_t ref_count; /**< owner and in-flight operations */
+    rt_bool_t deleting;
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    rt_atomic_t irq_users;
+#endif
+};
+#endif
+
 #ifdef RT_USING_MAILBOX
 /**
  * mailbox structure
@@ -1103,6 +1111,7 @@ struct rt_mailbox
 
     rt_list_t            suspend_sender_thread;         /**< sender thread suspended on this mailbox */
     struct rt_spinlock   spinlock;
+    struct rt_ipc_lifetime lifetime;
 };
 typedef struct rt_mailbox *rt_mailbox_t;
 #endif /* RT_USING_MAILBOX */
@@ -1135,6 +1144,7 @@ struct rt_messagequeue
 
     rt_list_t            suspend_sender_thread;         /**< sender thread suspended on this message queue */
     struct rt_spinlock   spinlock;
+    struct rt_ipc_lifetime lifetime;
 };
 typedef struct rt_messagequeue *rt_mq_t;
 #endif /* RT_USING_MESSAGEQUEUE */
@@ -1241,7 +1251,10 @@ struct rt_mempool
     struct rt_spinlock  spinlock;
 
     rt_atomic_t ref_count; /**< owner + in-flight alloc operations */
-    rt_atomic_t deleting;  /**< delete requested, free when ref_count reaches 0 */
+    rt_bool_t deleting;  /**< delete requested, free when ref_count reaches 0 */
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    rt_atomic_t irq_users;
+#endif
 };
 typedef struct rt_mempool *rt_mp_t;
 #endif /* RT_USING_MEMPOOL */
