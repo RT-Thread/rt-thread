@@ -331,6 +331,7 @@
         "gd32/arm/gd32470z-lckfb",
         "gd32/arm/gd32h759i-start",
         "gd32/arm/gd32h759i-eval",
+        "gd32/arm/gd32h77d-ginopi",
         "gd32/arm/gd32e503v-eval",
         "gd32/arm/gd32527I-eval",
         "gd32/arm/gd32e230-lckfb",
@@ -516,6 +517,13 @@
       "RTT_TOOL_CHAIN": "sourcery-i386-unknown-elf",
       "SUB_RTT_BSP": [
         "x86"
+      ]
+    },
+    {
+      "RTT_BSP": "rh850",
+      "RTT_TOOL_CHAIN": "sourcery-v850-elf",
+      "SUB_RTT_BSP": [
+        "renesas/rh850/qemu-rh850-u2c"
       ]
     },
     {
