@@ -348,13 +348,25 @@ void fdt_fd_release(struct dfs_fdtable *fdt, int fd)
 
         file = fdt_get_file(fdt, fd);
 
-        if (file != RT_NULL && file->ref_count == 1)
+        if (file != RT_NULL)
         {
-            dfs_file_destroy(file);
-        }
-        else if (file != RT_NULL)
-        {
-            rt_atomic_sub(&(file->ref_count), 1);
+            if (rt_atomic_load(&(file->ref_count)) == 1)
+            {
+                if (rt_atomic_load(&(file->active_count)) > 0)
+                {
+                    /* The last fd is gone, but an active operation still
+                     * uses the file.  It releases the file when it returns. */
+                    file->closing = RT_TRUE;
+                }
+                else
+                {
+                    dfs_file_destroy(file);
+                }
+            }
+            else
+            {
+                rt_atomic_sub(&(file->ref_count), 1);
+            }
         }
 
         fdt->fds[fd] = RT_NULL;
@@ -485,6 +497,58 @@ struct dfs_file *fd_get(int fd)
     fdt = dfs_fdtable_get();
 
     return fdt_get_file(fdt, fd);
+}
+
+/**
+ * @brief Pin a file across a potentially blocking fops operation.
+ *
+ * The fd lookup and the active reference are taken under the DFS file lock,
+ * so close() either observes the active reference or removes the fd first.
+ */
+struct dfs_file *fd_get_active(int fd)
+{
+    struct dfs_fdtable *fdt;
+    struct dfs_file *file;
+
+    if (dfs_file_lock() != RT_EOK)
+    {
+        return RT_NULL;
+    }
+
+    fdt = dfs_fdtable_get();
+    file = fdt_get_file(fdt, fd);
+    if (file != RT_NULL && !file->closing)
+    {
+        rt_atomic_add(&(file->active_count), 1);
+    }
+    else
+    {
+        file = RT_NULL;
+    }
+
+    dfs_file_unlock();
+    return file;
+}
+
+/**
+ * @brief Drop the active reference taken by fd_get_active().
+ */
+void dfs_file_put_active(struct dfs_file *file)
+{
+    if (file == RT_NULL || dfs_file_lock() != RT_EOK)
+    {
+        return;
+    }
+
+    if (rt_atomic_sub(&(file->active_count), 1) == 1)
+    {
+        if (file->closing && rt_atomic_load(&(file->ref_count)) == 1)
+        {
+            dfs_file_release(file);
+        }
+    }
+
+    dfs_file_unlock();
 }
 
 int dfs_file_get_refs(const int *fds, size_t count, struct dfs_file **files)

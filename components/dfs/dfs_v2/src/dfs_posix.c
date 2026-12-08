@@ -320,7 +320,7 @@ ssize_t read(int fd, void *buf, size_t len)
     ssize_t result;
     struct dfs_file *file;
 
-    file = fd_get(fd);
+    file = fd_get_active(fd);
     if (file == NULL)
     {
         rt_set_errno(-EBADF);
@@ -330,16 +330,19 @@ ssize_t read(int fd, void *buf, size_t len)
 
     if (len == 0)
     {
+        dfs_file_put_active(file);
         return 0;
     }
 
     if (buf == NULL)
     {
+        dfs_file_put_active(file);
         rt_set_errno(-EFAULT);
         return -1;
     }
 
     result = dfs_file_read(file, buf, len);
+    dfs_file_put_active(file);
     if (result < 0)
     {
         rt_set_errno(result);
@@ -370,7 +373,7 @@ ssize_t write(int fd, const void *buf, size_t len)
     ssize_t result;
     struct dfs_file *file;
 
-    file = fd_get(fd);
+    file = fd_get_active(fd);
     if (file == NULL)
     {
         rt_set_errno(-EBADF);
@@ -380,16 +383,19 @@ ssize_t write(int fd, const void *buf, size_t len)
 
     if (len == 0)
     {
+        dfs_file_put_active(file);
         return 0;
     }
 
     if (buf == NULL)
     {
+        dfs_file_put_active(file);
         rt_set_errno(-EFAULT);
         return -1;
     }
 
     result = dfs_file_write(file, buf, len);
+    dfs_file_put_active(file);
     if (result < 0)
     {
         rt_set_errno(result);
@@ -1440,7 +1446,7 @@ ssize_t pread(int fd, void *buf, size_t len, off_t offset)
         return -1;
     }
 
-    file = fd_get(fd);
+    file = fd_get_active(fd);
     if (file == NULL)
     {
         rt_set_errno(-EBADF);
@@ -1453,6 +1459,7 @@ ssize_t pread(int fd, void *buf, size_t len, off_t offset)
     result = dfs_file_pread(file, buf, len, offset);
     /* fpos unlock */
     dfs_file_set_fpos(file, fpos);
+    dfs_file_put_active(file);
     if (result < 0)
     {
         rt_set_errno(result);
@@ -1487,7 +1494,7 @@ ssize_t pwrite(int fd, const void *buf, size_t len, off_t offset)
         return -1;
     }
 
-    file = fd_get(fd);
+    file = fd_get_active(fd);
     if (file == NULL)
     {
         rt_set_errno(-EBADF);
@@ -1499,6 +1506,7 @@ ssize_t pwrite(int fd, const void *buf, size_t len, off_t offset)
     result = dfs_file_pwrite(file, buf, len, offset);
     /* fpos unlock */
     dfs_file_set_fpos(file, fpos);
+    dfs_file_put_active(file);
     if (result < 0)
     {
         rt_set_errno(result);
