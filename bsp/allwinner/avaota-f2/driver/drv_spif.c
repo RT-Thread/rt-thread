@@ -291,6 +291,11 @@ static int spif_dma_xfer(uint8_t opcode, uint32_t flash_addr, uint32_t addr_en,
     {
         return -1;
     }
+    if (addr_en != 0U &&
+        (flash_addr >= AVAOTA_F2_NOR_SIZE || rx_len > AVAOTA_F2_NOR_SIZE - flash_addr))
+    {
+        return -RT_EINVAL;
+    }
     if (spif_fifo_reset() != 0)
     {
         return -2;

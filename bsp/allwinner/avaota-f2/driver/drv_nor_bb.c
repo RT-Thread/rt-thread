@@ -172,9 +172,20 @@ static int nor_rdid(uint8_t id[3])
     return 0;
 }
 
+static int nor_range_valid(uint32_t addr, uint32_t len)
+{
+    return len != 0U && addr < AVAOTA_F2_NOR_SIZE &&
+           len <= AVAOTA_F2_NOR_SIZE - addr;
+}
+
 static int nor_read(uint32_t addr, uint8_t *buf, uint32_t len)
 {
     uint32_t i;
+
+    if (buf == RT_NULL || !nor_range_valid(addr, len))
+    {
+        return -RT_EINVAL;
+    }
 
     spi_begin();
     (void)spi_xfer_byte(NOR_CMD_READ);
@@ -191,13 +202,12 @@ static int nor_read(uint32_t addr, uint8_t *buf, uint32_t len)
 
 int rt_hw_nor_bb_read(uint32_t addr, uint8_t *buf, uint32_t len)
 {
-    if (buf == RT_NULL || len == 0U)
+    if (buf == RT_NULL || !nor_range_valid(addr, len))
     {
-        return -1;
+        return -RT_EINVAL;
     }
     nor_pins_init();
-    nor_read(addr, buf, len);
-    return 0;
+    return nor_read(addr, buf, len);
 }
 
 int rt_hw_nor_bb_probe(void)
