@@ -321,6 +321,8 @@ struct rt_serial_rx_fifo
     rt_size_t rx_cpt_index;
 
     rt_atomic_t rx_timeout;
+
+    rt_atomic_t ref_count;
 };
 
 /**
@@ -338,6 +340,8 @@ struct rt_serial_tx_fifo
     rt_atomic_t tx_timeout;
 
     rt_atomic_t activated;
+
+    rt_atomic_t ref_count;
 };
 
 /**
