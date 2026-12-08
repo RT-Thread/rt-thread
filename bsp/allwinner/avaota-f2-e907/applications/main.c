@@ -12,7 +12,6 @@
 #include "board_c907_release.h"
 #include "drv_hw_msgbox.h"
 #include "drv_openamp.h"
-#include "drv_uart.h"
 
 static void busy_delay_loops(volatile uint32_t loops)
 {
@@ -80,10 +79,9 @@ int main(void)
     (void)rt_hw_msgbox_e907_doorbell();
 
     busy_delay_loops(200000U);
-    rt_hw_uart_init();
     rt_console_set_device(RT_CONSOLE_DEVICE_NAME);
     amp_coherent_begin();
-    rt_kprintf("\n[E907] after C907 release, uart reinit\n");
+    rt_kprintf("\n[E907] after C907 release\n");
 
     if (wait_reply(AMP_PING_REQ + 1U, 4000000U) != 0 ||
         amp_read(AMP_SLOT_C907) != AMP_MAGIC_C907)
