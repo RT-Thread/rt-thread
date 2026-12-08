@@ -26,6 +26,9 @@ static void busy_nop(volatile uint32_t n)
 }
 
 #ifdef RT_USING_SMP
+static struct rt_thread g_smp_hart1_thread;
+static rt_uint8_t g_smp_hart1_stack[1024];
+
 static void smp_hart1_entry(void *parameter)
 {
     RT_UNUSED(parameter);
@@ -37,8 +40,8 @@ static void smp_hart1_entry(void *parameter)
 /* Bind main on CPU0 and a worker on CPU1; require distinct hart ids. */
 static int smp_bringup_check(void)
 {
-    rt_thread_t tid;
     rt_thread_t self;
+    rt_err_t err;
     int cpu0;
 
     if (RT_CPUS_NR < 2)
@@ -60,22 +63,23 @@ static int smp_bringup_check(void)
 
     g_smp_hart1 = -1;
     rt_completion_init(&g_smp_hart1_done);
-    tid = rt_thread_create("smp1", smp_hart1_entry, RT_NULL, 1024, 8, 10);
-    if (tid == RT_NULL)
+    err = rt_thread_init(&g_smp_hart1_thread, "smp1", smp_hart1_entry, RT_NULL,
+                         g_smp_hart1_stack, sizeof(g_smp_hart1_stack), 8, 10);
+    if (err != RT_EOK)
     {
-        rt_kprintf("[C907] SMP-FAIL create\n");
+        rt_kprintf("[C907] SMP-FAIL init\n");
         return -1;
     }
-    if (rt_thread_control(tid, RT_THREAD_CTRL_BIND_CPU,
+    if (rt_thread_control(&g_smp_hart1_thread, RT_THREAD_CTRL_BIND_CPU,
                           (void *)(rt_ubase_t)1) != RT_EOK)
     {
-        rt_thread_delete(tid);
+        rt_thread_detach(&g_smp_hart1_thread);
         rt_kprintf("[C907] SMP-FAIL bind_hart1\n");
         return -1;
     }
-    if (rt_thread_startup(tid) != RT_EOK)
+    if (rt_thread_startup(&g_smp_hart1_thread) != RT_EOK)
     {
-        rt_thread_delete(tid);
+        rt_thread_detach(&g_smp_hart1_thread);
         rt_kprintf("[C907] SMP-FAIL start\n");
         return -1;
     }
