@@ -452,8 +452,14 @@ rt_weak int rt_hw_ctz(unsigned long n)
 
 rt_size_t rt_page_bits(rt_size_t size)
 {
-    int bit = sizeof(rt_size_t) * 8 - rt_hw_clz(size) - 1;
+    int bit;
 
+    if (size == 0)
+    {
+        return RT_PAGE_MAX_ORDER;
+    }
+
+    bit = sizeof(rt_size_t) * 8 - rt_hw_clz(size) - 1;
     if ((size ^ (1UL << bit)) != 0)
     {
         bit++;
@@ -799,6 +805,11 @@ int rt_page_ref_get(void *addr, rt_uint32_t size_bits)
     rt_base_t level;
     int ref;
 
+    if (size_bits >= RT_PAGE_MAX_ORDER)
+    {
+        return -RT_EINVAL;
+    }
+
     p = rt_page_addr2page(addr);
     level = rt_spin_lock_irqsave(&_pgmgr_lock);
     ref = _pages_ref_get(p, size_bits);
@@ -810,6 +821,11 @@ void rt_page_ref_inc(void *addr, rt_uint32_t size_bits)
 {
     struct rt_page *p;
     rt_base_t level;
+
+    if (size_bits >= RT_PAGE_MAX_ORDER)
+    {
+        return;
+    }
 
     p = rt_page_addr2page(addr);
     level = rt_spin_lock_irqsave(&_pgmgr_lock);
@@ -844,8 +860,14 @@ rt_inline void *_do_pages_alloc(rt_uint32_t size_bits, size_t flags, int affid)
     void *alloc_buf = RT_NULL;
     struct rt_page *p;
     rt_base_t level;
-    pgls_agr_t *page_list = _flag_to_page_list(flags);
+    pgls_agr_t *page_list;
 
+    if (size_bits >= RT_PAGE_MAX_ORDER)
+    {
+        return RT_NULL;
+    }
+
+    page_list = _flag_to_page_list(flags);
     level = rt_spin_lock_irqsave(&_pgmgr_lock);
     p = pages_alloc_handler(page_list, size_bits, affid);
     if (p)
@@ -898,6 +920,11 @@ rt_inline int _get_balanced_id(rt_uint32_t size_bits)
 static void *_do_pages_alloc_noaff(rt_uint32_t size_bits, size_t flags)
 {
     void *rc = RT_NULL;
+
+    if (size_bits >= RT_PAGE_MAX_ORDER)
+    {
+        return RT_NULL;
+    }
 
     if (size_bits < AFFID_BLK_BITS)
     {
@@ -952,9 +979,15 @@ void *rt_pages_alloc_tagged(rt_uint32_t size_bits, long affid, size_t flags)
 int rt_pages_free(void *addr, rt_uint32_t size_bits)
 {
     struct rt_page *p;
-    pgls_agr_t *page_list = _get_page_list(addr);
+    pgls_agr_t *page_list;
     int real_free = 0;
 
+    if (size_bits >= RT_PAGE_MAX_ORDER)
+    {
+        return 0;
+    }
+
+    page_list = _get_page_list(addr);
     p = rt_page_addr2page(addr);
     if (p)
     {

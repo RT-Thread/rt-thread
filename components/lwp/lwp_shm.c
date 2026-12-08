@@ -120,7 +120,7 @@ static int _lwp_shmget(size_t key, size_t size, int create)
     struct lwp_avl_struct *node_key = 0;
     struct lwp_avl_struct *node_pa = 0;
     void *page_addr = 0;
-    uint32_t bit = 0;
+    rt_size_t bit = 0;
 
     /* try to locate the item with the key in the binary tree */
     node_key = lwp_avl_find(key, shm_tree_key);
@@ -139,14 +139,19 @@ static int _lwp_shmget(size_t key, size_t size, int create)
             goto err;
         }
 
+        /* allocate pages up to 2's exponent to cover the required size */
+        bit = rt_page_bits(size);
+        if (bit >= RT_PAGE_MAX_ORDER)
+        {
+            goto err;
+        }
+
         id = _shm_id_alloc();
         if (id == -1)
         {
             goto err;
         }
 
-        /* allocate pages up to 2's exponent to cover the required size */
-        bit = rt_page_bits(size);
         page_addr = rt_pages_alloc_ext(bit, PAGE_ANY_AVAILABLE);   /* virtual address */
         if (!page_addr)
         {
