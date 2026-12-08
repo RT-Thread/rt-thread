@@ -228,6 +228,12 @@ static struct dfs_filesystem_type _mqueue = {
     .fs_ops = &_mqueue_ops,
 };
 
+rt_bool_t dfs_mqueue_is_mqueue(struct dfs_file *file)
+{
+    return (file != RT_NULL) && (file->vnode != RT_NULL) &&
+           (file->vnode->mnt != RT_NULL) && (file->vnode->mnt->fs_ops == &_mqueue_ops);
+}
+
 int dfs_mqueue_init(void) {
     /* register mqueue file system */
     dfs_register(&_mqueue);
