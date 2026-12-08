@@ -29,7 +29,6 @@ int main(void)
     rt_kprintf("[C907] avaota-f2 v861 c907 hetero\n");
 
     amp_coherent_begin();
-    g_last_ping = amp_read(AMP_SLOT_PING_REQ);
 
     while (1)
     {
