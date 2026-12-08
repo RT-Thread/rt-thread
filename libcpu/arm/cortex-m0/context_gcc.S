@@ -35,6 +35,12 @@ rt_hw_interrupt_disable:
     CPSID   I
     BX      LR
 
+    .global rt_hw_interrupt_is_disabled
+    .type rt_hw_interrupt_is_disabled, %function
+rt_hw_interrupt_is_disabled:
+    MRS     R0, PRIMASK
+    BX      LR
+
 /*
  * void rt_hw_interrupt_enable(rt_base_t level);
  */
@@ -136,8 +142,7 @@ pendsv_exit:
     /* restore interrupt */
     MSR     PRIMASK, R2
 
-    MOVS    R0, #0x04
-    RSBS    R0, R0, #0x00
+    LDR     R0, =0xFFFFFFFD
     BX      R0
 /*
  * void rt_hw_context_switch_to(rt_uint32 to);
