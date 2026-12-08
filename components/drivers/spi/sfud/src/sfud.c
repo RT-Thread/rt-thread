@@ -225,14 +225,6 @@ static void ospi_set_cmd_format(sfud_flash *flash, sfud_ospi_cmd_format *cmd, ui
         cmd->address_size = 0;
         cmd->data_lines = 0;
         break;
-    /* Without SFDP, the OSPI erase command comes from the static chip table. */
-    case SFUD_CMD_ERASE_SECTOR_4B:
-    case SFUD_CMD_ERASE_BLOCK_32K:
-    case SFUD_CMD_ERASE_BLOCK_4B:
-        cmd->address_lines = 8;
-        cmd->address_size = 32;
-        cmd->data_lines = 0;
-        break;
     }
 
     cmd->alternate_bytes_lines = 0;
@@ -868,6 +860,9 @@ sfud_err sfud_erase(const sfud_flash *flash, uint32_t addr, size_t size)
             sfud_flash *f = (sfud_flash *)flash;
             sfud_ospi_cmd_format ospi_cmd;
             ospi_set_cmd_format(f, &ospi_cmd, cur_erase_cmd, 0);
+            /* Sector/block erase always sends the target address as 8-line, 32-bit. */
+            ospi_cmd.address_lines = 8;
+            ospi_cmd.address_size = 32;
             result = spi->ospi_write_read(&flash->spi, addr, &ospi_cmd, NULL, 0, NULL, 0);
             if (result != SFUD_SUCCESS)
             {
