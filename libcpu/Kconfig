@@ -21,6 +21,12 @@ config ARCH_USING_HW_ATOMIC_16
     bool
     default n
 
+# Ports with a hardware-backed rt_hw_interrupt_is_disabled().
+config ARCH_HAS_HW_IRQ_STATE
+    bool
+    default y if ARCH_ARM_CORTEX_M0 || ARCH_ARM_CORTEX_M3 || ARCH_ARM_CORTEX_M4 || ARCH_ARM_CORTEX_A
+    default y if (ARCH_ARMV8 && ARCH_CPU_64BIT) || RT_USING_RISCV_NEW_COMMON
+
 config ARCH_CPU_BIG_ENDIAN
     bool
 
