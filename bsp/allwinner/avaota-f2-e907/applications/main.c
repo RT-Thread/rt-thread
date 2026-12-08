@@ -162,8 +162,8 @@ int main(void)
     if (ok && ept_ok)
     {
         rt_kprintf("[E907] OPENAMP-EPT-OK name=%s tx=3 rx=3\n", OA_EPT_NAME);
+        amp_write(AMP_SLOT_E907_STEP, AMP_STEP_OK);
     }
 
-    amp_write(AMP_SLOT_E907_STEP, AMP_STEP_OK);
     return 0;
 }
