@@ -18,10 +18,11 @@
 #include "dfs_mqueue.h"
 
 static rt_list_t _mqueue_file_list = RT_LIST_OBJECT_INIT(_mqueue_file_list);
-struct rt_spinlock mqueue_lock;
+static struct rt_spinlock mqueue_lock = RT_SPINLOCK_INIT;
 
 void dfs_mqueue_insert_after(rt_list_t *n) {
     rt_spin_lock(&mqueue_lock);
+    rt_list_entry(n, struct mqueue_file, list)->linked = RT_TRUE;
     rt_list_insert_after(&(_mqueue_file_list), n);
     rt_spin_unlock(&mqueue_lock);
 }
@@ -113,57 +114,131 @@ int dfs_mqueue_getdents(struct dfs_file *file, struct dirent *dirp, uint32_t cou
     return count * sizeof(struct dirent);
 }
 
-int dfs_mqueue_unlink(struct dfs_dentry *dentry) {
-    rt_size_t size;
-    struct mqueue_file *mq_file;
-    mq_file = dfs_mqueue_lookup(dentry->pathname + 1, &size);
-    if (mq_file == RT_NULL)
-        return -ENOENT;
-    rt_list_remove(&(mq_file->list));
+/*
+ * The DFS file lock serializes namespace operations and vnode references.
+ * The spinlock protects list traversal, including getdents.
+ */
+static void dfs_mqueue_destroy(struct mqueue_file *mq_file)
+{
     if (mq_file->data != RT_NULL)
+    {
         rt_mq_delete((rt_mq_t)mq_file->data);
+    }
     rt_free(mq_file);
+}
+
+void dfs_mqueue_remove(struct mqueue_file *mq_file)
+{
+    rt_spin_lock(&mqueue_lock);
+    rt_list_remove(&mq_file->list);
+    mq_file->linked = RT_FALSE;
+    rt_spin_unlock(&mqueue_lock);
+
+    if (mq_file->vnode_refs == 0)
+    {
+        dfs_mqueue_destroy(mq_file);
+    }
+}
+
+int dfs_mqueue_unlink(struct dfs_dentry *dentry)
+{
+    struct mqueue_file *mq_file;
+
+    if (dentry->vnode == RT_NULL || dentry->vnode->type != FT_REGULAR)
+    {
+        return -ENOENT;
+    }
+
+    mq_file = (struct mqueue_file *)dentry->vnode->data;
+    if (mq_file == RT_NULL || !mq_file->linked)
+    {
+        return -ENOENT;
+    }
+
+    /* Keep existing descriptors attached to this dentry, but stop name lookup
+     * from finding it when a new queue is created with the same name.
+     */
+    if (dentry->flags & DENTRY_IS_ADDHASH)
+    {
+        rt_list_remove(&dentry->hashlist);
+        dentry->flags &= ~DENTRY_IS_ADDHASH;
+    }
+    dfs_mqueue_remove(mq_file);
     return RT_EOK;
 }
 
-static struct dfs_vnode *dfs_mqueue_create_vnode(struct dfs_dentry *dentry, int type, mode_t mode) {
-    struct dfs_vnode *vnode = RT_NULL;
-    rt_size_t size;
+static struct dfs_vnode *dfs_mqueue_create_vnode(struct dfs_dentry *dentry, int type, mode_t mode)
+{
+    struct dfs_vnode *vnode;
     struct mqueue_file *mq_file;
+    rt_size_t size;
+    rt_bool_t inserted = RT_FALSE;
 
-    if (dentry == NULL || dentry->mnt == NULL) {
-        return NULL;
+    if (dentry == RT_NULL || dentry->mnt == RT_NULL || type != FT_REGULAR)
+    {
+        return RT_NULL;
     }
 
     vnode = dfs_vnode_create();
-    if (vnode) {
-        mq_file = dfs_mqueue_lookup(dentry->pathname + 1, &size);
-        if (mq_file == RT_NULL) {
-            mq_file = (struct mqueue_file *)rt_malloc(sizeof(struct mqueue_file));
-            if (mq_file == RT_NULL) {
-                return NULL;
-            }
-            mq_file->msg_size = 8192;
-            mq_file->max_msgs = 10;
-            strncpy(mq_file->name, dentry->pathname + 1, RT_NAME_MAX - 1);
-            dfs_mqueue_insert_after(&(mq_file->list));
-        }
-
-        vnode->mode = S_IFREG | (S_IRWXU | S_IRWXG | S_IRWXO);
-        vnode->type = FT_REGULAR;
-        rt_mq_t mq = rt_mq_create(dentry->pathname + 1, mq_file->msg_size, mq_file->max_msgs,
-                                  RT_IPC_FLAG_FIFO);
-        mq_file->data = (void *)mq;
-        vnode->data = mq_file;
-        vnode->size = 0;
+    if (vnode == RT_NULL)
+    {
+        return RT_NULL;
     }
+
+    mq_file = dfs_mqueue_lookup(dentry->pathname + 1, &size);
+    if (mq_file == RT_NULL)
+    {
+        mq_file = (struct mqueue_file *)rt_calloc(1, sizeof(*mq_file));
+        if (mq_file == RT_NULL)
+        {
+            dfs_vnode_destroy(vnode);
+            return RT_NULL;
+        }
+        mq_file->msg_size = 8192;
+        mq_file->max_msgs = 10;
+        rt_strncpy(mq_file->name, dentry->pathname + 1, RT_NAME_MAX);
+        dfs_mqueue_insert_after(&mq_file->list);
+        inserted = RT_TRUE;
+    }
+
+    if (mq_file->data == RT_NULL)
+    {
+        mq_file->data = (rt_uint8_t *)rt_mq_create(dentry->pathname + 1,
+                                                   mq_file->msg_size, mq_file->max_msgs, RT_IPC_FLAG_FIFO);
+        if (mq_file->data == RT_NULL)
+        {
+            mq_file->create_failed = RT_TRUE;
+            if (inserted)
+            {
+                dfs_mqueue_remove(mq_file);
+            }
+            dfs_vnode_destroy(vnode);
+            return RT_NULL;
+        }
+    }
+
+    mq_file->vnode_refs++;
+    vnode->mode = S_IFREG | (S_IRWXU | S_IRWXG | S_IRWXO);
+    vnode->type = FT_REGULAR;
+    vnode->mnt = dentry->mnt;
+    vnode->data = mq_file;
+    vnode->size = 0;
     return vnode;
 }
 
-static int dfs_mqueue_free_vnode(struct dfs_vnode *vnode) {
-    /* nothing to be freed */
-    if (vnode && vnode->ref_count <= 1) {
-        vnode->data = NULL;
+static int dfs_mqueue_free_vnode(struct dfs_vnode *vnode)
+{
+    struct mqueue_file *mq_file = (struct mqueue_file *)vnode->data;
+
+    if (mq_file != RT_NULL)
+    {
+        vnode->data = RT_NULL;
+        RT_ASSERT(mq_file->vnode_refs > 0);
+        mq_file->vnode_refs--;
+        if (!mq_file->linked && mq_file->vnode_refs == 0)
+        {
+            dfs_mqueue_destroy(mq_file);
+        }
     }
     return 0;
 }
@@ -174,33 +249,58 @@ static const struct dfs_file_ops _mqueue_fops = {
     .getdents = dfs_mqueue_getdents,
 };
 
-struct dfs_vnode *_dfs_mqueue_lookup(struct dfs_dentry *dentry) {
+struct dfs_vnode *_dfs_mqueue_lookup(struct dfs_dentry *dentry)
+{
     struct dfs_vnode *vnode = RT_NULL;
-    rt_size_t size;
-    // struct tmpfs_sb *superblock;
-    struct mqueue_file *mq_file;
+    struct mqueue_file *mq_file = RT_NULL;
+    rt_size_t size = 0;
+    rt_bool_t root;
 
-    if (dentry == NULL || dentry->mnt == NULL) {
-        return NULL;
+    if (dentry == RT_NULL || dentry->mnt == RT_NULL)
+    {
+        return RT_NULL;
     }
 
-    if (dentry->pathname[0] == '/' && dentry->pathname[1] == '\0') {
+    root = (dentry->pathname[0] == '/' && dentry->pathname[1] == '\0');
+    if (!root)
+    {
+        if (dfs_file_lock() != RT_EOK)
+        {
+            return RT_NULL;
+        }
+        mq_file = dfs_mqueue_lookup(dentry->pathname + 1, &size);
+        if (mq_file == RT_NULL || !mq_file->linked || mq_file->data == RT_NULL)
+        {
+            dfs_file_unlock();
+            return RT_NULL;
+        }
     }
-
-    mq_file = dfs_mqueue_lookup(dentry->pathname + 1, &size);
 
     vnode = dfs_vnode_create();
-    if (mq_file && mq_file->data) {
+    if (vnode == RT_NULL)
+    {
+        if (!root)
+        {
+            dfs_file_unlock();
+        }
+        return RT_NULL;
+    }
+
+    vnode->mnt = dentry->mnt;
+    if (mq_file != RT_NULL)
+    {
+        mq_file->vnode_refs++;
         vnode->mode = S_IFREG | (S_IRWXU | S_IRWXG | S_IRWXO);
         vnode->type = FT_REGULAR;
-        vnode->mnt = dentry->mnt;
         vnode->data = mq_file;
-        vnode->size = mq_file->size;
-    } else {
+        vnode->size = size;
+        dfs_file_unlock();
+    }
+    else
+    {
         vnode->size = 0;
         vnode->nlink = 1;
         vnode->fops = &_mqueue_fops;
-        vnode->mnt = dentry->mnt;
         vnode->type = FT_DIRECTORY;
         vnode->mode = S_IFDIR | (S_IRUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH);
     }
