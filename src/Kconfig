@@ -414,7 +414,7 @@ config RT_USING_DEVICE
 
 config RT_USING_DEVICE_LIFECYCLE_LOCK
     bool "Serialize device init, open and close"
-    depends on RT_USING_DEVICE && RT_USING_MUTEX
+    depends on RT_USING_DEVICE && RT_USING_MUTEX && ARCH_HAS_HW_IRQ_STATE
     default n
     help
         Add a priority-inheriting mutex to each registered device. Threads
@@ -422,6 +422,8 @@ config RT_USING_DEVICE_LIFECYCLE_LOCK
         to finish. A driver may operate on another device in a consistent
         lock order. Re-entering the same device returns -RT_EBUSY.
         These operations require a schedulable thread after early board init.
+        DevFS takes its file lock before entering a device callback. Publish
+        child nodes outside the callback to preserve this order.
         Callers must quiesce users before unregistering a device.
 
 config RT_USING_DEVICE_OPS
