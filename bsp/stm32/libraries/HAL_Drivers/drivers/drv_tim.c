@@ -14,6 +14,7 @@
  * 2023-12-24     Meco Man     add TIMx existing check
  */
 
+#include <rthw.h>
 #include <rtdevice.h>
 #include "drv_config.h"
 #include <drivers/clock_time.h>
@@ -163,8 +164,11 @@ static rt_err_t stm32_tim_clock_get(TIM_HandleTypeDef *tim, rt_uint32_t *timer_c
 
 void stm32_tim_enable_clock(TIM_HandleTypeDef *htim_base)
 {
+    rt_base_t level;
+
     RT_ASSERT(htim_base != RT_NULL);
 
+    level = rt_hw_interrupt_disable();
     if (RT_FALSE)
         ;
 #ifdef TIM1
@@ -285,6 +289,7 @@ void stm32_tim_enable_clock(TIM_HandleTypeDef *htim_base)
     {
         RT_ASSERT(RT_TRUE);
     }
+    rt_hw_interrupt_enable(level);
 }
 
 #ifdef BSP_USING_TIM
