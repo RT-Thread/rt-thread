@@ -25,7 +25,7 @@ SECTIONS
     {
         . = ALIGN(4);
         _stext = .;
-        KEEP(*(.isr_vector))            /* Startup code */
+        KEEP(*(.vectors .isr_vector))            /* Startup code */
     } > CODE = 0
     
     .text :
@@ -73,22 +73,37 @@ SECTIONS
     {
         *(.ARM.exidx* .gnu.linkonce.armexidx.*)
 
-        /* This is used by the startup in order to initialize the .data section */
-        _sidata = .;
     } > CODE
     __exidx_end = .;
 
-    /* .data section which is used for initialized data */
+    /* CMSIS initializes one .data region and one .bss region on reset. */
+    .copy.table : ALIGN(4)
+    {
+        __copy_table_start__ = .;
+        LONG(LOADADDR(.data))
+        LONG(ADDR(.data))
+        LONG(SIZEOF(.data) / 4)
+        __copy_table_end__ = .;
+    } > CODE
+
+    .zero.table : ALIGN(4)
+    {
+        __zero_table_start__ = .;
+        LONG(ADDR(.bss))
+        LONG(SIZEOF(.bss) / 4)
+        __zero_table_end__ = .;
+    } > CODE
 
     .stack : 
     {
         _sstack = .;
         . = . + _system_stack_size;
-        . = ALIGN(4);
+        . = ALIGN(8);
         _estack = .;
+        __StackTop = .;
     } >DATA
 
-    .data : AT (_sidata)
+    .data :
     {
         . = ALIGN(4);
         /* This is used by the startup in order to initialize the .data section */
@@ -101,7 +116,8 @@ SECTIONS
         . = ALIGN(4);
         /* This is used by the startup in order to initialize the .data section */
         _edata = . ;
-    } >DATA
+    } >DATA AT>CODE
+    _sidata = LOADADDR(.data);
 
     __bss_start = .;
     .bss :

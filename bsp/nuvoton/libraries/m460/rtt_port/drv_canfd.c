@@ -394,13 +394,13 @@ static rt_err_t nu_canfd_configure(struct rt_can_device *can, struct can_configu
     CANFD_GetDefaultConfig(psCANFDConf, CANFD_OP_CAN_MODE);
 
     LOG_I("Message Ram Size: %d @%08x ~ %08x",    psCANFDConf->u32MRamSize, CANFD_SRAM_BASE_ADDR(base), psCANFDConf->u32MRamSize + CANFD_SRAM_BASE_ADDR(base));
-    LOG_I("SIDFC: %d @%08x Size:%d",       psCANFDConf->sElemSize.u32SIDFC, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32SIDFC_FLSSA, psCANFDConf->sElemSize.u32SIDFC * sizeof(CANFD_STD_FILTER_T));
-    LOG_I("XIDFC: %d @%08x Size:%d",       psCANFDConf->sElemSize.u32XIDFC, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32XIDFC_FLESA, psCANFDConf->sElemSize.u32XIDFC * sizeof(CANFD_EXT_FILTER_T));
-    LOG_I("RxFifo0: %d @%08x Size:%d",     psCANFDConf->sElemSize.u32RxFifo0, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32RXF0C_F0SA, psCANFDConf->sElemSize.u32RxFifo0 * sizeof(CANFD_BUF_T));
-    LOG_I("RxFifo1: %d @%08x Size:%d",     psCANFDConf->sElemSize.u32RxFifo1, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32RXF1C_F1SA, psCANFDConf->sElemSize.u32RxFifo1 * sizeof(CANFD_BUF_T));
-    LOG_I("RxBuf: %d @%08x Size:%d",       psCANFDConf->sElemSize.u32RxBuf, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32RXBC_RBSA, psCANFDConf->sElemSize.u32RxBuf * sizeof(CANFD_BUF_T));
-    LOG_I("TxEventFifo: %d @%08x Size:%d", psCANFDConf->sElemSize.u32TxEventFifo, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32TXEFC_EFSA, psCANFDConf->sElemSize.u32TxEventFifo * sizeof(CANFD_EXT_FILTER_T));
-    LOG_I("TxBuf: %d @%08x Size:%d",       psCANFDConf->sElemSize.u32TxBuf, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32TXBC_TBSA, psCANFDConf->sElemSize.u32TxBuf * sizeof(CANFD_BUF_T));
+    LOG_I("SIDFC: %d @%08x Size:%d", psCANFDConf->sElemSize.u32SIDFC, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32SIDFC_FLSSA, psCANFDConf->sElemSize.u32SIDFC * sizeof(CANFD_SID_FILTER_T));
+    LOG_I("XIDFC: %d @%08x Size:%d", psCANFDConf->sElemSize.u32XIDFC, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32XIDFC_FLESA, psCANFDConf->sElemSize.u32XIDFC * sizeof(CANFD_XID_FILTER_T));
+    LOG_I("RxFifo0: %d @%08x Size:%d", psCANFDConf->sElemSize.u32RxFifo0, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32RXF0C_F0SA, psCANFDConf->sElemSize.u32RxFifo0 * sizeof(CANFD_RX_BUF_T));
+    LOG_I("RxFifo1: %d @%08x Size:%d", psCANFDConf->sElemSize.u32RxFifo1, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32RXF1C_F1SA, psCANFDConf->sElemSize.u32RxFifo1 * sizeof(CANFD_RX_BUF_T));
+    LOG_I("RxBuf: %d @%08x Size:%d", psCANFDConf->sElemSize.u32RxBuf, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32RXBC_RBSA, psCANFDConf->sElemSize.u32RxBuf * sizeof(CANFD_RX_BUF_T));
+    LOG_I("TxEventFifo: %d @%08x Size:%d", psCANFDConf->sElemSize.u32TxEventFifo, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32TXEFC_EFSA, psCANFDConf->sElemSize.u32TxEventFifo * sizeof(CANFD_TX_EVENT_T));
+    LOG_I("TxBuf: %d @%08x Size:%d", psCANFDConf->sElemSize.u32TxBuf, CANFD_SRAM_BASE_ADDR(base) + psCANFDConf->sMRamStartAddr.u32TXBC_TBSA, psCANFDConf->sElemSize.u32TxBuf * sizeof(CANFD_TX_BUF_T));
 
     psCANFDConf->sBtConfig.sNormBitRate.u32BitRate = cfg->baud_rate;
     psCANFDConf->sBtConfig.sDataBitRate.u32BitRate = 0;
@@ -482,40 +482,56 @@ static rt_err_t nu_canfd_control(struct rt_can_device *can, int cmd, void *arg)
 
         for (int i = 0; i < filter_cfg->count; i++)
         {
-            uint32_t u32FEC = (filter_cfg->items[i].mode == RT_CAN_MODE_PRIV) ?  eCANFD_FLTR_ELEM_SET_PRI_STO_FIFO0 : eCANFD_FLTR_ELEM_STO_FIFO0;
+            struct rt_can_filter_item *item = &filter_cfg->items[i];
+            rt_int32_t bank = item->hdr_bank < 0 ? i : item->hdr_bank;
+            uint32_t u32FEC = eCANFD_FLTR_ELEM_DIS;
+
+            if (bank >= can->config.maxhdr)
+            {
+                return -RT_EINVAL;
+            }
+            if (filter_cfg->actived)
+            {
+                u32FEC = (item->mode == RT_CAN_MODE_PRIV) ? eCANFD_FLTR_ELEM_SET_PRI_STO_FIFO0 : eCANFD_FLTR_ELEM_STO_FIFO0;
+            }
 
             /* Set the filter rule */
             if (filter_cfg->items[i].ide == RT_CAN_STDID)
             {
                 /* for 11-bit */
-                CANFD_STD_FILTER_T sStdFilter;
+                CANFD_SID_FILTER_T sStdFilter = { 0 };
 
-                if (i >= CANFD_MAX_11_BIT_FTR_ELEMS)  // Check filter entry limitation
+                if ((uint32_t)bank >= psNuCANFD->sCANFD_Config.sElemSize.u32SIDFC) // Check filter entry limitation
+                {
                     return -(RT_ERROR);
+                }
 
                 sStdFilter.SFID2 = filter_cfg->items[i].mask;    /*!<Standard Filter ID 2. */ //mask
                 sStdFilter.SFID1 = filter_cfg->items[i].id;      /*!<Standard Filter ID 1. */ //filter
                 sStdFilter.SFEC  = u32FEC;                       /*!<Standard Filter Element Configuration */ //001b: Store in Rx FIFO 0 if filter matches
                 sStdFilter.SFT   = eCANFD_SID_FLTR_TYPE_CLASSIC; /*!<Standard Filter Type */ //10b: Classic filter: SFID1 = filter, SFID2 = mask
 
-                CANFD_SetSIDFltr(psNuCANFD->base, i, sStdFilter.VALUE);
+                CANFD_Transfer(psNuCANFD->base, eCANFD_MSG_SID, &sStdFilter, bank);
             }
             else
             {
                 /* for 29-bit */
-                CANFD_EXT_FILTER_T sXidFilter;
+                CANFD_XID_FILTER_T sXidFilter = { 0 };
 
-                if (i >= CANFD_MAX_29_BIT_FTR_ELEMS) // Check filter entry limitation
+                if ((uint32_t)bank >= psNuCANFD->sCANFD_Config.sElemSize.u32XIDFC) // Check filter entry limitation
+                {
                     return -(RT_ERROR);
+                }
 
-                sXidFilter.EFID1 = filter_cfg->items[i].mask;     /*!<Extended Filter ID 2. */ //mask
-                sXidFilter.EFID2 = filter_cfg->items[i].id;       /*!<Extended Filter ID 1. */ //filter
+                sXidFilter.EFID2 = filter_cfg->items[i].mask; /*!<Extended Filter ID 2. */                     //mask
+                sXidFilter.EFID1 = filter_cfg->items[i].id; /*!<Extended Filter ID 1. */                       //filter
                 sXidFilter.EFEC  = u32FEC;                        /*!<Extended Filter Element Configuration */ //001b: Store in Rx FIFO 0 if filter matches
                 sXidFilter.EFT   = eCANFD_XID_FLTR_TYPE_CLASSIC;  /*!<Extended Filter Type */ //10b: Classic filter: SFID1 = filter, SFID2 = mask
 
-                CANFD_SetXIDFltr(psNuCANFD->base, i, sXidFilter.LOWVALUE, sXidFilter.HIGHVALUE);
+                CANFD_Transfer(psNuCANFD->base, eCANFD_MSG_XID, &sXidFilter, bank);
             }
 
+            item->hdr_bank = bank;
         } //for (int i = 0; i < filter_cfg->count; i++)
     }
     break;
@@ -613,7 +629,7 @@ static rt_err_t nu_canfd_control(struct rt_can_device *can, int cmd, void *arg)
 
 static int nu_canfd_sendmsg(struct rt_can_device *can, const void *buf, rt_uint32_t boxno)
 {
-    CANFD_FD_MSG_T sTxMsg;
+    CANFD_TX_BUF_T sTxMsg = { 0 };
     struct rt_can_msg *pmsg;
     nu_canfd_t psNuCANFD = (nu_canfd_t)can;
 
@@ -625,31 +641,28 @@ static int nu_canfd_sendmsg(struct rt_can_device *can, const void *buf, rt_uint3
     if (pmsg->ide == RT_CAN_STDID && IS_CAN_STDID(pmsg->id))
     {
         /* Standard ID (11 bits)*/
-        sTxMsg.u32Id = pmsg->id;
-        sTxMsg.eIdType = eCANFD_SID;
+        sTxMsg.ID = CANFD_SET_SID(pmsg->id);
     }
     else if (pmsg->ide == RT_CAN_EXTID && IS_CAN_EXTID(pmsg->id))
     {
         /* Extended ID (29 bits)*/
-        sTxMsg.u32Id = pmsg->id;
-        sTxMsg.eIdType = eCANFD_XID;
+        sTxMsg.ID = pmsg->id;
+        sTxMsg.XTD = 1;
     }
     else
     {
         goto exit_nu_canfd_sendmsg;
     }
 
-    sTxMsg.bBitRateSwitch = 0;
-
     if (pmsg->rtr == RT_CAN_DTR)
     {
         /* Data frame */
-        sTxMsg.eFrmType = eCANFD_DATA_FRM;
+        sTxMsg.RTR = 0;
     }
     else if (pmsg->rtr == RT_CAN_RTR)
     {
         /* Remote frame */
-        sTxMsg.eFrmType = eCANFD_REMOTE_FRM;
+        sTxMsg.RTR = 1;
     }
     else
     {
@@ -659,19 +672,19 @@ static int nu_canfd_sendmsg(struct rt_can_device *can, const void *buf, rt_uint3
     /* Check the parameters */
     if (IS_CAN_DLC(pmsg->len))
     {
-        sTxMsg.u32DLC = pmsg->len;
+        sTxMsg.DLC = pmsg->len;
     }
     else
     {
         goto exit_nu_canfd_sendmsg;
     }
 
-    if (pmsg->len > 0)
+    if (!sTxMsg.RTR && pmsg->len > 0)
     {
-        rt_memcpy(&sTxMsg.au8Data[0], pmsg->data, pmsg->len);
+        rt_memcpy(&sTxMsg.DB[0], pmsg->data, pmsg->len);
     }
 
-    if (!CANFD_TransmitTxMsg(psNuCANFD->base, 0, &sTxMsg))
+    if (CANFD_Transfer(psNuCANFD->base, eCANFD_MSG_DTB, &sTxMsg, 0) == RT_NULL)
     {
         goto exit_nu_canfd_sendmsg;
     }
@@ -685,7 +698,7 @@ exit_nu_canfd_sendmsg:
 
 static int nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint32_t boxno)
 {
-    CANFD_FD_MSG_T sRxMsg;
+    CANFD_RX_BUF_T sRxMsg;
     struct rt_can_msg *pmsg;
     nu_canfd_t psNuCANFD = (nu_canfd_t)can;
 
@@ -695,7 +708,7 @@ static int nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint32_t bo
     pmsg = (struct rt_can_msg *) buf;
 
     /* get data */
-    if (CANFD_ReadRxFifoMsg(psNuCANFD->base, 0, &sRxMsg) == FALSE)
+    if (CANFD_Transfer(psNuCANFD->base, eCANFD_MSG_RF0, &sRxMsg, 0) == RT_NULL)
     {
         rt_kprintf("No available RX Msg.\n");
         return -(RT_ERROR);
@@ -703,17 +716,23 @@ static int nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint32_t bo
 
 #ifdef RT_CAN_USING_HDR
     /* Hardware filter messages are valid */
-    pmsg->hdr = boxno;
-    can->hdr[pmsg->hdr].connected = 1;
+    if (sRxMsg.ANMF || sRxMsg.FIDX >= can->config.maxhdr)
+    {
+        return -RT_ERROR;
+    }
+    pmsg->hdr_index = sRxMsg.FIDX;
 #endif
 
-    pmsg->ide = (sRxMsg.eIdType == eCANFD_SID) ? RT_CAN_STDID : RT_CAN_EXTID;
-    pmsg->rtr = (sRxMsg.eFrmType == eCANFD_DATA_FRM) ? RT_CAN_DTR : RT_CAN_RTR;
-    pmsg->id  = sRxMsg.u32Id;
-    pmsg->len = sRxMsg.u32DLC;
+    pmsg->ide = sRxMsg.XTD ? RT_CAN_EXTID : RT_CAN_STDID;
+    pmsg->rtr = sRxMsg.RTR ? RT_CAN_RTR : RT_CAN_DTR;
+    pmsg->id = sRxMsg.XTD ? sRxMsg.ID : CANFD_GET_SID(sRxMsg.ID);
+    /* In Classical CAN, DLC values 8 through 15 all carry eight bytes. */
+    pmsg->len = sRxMsg.DLC > 8U ? 8U : sRxMsg.DLC;
 
-    if (pmsg->len > 0)
-        rt_memcpy(&pmsg->data[0], &sRxMsg.au8Data[0], pmsg->len);
+    if (!sRxMsg.RTR && pmsg->len > 0)
+    {
+        rt_memcpy(pmsg->data, sRxMsg.DB, pmsg->len);
+    }
 
     return RT_EOK;
 }

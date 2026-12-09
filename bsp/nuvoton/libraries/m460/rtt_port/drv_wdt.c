@@ -200,7 +200,7 @@ static int wdt_pm_frequency_change(const struct rt_device *device, rt_uint8_t mo
     new_hz = wdt_get_working_hz();
     clk = wdt_get_module_clock();
 
-    if (clk == CLK_CLKSEL1_WDTSEL_HCLK_DIV2048)
+    if (clk == CLK_CLKSEL1_WDT0SEL_HCLK_DIV2048)
     {
         if (new_hz == soft_time.clock_hz)
             return (int)(RT_EOK);
@@ -254,16 +254,16 @@ static void hw_wdt_init(void)
     uint32_t u32RegLockBackup = SYS_IsRegLocked();
     SYS_UnlockReg();
 
-    if (WDT_GET_RESET_FLAG())
+    if (WDT_GET_RESET_FLAG(WDT))
     {
         LOG_W("System re-boots from watchdog timer reset.\n");
-        WDT_CLEAR_RESET_FLAG();
+        WDT_CLEAR_RESET_FLAG(WDT);
     }
 
     if (u32RegLockBackup)
         SYS_LockReg();
 
-    NVIC_EnableIRQ(WDT_IRQn);
+    NVIC_EnableIRQ(WDT0_IRQn);
 }
 
 
@@ -299,7 +299,7 @@ static rt_err_t wdt_init(rt_watchdog_t *dev)
 
 static uint32_t wdt_get_module_clock(void)
 {
-    return (CLK_GetModuleClockSource(WDT_MODULE) << CLK_CLKSEL1_WDTSEL_Pos);
+    return (CLK_GetModuleClockSource(WDT0_MODULE) << CLK_CLKSEL1_WDT0SEL_Pos);
 }
 
 
@@ -311,15 +311,15 @@ static uint32_t wdt_get_working_hz(void)
 
     switch (clk)
     {
-    case CLK_CLKSEL1_WDTSEL_LIRC:
+    case CLK_CLKSEL1_WDT0SEL_LIRC:
         hz = __LIRC;
         break;
 
-    case CLK_CLKSEL1_WDTSEL_LXT:
+    case CLK_CLKSEL1_WDT0SEL_LXT:
         hz = __LXT;
         break;
 
-    case CLK_CLKSEL1_WDTSEL_HCLK_DIV2048:
+    case CLK_CLKSEL1_WDT0SEL_HCLK_DIV2048:
         hz = CLK_GetHCLKFreq() / 2048;
         break;
 
@@ -426,14 +426,14 @@ static rt_err_t wdt_control(rt_watchdog_t *dev, int cmd, void *args)
 
     case RT_DEVICE_CTRL_WDT_START:
 
-        WDT_RESET_COUNTER();
-        WDT_Open(MIN_TOUTSEL, WDT_RESET_DELAY_1026CLK, TRUE, TRUE);
-        WDT_EnableInt();
+        WDT_RESET_COUNTER(WDT);
+        WDT_Open(WDT, MIN_TOUTSEL, WDT_RESET_DELAY_1026CLK, TRUE, TRUE);
+        WDT_EnableInt(WDT);
         break;
 
     case RT_DEVICE_CTRL_WDT_STOP:
 
-        WDT_Close();
+        WDT_Close(WDT);
         break;
 
     default:
@@ -453,22 +453,22 @@ void WDT_IRQHandler(void)
     rt_interrupt_enter();
 
     /* Clear wdt interrupt flag */
-    if (WDT_GET_TIMEOUT_INT_FLAG())
+    if (WDT_GET_TIMEOUT_INT_FLAG(WDT))
     {
-        WDT_CLEAR_TIMEOUT_INT_FLAG();
+        WDT_CLEAR_TIMEOUT_INT_FLAG(WDT);
     }
 
     /* Clear wdt wakeup flag */
-    if (WDT_GET_TIMEOUT_WAKEUP_FLAG())
+    if (WDT_GET_TIMEOUT_WAKEUP_FLAG(WDT))
     {
-        WDT_CLEAR_TIMEOUT_WAKEUP_FLAG();
+        WDT_CLEAR_TIMEOUT_WAKEUP_FLAG(WDT);
     }
 
     /* The soft time has not reached the configured timeout yet. Clear the wdt counter
        any way to prevent the system from hardware wdt reset. */
     if (soft_time.left_iterations-- > 0)
     {
-        WDT_RESET_COUNTER();
+        WDT_RESET_COUNTER(WDT);
     }
 
     /* The soft time reaches the configured timeout boundary. Clear the wdt
@@ -477,7 +477,7 @@ void WDT_IRQHandler(void)
     {
         if ((soft_time.feed_dog) && (!soft_time.expired))
         {
-            WDT_RESET_COUNTER();
+            WDT_RESET_COUNTER(WDT);
             soft_time.feed_dog =  RT_FALSE;
             soft_time.left_iterations = soft_time.full_iterations;
         }

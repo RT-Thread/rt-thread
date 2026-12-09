@@ -439,7 +439,7 @@ static VOID jpegGetScalingFactor(
 }
 #endif
 
-static INT jpegSetEncodeMode(UINT8 u8SourceFormat, UINT16 u16JpegFormat)
+static int32_t jpegSetEncodeMode(uint8_t u8SourceFormat, uint16_t u16JpegFormat)
 {
     UINT8 u8Gray = 0;
     switch (u16JpegFormat)
@@ -488,7 +488,7 @@ static INT jpegSetEncodeMode(UINT8 u8SourceFormat, UINT16 u16JpegFormat)
     return E_SUCCESS;
 }
 
-static INT jpegSetDecodeMode(UINT32 u32OutputFormat)
+static int32_t jpegSetDecodeMode(uint32_t u32OutputFormat)
 {
     switch (u32OutputFormat)
     {
@@ -638,14 +638,14 @@ static VOID jpegEncodeTrigger(void)
     outp32(REG_JMCR, ~JPG_EN & inp32(REG_JMCR));
 }
 
-static INT jpegCalScalingFactor(
-    UINT8   u8Mode,             //Up / Down Scaling
-    UINT16  u16Height,          //Original Height
-    UINT16  u16Width,           //Original Width
-    UINT16  u16ScalingHeight,   //Scaled Height
-    UINT16  u16ScalingWidth,    //Scaled Width
-    PUINT16 pu16RatioH,         //Horizontal Ratio
-    PUINT16 pu16RatioW          //Vertical Ratio
+static int32_t jpegCalScalingFactor(
+    uint8_t u8Mode,            //Up / Down Scaling
+    uint16_t u16Height,        //Original Height
+    uint16_t u16Width,         //Original Width
+    uint16_t u16ScalingHeight, //Scaled Height
+    uint16_t u16ScalingWidth,  //Scaled Width
+    uint16_t *pu16RatioH,      //Horizontal Ratio
+    uint16_t *pu16RatioW       //Vertical Ratio
 )
 {
     if (u8Mode == JPEG_ENC_UPSCALE_MODE)
@@ -705,10 +705,10 @@ static INT jpegCalScalingFactor(
 
 }
 
-static INT jpegSetScalingFactor(
-    UINT8   u8Mode,         //Up / Down Scaling
-    UINT16  u16FactorH,     //Vertical Scaling Factor
-    UINT16  u16FactorW      //Horizontal Scaling Factor
+static int32_t jpegSetScalingFactor(
+    uint8_t u8Mode,      //Up / Down Scaling
+    uint16_t u16FactorH, //Vertical Scaling Factor
+    uint16_t u16FactorW  //Horizontal Scaling Factor
 )
 {
     if (u8Mode == JPEG_ENC_UPSCALE_MODE)
@@ -766,12 +766,12 @@ static VOID jpegGetDimension(
     *pu16Width = inp32(REG_JPRIWH) & 0x1FFF;
 }
 
-static INT jpegSetWindowDecode(
-    UINT16  u16StartMCUX,   //Start X MCU
-    UINT16  u16StartMCUY,   //Horizontal Scaling Factor
-    UINT16  u16EndMCUX,     //Vertical Scaling Factor
-    UINT16  u16EndMCUY,     //Horizontal Scaling Factor
-    UINT32  u32Stride       //Decode Output Stride
+static int32_t jpegSetWindowDecode(
+    uint16_t u16StartMCUX, //Start X MCU
+    uint16_t u16StartMCUY, //Horizontal Scaling Factor
+    uint16_t u16EndMCUX,   //Vertical Scaling Factor
+    uint16_t u16EndMCUY,   //Horizontal Scaling Factor
+    uint32_t u32Stride     //Decode Output Stride
 )
 {
     if (u16StartMCUX >= u16EndMCUX || u16StartMCUY >= u16EndMCUY)
@@ -860,7 +860,7 @@ static INT _jpegSetQTAB(PUINT8 puQTable0, PUINT8 puQTable1, PUINT8 puQTable2, UI
 
 }
 
-INT jpegSetQTAB(PUINT8 puQTable0, PUINT8 puQTable1, PUINT8 puQTable2, UINT8 u8num)
+int32_t jpegSetQTAB(uint8_t *puQTable0, uint8_t *puQTable1, uint8_t *puQTable2, uint8_t u8num)
 {
     INT ret = 0;
     struct nu_jpeg_ioctl  sNuJpegIoctl = {0};
@@ -951,7 +951,7 @@ static BOOL _jpegIsReady(void)
         return FALSE;
 }
 
-BOOL jpegIsReady(void)
+int jpegIsReady(void)
 {
     UINT32 u32IsReady = 0;
     struct nu_jpeg_ioctl sNuJpegIoctl = {0};
@@ -1003,7 +1003,7 @@ static INT _jpegWait(void)
     return E_SUCCESS;
 }
 
-INT jpegWait(void)
+int32_t jpegWait(void)
 {
     INT ret = 0;
     struct nu_jpeg_ioctl sNuJpegIoctl;
@@ -1021,7 +1021,7 @@ INT jpegWait(void)
   *
   * @return   E_SUCCESS: success
   */
-INT jpegOpen(void)
+int32_t jpegOpen(void)
 {
     return (rt_device_open(&g_sNuJpeg.dev, RT_DEVICE_FLAG_RDWR) == RT_EOK) ? E_SUCCESS : E_FAIL;
 }
@@ -1038,7 +1038,7 @@ INT jpegOpen(void)
   * @return   0
   *
   */
-VOID jpegIoctl(UINT32 cmd, UINT32 arg0, UINT32 arg1)
+void jpegIoctl(uint32_t cmd, uint32_t arg0, uint32_t arg1)
 {
     struct nu_jpeg_ioctl sNuJpegIoctl;
 
