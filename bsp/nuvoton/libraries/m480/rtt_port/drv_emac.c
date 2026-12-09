@@ -263,6 +263,9 @@ static rt_err_t nu_emac_init(rt_device_t dev)
 
     result = rt_sem_init(&psNuEMAC->eth_sem, "eth_sem", 0, RT_IPC_FLAG_FIFO);
     RT_ASSERT(result == RT_EOK);
+    /* TX completions wake the sender to recheck descriptor ownership. */
+    result = rt_sem_control(&psNuEMAC->eth_sem, RT_IPC_CMD_SET_VLIMIT, (void *)1);
+    RT_ASSERT(result == RT_EOK);
 
     EMAC_Close(EMAC0);
     EMAC_Open(&emac_mem, (uint8_t *)&psNuEMAC->mac_addr[0]);
@@ -463,7 +466,7 @@ void EMAC0_TX_IRQHandler(void)
 
         EMAC0->INTEN &= ~EMAC_INTEN_TXCPIEN_Msk;
         result = rt_sem_release(&nu_emac_dev.eth_sem);
-        RT_ASSERT(result == RT_EOK);
+        RT_ASSERT(result == RT_EOK || result == -RT_EFULL);
     }
 
     if (EMAC0->INTSTS & EMAC_INTSTS_TXBEIF_Msk)
