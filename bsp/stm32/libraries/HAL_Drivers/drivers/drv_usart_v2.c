@@ -8,6 +8,7 @@
  * 2021-06-01     KyleChan     first version
  */
 
+#include <rthw.h>
 #include "board.h"
 #include "drv_usart_v2.h"
 
@@ -237,20 +238,28 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
     {
     /* disable interrupt */
     case RT_DEVICE_CTRL_CLR_INT:
+    {
+        rt_base_t level;
 
         NVIC_DisableIRQ(uart->config->irq_type);
         if (ctrl_arg == RT_DEVICE_FLAG_INT_RX)
         {
+            level = rt_hw_interrupt_disable();
             __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_RXNE);
+            rt_hw_interrupt_enable(level);
         }
         else if (ctrl_arg == RT_DEVICE_FLAG_INT_TX)
         {
+            level = rt_hw_interrupt_disable();
             __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_TXE);
+            rt_hw_interrupt_enable(level);
         }
 #ifdef RT_SERIAL_USING_DMA
         else if (ctrl_arg == RT_DEVICE_FLAG_DMA_RX)
         {
+            level = rt_hw_interrupt_disable();
             __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_RXNE);
+            rt_hw_interrupt_enable(level);
 
             if (stm32_dma_deinit(&(uart->dma_rx.handle), uart->config->dma_rx, RT_TRUE) != RT_EOK)
             {
@@ -259,7 +268,9 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         }
         else if (ctrl_arg == RT_DEVICE_FLAG_DMA_TX)
         {
+            level = rt_hw_interrupt_disable();
             __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_TC);
+            rt_hw_interrupt_enable(level);
 
             if (stm32_dma_deinit(&(uart->dma_tx.handle), uart->config->dma_tx, RT_TRUE) != RT_EOK)
             {
@@ -268,12 +279,15 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         }
 #endif
         break;
+    }
 
     case RT_DEVICE_CTRL_SET_INT:
+    {
+        rt_base_t level;
 
         HAL_NVIC_SetPriority(uart->config->irq_type, 1, 0);
-        HAL_NVIC_EnableIRQ(uart->config->irq_type);
 
+        level = rt_hw_interrupt_disable();
         if (ctrl_arg == RT_DEVICE_FLAG_INT_RX)
         {
             __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_RXNE);
@@ -282,7 +296,11 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         {
             __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_TXE);
         }
+        rt_hw_interrupt_enable(level);
+
+        HAL_NVIC_EnableIRQ(uart->config->irq_type);
         break;
+    }
 
     case RT_DEVICE_CTRL_CONFIG:
         if (ctrl_arg & (RT_DEVICE_FLAG_DMA_RX | RT_DEVICE_FLAG_DMA_TX))
