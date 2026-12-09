@@ -3,6 +3,16 @@
 import os
 from building import *
 
+def check_sdk_package():
+    version = '20260506' if GetDepend('PKG_USING_NUVOTON_SERIES_DRIVER_20260506') else 'latest'
+    package = os.path.join('packages', 'nuvoton-series-' + version, 'SConscript')
+    if not os.path.isfile(package):
+        print("Missing nuvoton-series-%s. Run 'pkgs --update' in the BSP directory." % version)
+        print("If the version is missing from the package index, run 'pkgs --upgrade' first.")
+        Exit(1)
+
+RegisterPreBuildingAction(check_sdk_package)
+
 cwd = GetCurrentDir()
 objs = []
 list = os.listdir(cwd)
