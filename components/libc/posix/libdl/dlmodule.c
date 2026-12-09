@@ -509,7 +509,10 @@ struct rt_dlmodule* dlmodule_load(const char* filename)
         length = lseek(fd, 0, SEEK_END);
         lseek(fd, 0, SEEK_SET);
 
-        if (length < (int)sizeof(Elf_Ehdr)) goto __exit;
+        if (length < (int)sizeof(Elf_Ehdr))
+        {
+            goto __exit;
+        }
 
         module_ptr = (uint8_t*) rt_malloc (length);
         if (!module_ptr) goto __exit;
@@ -678,7 +681,10 @@ struct rt_dlmodule* dlmodule_load_custom(const char* filename, struct rt_dlmodul
             length = lseek(fd, 0, SEEK_END);
             lseek(fd, 0, SEEK_SET);
 
-            if (length < (int)sizeof(Elf_Ehdr)) goto __exit;
+            if (length < (int)sizeof(Elf_Ehdr))
+            {
+                goto __exit;
+            }
 
             module_ptr = (uint8_t*) rt_malloc (length);
             if (!module_ptr) goto __exit;

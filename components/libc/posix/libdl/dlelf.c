@@ -611,7 +611,10 @@ rt_err_t dlmodule_load_relocated_object_with_size(struct rt_dlmodule *module,
     }
 
     /* no text, data and bss on image */
-    if (module_size == 0) return -RT_ERROR;
+    if (module_size == 0)
+    {
+        return -RT_ERROR;
+    }
 
     module->vstart_addr = 0;
 
