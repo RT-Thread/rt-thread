@@ -149,10 +149,29 @@ static void alarm_wakeup(struct rt_alarm *alarm, struct tm *now)
         break;
         case RT_ALARM_MINUTE:
         {
-            alarm->wktime.tm_hour = now->tm_hour;
-            if (alarm->wktime.tm_sec == now->tm_sec)
+            /*
+             * wktime stores the next trigger time. Judge it by whether it is due
+             * instead of comparing tm_min/tm_sec with now, so a scan delayed by a
+             * second or two still fires and a trigger that is already overdue is
+             * advanced to the next minute as well instead of being missed for the
+             * rest of the hour.
+             */
+            rt_int32_t elapsed = (rt_int32_t)sec_now - (rt_int32_t)sec_alarm;
+
+            if (elapsed < -(12 * 3600))
             {
-                alarm->wktime.tm_min = now->tm_min + 1;
+                /* the trigger was before midnight and the scan is after it */
+                elapsed += 24 * 3600;
+            }
+
+            if ((elapsed >= 0) && (elapsed <= RT_ALARM_DELAY))
+            {
+                wakeup = RT_TRUE;
+            }
+
+            if (elapsed >= 0)
+            {
+                alarm->wktime.tm_min = alarm->wktime.tm_min + 1;
                 if (alarm->wktime.tm_min > 59)
                 {
                     alarm->wktime.tm_min = 0;
@@ -162,7 +181,6 @@ static void alarm_wakeup(struct rt_alarm *alarm, struct tm *now)
                         alarm->wktime.tm_hour = 0;
                     }
                 }
-                wakeup = RT_TRUE;
             }
         }
         break;

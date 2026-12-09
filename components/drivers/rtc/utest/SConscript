@@ -11,6 +11,9 @@ if GetDepend(['RT_UTEST_RTC']):
 if GetDepend(['RT_UTEST_RTC_ALARM']):
     src += ['rtc_alarm_tc.c']
 
+if GetDepend(['RT_UTEST_RTC_ALARM_MINUTE']):
+    src += ['rtc_alarm_minute_tc.c']
+
 group = DefineGroup('utestcases', src, depend = ['RT_USING_UTESTCASES', 'RT_USING_RTC'], CPPPATH = CPPPATH)
 
 Return('group')
