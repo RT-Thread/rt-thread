@@ -113,7 +113,7 @@
         <tDllPa></tDllPa>
         <tDlgDll></tDlgDll>
         <tDlgPa></tDlgPa>
-        <tIfile>..\libraries\nuc980\Script\NUC980xx61.ini</tIfile>
+        <tIfile>..\libraries\nuvoton-series-latest\NUC980\Script\NUC980xx61.ini</tIfile>
         <pMon>Segger\JLTAgdi.dll</pMon>
       </DebugOpt>
       <Breakpoint/>
@@ -1635,7 +1635,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_emac.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_emac.c</PathWithFileName>
       <FilenameWithoutPath>nu_emac.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1647,7 +1647,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_rtc.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_rtc.c</PathWithFileName>
       <FilenameWithoutPath>nu_rtc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1659,7 +1659,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_wwdt.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_wwdt.c</PathWithFileName>
       <FilenameWithoutPath>nu_wwdt.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1671,7 +1671,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_cap.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_cap.c</PathWithFileName>
       <FilenameWithoutPath>nu_cap.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1683,7 +1683,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_crypto.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_crypto.c</PathWithFileName>
       <FilenameWithoutPath>nu_crypto.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1695,7 +1695,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_scuart.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_scuart.c</PathWithFileName>
       <FilenameWithoutPath>nu_scuart.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1707,7 +1707,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_wdt.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_wdt.c</PathWithFileName>
       <FilenameWithoutPath>nu_wdt.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1719,7 +1719,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_i2c.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_i2c.c</PathWithFileName>
       <FilenameWithoutPath>nu_i2c.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1731,7 +1731,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_uart.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_uart.c</PathWithFileName>
       <FilenameWithoutPath>nu_uart.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1743,7 +1743,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_ebi.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_ebi.c</PathWithFileName>
       <FilenameWithoutPath>nu_ebi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1755,7 +1755,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_qspi.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_qspi.c</PathWithFileName>
       <FilenameWithoutPath>nu_qspi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1767,7 +1767,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_can.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_can.c</PathWithFileName>
       <FilenameWithoutPath>nu_can.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1779,7 +1779,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_gpio.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_gpio.c</PathWithFileName>
       <FilenameWithoutPath>nu_gpio.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1791,7 +1791,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_usbd.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_usbd.c</PathWithFileName>
       <FilenameWithoutPath>nu_usbd.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1803,7 +1803,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_sdh.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_sdh.c</PathWithFileName>
       <FilenameWithoutPath>nu_sdh.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1815,7 +1815,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_etimer.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_etimer.c</PathWithFileName>
       <FilenameWithoutPath>nu_etimer.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1827,7 +1827,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_pdma.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_pdma.c</PathWithFileName>
       <FilenameWithoutPath>nu_pdma.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1839,7 +1839,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_spi.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_spi.c</PathWithFileName>
       <FilenameWithoutPath>nu_spi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1851,7 +1851,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_i2s.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_i2s.c</PathWithFileName>
       <FilenameWithoutPath>nu_i2s.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1863,7 +1863,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\Driver\Source\nu_sys.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuvoton-series-latest\NUC980\Driver\Source\nu_sys.c</PathWithFileName>
       <FilenameWithoutPath>nu_sys.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2563,7 +2563,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\UsbHostLib\src\ehci_iso.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuc980\UsbHostLib\src\ehci_iso.c</PathWithFileName>
       <FilenameWithoutPath>ehci_iso.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2575,7 +2575,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\UsbHostLib\src\usb_core.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuc980\UsbHostLib\src\usb_core.c</PathWithFileName>
       <FilenameWithoutPath>usb_core.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2587,7 +2587,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\UsbHostLib\src\support.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuc980\UsbHostLib\src\support.c</PathWithFileName>
       <FilenameWithoutPath>support.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2599,7 +2599,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\UsbHostLib\src\mem_alloc.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuc980\UsbHostLib\src\mem_alloc.c</PathWithFileName>
       <FilenameWithoutPath>mem_alloc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2611,7 +2611,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\UsbHostLib\src\ohci.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuc980\UsbHostLib\src\ohci.c</PathWithFileName>
       <FilenameWithoutPath>ohci.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2623,7 +2623,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-arm926-lib-latest\NUC980\UsbHostLib\src\ehci.c</PathWithFileName>
+      <PathWithFileName>..\libraries\nuc980\UsbHostLib\src\ehci.c</PathWithFileName>
       <FilenameWithoutPath>ehci.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>

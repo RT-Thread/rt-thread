@@ -598,7 +598,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\Device\Nuvoton\M031\Source\ARM\startup_M031Series.s</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\Device\Nuvoton\M031\Source\ARM\startup_M031Series.s</PathWithFileName>
       <FilenameWithoutPath>startup_M031Series.s</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -610,7 +610,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\Device\Nuvoton\M031\Source\system_M031Series.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\Device\Nuvoton\M031\Source\system_M031Series.c</PathWithFileName>
       <FilenameWithoutPath>system_M031Series.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1402,7 +1402,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_fmc.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_fmc.c</PathWithFileName>
       <FilenameWithoutPath>nu_fmc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1414,7 +1414,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_wdt.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_wdt.c</PathWithFileName>
       <FilenameWithoutPath>nu_wdt.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1426,7 +1426,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_bpwm.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_bpwm.c</PathWithFileName>
       <FilenameWithoutPath>nu_bpwm.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1438,7 +1438,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_rtc.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_rtc.c</PathWithFileName>
       <FilenameWithoutPath>nu_rtc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1450,7 +1450,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_uart.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_uart.c</PathWithFileName>
       <FilenameWithoutPath>nu_uart.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1462,7 +1462,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_clk.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_clk.c</PathWithFileName>
       <FilenameWithoutPath>nu_clk.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1474,7 +1474,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_sys.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_sys.c</PathWithFileName>
       <FilenameWithoutPath>nu_sys.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1486,7 +1486,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_pwm.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_pwm.c</PathWithFileName>
       <FilenameWithoutPath>nu_pwm.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1498,7 +1498,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_usbd.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_usbd.c</PathWithFileName>
       <FilenameWithoutPath>nu_usbd.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1510,7 +1510,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_gpio.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_gpio.c</PathWithFileName>
       <FilenameWithoutPath>nu_gpio.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1522,7 +1522,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_wwdt.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_wwdt.c</PathWithFileName>
       <FilenameWithoutPath>nu_wwdt.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1534,7 +1534,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_adc.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_adc.c</PathWithFileName>
       <FilenameWithoutPath>nu_adc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1546,7 +1546,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_pdma.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_pdma.c</PathWithFileName>
       <FilenameWithoutPath>nu_pdma.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1558,7 +1558,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_spi.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_spi.c</PathWithFileName>
       <FilenameWithoutPath>nu_spi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1570,7 +1570,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_i2c.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_i2c.c</PathWithFileName>
       <FilenameWithoutPath>nu_i2c.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1582,7 +1582,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_timer.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_timer.c</PathWithFileName>
       <FilenameWithoutPath>nu_timer.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1594,7 +1594,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_usci_spi.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_usci_spi.c</PathWithFileName>
       <FilenameWithoutPath>nu_usci_spi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1606,7 +1606,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_qspi.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_qspi.c</PathWithFileName>
       <FilenameWithoutPath>nu_qspi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1618,7 +1618,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_crc.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_crc.c</PathWithFileName>
       <FilenameWithoutPath>nu_crc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1630,7 +1630,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_usci_uart.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_usci_uart.c</PathWithFileName>
       <FilenameWithoutPath>nu_usci_uart.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1642,7 +1642,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_ebi.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_ebi.c</PathWithFileName>
       <FilenameWithoutPath>nu_ebi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1654,7 +1654,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_acmp.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_acmp.c</PathWithFileName>
       <FilenameWithoutPath>nu_acmp.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1666,7 +1666,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>packages\nuvoton-series-latest\M031\StdDriver\src\nu_usci_i2c.c</PathWithFileName>
+      <PathWithFileName>..\libraries\m031\StdDriver\src\nu_usci_i2c.c</PathWithFileName>
       <FilenameWithoutPath>nu_usci_i2c.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>

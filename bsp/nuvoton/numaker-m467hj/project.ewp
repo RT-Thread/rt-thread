@@ -357,7 +357,7 @@
         <option>
           <name>CCIncludePath2</name>
           <state />
-          <state>$PROJ_DIR$\..\libraries\m460\CMSIS\Include</state>
+          <state>$PROJ_DIR$\..\libraries\nuvoton-series-latest\CMSIS\Core\Include</state>
           <state>$PROJ_DIR$\..\..\..\components\net\lwip\port</state>
           <state>$PROJ_DIR$\..\..\..\components\legacy\usb\usbhost</state>
           <state>$PROJ_DIR$\..\..\..\components\dfs\dfs_v1\include</state>
@@ -372,8 +372,8 @@
           <state>$PROJ_DIR$\..\..\..\components\net\sal\include\socket\sys_socket</state>
           <state>$PROJ_DIR$\..\libraries\nu_packages\NCT7717U</state>
           <state>$PROJ_DIR$\..\..\..\components\net\lwip\lwip-2.1.2\src\include</state>
-          <state>$PROJ_DIR$\..\libraries\m460\StdDriver\inc</state>
-          <state>$PROJ_DIR$\..\libraries\m460\Device\Nuvoton\m460\Include</state>
+          <state>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\inc</state>
+          <state>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\Device\Nuvoton\M460\Include</state>
           <state>$PROJ_DIR$\..\..\..\components\drivers\hwcrypto</state>
           <state>$PROJ_DIR$\..\..\..\components\net\lwip\lwip-2.1.2\src\include\netif</state>
           <state>$PROJ_DIR$\..\..\..\components\dfs\dfs_v1\filesystems\devfs</state>
@@ -1306,10 +1306,10 @@
   <group>
     <name>Drivers</name>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\Device\Nuvoton\m460\Source\IAR\startup_M460.s</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\Device\Nuvoton\M460\Source\startup_m460.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\Device\Nuvoton\m460\Source\system_m460.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\Device\Nuvoton\M460\Source\system_m460.c</name>
     </file>
     <file>
       <name>$PROJ_DIR$\..\libraries\m460\rtt_port\drv_bpwm.c</name>
@@ -1612,130 +1612,130 @@
   <group>
     <name>Libraries</name>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_sys.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_sys.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_keystore.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_keystore.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_crypto.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_crypto.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_wdt.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_wdt.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_fmc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_fmc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_spim.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_spim.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_clk.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_clk.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_timer_pwm.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_timer_pwm.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_canfd.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_canfd.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_usbd.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_usbd.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_i2s.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_i2s.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_sc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_sc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_eqei.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_eqei.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_usci_uart.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_usci_uart.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_crc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_crc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_epwm.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_epwm.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_hbi.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_hbi.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_ecap.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_ecap.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_hsusbd.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_hsusbd.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_trng.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_trng.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_bmc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_bmc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_wwdt.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_wwdt.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_scuart.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_scuart.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_sdh.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_sdh.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_i2c.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_i2c.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_ccap.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_ccap.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_bpwm.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_bpwm.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_kpi.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_kpi.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_timer.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_timer.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_eadc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_eadc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_rtc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_rtc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_gpio.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_gpio.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_usci_i2c.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_usci_i2c.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_acmp.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_acmp.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_dac.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_dac.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_spi.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_spi.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_usci_spi.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_usci_spi.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_ebi.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_ebi.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_uart.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_uart.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_qspi.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_qspi.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_pdma.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_pdma.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m460\StdDriver\src\nu_rng.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M460\StdDriver\src\nu_rng.c</name>
     </file>
   </group>
   <group>
