@@ -1,8 +1,3 @@
-# The board drivers use the SDK that includes M031 and UsbHostLib.
-choice PKG_NUVOTON_SERIES_DRIVER_VERSION
-    default PKG_USING_NUVOTON_SERIES_DRIVER_20260506
-endchoice
-
 menu "Nuvoton Packages Config"
     config NU_PKG_USING_UTILS
         bool
