@@ -129,12 +129,23 @@ static void dfs_mqueue_destroy(struct mqueue_file *mq_file)
 
 void dfs_mqueue_remove(struct mqueue_file *mq_file)
 {
+    rt_bool_t was_linked;
+
+    if (mq_file == RT_NULL)
+    {
+        return;
+    }
+
     rt_spin_lock(&mqueue_lock);
-    rt_list_remove(&mq_file->list);
-    mq_file->linked = RT_FALSE;
+    was_linked = mq_file->linked;
+    if (was_linked)
+    {
+        rt_list_remove(&mq_file->list);
+        mq_file->linked = RT_FALSE;
+    }
     rt_spin_unlock(&mqueue_lock);
 
-    if (mq_file->vnode_refs == 0)
+    if (was_linked && mq_file->vnode_refs == 0)
     {
         dfs_mqueue_destroy(mq_file);
     }
