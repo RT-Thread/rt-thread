@@ -53,6 +53,13 @@ config ARCH_ARM_CORTEX_M7
     select ARCH_USING_HW_ATOMIC_8
     select ARCH_USING_HW_ATOMIC_16
 
+config ARCH_ARM_ARMV8M
+    bool
+    select ARCH_ARM_CORTEX_M
+    select RT_USING_HW_ATOMIC
+    select ARCH_USING_HW_ATOMIC_8
+    select ARCH_USING_HW_ATOMIC_16
+
 config ARCH_ARM_CORTEX_M85
     bool
     select ARCH_ARM_CORTEX_M

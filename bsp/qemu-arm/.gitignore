@@ -1,0 +1,7 @@
+build/
+rtthread.elf
+rtthread.bin
+rtthread.map
+.sconsign.dblite
+cconfig.h
+.config.old
