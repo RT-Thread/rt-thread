@@ -379,5 +379,6 @@ typedef Elf64_Addr      Elf_Addr;
 int dlmodule_relocate(struct rt_dlmodule *module, Elf_Rel *rel, Elf_Addr sym_val);
 rt_err_t dlmodule_load_shared_object(struct rt_dlmodule *module, void *module_ptr);
 rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule *module, void *module_ptr);
+rt_err_t dlmodule_load_relocated_object_with_size(struct rt_dlmodule *module, void *module_ptr, rt_size_t module_len);
 
 #endif
