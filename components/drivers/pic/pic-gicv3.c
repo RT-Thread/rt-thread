@@ -700,17 +700,34 @@ static int gicv3_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
     int irq, hwirq_type, irq_index;
 
     hwirq_type = gicv3_hwirq_type(hwirq);
+    if (hwirq_type == SGI_TYPE || hwirq_type == UNKNOW_TYPE)
+    {
+        return -1;
+    }
+
     if (hwirq_type != LPI_TYPE)
     {
+        if (hwirq < GIC_SGI_NR)
+        {
+            return -1;
+        }
         irq_index = hwirq - GIC_SGI_NR;
+        if ((rt_size_t)irq_index >= _gic.irq_nr - _gic.lpi_nr)
+        {
+            return -1;
+        }
     }
     else
     {
-        irq_index = _gic.irq_nr - _gic.lpi_nr + hwirq - 8192;
+        if (_gic.lpi_nr == 0 || hwirq < 8192 || (rt_size_t)(hwirq - 8192) >= _gic.lpi_nr)
+        {
+            return -1;
+        }
+        irq_index = (int)(_gic.irq_nr - _gic.lpi_nr) + (hwirq - 8192);
     }
     pirq = rt_pic_find_irq(pic, irq_index);
 
-    if (pirq && hwirq >= GIC_SGI_NR)
+    if (pirq)
     {
         pirq->mode = mode;
         pirq->priority = GICD_INT_DEF_PRI;
@@ -753,36 +770,77 @@ static rt_err_t gicv3_irq_parse(struct rt_pic *pic, struct rt_ofw_cell_args *arg
         switch (args->args[0])
         {
         case 0:
-            /* SPI */
-            out_pirq->hwirq = args->args[1] + 32;
-        break;
-        case 1:
-            /* PPI */
-            out_pirq->hwirq = args->args[1] + 16;
-        break;
-        case 2:
-            /* ESPI */
-            out_pirq->hwirq = args->args[1] + GIC_ESPI_BASE_INTID;
-            break;
-        case 3:
-            /* EPPI */
-            out_pirq->hwirq = args->args[1] + GIC_EPPI_BASE_INTID;
-            break;
-        case GIC_IRQ_TYPE_LPI:
-            /* LPI */
-            out_pirq->hwirq = args->args[1];
-            break;
-        case GIC_IRQ_TYPE_PARTITION:
-
-            out_pirq->hwirq = args->args[1];
-
-            if (args->args[1] >= 16)
+            /* SPI: INTID 32..1019 */
+            if (args->args[1] < 988)
             {
-                out_pirq->hwirq += GIC_EPPI_BASE_INTID - 16;
+                out_pirq->hwirq = args->args[1] + 32;
             }
             else
             {
-                out_pirq->hwirq += 16;
+                err = -RT_EINVAL;
+            }
+            break;
+        case 1:
+            /* PPI: INTID 16..31 */
+            if (args->args[1] < 16)
+            {
+                out_pirq->hwirq = args->args[1] + 16;
+            }
+            else
+            {
+                err = -RT_EINVAL;
+            }
+            break;
+        case 2:
+            /* ESPI: 1024 entries from GIC_ESPI_BASE_INTID */
+            if (args->args[1] < 1024)
+            {
+                out_pirq->hwirq = args->args[1] + GIC_ESPI_BASE_INTID;
+            }
+            else
+            {
+                err = -RT_EINVAL;
+            }
+            break;
+        case 3:
+            /* EPPI: 64 entries from GIC_EPPI_BASE_INTID */
+            if (args->args[1] < 64)
+            {
+                out_pirq->hwirq = args->args[1] + GIC_EPPI_BASE_INTID;
+            }
+            else
+            {
+                err = -RT_EINVAL;
+            }
+            break;
+        case GIC_IRQ_TYPE_LPI:
+            /* LPI: INTID >= 8192 within configured LPI range */
+            if (args->args[1] >= 8192 && (rt_size_t)(args->args[1] - 8192) < _gic.lpi_nr)
+            {
+                out_pirq->hwirq = args->args[1];
+            }
+            else
+            {
+                err = -RT_EINVAL;
+            }
+            break;
+        case GIC_IRQ_TYPE_PARTITION:
+            if (args->args[1] < 80)
+            {
+                out_pirq->hwirq = args->args[1];
+
+                if (args->args[1] >= 16)
+                {
+                    out_pirq->hwirq += GIC_EPPI_BASE_INTID - 16;
+                }
+                else
+                {
+                    out_pirq->hwirq += 16;
+                }
+            }
+            else
+            {
+                err = -RT_EINVAL;
             }
             break;
         default:
@@ -850,13 +908,16 @@ static rt_bool_t gicv3_handler(void *data)
             pirq = rt_pic_find_irq(&gic->parent, irq_index);
         }
 
-        gicv3_irq_ack(pirq);
+        if (pirq)
+        {
+            gicv3_irq_ack(pirq);
 
-        rt_pic_handle_isr(pirq);
+            rt_pic_handle_isr(pirq);
 
-        gicv3_irq_eoi(pirq);
+            gicv3_irq_eoi(pirq);
 
-        res = RT_TRUE;
+            res = RT_TRUE;
+        }
     }
 
     return res;
