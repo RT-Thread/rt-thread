@@ -1,0 +1,14 @@
+from building import *
+
+cwd = GetCurrentDir()
+src = Glob('*.c')
+
+if GetDepend('BSP_QEMU_MPS2_AN505'):
+    src += ['startup_mps2_an505.S']
+else:
+    src += ['startup_mps3_an547.S']
+
+CPPPATH = [cwd]
+
+group = DefineGroup('Board', src, depend=[''], CPPPATH=CPPPATH)
+Return('group')
