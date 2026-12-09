@@ -17,6 +17,7 @@
 #include <dfs_dentry.h>
 #include <dfs_file.h>
 #include <dfs_mnt.h>
+#include <stdint.h>
 
 #ifdef RT_USING_SMART
 #include <lwp.h>
@@ -1015,7 +1016,18 @@ static int dfs_tmpfs_truncate(struct dfs_file *file, off_t offset)
     struct tmpfs_file *d_file = RT_NULL;
     struct tmpfs_sb *superblock = RT_NULL;
     rt_uint8_t *ptr = RT_NULL;
+    rt_size_t new_size;
     int ret;
+
+    if (offset < 0)
+    {
+        return -EINVAL;
+    }
+    if ((uintmax_t)offset > PTRDIFF_MAX)
+    {
+        return -EFBIG;
+    }
+    new_size = (rt_size_t)offset;
 
     d_file = (struct tmpfs_file *)file->vnode->data;
     RT_ASSERT(d_file != RT_NULL);
@@ -1029,7 +1041,7 @@ static int dfs_tmpfs_truncate(struct dfs_file *file, off_t offset)
         return ret;
     }
 
-    if (offset == 0)
+    if (new_size == 0)
     {
         /* rt_realloc(ptr, 0) frees the block and returns RT_NULL, which cannot
          * be told apart from an allocation failure. Handle the empty case
@@ -1043,7 +1055,7 @@ static int dfs_tmpfs_truncate(struct dfs_file *file, off_t offset)
     }
     else
     {
-        ptr = rt_realloc(d_file->data, offset);
+        ptr = rt_realloc(d_file->data, new_size);
         if (ptr == RT_NULL)
         {
             rt_set_errno(-ENOMEM);
@@ -1051,15 +1063,19 @@ static int dfs_tmpfs_truncate(struct dfs_file *file, off_t offset)
             goto out_unlock;
         }
 
+        if (new_size > d_file->size)
+        {
+            rt_memset(ptr + d_file->size, 0, new_size - d_file->size);
+        }
         d_file->data = ptr;
     }
 
     rt_spin_lock(&superblock->lock);
-    superblock->df_size = offset;
+    superblock->df_size = new_size;
     rt_spin_unlock(&superblock->lock);
 
     /* update d_file and file size */
-    d_file->size = offset;
+    d_file->size = new_size;
     file->vnode->size = d_file->size;
     LOG_D("tmpfile ptr:%x, size:%d", ptr, d_file->size);
 
