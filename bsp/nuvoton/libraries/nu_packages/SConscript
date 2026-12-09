@@ -4,12 +4,7 @@ import os
 from building import *
 
 def check_sdk_package():
-    if GetDepend('PKG_USING_NUVOTON_SERIES_DRIVER_V090'):
-        version = 'v0.9.0'
-    elif GetDepend('PKG_USING_NUVOTON_SERIES_DRIVER_V100'):
-        version = 'v1.0.0'
-    else:
-        version = 'latest'
+    version = 'v0.9.0' if GetDepend('PKG_USING_NUVOTON_SERIES_DRIVER_V090') else 'latest'
     package = os.path.join('packages', 'nuvoton-series-' + version, 'SConscript')
     if not os.path.isfile(package):
         print("Missing nuvoton-series-%s. Run 'pkgs --update' in the BSP directory." % version)
