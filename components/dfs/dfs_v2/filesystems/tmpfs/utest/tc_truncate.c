@@ -10,6 +10,7 @@
 #include <dfs_fs.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "utest.h"
@@ -81,8 +82,12 @@ static void test_zero_length(void)
 
 static void test_nonzero_length(void)
 {
+    const size_t short_length = 4;
+    const size_t grown_length = 4096;
+    static const char zeroes[64] = {0};
     struct stat st;
-    char buffer[4];
+    char buffer[sizeof(zeroes)] = {0};
+    size_t remaining;
     int fd = create_file(0);
 
     if (fd < 0)
@@ -90,28 +95,46 @@ static void test_nonzero_length(void)
         return;
     }
 
-    uassert_int_equal(ftruncate(fd, sizeof(buffer)), 0);
+    uassert_int_equal(ftruncate(fd, short_length), 0);
     uassert_int_equal(fstat(fd, &st), 0);
-    uassert_int_equal(st.st_size, sizeof(buffer));
+    uassert_int_equal(st.st_size, short_length);
     uassert_int_equal(lseek(fd, 0, SEEK_SET), 0);
-    uassert_int_equal(read(fd, buffer, sizeof(buffer)), sizeof(buffer));
-    uassert_int_equal(rt_memcmp(buffer, payload, sizeof(buffer)), 0);
+    uassert_int_equal(read(fd, buffer, short_length), short_length);
+    uassert_int_equal(rt_memcmp(buffer, payload, short_length), 0);
 
-    uassert_int_equal(ftruncate(fd, 4096), 0);
+    uassert_int_equal(ftruncate(fd, grown_length), 0);
     uassert_int_equal(fstat(fd, &st), 0);
-    uassert_int_equal(st.st_size, 4096);
+    uassert_int_equal(st.st_size, grown_length);
     uassert_int_equal(lseek(fd, 0, SEEK_SET), 0);
-    uassert_int_equal(read(fd, buffer, sizeof(buffer)), sizeof(buffer));
-    uassert_int_equal(rt_memcmp(buffer, payload, sizeof(buffer)), 0);
+    uassert_int_equal(read(fd, buffer, short_length), short_length);
+    uassert_int_equal(rt_memcmp(buffer, payload, short_length), 0);
+
+    remaining = grown_length - short_length;
+    while (remaining > 0)
+    {
+        size_t chunk = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+        ssize_t length = read(fd, buffer, chunk);
+
+        uassert_int_equal(length, chunk);
+        if (length != (ssize_t)chunk)
+        {
+            break;
+        }
+        uassert_int_equal(rt_memcmp(buffer, zeroes, chunk), 0);
+        remaining -= chunk;
+    }
     uassert_int_equal(close(fd), 0);
     uassert_int_equal(unlink(TEST_PATH), 0);
 }
 
 static void test_allocation_failure(void)
 {
-    rt_size_t total, used, max_used;
+    const uintmax_t off_max = sizeof(off_t) == sizeof(int64_t) ? INT64_MAX : INT32_MAX;
+    rt_size_t total = 0;
+    rt_size_t used = 0;
     struct stat st;
     char buffer[sizeof(payload)];
+    rt_bool_t can_request;
     int fd = create_file(0);
 
     if (fd < 0)
@@ -119,18 +142,27 @@ static void test_allocation_failure(void)
         return;
     }
 
-    /* An existing allocation cannot grow to the size of the entire heap. */
-    rt_memory_info(&total, &used, &max_used);
-    uassert_true(total > 0);
-    uassert_true((off_t)total > 0);
+    rt_memory_info(&total, &used, RT_NULL);
+    uassert_true(used > 0);
+
+    /* Request more than the reported heap capacity within tmpfs size limits. */
+    can_request = total > 0 && (uintmax_t)total < off_max && total < PTRDIFF_MAX;
+    uassert_true(can_request);
+    if (!can_request || used == 0)
+    {
+        goto cleanup;
+    }
+
     errno = 0;
-    uassert_int_equal(ftruncate(fd, (off_t)total), -1);
+    uassert_int_equal(ftruncate(fd, (off_t)(total + 1)), -1);
     uassert_int_equal(errno, -ENOMEM);
     uassert_int_equal(fstat(fd, &st), 0);
     uassert_int_equal(st.st_size, sizeof(payload) - 1);
     uassert_int_equal(lseek(fd, 0, SEEK_SET), 0);
     uassert_int_equal(read(fd, buffer, sizeof(payload) - 1), sizeof(payload) - 1);
     uassert_int_equal(rt_memcmp(buffer, payload, sizeof(payload) - 1), 0);
+
+cleanup:
     uassert_int_equal(close(fd), 0);
     uassert_int_equal(unlink(TEST_PATH), 0);
 }
