@@ -670,7 +670,9 @@ RTM_EXPORT(rt_timer_stop);
  * @param cmd the control command
  * @param arg the argument
  *
- * @return RT_EOK on success, or -RT_EINVAL if the requested period is out of range.
+ * @return RT_EOK on success. Non-thread timers return -RT_EINVAL if the
+ *         requested period is out of range; thread timers clamp it to
+ *         RT_TICK_MAX / 2 - 1.
  */
 rt_err_t rt_timer_control(rt_timer_t timer, int cmd, void *arg)
 {
@@ -697,8 +699,18 @@ rt_err_t rt_timer_control(rt_timer_t timer, int cmd, void *arg)
 
         if (period >= RT_TICK_MAX / 2)
         {
-            result = -RT_EINVAL;
-            break;
+            if (timer->parent.flag & RT_TIMER_FLAG_THREAD_TIMER)
+            {
+                /* Preserve finite thread timeouts such as INT32_MAX. Their
+                 * callers start the timer unconditionally, so rejecting the
+                 * setting would make them reuse a stale period instead. */
+                period = RT_TICK_MAX / 2 - 1;
+            }
+            else
+            {
+                result = -RT_EINVAL;
+                break;
+            }
         }
         if (timer->parent.flag & RT_TIMER_FLAG_ACTIVATED)
         {

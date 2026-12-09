@@ -280,6 +280,14 @@ static void test_static_timer_control(void)
                   5,
                   RT_TIMER_FLAG_PERIODIC);
 
+    /* The largest valid period must be accepted. */
+    set_data = RT_TICK_MAX / 2 - 1;
+    result = rt_timer_control(&timer.static_timer, RT_TIMER_CTRL_SET_TIME, &set_data);
+    uassert_true(result == RT_EOK);
+    result = rt_timer_control(&timer.static_timer, RT_TIMER_CTRL_GET_TIME, &get_data);
+    uassert_true(result == RT_EOK);
+    uassert_true(set_data == get_data);
+
     /* test set data */
     set_data = 10;
     result = rt_timer_control(&timer.static_timer, RT_TIMER_CTRL_SET_TIME, &set_data);
