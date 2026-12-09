@@ -1104,21 +1104,21 @@ static rt_ssize_t _can_sendmsg(struct rt_can_device *can, const void *buf, rt_ui
     switch (box_num)
     {
     case CAN_MAILBOX0:
-        if (!CAN_STAT(can_x) & CAN_TSTAT_TME0)
+        if (!(CAN_TSTAT(can_x) & CAN_TSTAT_TME0))
         {
             /* Return function status */
             return -RT_ERROR;
         }
         break;
     case CAN_MAILBOX1:
-        if (!CAN_STAT(can_x) & CAN_TSTAT_TME1)
+        if (!(CAN_TSTAT(can_x) & CAN_TSTAT_TME1))
         {
             /* Return function status */
             return -RT_ERROR;
         }
         break;
     case CAN_MAILBOX2:
-        if (!CAN_STAT(can_x) & CAN_TSTAT_TME2)
+        if (!(CAN_TSTAT(can_x) & CAN_TSTAT_TME2))
         {
             /* Return function status */
             return -RT_ERROR;
@@ -1278,15 +1278,15 @@ rt_ssize_t _can_get_freebox(rt_uint32_t can_x)
         }
     }
 #else
-    if ((CAN_STAT(can_x) & CAN_TSTAT_TME0) != 0U)
+    if ((CAN_TSTAT(can_x) & CAN_TSTAT_TME0) != 0U)
     {
         freebox++;
     }
-    if ((CAN_STAT(can_x) & CAN_TSTAT_TME1) != 0U)
+    if ((CAN_TSTAT(can_x) & CAN_TSTAT_TME1) != 0U)
     {
         freebox++;
     }
-    if ((CAN_STAT(can_x) & CAN_TSTAT_TME2) != 0U)
+    if ((CAN_TSTAT(can_x) & CAN_TSTAT_TME2) != 0U)
     {
         freebox++;
     }
