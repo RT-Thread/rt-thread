@@ -268,6 +268,7 @@ static void test_static_timer_control(void)
     rt_err_t result;
     rt_tick_t set_data;
     rt_tick_t get_data;
+    rt_tick_t invalid_period = RT_TICK_MAX / 2;
 
     timer.callbacks = 0;
     timer.is_static = RT_TRUE;
@@ -297,6 +298,14 @@ static void test_static_timer_control(void)
     /* start timer */
     result = rt_timer_start(&timer.static_timer);
     uassert_true(result == RT_EOK);
+
+    /* An out-of-range change must leave the running timer intact. */
+    result = rt_timer_control(&timer.static_timer, RT_TIMER_CTRL_SET_TIME, &invalid_period);
+    uassert_true(result == -RT_EINVAL);
+
+    result = rt_timer_control(&timer.static_timer, RT_TIMER_CTRL_GET_TIME, &get_data);
+    uassert_true(result == RT_EOK);
+    uassert_true(set_data == get_data);
 
     rt_thread_delay(3 * set_data + 1);
 
