@@ -1,0 +1,6 @@
+# Nuvoton vendor sources
+/libraries/m031/Device/
+/libraries/m031/StdDriver/
+/libraries/m2354/StdDriver/
+/libraries/*/UsbHostLib/
+/libraries/*/USBHostLib/

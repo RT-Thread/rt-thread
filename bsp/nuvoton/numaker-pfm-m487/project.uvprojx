@@ -340,7 +340,7 @@
               <MiscControls>--c99 --gnu --diag_suppress=1,177,550</MiscControls>
               <Define>__CLK_TCK=RT_TICK_PER_SECOND, __STDC_LIMIT_MACROS, __RTTHREAD__, RT_USING_ARMLIBC, RT_USING_LIBC</Define>
               <Undefine></Undefine>
-              <IncludePath>..\libraries\nu_packages\TPC;..\..\..\components\utilities\utest;applications;..\..\..\components\drivers\include;..\..\..\components\dfs\dfs_v1\filesystems\elmfat;..\..\..\components\drivers\smp_call;..\..\..\components\drivers\include;..\..\..\components\drivers\spi\sfud\inc;..\..\..\components\net\lwip\lwip-2.0.3\src\include\netif;..\..\..\components\finsh;..\..\..\components\legacy\include;..\..\..\components\drivers\spi;..\..\..\components\libc\posix\io\eventfd;..\..\..\components\drivers\include;..\..\..\components\libc\compilers\common\extension\fcntl\octal;..\libraries\nuvoton-series-v0.9.0\M480\USBHostLib\inc;..\..\..\include;..\..\..\components\libc\posix\io\epoll;..\..\..\components\net\netdev\include;..\..\..\components\drivers\audio;..\..\..\components\net\lwip\lwip-2.0.3\src\include\ipv4;board\NuPinConfig;..\..\..\components\drivers\include;..\..\..\components\drivers\include;..\libraries\nu_packages\NuUtils\inc;..\libraries\nu_packages\Demo;..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\inc;..\..\..\components\drivers\include;..\..\..\components\net\sal\include\socket;..\..\..\components\drivers\include;..\..\..\components\net\sal\include\dfs_net;..\..\..\components\drivers\include;..\..\..\components\net\sal\include;..\..\..\components\libc\posix\io\poll;board;..\..\..\components\drivers\sdio\sdhci\include;..\..\..\components\net\lwip\lwip-2.0.3\src\include;..\..\..\components\drivers\include;packages\nuvoton-cmsis-latest\m031_m480_ma35\Include;board\NuClockConfig;..\..\..\components\dfs\dfs_v1\include;..\..\..\components\dfs\dfs_v1\filesystems\devfs;..\..\..\components\drivers\include;..\..\..\components\drivers\include;.;..\..\..\components\drivers\include;..\libraries\nuvoton-series-v0.9.0\M480\Device\Nuvoton\M480\Include;..\..\..\libcpu\arm\common;..\libraries\nu_packages\AudioCodec;..\..\..\components\libc\posix\ipc;..\..\..\components\legacy\usb\usbhost\core;..\libraries\m480\rtt_port;..\..\..\components\libc\compilers\common\extension;..\..\..\components\drivers\phy;..\..\..\components\drivers\include;..\..\..\components\drivers\include;..\..\..\components\legacy\usb\usbdevice;..\..\..\components\legacy\usb\usbhost\class;..\..\..\components\drivers\include;..\..\..\components\legacy\usb\usbhost\include;..\..\..\components\net\sal\impl;..\..\..\components\libc\compilers\common\include;..\..\..\components\net\sal\include\socket\sys_socket;..\..\..\components\legacy\usb\usbhost;..\..\..\components\net\lwip\port;..\..\..\components\fal\inc;..\..\..\components\drivers\hwcrypto;..\..\..\libcpu\arm\cortex-m4;..\..\..\components\drivers\include</IncludePath>
+              <IncludePath>..\libraries\nu_packages\TPC;..\..\..\components\utilities\utest;applications;..\..\..\components\drivers\include;..\..\..\components\dfs\dfs_v1\filesystems\elmfat;..\..\..\components\drivers\smp_call;..\..\..\components\drivers\include;..\..\..\components\drivers\spi\sfud\inc;..\..\..\components\net\lwip\lwip-2.0.3\src\include\netif;..\..\..\components\finsh;..\..\..\components\legacy\include;..\..\..\components\drivers\spi;..\..\..\components\libc\posix\io\eventfd;..\..\..\components\drivers\include;..\..\..\components\libc\compilers\common\extension\fcntl\octal;packages\nuvoton-series-latest\M480\USBHostLib\inc;..\..\..\include;..\..\..\components\libc\posix\io\epoll;..\..\..\components\net\netdev\include;..\..\..\components\drivers\audio;..\..\..\components\net\lwip\lwip-2.0.3\src\include\ipv4;board\NuPinConfig;..\..\..\components\drivers\include;..\..\..\components\drivers\include;..\libraries\nu_packages\NuUtils\inc;..\libraries\nu_packages\Demo;packages\nuvoton-series-latest\M480\StdDriver\inc;..\..\..\components\drivers\include;..\..\..\components\net\sal\include\socket;..\..\..\components\drivers\include;..\..\..\components\net\sal\include\dfs_net;..\..\..\components\drivers\include;..\..\..\components\net\sal\include;..\..\..\components\libc\posix\io\poll;board;..\..\..\components\drivers\sdio\sdhci\include;..\..\..\components\net\lwip\lwip-2.0.3\src\include;..\..\..\components\drivers\include;packages\nuvoton-cmsis-latest\m031_m480_ma35\Include;board\NuClockConfig;..\..\..\components\dfs\dfs_v1\include;..\..\..\components\dfs\dfs_v1\filesystems\devfs;..\..\..\components\drivers\include;..\..\..\components\drivers\include;.;..\..\..\components\drivers\include;packages\nuvoton-series-latest\M480\Device\Nuvoton\M480\Include;..\..\..\libcpu\arm\common;..\libraries\nu_packages\AudioCodec;..\..\..\components\libc\posix\ipc;..\..\..\components\legacy\usb\usbhost\core;..\libraries\m480\rtt_port;..\..\..\components\libc\compilers\common\extension;..\..\..\components\drivers\phy;..\..\..\components\drivers\include;..\..\..\components\drivers\include;..\..\..\components\legacy\usb\usbdevice;..\..\..\components\legacy\usb\usbhost\class;..\..\..\components\drivers\include;..\..\..\components\legacy\usb\usbhost\include;..\..\..\components\net\sal\impl;..\..\..\components\libc\compilers\common\include;..\..\..\components\net\sal\include\socket\sys_socket;..\..\..\components\legacy\usb\usbhost;..\..\..\components\net\lwip\port;..\..\..\components\fal\inc;..\..\..\components\drivers\hwcrypto;..\..\..\libcpu\arm\cortex-m4;..\..\..\components\drivers\include</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -3099,12 +3099,12 @@
             <File>
               <FileName>startup_M480.s</FileName>
               <FileType>2</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\Device\Nuvoton\M480\Source\ARM\startup_M480.s</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\Device\Nuvoton\M480\Source\ARM\startup_M480.s</FilePath>
             </File>
             <File>
               <FileName>system_M480.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\Device\Nuvoton\M480\Source\system_M480.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\Device\Nuvoton\M480\Source\system_M480.c</FilePath>
             </File>
             <File>
               <FileName>drv_bpwm.c</FileName>
@@ -4783,192 +4783,192 @@
             <File>
               <FileName>nu_can.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_can.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_can.c</FilePath>
             </File>
             <File>
               <FileName>nu_qei.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_qei.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_qei.c</FilePath>
             </File>
             <File>
               <FileName>nu_uart.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_uart.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_uart.c</FilePath>
             </File>
             <File>
               <FileName>nu_epwm.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_epwm.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_epwm.c</FilePath>
             </File>
             <File>
               <FileName>nu_ccap.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_ccap.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_ccap.c</FilePath>
             </File>
             <File>
               <FileName>nu_timer_pwm.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_timer_pwm.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_timer_pwm.c</FilePath>
             </File>
             <File>
               <FileName>nu_gpio.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_gpio.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_gpio.c</FilePath>
             </File>
             <File>
               <FileName>nu_emac.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_emac.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_emac.c</FilePath>
             </File>
             <File>
               <FileName>nu_trng.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_trng.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_trng.c</FilePath>
             </File>
             <File>
               <FileName>nu_wwdt.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_wwdt.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_wwdt.c</FilePath>
             </File>
             <File>
               <FileName>nu_dac.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_dac.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_dac.c</FilePath>
             </File>
             <File>
               <FileName>nu_rtc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_rtc.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_rtc.c</FilePath>
             </File>
             <File>
               <FileName>nu_crc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_crc.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_crc.c</FilePath>
             </File>
             <File>
               <FileName>nu_usci_uart.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_usci_uart.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_usci_uart.c</FilePath>
             </File>
             <File>
               <FileName>nu_eadc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_eadc.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_eadc.c</FilePath>
             </File>
             <File>
               <FileName>nu_bpwm.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_bpwm.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_bpwm.c</FilePath>
             </File>
             <File>
               <FileName>nu_pdma.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_pdma.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_pdma.c</FilePath>
             </File>
             <File>
               <FileName>nu_ecap.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_ecap.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_ecap.c</FilePath>
             </File>
             <File>
               <FileName>nu_usci_spi.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_usci_spi.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_usci_spi.c</FilePath>
             </File>
             <File>
               <FileName>nu_sc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_sc.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_sc.c</FilePath>
             </File>
             <File>
               <FileName>nu_clk.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_clk.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_clk.c</FilePath>
             </File>
             <File>
               <FileName>nu_ebi.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_ebi.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_ebi.c</FilePath>
             </File>
             <File>
               <FileName>nu_i2c.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_i2c.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_i2c.c</FilePath>
             </File>
             <File>
               <FileName>nu_sys.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_sys.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_sys.c</FilePath>
             </File>
             <File>
               <FileName>nu_hsusbd.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_hsusbd.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_hsusbd.c</FilePath>
             </File>
             <File>
               <FileName>nu_usci_i2c.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_usci_i2c.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_usci_i2c.c</FilePath>
             </File>
             <File>
               <FileName>nu_wdt.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_wdt.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_wdt.c</FilePath>
             </File>
             <File>
               <FileName>nu_usbd.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_usbd.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_usbd.c</FilePath>
             </File>
             <File>
               <FileName>nu_timer.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_timer.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_timer.c</FilePath>
             </File>
             <File>
               <FileName>nu_scuart.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_scuart.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_scuart.c</FilePath>
             </File>
             <File>
               <FileName>nu_i2s.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_i2s.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_i2s.c</FilePath>
             </File>
             <File>
               <FileName>nu_acmp.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_acmp.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_acmp.c</FilePath>
             </File>
             <File>
               <FileName>nu_sdh.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_sdh.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_sdh.c</FilePath>
             </File>
             <File>
               <FileName>nu_spi.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_spi.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_spi.c</FilePath>
             </File>
             <File>
               <FileName>nu_crypto.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_crypto.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_crypto.c</FilePath>
             </File>
             <File>
               <FileName>nu_fmc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_fmc.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_fmc.c</FilePath>
             </File>
             <File>
               <FileName>nu_spim.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_spim.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_spim.c</FilePath>
             </File>
             <File>
               <FileName>nu_qspi.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\StdDriver\src\nu_qspi.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\StdDriver\src\nu_qspi.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -5168,27 +5168,27 @@
             <File>
               <FileName>ohci.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\USBHostLib\src\ohci.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\USBHostLib\src\ohci.c</FilePath>
             </File>
             <File>
               <FileName>ehci.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\USBHostLib\src\ehci.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\USBHostLib\src\ehci.c</FilePath>
             </File>
             <File>
               <FileName>usb_core.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\USBHostLib\src\usb_core.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\USBHostLib\src\usb_core.c</FilePath>
             </File>
             <File>
               <FileName>mem_alloc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\USBHostLib\src\mem_alloc.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\USBHostLib\src\mem_alloc.c</FilePath>
             </File>
             <File>
               <FileName>ehci_iso.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\nuvoton-series-v0.9.0\M480\USBHostLib\src\ehci_iso.c</FilePath>
+              <FilePath>packages\nuvoton-series-latest\M480\USBHostLib\src\ehci_iso.c</FilePath>
             </File>
           </Files>
         </Group>

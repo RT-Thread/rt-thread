@@ -1506,7 +1506,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\Device\Nuvoton\m460\Source\ARM\startup_m460.s</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\Device\Nuvoton\m460\Source\ARM\startup_m460.s</PathWithFileName>
       <FilenameWithoutPath>startup_m460.s</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -1518,7 +1518,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\Device\Nuvoton\m460\Source\system_m460.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\Device\Nuvoton\m460\Source\system_m460.c</PathWithFileName>
       <FilenameWithoutPath>system_m460.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2194,7 +2194,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_timer_pwm.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_timer_pwm.c</PathWithFileName>
       <FilenameWithoutPath>nu_timer_pwm.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2206,7 +2206,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_crypto.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_crypto.c</PathWithFileName>
       <FilenameWithoutPath>nu_crypto.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2218,7 +2218,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_sc.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_sc.c</PathWithFileName>
       <FilenameWithoutPath>nu_sc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2230,7 +2230,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_trng.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_trng.c</PathWithFileName>
       <FilenameWithoutPath>nu_trng.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2242,7 +2242,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_hsusbd.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_hsusbd.c</PathWithFileName>
       <FilenameWithoutPath>nu_hsusbd.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2254,7 +2254,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_eqei.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_eqei.c</PathWithFileName>
       <FilenameWithoutPath>nu_eqei.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2266,7 +2266,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_timer.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_timer.c</PathWithFileName>
       <FilenameWithoutPath>nu_timer.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2278,7 +2278,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_scuart.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_scuart.c</PathWithFileName>
       <FilenameWithoutPath>nu_scuart.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2290,7 +2290,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_ccap.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_ccap.c</PathWithFileName>
       <FilenameWithoutPath>nu_ccap.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2302,7 +2302,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_wwdt.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_wwdt.c</PathWithFileName>
       <FilenameWithoutPath>nu_wwdt.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2314,7 +2314,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_keystore.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_keystore.c</PathWithFileName>
       <FilenameWithoutPath>nu_keystore.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2326,7 +2326,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_bpwm.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_bpwm.c</PathWithFileName>
       <FilenameWithoutPath>nu_bpwm.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2338,7 +2338,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_i2s.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_i2s.c</PathWithFileName>
       <FilenameWithoutPath>nu_i2s.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2350,7 +2350,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_crc.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_crc.c</PathWithFileName>
       <FilenameWithoutPath>nu_crc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2362,7 +2362,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_qspi.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_qspi.c</PathWithFileName>
       <FilenameWithoutPath>nu_qspi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2374,7 +2374,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_uart.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_uart.c</PathWithFileName>
       <FilenameWithoutPath>nu_uart.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2386,7 +2386,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_fmc.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_fmc.c</PathWithFileName>
       <FilenameWithoutPath>nu_fmc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2398,7 +2398,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_kpi.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_kpi.c</PathWithFileName>
       <FilenameWithoutPath>nu_kpi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2410,7 +2410,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_dac.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_dac.c</PathWithFileName>
       <FilenameWithoutPath>nu_dac.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2422,7 +2422,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_spi.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_spi.c</PathWithFileName>
       <FilenameWithoutPath>nu_spi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2434,7 +2434,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_acmp.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_acmp.c</PathWithFileName>
       <FilenameWithoutPath>nu_acmp.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2446,7 +2446,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_eadc.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_eadc.c</PathWithFileName>
       <FilenameWithoutPath>nu_eadc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2458,7 +2458,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_bmc.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_bmc.c</PathWithFileName>
       <FilenameWithoutPath>nu_bmc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2470,7 +2470,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_spim.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_spim.c</PathWithFileName>
       <FilenameWithoutPath>nu_spim.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2482,7 +2482,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_ebi.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_ebi.c</PathWithFileName>
       <FilenameWithoutPath>nu_ebi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2494,7 +2494,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_usci_uart.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_usci_uart.c</PathWithFileName>
       <FilenameWithoutPath>nu_usci_uart.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2506,7 +2506,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_i2c.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_i2c.c</PathWithFileName>
       <FilenameWithoutPath>nu_i2c.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2518,7 +2518,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_clk.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_clk.c</PathWithFileName>
       <FilenameWithoutPath>nu_clk.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2530,7 +2530,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_hbi.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_hbi.c</PathWithFileName>
       <FilenameWithoutPath>nu_hbi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2542,7 +2542,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_sys.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_sys.c</PathWithFileName>
       <FilenameWithoutPath>nu_sys.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2554,7 +2554,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_sdh.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_sdh.c</PathWithFileName>
       <FilenameWithoutPath>nu_sdh.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2566,7 +2566,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_usci_i2c.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_usci_i2c.c</PathWithFileName>
       <FilenameWithoutPath>nu_usci_i2c.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2578,7 +2578,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_rtc.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_rtc.c</PathWithFileName>
       <FilenameWithoutPath>nu_rtc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2590,7 +2590,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_wdt.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_wdt.c</PathWithFileName>
       <FilenameWithoutPath>nu_wdt.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2602,7 +2602,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_pdma.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_pdma.c</PathWithFileName>
       <FilenameWithoutPath>nu_pdma.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2614,7 +2614,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_epwm.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_epwm.c</PathWithFileName>
       <FilenameWithoutPath>nu_epwm.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2626,7 +2626,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_canfd.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_canfd.c</PathWithFileName>
       <FilenameWithoutPath>nu_canfd.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2638,7 +2638,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_usci_spi.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_usci_spi.c</PathWithFileName>
       <FilenameWithoutPath>nu_usci_spi.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2650,7 +2650,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_rng.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_rng.c</PathWithFileName>
       <FilenameWithoutPath>nu_rng.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2662,7 +2662,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_ecap.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_ecap.c</PathWithFileName>
       <FilenameWithoutPath>nu_ecap.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2674,7 +2674,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_gpio.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_gpio.c</PathWithFileName>
       <FilenameWithoutPath>nu_gpio.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -2686,7 +2686,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\StdDriver\src\nu_usbd.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\StdDriver\src\nu_usbd.c</PathWithFileName>
       <FilenameWithoutPath>nu_usbd.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -3206,7 +3206,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\USBHostLib\src\mem_alloc.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\USBHostLib\src\mem_alloc.c</PathWithFileName>
       <FilenameWithoutPath>mem_alloc.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -3218,7 +3218,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\USBHostLib\src\ohci.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\USBHostLib\src\ohci.c</PathWithFileName>
       <FilenameWithoutPath>ohci.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -3230,7 +3230,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\USBHostLib\src\ehci_iso.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\USBHostLib\src\ehci_iso.c</PathWithFileName>
       <FilenameWithoutPath>ehci_iso.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -3242,7 +3242,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\USBHostLib\src\ehci.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\USBHostLib\src\ehci.c</PathWithFileName>
       <FilenameWithoutPath>ehci.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
@@ -3254,7 +3254,7 @@
       <tvExp>0</tvExp>
       <tvExpOptDlg>0</tvExpOptDlg>
       <bDave2>0</bDave2>
-      <PathWithFileName>..\libraries\nuvoton-series-v0.9.0\M460\USBHostLib\src\usb_core.c</PathWithFileName>
+      <PathWithFileName>packages\nuvoton-series-latest\M460\USBHostLib\src\usb_core.c</PathWithFileName>
       <FilenameWithoutPath>usb_core.c</FilenameWithoutPath>
       <RteFlg>0</RteFlg>
       <bShared>0</bShared>
