@@ -1015,12 +1015,19 @@ static int dfs_tmpfs_truncate(struct dfs_file *file, off_t offset)
     struct tmpfs_file *d_file = RT_NULL;
     struct tmpfs_sb *superblock = RT_NULL;
     rt_uint8_t *ptr = RT_NULL;
+    int ret;
 
     d_file = (struct tmpfs_file *)file->vnode->data;
     RT_ASSERT(d_file != RT_NULL);
 
     superblock = d_file->sb;
     RT_ASSERT(superblock != RT_NULL);
+
+    ret = rt_mutex_take(&file->vnode->lock, RT_WAITING_FOREVER);
+    if (ret != RT_EOK)
+    {
+        return ret;
+    }
 
     if (offset == 0)
     {
@@ -1040,7 +1047,8 @@ static int dfs_tmpfs_truncate(struct dfs_file *file, off_t offset)
         if (ptr == RT_NULL)
         {
             rt_set_errno(-ENOMEM);
-            return -ENOMEM;
+            ret = -ENOMEM;
+            goto out_unlock;
         }
 
         d_file->data = ptr;
@@ -1055,7 +1063,9 @@ static int dfs_tmpfs_truncate(struct dfs_file *file, off_t offset)
     file->vnode->size = d_file->size;
     LOG_D("tmpfile ptr:%x, size:%d", ptr, d_file->size);
 
-    return 0;
+out_unlock:
+    rt_mutex_release(&file->vnode->lock);
+    return ret;
 }
 
 static const struct dfs_file_ops _tmp_fops = {
