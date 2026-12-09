@@ -1,0 +1,41 @@
+menu "Hardware Drivers Config"
+
+choice
+    prompt "QEMU ARM Machine"
+    default BSP_QEMU_MPS3_AN547
+
+    config BSP_QEMU_MPS2_AN505
+        bool "ARM MPS2-AN505 (Cortex-M33 / Armv8-M Mainline)"
+        select ARCH_ARM_ARMV8M
+        select RT_USING_CPU_FFS
+        select ARCH_ARM_CORTEX_SECURE
+
+    config BSP_QEMU_MPS3_AN547
+        bool "ARM MPS3-AN547 (Cortex-M55 / Armv8.1-M + Helium MVE)"
+        select ARCH_ARM_ARMV8M
+        select RT_USING_CPU_FFS
+        select ARCH_ARM_CORTEX_SECURE
+
+    config BSP_QEMU_MPS3_AN547_M85
+        bool "ARM MPS3-AN547 (Cortex-M85 / Armv8.1-M + Helium MVE)"
+        select ARCH_ARM_ARMV8M
+        select RT_USING_CPU_FFS
+        select ARCH_ARM_CORTEX_SECURE
+endchoice
+
+config SOC_QEMU_ARM
+    bool
+    select RT_USING_COMPONENTS_INIT
+    select RT_USING_USER_MAIN
+    default y
+
+menu "On-chip Peripheral Drivers"
+
+    config BSP_USING_UART0
+        bool "Enable UART0"
+        select RT_USING_SERIAL
+        default y
+
+endmenu
+
+endmenu
