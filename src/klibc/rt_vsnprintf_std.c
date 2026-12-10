@@ -531,7 +531,7 @@ static void print_integer(output_gadget_t *output, printf_unsigned_value_t value
             // don't differ on 0 values, or (in the case of octal) we've already provided the special
             // handling for this mode.
         }
-        else if (base == BASE_HEX)
+        else if (base == BASE_BINARY || base == BASE_HEX)
         {
             flags &= ~FLAGS_HASH;
             // We drop this flag this since either the alternative and regular modes of the specifier

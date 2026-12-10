@@ -257,6 +257,8 @@ SPRINTF_TEST_CASE(sharp_flag)
 SPRINTF_TEST_CASE(sharp_flag__non_standard_format)
 {
     char buffer[base_buffer_size];
+    SPRINTF_CHECK_LEN("0", buffer, "%#b", 0U);
+    SPRINTF_CHECK_LEN("", buffer, "%#.0b", 0U);
     SPRINTF_CHECK("0b110", buffer, "%#b", 6);
     SPRINTF_CHECK("0b11111111", buffer, "%#010b", 0xff);
     SPRINTF_CHECK("0b011111111", buffer, "%#011b", 0xff);
