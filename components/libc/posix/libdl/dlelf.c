@@ -245,14 +245,6 @@ rt_err_t dlmodule_load_shared_object(struct rt_dlmodule* module, void *module_pt
             {
                 Elf_Addr addr;
 
-                if (sym->st_name >= shdr[strtab_shndx].sh_size)
-            {
-                LOG_E("Module: symbol name offset out of strtab bounds");
-                rt_free(section_load_addr);
-                return -RT_ERROR;
-            }
-
-            LOG_D("relocate symbol: %s", strtab + sym->st_name);
                 /* need to resolve symbol in kernel symbol table */
                 addr = dlmodule_symbol_find((const char *)(strtab + sym->st_name));
                 if (addr == 0)
@@ -822,6 +814,13 @@ rt_err_t dlmodule_load_relocated_object_with_size(struct rt_dlmodule *module,
              * to the module-relative offset expected by the arch relocator. */
             target_rel.r_offset += section_load_addr[shdr[index].sh_info] -
                                    (rt_ubase_t)module->mem_space;
+
+            if (sym->st_name >= shdr[strtab_shndx].sh_size)
+            {
+                LOG_E("Module: symbol name offset out of strtab bounds");
+                rt_free(section_load_addr);
+                return -RT_ERROR;
+            }
 
             LOG_D("relocate symbol: %s", strtab + sym->st_name);
 
