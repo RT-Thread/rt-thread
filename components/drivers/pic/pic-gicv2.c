@@ -358,6 +358,11 @@ static int gicv2_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
     }
 
     irq_index = hwirq - GIC_SGI_NR;
+    if ((rt_size_t)irq_index >= pic->irq_nr)
+    {
+        return -1;
+    }
+
     pirq = rt_pic_find_irq(pic, irq_index);
 
     if (pirq)
@@ -400,26 +405,12 @@ static rt_err_t gicv2_irq_parse(struct rt_pic *pic, struct rt_ofw_cell_args *arg
         switch (args->args[0])
         {
         case 0:
-            /* SPI: INTID 32..1019 */
-            if (args->args[1] < 988)
-            {
-                out_pirq->hwirq = args->args[1] + 32;
-            }
-            else
-            {
-                err = -RT_EINVAL;
-            }
+            /* SPI */
+            out_pirq->hwirq = args->args[1] + 32;
             break;
         case 1:
-            /* PPI: INTID 16..31 */
-            if (args->args[1] < 16)
-            {
-                out_pirq->hwirq = args->args[1] + 16;
-            }
-            else
-            {
-                err = -RT_EINVAL;
-            }
+            /* PPI */
+            out_pirq->hwirq = args->args[1] + 16;
             break;
         default:
             err = -RT_ENOSYS;
@@ -475,16 +466,13 @@ static rt_bool_t gicv2_handler(void *data)
             pirq = rt_pic_find_irq(&gic->parent, hwirq - GIC_SGI_NR);
         }
 
-        if (pirq)
-        {
-            gicv2_irq_ack(pirq);
+        gicv2_irq_ack(pirq);
 
-            rt_pic_handle_isr(pirq);
+        rt_pic_handle_isr(pirq);
 
-            gicv2_irq_eoi(pirq);
+        gicv2_irq_eoi(pirq);
 
-            res = RT_TRUE;
-        }
+        res = RT_TRUE;
     }
 
     return res;
