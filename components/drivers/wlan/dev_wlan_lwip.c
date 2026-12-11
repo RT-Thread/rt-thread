@@ -533,7 +533,7 @@ static struct rt_wlan_prot *rt_wlan_lwip_protocol_register(struct rt_wlan_prot *
 
 #if !defined(RT_USING_LWIP141) && defined(LWIP_USING_DHCPD)
 static rt_err_t rt_wlan_lwip_protocol_unregister_prepare(struct rt_wlan_prot *prot,
-                                                       struct rt_wlan_device *wlan)
+                                                         struct rt_wlan_device *wlan)
 {
     struct lwip_prot_des *lwip_prot = (struct lwip_prot_des *)prot;
     char netif_name[RT_NAME_MAX];
@@ -571,8 +571,7 @@ static void rt_wlan_lwip_protocol_unregister(struct rt_wlan_prot *prot, struct r
 #endif
 }
 
-static struct rt_wlan_prot_ops ops =
-{
+static struct rt_wlan_prot_ops ops = {
     .prot_recv = rt_wlan_lwip_protocol_recv,
     .dev_reg_callback = rt_wlan_lwip_protocol_register,
     .dev_unreg_callback = rt_wlan_lwip_protocol_unregister,

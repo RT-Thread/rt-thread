@@ -28,16 +28,22 @@ typedef uint16_t rt_uint16_t;
 typedef uint32_t rt_uint32_t;
 typedef int16_t rt_int16_t;
 typedef int32_t rt_int32_t;
-typedef struct rt_device { int unused; } *rt_device_t;
-struct rt_mutex { int unused; };
+typedef struct rt_device
+{
+    int unused;
+} *rt_device_t;
+struct rt_mutex
+{
+    int unused;
+};
 
-#define RT_EOK 0
-#define RT_ERROR 1
+#define RT_EOK    0
+#define RT_ERROR  1
 #define RT_EINVAL 22
 #define RT_WLAN_PROT_ENABLE
 #define RT_WLAN_PROT_MAX 2
-#define rt_strcmp strcmp
-#define rt_memset memset
+#define rt_strcmp        strcmp
+#define rt_memset        memset
 
 static rt_device_t rt_device_find(const char *name);
 
@@ -862,17 +868,19 @@ static rt_device_t rt_device_find(const char *name)
 }
 
 rt_err_t rt_wlan_dev_register_event_handler(struct rt_wlan_device *wlan,
-        rt_wlan_dev_event_t event, rt_wlan_dev_event_handler handler, void *parameter)
+                                            rt_wlan_dev_event_t event, rt_wlan_dev_event_handler handler, void *parameter)
 {
     wlan->handler_table[event][0].handler = handler;
     return RT_EOK;
 }
 
 rt_err_t rt_wlan_dev_unregister_event_handler(struct rt_wlan_device *wlan,
-        rt_wlan_dev_event_t event, rt_wlan_dev_event_handler handler)
+                                              rt_wlan_dev_event_t event, rt_wlan_dev_event_handler handler)
 {
     if (wlan->handler_table[event][0].handler == handler)
+    {
         wlan->handler_table[event][0].handler = RT_NULL;
+    }
     return RT_EOK;
 }
 
@@ -887,13 +895,13 @@ static rt_err_t wlan_test_recv(struct rt_wlan_device *wlan, void *buffer, int le
 }
 
 static struct rt_wlan_prot *wlan_test_register(struct rt_wlan_prot *prot,
-        struct rt_wlan_device *wlan)
+                                               struct rt_wlan_device *wlan)
 {
     return prot;
 }
 
 static rt_err_t wlan_test_unregister_prepare(struct rt_wlan_prot *prot,
-        struct rt_wlan_device *wlan)
+                                             struct rt_wlan_device *wlan)
 {
     return dhcpd_stop("e0") == ERR_OK ? RT_EOK : -RT_ERROR;
 }
