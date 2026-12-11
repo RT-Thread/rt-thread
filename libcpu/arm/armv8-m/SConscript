@@ -1,0 +1,44 @@
+# RT-Thread building script for component
+
+import os
+from building import *
+
+Import('rtconfig')
+
+cwd = GetCurrentDir()
+src = Glob('*.c')
+CPPPATH = [cwd]
+
+target_flags = ' '.join(
+    str(getattr(rtconfig, attr, ''))
+    for attr in ('CPU', 'DEVICE', 'CFLAGS', 'AFLAGS')
+).lower()
+
+is_baseline = GetDepend('ARCH_ARM_CORTEX_M23') or ('cortex-m23' in target_flags)
+is_v81m = (
+    GetDepend('ARCH_ARM_CORTEX_M85')
+    or ('cortex-m55' in target_flags)
+    or ('cortex-m85' in target_flags)
+)
+
+if rtconfig.PLATFORM == 'armcc':
+    src += Glob('*_rvds.S')
+elif rtconfig.PLATFORM == 'armclang':
+    as_tool = os.path.basename(str(getattr(rtconfig, 'AS', ''))).lower()
+    if ('armasm' in as_tool) and (not is_v81m):
+        src += Glob('*_rvds.S')
+    else:
+        src += Glob('*_gcc.S')
+elif rtconfig.PLATFORM in ['gcc', 'llvm-arm']:
+    src += Glob('*_gcc.S')
+elif rtconfig.PLATFORM == 'iccarm':
+    src += Glob('*_iar.S')
+
+if is_baseline:
+    SrcRemove(src, ['trustzone.c', 'mpu.c', 'syscall_gcc.S', 'syscall_rvds.S', 'syscall_iar.S'])
+elif not GetDepend('RT_USING_MEM_PROTECTION') and not GetDepend('RT_USING_HW_STACK_GUARD'):
+    SrcRemove(src, 'mpu.c')
+
+group = DefineGroup('CPU', src, depend=[''], CPPPATH=CPPPATH)
+
+Return('group')

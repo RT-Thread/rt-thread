@@ -1,0 +1,134 @@
+/*
+ * Copyright (c) 2006-2026, RT-Thread Development Team
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <rthw.h>
+#include <rtthread.h>
+#include <rtdevice.h>
+#include "board.h"
+#include "drv_uart.h"
+
+#ifdef BSP_USING_UART0
+
+#define CMSDK_UART_DATA   (*(volatile rt_uint32_t *)(QEMU_ARM_UART0_BASE + 0x00UL))
+#define CMSDK_UART_STATE  (*(volatile rt_uint32_t *)(QEMU_ARM_UART0_BASE + 0x04UL))
+#define CMSDK_UART_CTRL   (*(volatile rt_uint32_t *)(QEMU_ARM_UART0_BASE + 0x08UL))
+#define CMSDK_UART_INTSTS (*(volatile rt_uint32_t *)(QEMU_ARM_UART0_BASE + 0x0CUL))
+#define CMSDK_UART_BAUD   (*(volatile rt_uint32_t *)(QEMU_ARM_UART0_BASE + 0x10UL))
+
+#define CMSDK_UART_STATE_TXFULL (1UL << 0)
+#define CMSDK_UART_STATE_RXFULL (1UL << 1)
+
+#define CMSDK_UART_CTRL_TXEN    (1UL << 0)
+#define CMSDK_UART_CTRL_RXEN    (1UL << 1)
+#define CMSDK_UART_CTRL_RXINTEN (1UL << 3)
+
+#define CMSDK_UART_INT_RX (1UL << 1)
+
+#define NVIC_ISER(n) (*(volatile rt_uint32_t *)(0xE000E100UL + ((n) * 4UL)))
+#define NVIC_ICER(n) (*(volatile rt_uint32_t *)(0xE000E180UL + ((n) * 4UL)))
+
+static struct rt_serial_device uart0_serial;
+
+static rt_err_t cmsdk_uart_configure(struct rt_serial_device *serial,
+                                     struct serial_configure *cfg)
+{
+    rt_uint32_t bauddiv;
+    rt_uint32_t rx_int;
+
+    RT_ASSERT(serial != RT_NULL);
+    RT_ASSERT(cfg != RT_NULL);
+
+    bauddiv = QEMU_ARM_SYSCLK_HZ / cfg->baud_rate;
+    if (bauddiv < 16U)
+    {
+        bauddiv = 16U;
+    }
+
+    rx_int = CMSDK_UART_CTRL & CMSDK_UART_CTRL_RXINTEN;
+    CMSDK_UART_CTRL = 0;
+    CMSDK_UART_BAUD = bauddiv;
+    CMSDK_UART_INTSTS = 0x0FU;
+    CMSDK_UART_CTRL = CMSDK_UART_CTRL_TXEN | CMSDK_UART_CTRL_RXEN | rx_int;
+
+    return RT_EOK;
+}
+
+static rt_err_t cmsdk_uart_control(struct rt_serial_device *serial, int cmd, void *arg)
+{
+    RT_ASSERT(serial != RT_NULL);
+
+    switch (cmd)
+    {
+    case RT_DEVICE_CTRL_CLR_INT:
+        CMSDK_UART_CTRL &= ~CMSDK_UART_CTRL_RXINTEN;
+        NVIC_ICER(QEMU_ARM_UART0_RX_IRQn >> 5) = (1UL << (QEMU_ARM_UART0_RX_IRQn & 0x1FU));
+        break;
+
+    case RT_DEVICE_CTRL_SET_INT:
+        CMSDK_UART_CTRL |= CMSDK_UART_CTRL_RXINTEN;
+        NVIC_ISER(QEMU_ARM_UART0_RX_IRQn >> 5) = (1UL << (QEMU_ARM_UART0_RX_IRQn & 0x1FU));
+        break;
+
+    default:
+        break;
+    }
+
+    return RT_EOK;
+}
+
+static int cmsdk_uart_putc(struct rt_serial_device *serial, char c)
+{
+    while (CMSDK_UART_STATE & CMSDK_UART_STATE_TXFULL)
+    {
+    }
+    CMSDK_UART_DATA = (rt_uint32_t)(rt_uint8_t)c;
+    return 1;
+}
+
+static int cmsdk_uart_getc(struct rt_serial_device *serial)
+{
+    if (CMSDK_UART_STATE & CMSDK_UART_STATE_RXFULL)
+    {
+        return (int)(CMSDK_UART_DATA & 0xFFU);
+    }
+    return -1;
+}
+
+void UART0_RX_IRQHandler(void)
+{
+    rt_interrupt_enter();
+
+    if (CMSDK_UART_INTSTS & CMSDK_UART_INT_RX)
+    {
+        CMSDK_UART_INTSTS = CMSDK_UART_INT_RX;
+        rt_hw_serial_isr(&uart0_serial, RT_SERIAL_EVENT_RX_IND);
+    }
+
+    rt_interrupt_leave();
+}
+
+static const struct rt_uart_ops cmsdk_uart_ops = {
+    .configure = cmsdk_uart_configure,
+    .control = cmsdk_uart_control,
+    .putc = cmsdk_uart_putc,
+    .getc = cmsdk_uart_getc,
+    .dma_transmit = RT_NULL,
+};
+
+int rt_hw_uart_init(void)
+{
+    struct serial_configure config = RT_SERIAL_CONFIG_DEFAULT;
+
+    uart0_serial.ops = &cmsdk_uart_ops;
+    uart0_serial.config = config;
+
+    return rt_hw_serial_register(&uart0_serial,
+                                 "uart0",
+                                 RT_DEVICE_FLAG_RDWR | RT_DEVICE_FLAG_INT_RX,
+                                 RT_NULL);
+}
+
+#endif /* BSP_USING_UART0 */
