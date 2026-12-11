@@ -768,16 +768,59 @@ quit:
  */
 sysret_t sys_thread_delete(rt_thread_t thread)
 {
+    struct rt_lwp *lwp;
+
+    if (thread->parent.type != RT_Object_Class_Thread)
+    {
+        return -EINVAL;
+    }
+
+    /**
+     * A lwp thread must leave the thread group before its control block is
+     * freed, otherwise the signal dispatcher can still pick it from t_grp.
+     * Detaching and invalidating the dispatch cache share the LWP lock.
+     * The thread may have already left the group on its normal exit path, so
+     * only unlink it when it is still a member.
+     */
+    lwp = (struct rt_lwp *)thread->lwp;
+    if (lwp != RT_NULL)
+    {
+        rt_list_t *node;
+
+        LWP_LOCK(lwp);
+
+        /**
+         * When the last thread deletes itself, the thread group is left empty
+         * but the process is still running. A later signal dispatch would then
+         * treat the list head as a thread. Route this case through the normal
+         * process exit path, which marks the process terminated and releases
+         * the thread group.
+         */
+        if (thread == rt_thread_self() &&
+            lwp->t_grp.next == &thread->sibling &&
+            lwp->t_grp.prev == &thread->sibling)
+        {
+            LWP_UNLOCK(lwp);
+            lwp_exit(lwp, LWP_CREATE_STAT_EXIT(0));
+            /* lwp_exit() terminates the process and does not return */
+        }
+
+        rt_list_for_each(node, &lwp->t_grp)
+        {
+            if (node == &thread->sibling)
+            {
+                rt_list_remove(node);
+                break;
+            }
+        }
+        lwp_signal_thread_exit(lwp, thread);
+        LWP_UNLOCK(lwp);
+    }
+
 #ifdef ARCH_MM_MMU
     return rt_thread_delete(thread);
 #else
     sysret_t ret = 0;
-
-    if (thread->parent.type != RT_Object_Class_Thread)
-    {
-        ret = -EINVAL;
-        goto __exit;
-    }
 
     ret = rt_thread_delete(thread);
 
@@ -786,7 +829,6 @@ sysret_t sys_thread_delete(rt_thread_t thread)
         rt_schedule();
     }
 
-__exit:
     return ret;
 #endif
 }
