@@ -83,7 +83,7 @@ static void test_zero_length(void)
 static void test_eof_after_truncate(int flags)
 {
     const off_t position = 8;
-    const off_t lengths[] = {position, 4, 0};
+    const off_t lengths[] = { position, 4, 0 };
     struct dfs_file *file;
     size_t i;
     char byte;
@@ -118,9 +118,9 @@ static void test_nonzero_length(void)
 {
     const size_t short_length = 4;
     const size_t grown_length = 4096;
-    static const char zeroes[64] = {0};
+    static const char zeroes[64] = { 0 };
     struct stat st;
-    char buffer[sizeof(zeroes)] = {0};
+    char buffer[sizeof(zeroes)] = { 0 };
     size_t remaining;
     int fd = create_file(0);
 
@@ -235,7 +235,7 @@ static void test_concurrent_truncate(void)
 {
     struct truncate_worker worker;
     struct dfs_file *file;
-    struct stat st = {0};
+    struct stat st = { 0 };
     rt_thread_t thread;
     rt_mutex_t lock;
     rt_err_t ret;
