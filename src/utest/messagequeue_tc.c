@@ -684,7 +684,8 @@ static void _mq_exit_destroy(void *param)
     rt_mq_t mq = param;
 
     mq_exit_destroy_result = rt_object_is_systemobject(&mq->parent.parent)
-                             ? rt_mq_detach(mq) : rt_mq_delete(mq);
+                                 ? rt_mq_detach(mq)
+                                 : rt_mq_delete(mq);
     rt_atomic_store(&mq_exit_destroyed, 1);
 }
 
@@ -722,9 +723,11 @@ static void _mq_handoff_exit_case(rt_bool_t detach)
     rt_atomic_store(&mq_exit_at_hook, 0);
     rt_atomic_store(&mq_exit_destroyed, 0);
     uassert_int_equal(rt_thread_init(&handoff_mq_thread, "mq_rx", _mq_exit_waiter, mq,
-                                    handoff_mq_stack, sizeof(handoff_mq_stack), 24, 20), RT_EOK);
+                                     handoff_mq_stack, sizeof(handoff_mq_stack), 24, 20),
+                      RT_EOK);
     uassert_int_equal(rt_thread_init(&mq_exit_destroyer, "mq_del", _mq_exit_destroy, mq,
-                                    mq_exit_destroy_stack, sizeof(mq_exit_destroy_stack), 0, 20), RT_EOK);
+                                     mq_exit_destroy_stack, sizeof(mq_exit_destroy_stack), 0, 20),
+                      RT_EOK);
 #ifdef RT_USING_SMP
     /* Do not close the receiver until it has switched off this CPU. */
     void *cpu = (void *)(rt_ubase_t)rt_hw_cpu_id();

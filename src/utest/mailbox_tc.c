@@ -736,7 +736,8 @@ static void test_mb_handoff_cancel_one_slot(void)
 
     uassert_int_equal(rt_mb_init(mb, "mbc", handoff_mb_pool, 1, RT_IPC_FLAG_FIFO), RT_EOK);
     uassert_int_equal(rt_thread_init(&handoff_mb_thread, "mb_crx", _mb_exit_waiter, mb,
-                                    handoff_mb_stack, sizeof(handoff_mb_stack), 24, 20), RT_EOK);
+                                     handoff_mb_stack, sizeof(handoff_mb_stack), 24, 20),
+                      RT_EOK);
 #ifdef RT_USING_SMP
     rt_thread_control(&handoff_mb_thread, RT_THREAD_CTRL_BIND_CPU, cpu);
 #endif
@@ -761,7 +762,8 @@ static void test_mb_handoff_cancel_one_slot(void)
 
     uassert_int_equal(rt_mb_send(mb, 0x1111), RT_EOK);
     uassert_int_equal(rt_thread_init(&mb_tx_handoff_thread, "mb_ctx", _mb_tx_handoff_sender, mb,
-                                    mb_tx_handoff_stack, sizeof(mb_tx_handoff_stack), 24, 20), RT_EOK);
+                                     mb_tx_handoff_stack, sizeof(mb_tx_handoff_stack), 24, 20),
+                      RT_EOK);
 #ifdef RT_USING_SMP
     rt_thread_control(&mb_tx_handoff_thread, RT_THREAD_CTRL_BIND_CPU, cpu);
 #endif
@@ -819,7 +821,8 @@ static void _mb_exit_destroy(void *param)
     rt_mailbox_t mb = param;
 
     mb_exit_destroy_result = rt_object_is_systemobject(&mb->parent.parent)
-                             ? rt_mb_detach(mb) : rt_mb_delete(mb);
+                                 ? rt_mb_detach(mb)
+                                 : rt_mb_delete(mb);
     rt_atomic_store(&mb_exit_destroyed, 1);
 }
 
@@ -854,9 +857,11 @@ static void _mb_handoff_exit_case(rt_bool_t detach)
     rt_atomic_store(&mb_exit_at_hook, 0);
     rt_atomic_store(&mb_exit_destroyed, 0);
     uassert_int_equal(rt_thread_init(&handoff_mb_thread, "mb_rx", _mb_exit_waiter, mb,
-                                    handoff_mb_stack, sizeof(handoff_mb_stack), 24, 20), RT_EOK);
+                                     handoff_mb_stack, sizeof(handoff_mb_stack), 24, 20),
+                      RT_EOK);
     uassert_int_equal(rt_thread_init(&mb_exit_destroyer, "mb_del", _mb_exit_destroy, mb,
-                                    mb_exit_destroy_stack, sizeof(mb_exit_destroy_stack), 0, 20), RT_EOK);
+                                     mb_exit_destroy_stack, sizeof(mb_exit_destroy_stack), 0, 20),
+                      RT_EOK);
 #ifdef RT_USING_SMP
     /* Do not close the receiver until it has switched off this CPU. */
     void *cpu = (void *)(rt_ubase_t)rt_hw_cpu_id();
