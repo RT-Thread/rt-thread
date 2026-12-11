@@ -309,10 +309,52 @@ __exit:
     }
 }
 
+static void capture_registration_test(void)
+{
+    struct rt_audio_ops ops = { 0 };
+    struct rt_audio_device second = { 0 }, duplicate = { 0 };
+    rt_device_t first = rt_device_find(SOUND_MIC_DEVICE_NAME);
+    rt_device_t legacy = rt_device_find("record");
+    rt_err_t result;
+    rt_uint8_t input = 0x5a, output = 0;
+
+    uassert_not_null(first);
+    uassert_not_null(legacy);
+    second.ops = &ops;
+    duplicate.ops = &ops;
+    for (int i = 0; i < 2; i++)
+    {
+        result = rt_audio_register(&second, "utmic", RT_DEVICE_FLAG_RDONLY, RT_NULL);
+        uassert_int_equal(result, RT_EOK);
+        if (result != RT_EOK)
+        {
+            return;
+        }
+        uassert_true(rt_device_find("record") == legacy);
+        uassert_false(second.record->registered);
+
+        result = rt_audio_register(&duplicate, "utmic", RT_DEVICE_FLAG_RDWR, RT_NULL);
+        uassert_true(result != RT_EOK);
+        uassert_null(duplicate.record);
+        uassert_null(duplicate.replay);
+        uassert_true(rt_device_find("utmic") == &second.parent);
+
+        uassert_int_equal(rt_device_open(&second.parent, RT_DEVICE_OFLAG_RDONLY), RT_EOK);
+        rt_audio_rx_done(&second, &input, 1);
+        uassert_int_equal(rt_device_read(&second.parent, 0, &output, 1), 1);
+        uassert_int_equal(output, input);
+        uassert_int_equal(rt_device_close(&second.parent), RT_EOK);
+        uassert_int_equal(rt_audio_unregister(&second), RT_EOK);
+        uassert_null(rt_device_find("utmic"));
+        uassert_true(rt_device_find("record") == legacy);
+    }
+}
+
 static void testcase(void)
 {
     UTEST_UNIT_RUN(player_test);
     UTEST_UNIT_RUN(mic_test);
+    UTEST_UNIT_RUN(capture_registration_test);
 }
 
 static rt_err_t utest_tc_init(void)

@@ -558,43 +558,20 @@ rt_uint8_t rt_interrupt_get_nest(void)
     return (rt_hw_get_ipsr() != 0);
 }
 
-/**
-  \brief   Get PRIMASK Register
-  \details Returns the content of the PRIMASK Register.
-  \return  PRIMASK Register value
- */
-rt_inline rt_uint32_t rt_hw_get_primask_value(void)
-{
-#if defined(__CC_ARM)
-    register uint32_t __regPRIMASK __asm("primask");
-    return (__regPRIMASK);
-#elif defined(__clang__)
-    uint32_t result;
-    __asm volatile("MRS %0, primask" : "=r"(result));
-    return result;
-#elif defined(__IAR_SYSTEMS_ICC__)
-    uint32_t result;
-    __asm volatile("MRS %0, primask" : "=r"(result));
-    return result;
-#elif defined(__GNUC__)
-    uint32_t result;
-    __asm volatile("MRS %0, primask" : "=r"(result));
-    return result;
-#endif
-}
-
-/**
- * @brief Check whether maskable interrupts are currently disabled.
- *
- * @details
- * For Cortex-M4, interrupts are considered disabled when either:
- * - PRIMASK masks all configurable interrupts.
- *
- * @return RT_TRUE if interrupts are masked; otherwise RT_FALSE.
- */
+/* Independent interrupt management masks kernel interrupts with BASEPRI. */
 rt_bool_t rt_hw_interrupt_is_disabled(void)
 {
-    return ((rt_hw_get_primask_value() & 0x1UL) != 0UL);
+#if defined(__CC_ARM)
+    register rt_uint32_t primask __asm("primask");
+    register rt_uint32_t basepri __asm("basepri");
+    register rt_uint32_t faultmask __asm("faultmask");
+#else
+    rt_uint32_t primask, basepri, faultmask;
+    __asm volatile("MRS %0, PRIMASK" : "=r"(primask));
+    __asm volatile("MRS %0, BASEPRI" : "=r"(basepri));
+    __asm volatile("MRS %0, FAULTMASK" : "=r"(faultmask));
+#endif
+    return (primask | basepri | faultmask) != 0;
 }
 
 #ifdef RT_USING_CPU_FFS

@@ -250,6 +250,7 @@ struct rt_audio_replay
 struct rt_audio_record
 {
     struct rt_audio_pipe pipe;
+    rt_bool_t registered; /**< The capture pipe owns the public record device. */
     rt_bool_t activated;
 };
 
@@ -264,6 +265,7 @@ struct rt_audio_device
     struct rt_audio_record     *record; /**< Pointer to audio record structure */
 };
 
+rt_err_t rt_audio_unregister(struct rt_audio_device *audio);
 rt_err_t    rt_audio_register(struct rt_audio_device *audio, const char *name, rt_uint32_t flag, void *data);
 void        rt_audio_tx_complete(struct rt_audio_device *audio);
 void        rt_audio_rx_done(struct rt_audio_device *audio, rt_uint8_t *pbuf, rt_size_t len);

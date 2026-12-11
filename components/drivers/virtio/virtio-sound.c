@@ -1712,7 +1712,6 @@ static void virtio_sound_vq_finit(struct virtio_sound *vsound)
 
 static void virtio_sound_free(struct virtio_sound *vsound)
 {
-    virtio_sound_replay_thread_stop(vsound);
     virtio_sound_pcm_runtime_free(&vsound->playback);
     virtio_sound_pcm_runtime_free(&vsound->capture);
     rt_free(vsound->event_msgs);
@@ -1806,6 +1805,7 @@ static rt_err_t virtio_sound_probe(struct rt_virtio_device *vdev)
     return RT_EOK;
 
 _fail:
+    virtio_sound_replay_thread_stop(vsound);
     virtio_sound_vq_finit(vsound);
     virtio_sound_free(vsound);
 
@@ -1821,8 +1821,9 @@ static rt_err_t virtio_sound_remove(struct rt_virtio_device *vdev)
         virtio_sound_replay_notify_dev = RT_NULL;
     }
 
-    rt_device_unregister(&vsound->parent.parent);
+    virtio_sound_replay_thread_stop(vsound);
     virtio_sound_vq_finit(vsound);
+    rt_audio_unregister(&vsound->parent);
     virtio_sound_free(vsound);
 
     return RT_EOK;

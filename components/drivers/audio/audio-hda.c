@@ -1943,7 +1943,7 @@ static rt_err_t intel_hda_remove(struct rt_pci_device *pdev)
     rt_pci_irq_mask(pdev);
     rt_pic_detach_irq(pdev->irq, hda);
 
-    rt_device_unregister(&hda->parent.parent);
+    rt_audio_unregister(&hda->parent);
 
     if (hda->audio_buffer)
     {

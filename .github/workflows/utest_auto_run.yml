@@ -474,8 +474,14 @@ jobs:
                 -icount shift=4,sleep=on \
                 -kernel $TEST_BSP_ROOT/rtthread.elf \
                 > qemu_output_$TEST_QEMU_ARCH.log 2>&1 &
-          elif [[ "${{ matrix.platform.QEMU_ARCH }}"  == "arm" ]]; then 
+          elif [[ "${{ matrix.platform.QEMU_ARCH }}" == "arm" ]]; then
+            cpu_args=()
+            if [[ "${{ matrix.platform.SMP_RUN }}" == "smp" ]]; then
+              cpus=$(sed -n 's/^CONFIG_RT_CPUS_NR=//p' "$TEST_BSP_ROOT/.config")
+              cpu_args=(-smp "$cpus")
+            fi
             qemu-system-$TEST_QEMU_ARCH \
+                "${cpu_args[@]}" \
                 -nographic \
                 -M $TEST_QEMU_MACHINE \
                 -kernel $TEST_BSP_ROOT/rtthread.bin  \

@@ -69,6 +69,9 @@ struct rt_audio_pipe
 
 #define PIPE_CTRL_GET_SPACE          0x14 /**< get the remaining size of a pipe device */
 
+void rt_audio_pipe_setup(struct rt_audio_pipe *pipe, rt_int32_t flag, rt_uint8_t *buf, rt_size_t size);
+rt_ssize_t rt_audio_pipe_read(rt_device_t dev, rt_off_t pos, void *buffer, rt_size_t size);
+rt_ssize_t rt_audio_pipe_write(rt_device_t dev, rt_off_t pos, const void *buffer, rt_size_t size);
 rt_err_t rt_audio_pipe_init(struct rt_audio_pipe *pipe,
                       const char *name,
                       rt_int32_t flag,
