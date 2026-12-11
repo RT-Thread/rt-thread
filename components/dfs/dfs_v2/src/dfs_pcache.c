@@ -21,6 +21,7 @@
 
 #ifdef RT_USING_PAGECACHE
 
+#include <stdint.h>
 #include <mm_page.h>
 #include <mm_private.h>
 #include <mmu.h>
@@ -1576,19 +1577,20 @@ int dfs_aspace_read(struct dfs_file *file, void *buf, size_t count, off_t *pos)
             page = dfs_page_lookup(file, *pos);
             if (page)
             {
-                off_t len;
+                size_t file_size;
+                size_t len = 0;
 
                 dfs_aspace_lock(aspace);
-                if (aspace->vnode->size < page->fpos + ARCH_PAGE_SIZE)
+                file_size = vnode->size;
+                if ((uintmax_t)*pos < file_size)
                 {
-                    len = aspace->vnode->size - *pos;
-                }
-                else
-                {
-                    len = page->fpos + ARCH_PAGE_SIZE - *pos;
+                    size_t file_remaining = file_size - (size_t)*pos;
+                    size_t page_remaining = ARCH_PAGE_SIZE - (size_t)(*pos - page->fpos);
+
+                    len = file_remaining < page_remaining ? file_remaining : page_remaining;
+                    len = count < len ? count : len;
                 }
 
-                len = count > len ? len : count;
                 if (len > 0)
                 {
                     rt_memcpy(ptr, page->page + *pos - page->fpos, len);

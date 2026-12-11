@@ -17,6 +17,7 @@
 #include <dfs_dentry.h>
 #include <dfs_file.h>
 #include <dfs_mnt.h>
+#include <stdint.h>
 
 #ifdef RT_USING_SMART
 #include <lwp.h>
@@ -360,7 +361,11 @@ static ssize_t dfs_tmpfs_read(struct dfs_file *file, void *buf, size_t count, of
 
     rt_mutex_take(&file->vnode->lock, RT_WAITING_FOREVER);
     ssize_t size = (ssize_t)file->vnode->size;
-    if ((ssize_t)count < size - *pos)
+    if (*pos >= size)
+    {
+        length = 0;
+    }
+    else if ((ssize_t)count < size - *pos)
     {
         length = count;
     }
@@ -372,10 +377,8 @@ static ssize_t dfs_tmpfs_read(struct dfs_file *file, void *buf, size_t count, of
     if (length > 0)
     {
         memcpy(buf, &(d_file->data[*pos]), length);
+        *pos += length;
     }
-
-    /* update file current position */
-    *pos += length;
 
     rt_mutex_release(&file->vnode->lock);
 
@@ -1015,6 +1018,18 @@ static int dfs_tmpfs_truncate(struct dfs_file *file, off_t offset)
     struct tmpfs_file *d_file = RT_NULL;
     struct tmpfs_sb *superblock = RT_NULL;
     rt_uint8_t *ptr = RT_NULL;
+    rt_size_t new_size;
+    int ret;
+
+    if (offset < 0)
+    {
+        return -EINVAL;
+    }
+    if ((uintmax_t)offset > PTRDIFF_MAX)
+    {
+        return -EFBIG;
+    }
+    new_size = (rt_size_t)offset;
 
     d_file = (struct tmpfs_file *)file->vnode->data;
     RT_ASSERT(d_file != RT_NULL);
@@ -1022,24 +1037,53 @@ static int dfs_tmpfs_truncate(struct dfs_file *file, off_t offset)
     superblock = d_file->sb;
     RT_ASSERT(superblock != RT_NULL);
 
-    ptr = rt_realloc(d_file->data, offset);
-    if (ptr == RT_NULL)
+    ret = rt_mutex_take(&file->vnode->lock, RT_WAITING_FOREVER);
+    if (ret != RT_EOK)
     {
-        rt_set_errno(-ENOMEM);
-        return 0;
+        return ret;
+    }
+
+    if (new_size == 0)
+    {
+        /* rt_realloc(ptr, 0) frees the block and returns RT_NULL, which cannot
+         * be told apart from an allocation failure. Handle the empty case
+         * explicitly, otherwise d_file->data is left dangling. */
+        if (d_file->data != RT_NULL)
+        {
+            rt_free(d_file->data);
+            d_file->data = RT_NULL;
+        }
+        ptr = RT_NULL;
+    }
+    else
+    {
+        ptr = rt_realloc(d_file->data, new_size);
+        if (ptr == RT_NULL)
+        {
+            rt_set_errno(-ENOMEM);
+            ret = -ENOMEM;
+            goto out_unlock;
+        }
+
+        if (new_size > d_file->size)
+        {
+            rt_memset(ptr + d_file->size, 0, new_size - d_file->size);
+        }
+        d_file->data = ptr;
     }
 
     rt_spin_lock(&superblock->lock);
-    superblock->df_size = offset;
+    superblock->df_size = new_size;
     rt_spin_unlock(&superblock->lock);
 
     /* update d_file and file size */
-    d_file->data = ptr;
-    d_file->size = offset;
+    d_file->size = new_size;
     file->vnode->size = d_file->size;
     LOG_D("tmpfile ptr:%x, size:%d", ptr, d_file->size);
 
-    return 0;
+out_unlock:
+    rt_mutex_release(&file->vnode->lock);
+    return ret;
 }
 
 static const struct dfs_file_ops _tmp_fops = {
