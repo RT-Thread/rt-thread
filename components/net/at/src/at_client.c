@@ -1066,13 +1066,15 @@ __exit:
     }
     else
     {
-        if (RT_NULL != client->parser)
+        if (client != RT_NULL)
         {
-            rt_thread_delete(client->parser);
-        }
-
-        if (RT_NULL != client)
-        {
+            /* A created parser means both IPC objects were initialized. */
+            if (client->parser != RT_NULL)
+            {
+                rt_thread_delete(client->parser);
+                rt_event_detach(&client->event);
+                rt_mutex_detach(&client->lock);
+            }
             rt_free(client);
         }
         LOG_E("AT client(V%s) on device %s initialize failed(%d).", AT_SW_VERSION, dev_name, result);
