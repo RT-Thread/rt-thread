@@ -70,6 +70,7 @@ config RT_USING_AMP
 config RT_USING_SMP
     bool "Enable SMP (Symmetric multiprocessing)"
     default n
+    depends on !BOARD_AVAOTA_F2_E907
     help
         This option should be selected by machines which have an SMP-
         capable CPU.

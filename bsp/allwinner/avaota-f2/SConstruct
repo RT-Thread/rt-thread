@@ -1,0 +1,40 @@
+import os
+import re
+import sys
+import rtconfig
+
+if os.getenv('RTT_ROOT'):
+    RTT_ROOT = os.getenv('RTT_ROOT')
+else:
+    RTT_ROOT = os.path.normpath(os.path.join(os.getcwd(), '..', '..', '..'))
+
+sys.path.insert(0, os.path.join(RTT_ROOT, 'tools'))
+from building import *
+
+TARGET = 'rtthread.' + rtconfig.TARGET_EXT
+
+DefaultEnvironment(tools=[])
+env = Environment(tools=['mingw'],
+    AS=rtconfig.AS, ASFLAGS=rtconfig.AFLAGS,
+    CC=rtconfig.CC, CFLAGS=rtconfig.CFLAGS,
+    CXX=rtconfig.CXX, CXXFLAGS=rtconfig.CXXFLAGS,
+    AR=rtconfig.AR, ARFLAGS='-rc',
+    LINK=rtconfig.LINK, LINKFLAGS=rtconfig.LFLAGS)
+env.PrependENVPath('PATH', rtconfig.EXEC_PATH)
+env['ASCOM'] = env['ASPPCOM']
+
+Export('RTT_ROOT')
+Export('rtconfig')
+
+objs = PrepareBuilding(env, RTT_ROOT)
+
+
+def _stack_size():
+    path = os.path.join(Dir('#').abspath, 'rtconfig.h')
+    with open(path) as f:
+        match = re.search(r'^#define\s+__STACKSIZE__\s+(\d+)', f.read(), re.M)
+    return int(match.group(1)) if match else 8192
+
+
+env.Append(LINKFLAGS=' -Wl,--defsym=__STACKSIZE__=%d' % _stack_size())
+DoBuilding(TARGET, objs)
