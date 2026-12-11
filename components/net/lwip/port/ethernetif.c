@@ -1116,6 +1116,11 @@ void set_if(char* netif_name, char* ip_addr, char* gw_addr, char* nm_addr)
 #include <finsh.h>
 FINSH_FUNCTION_EXPORT(set_if, set network interface address);
 
+/* Text form of an IPv4 address, including the terminator. */
+#define LIST_ADDR_STR_LEN   16
+/* Text form of an IPv6 address, including the terminator. */
+#define LIST_ADDR6_STR_LEN  40
+
 #if LWIP_DNS
 #include <lwip/dns.h>
 void set_dns(uint8_t dns_num, char* dns_server)
@@ -1130,88 +1135,174 @@ void set_dns(uint8_t dns_num, char* dns_server)
 FINSH_FUNCTION_EXPORT(set_dns, set DNS server address);
 #endif
 
-void list_if(void)
+/* The lists are walked while the scheduler is locked, but rt_kprintf() may
+ * block on the console device and must not run inside a critical section.
+ * The printed values are therefore copied first and printed afterwards. */
+struct list_if_info
+{
+    char name[2];
+    rt_bool_t is_default;
+    rt_uint16_t mtu;
+    rt_uint8_t hwaddr_len;
+    rt_uint8_t hwaddr[NETIF_MAX_HWADDR_LEN];
+    rt_uint8_t flags;
+    char ip_addr[LIST_ADDR_STR_LEN];
+    char gw[LIST_ADDR_STR_LEN];
+    char netmask[LIST_ADDR_STR_LEN];
+#if LWIP_IPV6
+    char ip6_addr[LWIP_IPV6_NUM_ADDRESSES][LIST_ADDR6_STR_LEN];
+    rt_uint8_t ip6_addr_state[LWIP_IPV6_NUM_ADDRESSES];
+#endif
+};
+
+static void list_if_collect(struct list_if_info *info, struct netif *netif)
 {
     rt_uint8_t index;
-    struct netif * netif;
+
+    info->name[0] = netif->name[0];
+    info->name[1] = netif->name[1];
+    info->is_default = (netif == netif_default);
+    info->mtu = netif->mtu;
+    info->flags = netif->flags;
+
+    info->hwaddr_len = netif->hwaddr_len;
+    if (info->hwaddr_len > NETIF_MAX_HWADDR_LEN)
+    {
+        info->hwaddr_len = NETIF_MAX_HWADDR_LEN;
+    }
+    for (index = 0; index < info->hwaddr_len; index++)
+    {
+        info->hwaddr[index] = netif->hwaddr[index];
+    }
+
+    /* ipaddr_ntoa() is not reentrant, the strings are copied here. */
+    rt_snprintf(info->ip_addr, sizeof(info->ip_addr), "%s", ipaddr_ntoa(&(netif->ip_addr)));
+    rt_snprintf(info->gw, sizeof(info->gw), "%s", ipaddr_ntoa(&(netif->gw)));
+    rt_snprintf(info->netmask, sizeof(info->netmask), "%s", ipaddr_ntoa(&(netif->netmask)));
+
+#if LWIP_IPV6
+    for (index = 0; index < LWIP_IPV6_NUM_ADDRESSES; index++)
+    {
+        ip6_addr_t *addr = (ip6_addr_t *)&netif->ip6_addr[index];
+
+        rt_snprintf(info->ip6_addr[index], sizeof(info->ip6_addr[index]), "%s", ip6addr_ntoa(addr));
+        info->ip6_addr_state[index] = netif->ip6_addr_state[index];
+    }
+#endif /* LWIP_IPV6 */
+}
+
+void list_if(void)
+{
+    struct list_if_info *info = RT_NULL;
+    struct netif *netif;
+    rt_size_t num = 0;
+    rt_size_t i;
+    rt_uint8_t index;
+#if LWIP_DNS
+    char dns_server[DNS_MAX_SERVERS][LIST_ADDR_STR_LEN];
+#endif
 
     rt_enter_critical();
 
-    netif = netif_list;
+    for (netif = netif_list; netif != RT_NULL; netif = netif->next)
+    {
+        num++;
+    }
 
-    while( netif != RT_NULL )
+    rt_exit_critical();
+
+    if (num != 0)
+    {
+        info = rt_calloc(num, sizeof(*info));
+    }
+
+    rt_enter_critical();
+    i = 0;
+    if (info != RT_NULL)
+    {
+        for (netif = netif_list; (netif != RT_NULL) && (i < num); netif = netif->next)
+        {
+            list_if_collect(&info[i++], netif);
+        }
+        num = i;
+    }
+
+#if LWIP_DNS
+    for (index = 0; index < DNS_MAX_SERVERS; index++)
+    {
+#if LWIP_VERSION_MAJOR == 1U /* v1.x */
+        struct ip_addr ip_addr = dns_getserver(index);
+
+        rt_snprintf(dns_server[index], sizeof(dns_server[index]), "%s", ipaddr_ntoa(&ip_addr));
+#else /* >= v2.x */
+        const ip_addr_t *ip_addr = dns_getserver(index);
+
+        /* inet_ntoa() would take the address of the pointer itself. */
+        rt_snprintf(dns_server[index], sizeof(dns_server[index]), "%s", ipaddr_ntoa(ip_addr));
+#endif /* LWIP_VERSION_MAJOR == 1U */
+    }
+#endif /**< #if LWIP_DNS */
+
+    rt_exit_critical();
+
+    if ((info == RT_NULL) && (num != 0))
+    {
+        rt_kprintf("list_if: out of memory\n");
+        num = 0;
+    }
+
+    for (i = 0; i < num; i++)
     {
         rt_kprintf("network interface: %c%c%s\n",
-                   netif->name[0],
-                   netif->name[1],
-                   (netif == netif_default)?" (Default)":"");
-        rt_kprintf("MTU: %d\n", netif->mtu);
+                   info[i].name[0],
+                   info[i].name[1],
+                   info[i].is_default?" (Default)":"");
+        rt_kprintf("MTU: %d\n", info[i].mtu);
         rt_kprintf("MAC: ");
-        for (index = 0; index < netif->hwaddr_len; index ++)
-            rt_kprintf("%02x ", netif->hwaddr[index]);
+        for (index = 0; index < info[i].hwaddr_len; index ++)
+            rt_kprintf("%02x ", info[i].hwaddr[index]);
         rt_kprintf("\nFLAGS:");
-        if (netif->flags & NETIF_FLAG_UP) rt_kprintf(" UP");
+        if (info[i].flags & NETIF_FLAG_UP) rt_kprintf(" UP");
         else rt_kprintf(" DOWN");
-        if (netif->flags & NETIF_FLAG_LINK_UP) rt_kprintf(" LINK_UP");
+        if (info[i].flags & NETIF_FLAG_LINK_UP) rt_kprintf(" LINK_UP");
         else rt_kprintf(" LINK_DOWN");
-        if (netif->flags & NETIF_FLAG_ETHARP) rt_kprintf(" ETHARP");
-        if (netif->flags & NETIF_FLAG_BROADCAST) rt_kprintf(" BROADCAST");
-        if (netif->flags & NETIF_FLAG_IGMP) rt_kprintf(" IGMP");
+        if (info[i].flags & NETIF_FLAG_ETHARP) rt_kprintf(" ETHARP");
+        if (info[i].flags & NETIF_FLAG_BROADCAST) rt_kprintf(" BROADCAST");
+        if (info[i].flags & NETIF_FLAG_IGMP) rt_kprintf(" IGMP");
         rt_kprintf("\n");
-        rt_kprintf("ip address: %s\n", ipaddr_ntoa(&(netif->ip_addr)));
-        rt_kprintf("gw address: %s\n", ipaddr_ntoa(&(netif->gw)));
-        rt_kprintf("net mask  : %s\n", ipaddr_ntoa(&(netif->netmask)));
+        rt_kprintf("ip address: %s\n", info[i].ip_addr);
+        rt_kprintf("gw address: %s\n", info[i].gw);
+        rt_kprintf("net mask  : %s\n", info[i].netmask);
 #if LWIP_IPV6
         {
-            ip6_addr_t *addr;
             int addr_state;
-            int i;
 
-            addr = (ip6_addr_t *)&netif->ip6_addr[0];
-            addr_state = netif->ip6_addr_state[0];
+            addr_state = info[i].ip6_addr_state[0];
 
-            rt_kprintf("\nipv6 link-local: %s state:%02X %s\n", ip6addr_ntoa(addr),
+            rt_kprintf("\nipv6 link-local: %s state:%02X %s\n", info[i].ip6_addr[0],
             addr_state, ip6_addr_isvalid(addr_state)?"VALID":"INVALID");
 
-            for(i=1; i<LWIP_IPV6_NUM_ADDRESSES; i++)
+            for(index=1; index<LWIP_IPV6_NUM_ADDRESSES; index++)
             {
-                addr = (ip6_addr_t *)&netif->ip6_addr[i];
-                addr_state = netif->ip6_addr_state[i];
+                addr_state = info[i].ip6_addr_state[index];
 
-                rt_kprintf("ipv6[%d] address: %s state:%02X %s\n", i, ip6addr_ntoa(addr),
+                rt_kprintf("ipv6[%d] address: %s state:%02X %s\n", index, info[i].ip6_addr[index],
                 addr_state, ip6_addr_isvalid(addr_state)?"VALID":"INVALID");
             }
 
         }
         rt_kprintf("\r\n");
 #endif /* LWIP_IPV6 */
-        netif = netif->next;
     }
 
 #if LWIP_DNS
+    for (index = 0; index < DNS_MAX_SERVERS; index++)
     {
-#if LWIP_VERSION_MAJOR == 1U /* v1.x */
-        struct ip_addr ip_addr;
-
-        for(index=0; index<DNS_MAX_SERVERS; index++)
-        {
-            ip_addr = dns_getserver(index);
-            rt_kprintf("dns server #%d: %s\n", index, ipaddr_ntoa(&(ip_addr)));
-        }
-#else /* >= v2.x */
-        const ip_addr_t *ip_addr;
-
-        for(index=0; index<DNS_MAX_SERVERS; index++)
-        {
-            ip_addr = dns_getserver(index);
-            rt_kprintf("dns server #%d: %s\n", index, inet_ntoa(ip_addr));
-        }
-#endif /* LWIP_VERSION_MAJOR == 1U */
-
+        rt_kprintf("dns server #%d: %s\n", index, dns_server[index]);
     }
 #endif /**< #if LWIP_DNS */
 
-    rt_exit_critical();
+    rt_free(info);
 }
 FINSH_FUNCTION_EXPORT(list_if, list network interface information);
 
@@ -1223,91 +1314,207 @@ FINSH_FUNCTION_EXPORT(list_if, list network interface information);
 #include <lwip/priv/tcp_priv.h>
 #endif /* LWIP_VERSION_MAJOR == 1U */
 
+/* See list_if_info: copy inside the critical section, print outside of it. */
+struct list_tcp_info
+{
+    char local_ip[LIST_ADDR_STR_LEN];
+    char remote_ip[LIST_ADDR_STR_LEN];
+    rt_uint16_t local_port;
+    rt_uint16_t remote_port;
+    rt_uint32_t snd_nxt;
+    rt_uint32_t rcv_nxt;
+    enum tcp_state state;
+};
+
+static struct list_tcp_info *list_tcp_collect(struct list_tcp_info *info, const struct tcp_pcb *pcb, rt_size_t num)
+{
+    for (; (pcb != RT_NULL) && (num != 0); pcb = pcb->next, info++, num--)
+    {
+        /* ipaddr_ntoa() is not reentrant, the strings are copied here. */
+        rt_snprintf(info->local_ip, sizeof(info->local_ip), "%s", ipaddr_ntoa(&(pcb->local_ip)));
+        rt_snprintf(info->remote_ip, sizeof(info->remote_ip), "%s", ipaddr_ntoa(&(pcb->remote_ip)));
+        info->local_port = pcb->local_port;
+        info->remote_port = pcb->remote_port;
+        info->snd_nxt = pcb->snd_nxt;
+        info->rcv_nxt = pcb->rcv_nxt;
+        info->state = pcb->state;
+    }
+
+    return info;
+}
+
+static void list_tcp_print(const struct list_tcp_info *info, rt_size_t num)
+{
+    rt_size_t i;
+
+    for (i = 0; i < num; i++)
+    {
+        rt_kprintf("#%d %s:%d <==> %s:%d snd_nxt 0x%08X rcv_nxt 0x%08X ",
+                   (int)i,
+                   info[i].local_ip,
+                   info[i].local_port,
+                   info[i].remote_ip,
+                   info[i].remote_port,
+                   info[i].snd_nxt,
+                   info[i].rcv_nxt);
+        rt_kprintf("state: %s\n", tcp_debug_state_str(info[i].state));
+    }
+}
+
 void list_tcps(void)
 {
-    rt_uint32_t num = 0;
+    struct list_tcp_info *info = RT_NULL;
     struct tcp_pcb *pcb;
-    char local_ip_str[16];
-    char remote_ip_str[16];
+    rt_size_t active = 0, listen = 0, tw = 0;
+    rt_size_t num;
+    rt_size_t i;
 
     extern struct tcp_pcb *tcp_active_pcbs;
     extern union tcp_listen_pcbs_t tcp_listen_pcbs;
     extern struct tcp_pcb *tcp_tw_pcbs;
 
     rt_enter_critical();
-    rt_kprintf("Active PCB states:\n");
-    for(pcb = tcp_active_pcbs; pcb != NULL; pcb = pcb->next)
-    {
-        strcpy(local_ip_str, ipaddr_ntoa(&(pcb->local_ip)));
-        strcpy(remote_ip_str, ipaddr_ntoa(&(pcb->remote_ip)));
 
-        rt_kprintf("#%d %s:%d <==> %s:%d snd_nxt 0x%08X rcv_nxt 0x%08X ",
-                   num++,
-                   local_ip_str,
-                   pcb->local_port,
-                   remote_ip_str,
-                   pcb->remote_port,
-                   pcb->snd_nxt,
-                   pcb->rcv_nxt);
-        rt_kprintf("state: %s\n", tcp_debug_state_str(pcb->state));
+    for (pcb = tcp_active_pcbs; pcb != RT_NULL; pcb = pcb->next)
+    {
+        active++;
+    }
+    for (pcb = (struct tcp_pcb *)tcp_listen_pcbs.pcbs; pcb != RT_NULL; pcb = pcb->next)
+    {
+        listen++;
+    }
+    for (pcb = tcp_tw_pcbs; pcb != RT_NULL; pcb = pcb->next)
+    {
+        tw++;
     }
 
-    rt_kprintf("Listen PCB states:\n");
-    num = 0;
-    for(pcb = (struct tcp_pcb *)tcp_listen_pcbs.pcbs; pcb != NULL; pcb = pcb->next)
+    num = active + listen + tw;
+
+    rt_exit_critical();
+
+    if (num != 0)
     {
-        rt_kprintf("#%d local port %d ", num++, pcb->local_port);
-        rt_kprintf("state: %s\n", tcp_debug_state_str(pcb->state));
+        info = rt_calloc(num, sizeof(*info));
+    }
+
+    active = 0;
+    listen = 0;
+    tw = 0;
+
+    rt_enter_critical();
+    if (info != RT_NULL)
+    {
+        struct list_tcp_info *next = list_tcp_collect(info, tcp_active_pcbs, num);
+
+        active = (rt_size_t)(next - info);
+        for (pcb = (struct tcp_pcb *)tcp_listen_pcbs.pcbs;
+             (pcb != RT_NULL) && (active + listen < num);
+             pcb = pcb->next, next++)
+        {
+            next->local_port = pcb->local_port;
+            next->state = pcb->state;
+            listen++;
+        }
+        next = list_tcp_collect(next, tcp_tw_pcbs, num - active - listen);
+        tw = (rt_size_t)(next - info) - active - listen;
+    }
+    rt_exit_critical();
+
+    if ((info == RT_NULL) && (num != 0))
+    {
+        rt_kprintf("list_tcps: out of memory\n");
+        return;
+    }
+
+    rt_kprintf("Active PCB states:\n");
+    list_tcp_print(info, active);
+
+    rt_kprintf("Listen PCB states:\n");
+    for (i = 0; i < listen; i++)
+    {
+        rt_kprintf("#%d local port %d ", (int)i, info[active + i].local_port);
+        rt_kprintf("state: %s\n", tcp_debug_state_str(info[active + i].state));
     }
 
     rt_kprintf("TIME-WAIT PCB states:\n");
-    num = 0;
-    for(pcb = tcp_tw_pcbs; pcb != NULL; pcb = pcb->next)
+    if (tw != 0)
     {
-        strcpy(local_ip_str, ipaddr_ntoa(&(pcb->local_ip)));
-        strcpy(remote_ip_str, ipaddr_ntoa(&(pcb->remote_ip)));
-
-        rt_kprintf("#%d %s:%d <==> %s:%d snd_nxt 0x%08X rcv_nxt 0x%08X ",
-                   num++,
-                   local_ip_str,
-                   pcb->local_port,
-                   remote_ip_str,
-                   pcb->remote_port,
-                   pcb->snd_nxt,
-                   pcb->rcv_nxt);
-        rt_kprintf("state: %s\n", tcp_debug_state_str(pcb->state));
+        list_tcp_print(info + active + listen, tw);
     }
-    rt_exit_critical();
+
+    rt_free(info);
 }
 FINSH_FUNCTION_EXPORT(list_tcps, list all of tcp connections);
 #endif /* LWIP_TCP */
 
 #if LWIP_UDP
 #include "lwip/udp.h"
+/* See list_if_info: copy inside the critical section, print outside of it. */
+struct list_udp_info
+{
+    char local_ip[LIST_ADDR_STR_LEN];
+    char remote_ip[LIST_ADDR_STR_LEN];
+    rt_uint16_t local_port;
+    rt_uint16_t remote_port;
+    rt_uint8_t flags;
+};
+
 void list_udps(void)
 {
+    struct list_udp_info *info = RT_NULL;
     struct udp_pcb *pcb;
-    rt_uint32_t num = 0;
-    char local_ip_str[16];
-    char remote_ip_str[16];
+    rt_size_t num = 0;
+    rt_size_t i;
 
     rt_enter_critical();
-    rt_kprintf("Active UDP PCB states:\n");
-    for (pcb = udp_pcbs; pcb != NULL; pcb = pcb->next)
+
+    for (pcb = udp_pcbs; pcb != RT_NULL; pcb = pcb->next)
     {
-        strcpy(local_ip_str, ipaddr_ntoa(&(pcb->local_ip)));
-        strcpy(remote_ip_str, ipaddr_ntoa(&(pcb->remote_ip)));
-
-        rt_kprintf("#%d %d %s:%d <==> %s:%d \n",
-                   num, (int)pcb->flags,
-                   local_ip_str,
-                   pcb->local_port,
-                   remote_ip_str,
-                   pcb->remote_port);
-
         num++;
     }
+
     rt_exit_critical();
+
+    if (num != 0)
+    {
+        info = rt_calloc(num, sizeof(*info));
+    }
+
+    rt_enter_critical();
+    if (info != RT_NULL)
+    {
+        i = 0;
+        for (pcb = udp_pcbs; (pcb != RT_NULL) && (i < num); pcb = pcb->next, i++)
+        {
+            /* ipaddr_ntoa() is not reentrant, the strings are copied here. */
+            rt_snprintf(info[i].local_ip, sizeof(info[i].local_ip), "%s", ipaddr_ntoa(&(pcb->local_ip)));
+            rt_snprintf(info[i].remote_ip, sizeof(info[i].remote_ip), "%s", ipaddr_ntoa(&(pcb->remote_ip)));
+            info[i].local_port = pcb->local_port;
+            info[i].remote_port = pcb->remote_port;
+            info[i].flags = pcb->flags;
+        }
+        num = i;
+    }
+    rt_exit_critical();
+
+    if ((info == RT_NULL) && (num != 0))
+    {
+        rt_kprintf("list_udps: out of memory\n");
+        return;
+    }
+
+    rt_kprintf("Active UDP PCB states:\n");
+    for (i = 0; i < num; i++)
+    {
+        rt_kprintf("#%d %d %s:%d <==> %s:%d \n",
+                   (int)i, (int)info[i].flags,
+                   info[i].local_ip,
+                   info[i].local_port,
+                   info[i].remote_ip,
+                   info[i].remote_port);
+    }
+
+    rt_free(info);
 }
 FINSH_FUNCTION_EXPORT(list_udps, list all of udp connections);
 #endif /* LWIP_UDP */
