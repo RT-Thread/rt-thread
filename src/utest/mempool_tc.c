@@ -133,6 +133,36 @@ static void test_mp_dynamic_alloc_free(void)
     uassert_true(mp_dynamic->block_free_count == MEMPOOL_BLOCK_COUNT);
 }
 
+static void test_mp_delete_with_live_block(void)
+{
+    rt_mp_t pool = rt_mp_create("mp_busy", 1, MEMPOOL_BLOCK_SIZE);
+    rt_uint8_t *block;
+
+    uassert_not_null(pool);
+    if (pool == RT_NULL)
+    {
+        return;
+    }
+    block = rt_mp_alloc(pool, RT_WAITING_NO);
+    uassert_not_null(block);
+    if (block == RT_NULL)
+    {
+        rt_mp_delete(pool);
+        return;
+    }
+
+    if (rt_mp_delete(pool) != -RT_EBUSY)
+    {
+        uassert_true(RT_FALSE);
+        return;
+    }
+
+    block[0] = 0x5a;
+    uassert_int_equal(block[0], 0x5a);
+    rt_mp_free(block);
+    uassert_int_equal(rt_mp_delete(pool), RT_EOK);
+}
+
 /* Boundary test: allocate all blocks and try to allocate more */
 static void test_mp_boundary_alloc_exceed(void)
 {
@@ -228,6 +258,7 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_mp_dynamic_create);
     UTEST_UNIT_RUN(test_mp_static_alloc_free);
     UTEST_UNIT_RUN(test_mp_dynamic_alloc_free);
+    UTEST_UNIT_RUN(test_mp_delete_with_live_block);
     UTEST_UNIT_RUN(test_mp_boundary_alloc_exceed);
     UTEST_UNIT_RUN(test_mp_boundary_free_invalid);
     UTEST_UNIT_RUN(test_mp_stress_alloc_free);
