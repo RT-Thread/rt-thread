@@ -17,14 +17,31 @@
  *   cd components/net/lwip-dhcpd/test
  *   make run
  *
- * or directly:
- *
- *   cc -std=c99 -Wall -Wextra -Wno-unused-function -Wno-unused-parameter \
- *      -I mock test_dhcpd_lease.c -o /tmp/dhcpd_lease_test
- *   /tmp/dhcpd_lease_test
  */
 
 #include "../dhcp_server_raw.c"
+
+/* RT-Thread types and APIs needed by the production WLAN protocol layer. */
+typedef int rt_err_t;
+typedef uint8_t rt_uint8_t;
+typedef uint16_t rt_uint16_t;
+typedef uint32_t rt_uint32_t;
+typedef int16_t rt_int16_t;
+typedef int32_t rt_int32_t;
+typedef struct rt_device { int unused; } *rt_device_t;
+struct rt_mutex { int unused; };
+
+#define RT_EOK 0
+#define RT_ERROR 1
+#define RT_EINVAL 22
+#define RT_WLAN_PROT_ENABLE
+#define RT_WLAN_PROT_MAX 2
+#define rt_strcmp strcmp
+#define rt_memset memset
+
+static rt_device_t rt_device_find(const char *name);
+
+#include "../../../drivers/wlan/dev_wlan_prot.c"
 
 #define LEASE_MS DHCP_DEFAULT_LEASE_TIME_MS
 
@@ -836,6 +853,107 @@ static void test_stop_failure_keeps_server_and_netif(void)
     CHECK(mock_mem_live_count() == 0);
 }
 
+static struct rt_wlan_device test_wlan;
+static unsigned int wlan_unreg_count;
+
+static rt_device_t rt_device_find(const char *name)
+{
+    return strcmp(name, "wlan0") == 0 ? &test_wlan.device : RT_NULL;
+}
+
+rt_err_t rt_wlan_dev_register_event_handler(struct rt_wlan_device *wlan,
+        rt_wlan_dev_event_t event, rt_wlan_dev_event_handler handler, void *parameter)
+{
+    wlan->handler_table[event][0].handler = handler;
+    return RT_EOK;
+}
+
+rt_err_t rt_wlan_dev_unregister_event_handler(struct rt_wlan_device *wlan,
+        rt_wlan_dev_event_t event, rt_wlan_dev_event_handler handler)
+{
+    if (wlan->handler_table[event][0].handler == handler)
+        wlan->handler_table[event][0].handler = RT_NULL;
+    return RT_EOK;
+}
+
+int rt_wlan_prot_ready_event(struct rt_wlan_device *wlan, struct rt_wlan_buff *buff)
+{
+    return RT_EOK;
+}
+
+static rt_err_t wlan_test_recv(struct rt_wlan_device *wlan, void *buffer, int len)
+{
+    return RT_EOK;
+}
+
+static struct rt_wlan_prot *wlan_test_register(struct rt_wlan_prot *prot,
+        struct rt_wlan_device *wlan)
+{
+    return prot;
+}
+
+static rt_err_t wlan_test_unregister_prepare(struct rt_wlan_prot *prot,
+        struct rt_wlan_device *wlan)
+{
+    return dhcpd_stop("e0") == ERR_OK ? RT_EOK : -RT_ERROR;
+}
+
+static void wlan_test_unregister(struct rt_wlan_prot *prot, struct rt_wlan_device *wlan)
+{
+    CHECK(lw_dhcp_server == NULL);
+    CHECK(wlan->handler_table[RT_WLAN_DEV_EVT_AP_STOP][0].handler == RT_NULL);
+    netif_list = NULL;
+    wlan_unreg_count++;
+}
+
+static void test_wlan_detach_failure_can_retry(void)
+{
+    static const struct rt_wlan_prot_ops dhcp_ops = {
+        wlan_test_recv, wlan_test_register, wlan_test_unregister, wlan_test_unregister_prepare
+    };
+    static const struct rt_wlan_prot_ops other_ops = {
+        wlan_test_recv, wlan_test_register, wlan_test_unregister, RT_NULL
+    };
+    static struct rt_wlan_prot dhcp = { "dhcp", 0, &dhcp_ops };
+    static struct rt_wlan_prot other = { "other", 0, &other_ops };
+    struct rt_wlan_dev_event_desc handlers[RT_WLAN_DEV_EVT_MAX][RT_WLAN_DEV_EVENT_NUM];
+    struct netif netif;
+    struct dhcp_server *server;
+
+    printf("[case] WLAN detach and replacement retain the binding on DHCPD stop failure\n");
+    mock_world_reset(1000);
+    netif_fixture_init(&netif, "e0");
+    netif_list = &netif;
+    dhcpd_start("e0");
+    server = lw_dhcp_server;
+    CHECK(server != NULL);
+    CHECK(rt_wlan_prot_regisetr(&dhcp) == RT_EOK);
+    CHECK(rt_wlan_prot_regisetr(&other) == RT_EOK);
+    CHECK(rt_wlan_prot_attach("wlan0", "dhcp") == RT_EOK);
+    CHECK(test_wlan.handler_table[RT_WLAN_DEV_EVT_AP_STOP][0].handler != RT_NULL);
+    memcpy(handlers, test_wlan.handler_table, sizeof(handlers));
+
+    mock_tcpip_post_err = ERR_MEM;
+    CHECK(rt_wlan_prot_detach("wlan0") == -RT_ERROR);
+    CHECK(rt_wlan_prot_attach("wlan0", "other") == -RT_ERROR);
+    CHECK(test_wlan.prot == &dhcp);
+    CHECK(memcmp(handlers, test_wlan.handler_table, sizeof(handlers)) == 0);
+    CHECK(wlan_unreg_count == 0);
+    CHECK(lw_dhcp_server == server);
+    CHECK(netif_list == &netif);
+    CHECK(mock_udp_callback_count() == 1);
+    CHECK(mock_timer_count() == 1);
+
+    mock_tcpip_post_err = ERR_OK;
+    CHECK(rt_wlan_prot_detach("wlan0") == RT_EOK);
+    CHECK(test_wlan.prot == RT_NULL);
+    CHECK(wlan_unreg_count == 1);
+    CHECK(lw_dhcp_server == NULL);
+    CHECK(netif_list == NULL);
+    CHECK(mock_udp_callback_count() == 0);
+    CHECK(mock_timer_count() == 0);
+}
+
 /*
  * Stop identifies the server by the interface name it was started for, so a
  * netif that lwIP has already dropped from netif_list can still be released
@@ -1063,6 +1181,7 @@ int main(void)
     test_tcpip_identity_is_the_handle();
     test_stop_clears_socket_before_release();
     test_stop_failure_keeps_server_and_netif();
+    test_wlan_detach_failure_can_retry();
     test_stop_after_netif_removed();
     test_stop_is_per_interface();
     test_pool_exhausted_then_recycled();

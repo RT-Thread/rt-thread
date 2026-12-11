@@ -179,7 +179,12 @@ rt_err_t rt_wlan_prot_attach_dev(struct rt_wlan_device *wlan, const char *prot_n
 
     /* if prot not NULL */
     if (prot != RT_NULL)
-        rt_wlan_prot_detach_dev(wlan);
+    {
+        rt_err_t err = rt_wlan_prot_detach_dev(wlan);
+
+        if (err != RT_EOK)
+            return err;
+    }
 
 #ifdef RT_WLAN_PROT_LWIP_PBUF_FORCE
     if (rt_strcmp(RT_WLAN_PROT_LWIP_NAME, prot_name) != 0)
@@ -221,6 +226,14 @@ rt_err_t rt_wlan_prot_detach_dev(struct rt_wlan_device *wlan)
 
     if (prot == RT_NULL)
         return RT_EOK;
+
+    if (prot->ops->dev_unreg_prepare != RT_NULL)
+    {
+        rt_err_t err = prot->ops->dev_unreg_prepare(prot, wlan);
+
+        if (err != RT_EOK)
+            return err;
+    }
 
     for (event = RT_WLAN_DEV_EVT_INIT_DONE; event < RT_WLAN_DEV_EVT_MAX; event ++)
     {

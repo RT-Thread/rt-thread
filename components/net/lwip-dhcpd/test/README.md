@@ -10,14 +10,6 @@ Run it with:
 make run
 ```
 
-or directly:
-
-```sh
-cc -std=c99 -Wall -Wextra -Wno-unused-function -Wno-unused-parameter \
-   -I mock test_dhcpd_lease.c -o /tmp/dhcpd_lease_test
-/tmp/dhcpd_lease_test
-```
-
 No board, QEMU or RT-Thread build is needed: the whole lwIP surface used by
 this component is stubbed in `mock/mock_lwip.h`.  The test exits non-zero when
 a check fails, so it can run in CI (see
@@ -40,6 +32,8 @@ a check fails, so it can run in CI (see
   unregister path may free the netif afterwards; a stop that cannot be posted
   to the tcpip thread reports the error and leaves the server, its PCB, its
   leases and its timer intact, and the next attempt releases them.
+- WLAN detach and protocol replacement propagate a failed DHCPD stop and
+  preserve the original binding and event handlers for an explicit retry.
 - Stop finds the server by the interface name it was started for, so a netif
   that already left `netif_list` is still released, and stopping one interface
   leaves the server of another one running.
