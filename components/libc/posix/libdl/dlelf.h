@@ -363,6 +363,8 @@ typedef struct
 #define shdr              ((Elf32_Shdr *)((rt_uint8_t *)module_ptr + elf_module->e_shoff))
 #define phdr              ((Elf32_Phdr *)((rt_uint8_t *)module_ptr + elf_module->e_phoff))
 
+typedef Elf32_Ehdr Elf_Ehdr;
+typedef Elf32_Shdr Elf_Shdr;
 typedef Elf32_Sym       Elf_Sym;
 typedef Elf32_Rel       Elf_Rel;
 typedef Elf32_Addr      Elf_Addr;
@@ -371,6 +373,8 @@ typedef Elf32_Addr      Elf_Addr;
 #define shdr              ((Elf64_Shdr *)((rt_uint8_t *)module_ptr + elf_module->e_shoff))
 #define phdr              ((Elf64_Phdr *)((rt_uint8_t *)module_ptr + elf_module->e_phoff))
 
+typedef Elf64_Ehdr Elf_Ehdr;
+typedef Elf64_Shdr Elf_Shdr;
 typedef Elf64_Sym       Elf_Sym;
 typedef Elf64_Rela      Elf_Rel;
 typedef Elf64_Addr      Elf_Addr;
@@ -379,5 +383,6 @@ typedef Elf64_Addr      Elf_Addr;
 int dlmodule_relocate(struct rt_dlmodule *module, Elf_Rel *rel, Elf_Addr sym_val);
 rt_err_t dlmodule_load_shared_object(struct rt_dlmodule *module, void *module_ptr);
 rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule *module, void *module_ptr);
+rt_err_t dlmodule_load_relocated_object_with_size(struct rt_dlmodule *module, void *module_ptr, rt_size_t module_len);
 
 #endif
