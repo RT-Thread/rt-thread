@@ -80,6 +80,40 @@ static void test_zero_length(void)
     uassert_int_equal(unlink(TEST_PATH), 0);
 }
 
+static void test_eof_after_truncate(int flags)
+{
+    const off_t position = 8;
+    const off_t lengths[] = {position, 4, 0};
+    struct dfs_file *file;
+    size_t i;
+    char byte;
+    int fd = create_file(flags);
+
+    if (fd < 0)
+    {
+        return;
+    }
+
+    file = fd_get(fd);
+    uassert_not_null(file);
+    if (file != RT_NULL)
+    {
+        uassert_int_equal(lseek(fd, position, SEEK_SET), position);
+
+        /* tmpfs lseek rejects positions beyond EOF, so inspect the offset directly. */
+        for (i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++)
+        {
+            uassert_int_equal(ftruncate(fd, lengths[i]), 0);
+            uassert_int_equal(file->fpos, position);
+            uassert_int_equal(read(fd, &byte, sizeof(byte)), 0);
+            uassert_int_equal(file->fpos, position);
+        }
+    }
+
+    uassert_int_equal(close(fd), 0);
+    uassert_int_equal(unlink(TEST_PATH), 0);
+}
+
 static void test_nonzero_length(void)
 {
     const size_t short_length = 4;
@@ -307,6 +341,10 @@ static rt_err_t test_cleanup(void)
 static void test_truncate(void)
 {
     test_zero_length();
+    test_eof_after_truncate(0);
+#ifdef RT_USING_PAGECACHE
+    test_eof_after_truncate(O_DIRECT);
+#endif
     test_nonzero_length();
     test_allocation_failure();
     test_concurrent_truncate();

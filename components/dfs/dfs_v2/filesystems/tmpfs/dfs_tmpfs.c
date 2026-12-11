@@ -361,7 +361,11 @@ static ssize_t dfs_tmpfs_read(struct dfs_file *file, void *buf, size_t count, of
 
     rt_mutex_take(&file->vnode->lock, RT_WAITING_FOREVER);
     ssize_t size = (ssize_t)file->vnode->size;
-    if ((ssize_t)count < size - *pos)
+    if (*pos >= size)
+    {
+        length = 0;
+    }
+    else if ((ssize_t)count < size - *pos)
     {
         length = count;
     }
@@ -373,10 +377,8 @@ static ssize_t dfs_tmpfs_read(struct dfs_file *file, void *buf, size_t count, of
     if (length > 0)
     {
         memcpy(buf, &(d_file->data[*pos]), length);
+        *pos += length;
     }
-
-    /* update file current position */
-    *pos += length;
 
     rt_mutex_release(&file->vnode->lock);
 
