@@ -1209,17 +1209,22 @@ void list_if(void)
         num++;
     }
 
+    rt_exit_critical();
+
     if (num != 0)
     {
         info = rt_calloc(num, sizeof(*info));
-        if (info != RT_NULL)
+    }
+
+    rt_enter_critical();
+    i = 0;
+    if (info != RT_NULL)
+    {
+        for (netif = netif_list; (netif != RT_NULL) && (i < num); netif = netif->next)
         {
-            i = 0;
-            for (netif = netif_list; netif != RT_NULL; netif = netif->next)
-            {
-                list_if_collect(&info[i++], netif);
-            }
+            list_if_collect(&info[i++], netif);
         }
+        num = i;
     }
 
 #if LWIP_DNS
@@ -1321,9 +1326,9 @@ struct list_tcp_info
     enum tcp_state state;
 };
 
-static struct list_tcp_info *list_tcp_collect(struct list_tcp_info *info, const struct tcp_pcb *pcb)
+static struct list_tcp_info *list_tcp_collect(struct list_tcp_info *info, const struct tcp_pcb *pcb, rt_size_t num)
 {
-    for (; pcb != RT_NULL; pcb = pcb->next, info++)
+    for (; (pcb != RT_NULL) && (num != 0); pcb = pcb->next, info++, num--)
     {
         /* ipaddr_ntoa() is not reentrant, the strings are copied here. */
         rt_snprintf(info->local_ip, sizeof(info->local_ip), "%s", ipaddr_ntoa(&(pcb->local_ip)));
@@ -1384,22 +1389,35 @@ void list_tcps(void)
     }
 
     num = active + listen + tw;
+
+    rt_exit_critical();
+
     if (num != 0)
     {
         info = rt_calloc(num, sizeof(*info));
-        if (info != RT_NULL)
-        {
-            struct list_tcp_info *next = list_tcp_collect(info, tcp_active_pcbs);
-
-            for (pcb = (struct tcp_pcb *)tcp_listen_pcbs.pcbs; pcb != RT_NULL; pcb = pcb->next, next++)
-            {
-                next->local_port = pcb->local_port;
-                next->state = pcb->state;
-            }
-            list_tcp_collect(next, tcp_tw_pcbs);
-        }
     }
 
+    active = 0;
+    listen = 0;
+    tw = 0;
+
+    rt_enter_critical();
+    if (info != RT_NULL)
+    {
+        struct list_tcp_info *next = list_tcp_collect(info, tcp_active_pcbs, num);
+
+        active = (rt_size_t)(next - info);
+        for (pcb = (struct tcp_pcb *)tcp_listen_pcbs.pcbs;
+             (pcb != RT_NULL) && (active + listen < num);
+             pcb = pcb->next, next++)
+        {
+            next->local_port = pcb->local_port;
+            next->state = pcb->state;
+            listen++;
+        }
+        next = list_tcp_collect(next, tcp_tw_pcbs, num - active - listen);
+        tw = (rt_size_t)(next - info) - active - listen;
+    }
     rt_exit_critical();
 
     if ((info == RT_NULL) && (num != 0))
@@ -1455,24 +1473,28 @@ void list_udps(void)
         num++;
     }
 
+    rt_exit_critical();
+
     if (num != 0)
     {
         info = rt_calloc(num, sizeof(*info));
-        if (info != RT_NULL)
-        {
-            i = 0;
-            for (pcb = udp_pcbs; pcb != RT_NULL; pcb = pcb->next, i++)
-            {
-                /* ipaddr_ntoa() is not reentrant, the strings are copied here. */
-                rt_snprintf(info[i].local_ip, sizeof(info[i].local_ip), "%s", ipaddr_ntoa(&(pcb->local_ip)));
-                rt_snprintf(info[i].remote_ip, sizeof(info[i].remote_ip), "%s", ipaddr_ntoa(&(pcb->remote_ip)));
-                info[i].local_port = pcb->local_port;
-                info[i].remote_port = pcb->remote_port;
-                info[i].flags = pcb->flags;
-            }
-        }
     }
 
+    rt_enter_critical();
+    if (info != RT_NULL)
+    {
+        i = 0;
+        for (pcb = udp_pcbs; (pcb != RT_NULL) && (i < num); pcb = pcb->next, i++)
+        {
+            /* ipaddr_ntoa() is not reentrant, the strings are copied here. */
+            rt_snprintf(info[i].local_ip, sizeof(info[i].local_ip), "%s", ipaddr_ntoa(&(pcb->local_ip)));
+            rt_snprintf(info[i].remote_ip, sizeof(info[i].remote_ip), "%s", ipaddr_ntoa(&(pcb->remote_ip)));
+            info[i].local_port = pcb->local_port;
+            info[i].remote_port = pcb->remote_port;
+            info[i].flags = pcb->flags;
+        }
+        num = i;
+    }
     rt_exit_critical();
 
     if ((info == RT_NULL) && (num != 0))
