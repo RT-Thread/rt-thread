@@ -51,7 +51,11 @@
  *   "[  PASSED  ] [ result   ] testcase (core.messagequeue)"
  */
 
+#define __RT_KERNEL_SOURCE__
 #include <rtthread.h>
+#ifdef RT_USING_SMP
+#include <rthw.h>
+#endif
 #include "utest.h"
 
 #define THREAD_STACKSIZE UTEST_THR_STACK_SIZE
@@ -476,7 +480,7 @@ static rt_err_t utest_tc_init(void)
 
 static struct rt_messagequeue handoff_mq;
 static rt_uint8_t handoff_mq_buf[64];
-static rt_uint8_t handoff_mq_tx_buf[RT_MQ_BUF_SIZE(4, 1)];
+rt_align(RT_ALIGN_SIZE) static rt_uint8_t handoff_mq_tx_buf[RT_MQ_BUF_SIZE(4, 1)];
 static rt_err_t handoff_mq_result;
 rt_align(RT_ALIGN_SIZE) static char handoff_mq_stack[UTEST_THR_STACK_SIZE];
 static struct rt_thread handoff_mq_thread;
@@ -646,6 +650,146 @@ static void test_mq_handoff_tx_detach_after_wakeup(void)
 {
     _mq_tx_handoff_delete_case(RT_TRUE);
 }
+#if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
+
+static void _mq_exit_waiter(void *param)
+{
+    rt_uint32_t value;
+
+    handoff_mq_result = rt_mq_recv(param, &value, sizeof(value), RT_WAITING_FOREVER);
+}
+
+extern void (*rt_object_take_hook)(struct rt_object *object);
+
+static rt_atomic_t mq_exit_at_hook;
+static rt_atomic_t mq_exit_destroyed;
+static rt_err_t mq_exit_destroy_result;
+static struct rt_thread mq_exit_destroyer;
+rt_align(RT_ALIGN_SIZE) static char mq_exit_destroy_stack[UTEST_THR_STACK_SIZE];
+
+static void _mq_exit_take_hook(struct rt_object *object)
+{
+    if (rt_object_get_type(object) == RT_Object_Class_MessageQueue &&
+        rt_thread_self() == &handoff_mq_thread)
+    {
+        /* The receiver has finished the handoff, but still holds its ref. */
+        rt_thread_suspend(rt_thread_self());
+        rt_atomic_store(&mq_exit_at_hook, 1);
+        rt_schedule();
+    }
+}
+
+static void _mq_exit_destroy(void *param)
+{
+    rt_mq_t mq = param;
+
+    mq_exit_destroy_result = rt_object_is_systemobject(&mq->parent.parent)
+                             ? rt_mq_detach(mq) : rt_mq_delete(mq);
+    rt_atomic_store(&mq_exit_destroyed, 1);
+}
+
+static void _mq_handoff_exit_case(rt_bool_t detach)
+{
+    rt_mq_t mq;
+    rt_err_t ret;
+    int wait;
+    rt_bool_t draining = RT_FALSE;
+    void (*saved_hook)(struct rt_object *object) = rt_object_take_hook;
+    rt_uint32_t value = 0x1234;
+    struct rt_mq_message *free_node;
+
+    if (detach)
+    {
+        mq = &handoff_mq;
+        ret = rt_mq_init(mq, "mq_fin", handoff_mq_tx_buf, 4, sizeof(handoff_mq_tx_buf), RT_IPC_FLAG_FIFO);
+        uassert_int_equal(ret, RT_EOK);
+        if (ret != RT_EOK)
+        {
+            return;
+        }
+    }
+    else
+    {
+        mq = rt_mq_create("mq_fin", 4, 1, RT_IPC_FLAG_FIFO);
+        uassert_true(mq != RT_NULL);
+        if (mq == RT_NULL)
+        {
+            return;
+        }
+    }
+
+    free_node = mq->msg_queue_free;
+    rt_atomic_store(&mq_exit_at_hook, 0);
+    rt_atomic_store(&mq_exit_destroyed, 0);
+    uassert_int_equal(rt_thread_init(&handoff_mq_thread, "mq_rx", _mq_exit_waiter, mq,
+                                    handoff_mq_stack, sizeof(handoff_mq_stack), 24, 20), RT_EOK);
+    uassert_int_equal(rt_thread_init(&mq_exit_destroyer, "mq_del", _mq_exit_destroy, mq,
+                                    mq_exit_destroy_stack, sizeof(mq_exit_destroy_stack), 0, 20), RT_EOK);
+#ifdef RT_USING_SMP
+    /* Do not close the receiver until it has switched off this CPU. */
+    void *cpu = (void *)(rt_ubase_t)rt_hw_cpu_id();
+    rt_thread_control(&handoff_mq_thread, RT_THREAD_CTRL_BIND_CPU, cpu);
+    rt_thread_control(&mq_exit_destroyer, RT_THREAD_CTRL_BIND_CPU, cpu);
+#endif
+    uassert_int_equal(rt_thread_startup(&handoff_mq_thread), RT_EOK);
+    uassert_true(_mq_handoff_waiter_blocked(mq));
+    rt_object_take_sethook(_mq_exit_take_hook);
+    ret = rt_mq_send(mq, &value, sizeof(value));
+    for (wait = 0; wait < 200 && !rt_atomic_load(&mq_exit_at_hook); wait++)
+    {
+        rt_thread_mdelay(1);
+    }
+    rt_object_take_sethook(saved_hook);
+    uassert_int_equal(ret, RT_EOK);
+    uassert_int_equal(rt_atomic_load(&mq_exit_at_hook), 1);
+    uassert_int_equal(rt_atomic_load(&mq->parent.in_flight), 1);
+    uassert_int_equal(rt_thread_startup(&mq_exit_destroyer), RT_EOK);
+    for (wait = 0; wait < 200 && !rt_atomic_load(&mq_exit_destroyed); wait++)
+    {
+        rt_sched_lock_level_t level;
+
+        rt_sched_lock(&level);
+        draining = rt_sched_thread_is_suspended(&mq_exit_destroyer);
+        rt_sched_unlock(level);
+        if (draining)
+        {
+            break;
+        }
+        rt_thread_mdelay(1);
+    }
+    uassert_true(draining);
+    uassert_int_equal(rt_atomic_load(&mq_exit_destroyed), 0);
+
+    uassert_int_equal(rt_thread_detach(&handoff_mq_thread), RT_EOK);
+    for (wait = 0; wait < 200 && !rt_atomic_load(&mq_exit_destroyed); wait++)
+    {
+        rt_thread_mdelay(1);
+    }
+    if (!rt_atomic_load(&mq_exit_destroyed))
+    {
+        /* A leaked reference must fail the test without stranding a thread. */
+        rt_thread_detach(&mq_exit_destroyer);
+        uassert_true(RT_FALSE);
+    }
+    else
+    {
+        uassert_int_equal(mq_exit_destroy_result, RT_EOK);
+    }
+    if (detach)
+    {
+        uassert_int_equal(rt_atomic_load(&mq->parent.in_flight), 0);
+        uassert_true(mq->msg_queue_free == free_node);
+        uassert_true(free_node->next == RT_NULL);
+    }
+    rt_thread_mdelay(20);
+}
+
+static void test_mq_handoff_exit_during_destroy(void)
+{
+    _mq_handoff_exit_case(RT_TRUE);
+    _mq_handoff_exit_case(RT_FALSE);
+}
+#endif /* RT_USING_HOOK && RT_HOOK_USING_FUNC_PTR */
 
 static rt_err_t utest_tc_cleanup(void)
 {
@@ -668,6 +812,9 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_mq_handoff_detach_after_wakeup);
     UTEST_UNIT_RUN(test_mq_handoff_tx_delete_after_wakeup);
     UTEST_UNIT_RUN(test_mq_handoff_tx_detach_after_wakeup);
+#if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
+    UTEST_UNIT_RUN(test_mq_handoff_exit_during_destroy);
+#endif
 #ifdef RT_USING_MESSAGEQUEUE_PRIORITY
     UTEST_UNIT_RUN(test_mq_urgent_handoff_priority);
     UTEST_UNIT_RUN(test_mq_urgent_handoff_cleanup);

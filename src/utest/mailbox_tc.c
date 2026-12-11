@@ -46,7 +46,11 @@
  * - No assertions triggered during test execution
  */
 
+#define __RT_KERNEL_SOURCE__
 #include <rtthread.h>
+#ifdef RT_USING_SMP
+#include <rthw.h>
+#endif
 #include "utest.h"
 #include <stdlib.h>
 
@@ -388,7 +392,7 @@ static void test_dynamic_mailbox_send_recv(void)
 }
 
 static struct rt_mailbox handoff_mb;
-static char handoff_mb_pool[8];
+static rt_ubase_t handoff_mb_pool[1];
 static rt_err_t handoff_mb_result;
 rt_align(RT_ALIGN_SIZE) static char handoff_mb_stack[UTEST_THR_STACK_SIZE];
 static struct rt_thread handoff_mb_thread;
@@ -708,6 +712,215 @@ static void test_mb_handoff_tx_detach_after_wakeup(void)
     _mb_tx_handoff_delete_case(RT_TRUE);
 }
 
+static void _mb_exit_waiter(void *param)
+{
+    rt_ubase_t value;
+
+    handoff_mb_result = rt_mb_recv(param, &value, RT_WAITING_FOREVER);
+}
+
+static void test_mb_handoff_cancel_one_slot(void)
+{
+    rt_mailbox_t mb = &handoff_mb;
+    rt_ubase_t value = 0;
+    rt_base_t critical;
+    rt_err_t ret, full, closed;
+    rt_uint16_t entry;
+#ifdef RT_USING_SMP
+    rt_thread_t self = rt_thread_self();
+    int saved_cpu = RT_SCHED_CTX(self).bind_cpu;
+    void *cpu = (void *)(rt_ubase_t)rt_hw_cpu_id();
+
+    rt_thread_control(self, RT_THREAD_CTRL_BIND_CPU, cpu);
+#endif
+
+    uassert_int_equal(rt_mb_init(mb, "mbc", handoff_mb_pool, 1, RT_IPC_FLAG_FIFO), RT_EOK);
+    uassert_int_equal(rt_thread_init(&handoff_mb_thread, "mb_crx", _mb_exit_waiter, mb,
+                                    handoff_mb_stack, sizeof(handoff_mb_stack), 24, 20), RT_EOK);
+#ifdef RT_USING_SMP
+    rt_thread_control(&handoff_mb_thread, RT_THREAD_CTRL_BIND_CPU, cpu);
+#endif
+    uassert_int_equal(rt_thread_startup(&handoff_mb_thread), RT_EOK);
+    uassert_true(_mb_handoff_waiter_blocked(mb));
+
+    critical = rt_enter_critical();
+    ret = rt_mb_send(mb, 0x1234);
+    entry = mb->entry;
+    full = rt_mb_send(mb, 0x5678);
+    closed = rt_thread_detach(&handoff_mb_thread);
+    rt_exit_critical_safe(critical);
+    uassert_int_equal(ret, RT_EOK);
+    uassert_int_equal(entry, 0);
+    uassert_int_equal(full, -RT_EFULL);
+    uassert_int_equal(closed, RT_EOK);
+    uassert_int_equal(mb->entry, 1);
+    uassert_int_equal(rt_atomic_load(&mb->parent.in_flight), 0);
+    uassert_int_equal(rt_mb_send(mb, 0x5678), -RT_EFULL);
+    uassert_int_equal(rt_mb_recv(mb, &value, RT_WAITING_NO), RT_EOK);
+    uassert_int_equal(value, 0x1234);
+
+    uassert_int_equal(rt_mb_send(mb, 0x1111), RT_EOK);
+    uassert_int_equal(rt_thread_init(&mb_tx_handoff_thread, "mb_ctx", _mb_tx_handoff_sender, mb,
+                                    mb_tx_handoff_stack, sizeof(mb_tx_handoff_stack), 24, 20), RT_EOK);
+#ifdef RT_USING_SMP
+    rt_thread_control(&mb_tx_handoff_thread, RT_THREAD_CTRL_BIND_CPU, cpu);
+#endif
+    uassert_int_equal(rt_thread_startup(&mb_tx_handoff_thread), RT_EOK);
+    uassert_true(_mb_sender_blocked(mb));
+
+    critical = rt_enter_critical();
+    ret = rt_mb_recv(mb, &value, RT_WAITING_NO);
+    entry = mb->entry;
+    full = rt_mb_send(mb, 0x2222);
+    closed = rt_thread_detach(&mb_tx_handoff_thread);
+    rt_exit_critical_safe(critical);
+    uassert_int_equal(ret, RT_EOK);
+    uassert_int_equal(value, 0x1111);
+    uassert_int_equal(entry, 0);
+    uassert_int_equal(full, -RT_EFULL);
+    uassert_int_equal(closed, RT_EOK);
+    uassert_int_equal(mb->entry, 0);
+    uassert_int_equal(rt_atomic_load(&mb->parent.in_flight), 0);
+    uassert_int_equal(rt_mb_send(mb, 0x2222), RT_EOK);
+    uassert_int_equal(rt_mb_send(mb, 0x3333), -RT_EFULL);
+    uassert_int_equal(rt_mb_recv(mb, &value, RT_WAITING_NO), RT_EOK);
+    uassert_int_equal(value, 0x2222);
+    uassert_int_equal(rt_mb_recv(mb, &value, RT_WAITING_NO), -RT_ETIMEOUT);
+    uassert_int_equal(rt_mb_detach(mb), RT_EOK);
+    rt_thread_mdelay(20);
+#ifdef RT_USING_SMP
+    rt_thread_control(self, RT_THREAD_CTRL_BIND_CPU, (void *)(rt_ubase_t)saved_cpu);
+#endif
+}
+
+#if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
+extern void (*rt_object_take_hook)(struct rt_object *object);
+
+static rt_atomic_t mb_exit_at_hook;
+static rt_atomic_t mb_exit_destroyed;
+static rt_err_t mb_exit_destroy_result;
+static struct rt_thread mb_exit_destroyer;
+rt_align(RT_ALIGN_SIZE) static char mb_exit_destroy_stack[UTEST_THR_STACK_SIZE];
+
+static void _mb_exit_take_hook(struct rt_object *object)
+{
+    if (rt_object_get_type(object) == RT_Object_Class_MailBox &&
+        rt_thread_self() == &handoff_mb_thread)
+    {
+        /* The receiver has finished the handoff, but still holds its ref. */
+        rt_thread_suspend(rt_thread_self());
+        rt_atomic_store(&mb_exit_at_hook, 1);
+        rt_schedule();
+    }
+}
+
+static void _mb_exit_destroy(void *param)
+{
+    rt_mailbox_t mb = param;
+
+    mb_exit_destroy_result = rt_object_is_systemobject(&mb->parent.parent)
+                             ? rt_mb_detach(mb) : rt_mb_delete(mb);
+    rt_atomic_store(&mb_exit_destroyed, 1);
+}
+
+static void _mb_handoff_exit_case(rt_bool_t detach)
+{
+    rt_mailbox_t mb;
+    rt_err_t ret;
+    int wait;
+    rt_bool_t draining = RT_FALSE;
+    void (*saved_hook)(struct rt_object *object) = rt_object_take_hook;
+
+    if (detach)
+    {
+        mb = &handoff_mb;
+        ret = rt_mb_init(mb, "mb_fin", handoff_mb_pool, 1, RT_IPC_FLAG_FIFO);
+        uassert_int_equal(ret, RT_EOK);
+        if (ret != RT_EOK)
+        {
+            return;
+        }
+    }
+    else
+    {
+        mb = rt_mb_create("mb_fin", 1, RT_IPC_FLAG_FIFO);
+        uassert_true(mb != RT_NULL);
+        if (mb == RT_NULL)
+        {
+            return;
+        }
+    }
+
+    rt_atomic_store(&mb_exit_at_hook, 0);
+    rt_atomic_store(&mb_exit_destroyed, 0);
+    uassert_int_equal(rt_thread_init(&handoff_mb_thread, "mb_rx", _mb_exit_waiter, mb,
+                                    handoff_mb_stack, sizeof(handoff_mb_stack), 24, 20), RT_EOK);
+    uassert_int_equal(rt_thread_init(&mb_exit_destroyer, "mb_del", _mb_exit_destroy, mb,
+                                    mb_exit_destroy_stack, sizeof(mb_exit_destroy_stack), 0, 20), RT_EOK);
+#ifdef RT_USING_SMP
+    /* Do not close the receiver until it has switched off this CPU. */
+    void *cpu = (void *)(rt_ubase_t)rt_hw_cpu_id();
+    rt_thread_control(&handoff_mb_thread, RT_THREAD_CTRL_BIND_CPU, cpu);
+    rt_thread_control(&mb_exit_destroyer, RT_THREAD_CTRL_BIND_CPU, cpu);
+#endif
+    uassert_int_equal(rt_thread_startup(&handoff_mb_thread), RT_EOK);
+    uassert_true(_mb_handoff_waiter_blocked(mb));
+    rt_object_take_sethook(_mb_exit_take_hook);
+    ret = rt_mb_send(mb, 0x1234);
+    for (wait = 0; wait < 200 && !rt_atomic_load(&mb_exit_at_hook); wait++)
+    {
+        rt_thread_mdelay(1);
+    }
+    rt_object_take_sethook(saved_hook);
+    uassert_int_equal(ret, RT_EOK);
+    uassert_int_equal(rt_atomic_load(&mb_exit_at_hook), 1);
+    uassert_int_equal(rt_atomic_load(&mb->parent.in_flight), 1);
+    uassert_int_equal(rt_thread_startup(&mb_exit_destroyer), RT_EOK);
+    for (wait = 0; wait < 200 && !rt_atomic_load(&mb_exit_destroyed); wait++)
+    {
+        rt_sched_lock_level_t level;
+
+        rt_sched_lock(&level);
+        draining = rt_sched_thread_is_suspended(&mb_exit_destroyer);
+        rt_sched_unlock(level);
+        if (draining)
+        {
+            break;
+        }
+        rt_thread_mdelay(1);
+    }
+    uassert_true(draining);
+    uassert_int_equal(rt_atomic_load(&mb_exit_destroyed), 0);
+
+    uassert_int_equal(rt_thread_detach(&handoff_mb_thread), RT_EOK);
+    for (wait = 0; wait < 200 && !rt_atomic_load(&mb_exit_destroyed); wait++)
+    {
+        rt_thread_mdelay(1);
+    }
+    if (!rt_atomic_load(&mb_exit_destroyed))
+    {
+        /* A leaked reference must fail the test without stranding a thread. */
+        rt_thread_detach(&mb_exit_destroyer);
+        uassert_true(RT_FALSE);
+    }
+    else
+    {
+        uassert_int_equal(mb_exit_destroy_result, RT_EOK);
+    }
+    if (detach)
+    {
+        uassert_int_equal(rt_atomic_load(&mb->parent.in_flight), 0);
+    }
+    rt_thread_mdelay(20);
+}
+
+static void test_mb_handoff_exit_during_destroy(void)
+{
+    _mb_handoff_exit_case(RT_TRUE);
+    _mb_handoff_exit_case(RT_FALSE);
+}
+#endif /* RT_USING_HOOK && RT_HOOK_USING_FUNC_PTR */
+
 static struct rt_mailbox mb_fifo_order_mb;
 static char mb_fifo_order_pool[8];
 static rt_ubase_t mb_fifo_order_val[2];
@@ -807,6 +1020,10 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_mb_fifo_order);
     UTEST_UNIT_RUN(test_mb_handoff_tx_delete_after_wakeup);
     UTEST_UNIT_RUN(test_mb_handoff_tx_detach_after_wakeup);
+    UTEST_UNIT_RUN(test_mb_handoff_cancel_one_slot);
+#if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
+    UTEST_UNIT_RUN(test_mb_handoff_exit_during_destroy);
+#endif
     UTEST_UNIT_RUN(test_mb_handoff_flood_fifo);
 }
 UTEST_TC_EXPORT(testcase, "core.ipc_mailbox", utest_tc_init, utest_tc_cleanup, 60);
