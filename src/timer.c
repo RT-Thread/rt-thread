@@ -148,6 +148,11 @@ static void _timer_init(rt_timer_t timer,
     timer->timeout_func = timeout;
     timer->parameter = parameter;
 
+    rt_atomic_store(&timer->dispatch_ref, 0);
+    timer->closing = RT_FALSE;
+    timer->delete_pending = RT_FALSE;
+    rt_atomic_store(&timer->detach_pending, 0);
+
     timer->timeout_tick = 0;
     timer->init_tick = time;
 
@@ -285,35 +290,138 @@ void rt_timer_init(rt_timer_t timer,
 RTM_EXPORT(rt_timer_init);
 
 /**
- * @brief This function will detach a timer from timer management.
+ * @brief Wait until a detached timer is no longer dispatched
  *
- * @param timer is the timer to be detached
+ * rt_timer_detach() cannot simply drop the timer while _timer_check() still
+ * holds a dispatch reference: the dispatcher dereferences the timer after the
+ * callback returns. The owner of the object that embeds the timer must call
+ * this before releasing that object, otherwise the dispatcher would touch
+ * freed memory in _timer_check() / _timer_dispatch_put().
  *
- * @return the status of detach
+ * A timeout function that successfully calls rt_timer_detach() may release
+ * its timer immediately. After a nowait detach, the owner must wait from a
+ * context that can block before releasing the timer.
+ *
+ * @param timer the detached timer
  */
-rt_err_t rt_timer_detach(rt_timer_t timer)
+void rt_timer_detach_wait(rt_timer_t timer)
+{
+    RT_ASSERT(timer != RT_NULL);
+    RT_DEBUG_NOT_IN_INTERRUPT;
+
+    while (rt_atomic_load(&timer->detach_pending) != 0 ||
+           rt_atomic_load(&timer->dispatch_ref) != 0)
+    {
+        rt_thread_mdelay(1);
+    }
+}
+RTM_EXPORT(rt_timer_detach_wait);
+
+static rt_err_t _timer_detach(rt_timer_t timer, rt_bool_t allow_wait)
 {
     rt_base_t level;
     struct rt_spinlock *spinlock;
+    struct rt_thread *self;
+    rt_atomic_t refs;
+    rt_bool_t self_dispatch;
+    rt_bool_t can_wait;
+    rt_bool_t pending = RT_FALSE;
 
     /* parameter check */
     RT_ASSERT(timer != RT_NULL);
     RT_ASSERT(rt_object_get_type(&timer->parent) == RT_Object_Class_Timer);
     RT_ASSERT(rt_object_is_systemobject(&timer->parent));
 
+    can_wait = allow_wait && rt_scheduler_is_available();
     spinlock = _timerlock_idx(timer);
     level = rt_spin_lock_irqsave(spinlock);
+    /* Identify the dispatcher through the dispatch handshake kept in the
+     * thread object, never through a field of the timer: in the self-detach
+     * case the timer may be freed by the callback before the dispatch frame
+     * gets to look at it again. */
+    self = rt_thread_self();
+    refs = rt_atomic_load(&timer->dispatch_ref);
+    self_dispatch = (self != RT_NULL) && (self->dispatching_timer == timer) &&
+                    (rt_interrupt_get_nest() == self->dispatching_timer_nest);
+
+    /* A failed synchronous detach must leave the timer available for retry. */
+    if (allow_wait && refs != 0 &&
+        (self_dispatch ? refs > 1 : !can_wait))
+    {
+        rt_spin_unlock_irqrestore(spinlock, level);
+        return -RT_EBUSY;
+    }
 
     _timer_remove(timer);
-    /* stop timer */
     timer->parent.flag &= ~RT_TIMER_FLAG_ACTIVATED;
+    timer->closing = RT_TRUE;
+
+    if (refs != 0)
+    {
+        if (self_dispatch)
+        {
+            /* Detached by its own callback. Waiting for ourselves would
+             * deadlock, so take this frame's dispatch reference right here and
+             * tell the dispatch frame to stop touching the timer. With
+             * nowait detach, other frames may still hold references. */
+            rt_atomic_sub(&timer->dispatch_ref, 1);
+            self->timer_self_detached = RT_TRUE;
+        }
+        if (rt_atomic_load(&timer->dispatch_ref) != 0)
+        {
+            /* _timer_check() is dereferencing this timer right now (the
+             * callback may even be running on another core). The object
+             * embedding the timer must stay alive until the dispatcher drops
+             * its reference, so mark it and let rt_timer_detach_wait() /
+             * _timer_dispatch_put() finish the handshake - symmetric with
+             * delete_pending on the heap path. */
+            rt_atomic_store(&timer->detach_pending, 1);
+            pending = RT_TRUE;
+        }
+    }
 
     rt_spin_unlock_irqrestore(spinlock, level);
+
     rt_object_detach(&(timer->parent));
+
+    /* Not our own dispatch frame: the dispatcher clears detach_pending when it
+     * drops the last reference, and only then may the embedding object go. */
+    if (pending && allow_wait)
+    {
+        rt_timer_detach_wait(timer);
+    }
 
     return RT_EOK;
 }
+
+/**
+ * @brief This function will detach a timer from timer management.
+ *
+ * @param timer is the timer to be detached
+ *
+ * @return RT_EOK if detached, or -RT_EBUSY if an in-flight dispatch
+ *         prevents synchronous detach in the caller's context.
+ */
+rt_err_t rt_timer_detach(rt_timer_t timer)
+{
+    return _timer_detach(timer, RT_TRUE);
+}
 RTM_EXPORT(rt_timer_detach);
+
+/**
+ * @brief Detach a timer without waiting for an in-flight dispatch
+ *
+ * Only for callers that cannot block (scheduler lock held, interrupt context).
+ * Such a caller must invoke rt_timer_detach_wait() before the object embedding
+ * the timer is released.
+ *
+ * @param timer the timer to be detached
+ */
+void rt_timer_detach_nowait(rt_timer_t timer)
+{
+    (void)_timer_detach(timer, RT_FALSE);
+}
+RTM_EXPORT(rt_timer_detach_nowait);
 
 #ifdef RT_USING_HEAP
 /**
@@ -368,12 +476,71 @@ rt_timer_t rt_timer_create(const char *name,
 }
 RTM_EXPORT(rt_timer_create);
 
+#ifdef RT_USING_HEAP
+static rt_list_t _timer_reclaim_list = RT_LIST_OBJECT_INIT(_timer_reclaim_list);
+static struct rt_spinlock _timer_reclaim_lock;
+
+static void _timer_release(rt_timer_t timer)
+{
+    rt_base_t level;
+
+    if (rt_interrupt_get_nest() != 0)
+    {
+        level = rt_spin_lock_irqsave(&_timer_reclaim_lock);
+        rt_list_insert_after(&_timer_reclaim_list, &timer->reclaim_node);
+        rt_spin_unlock_irqrestore(&_timer_reclaim_lock, level);
+
+        rt_defunct_wakeup();
+        return;
+    }
+
+    rt_object_delete(&(timer->parent));
+}
+
+/**
+ * @brief Release timers deleted from an interrupt context
+ *
+ * Called by rt_defunct_execute() only, which runs in a thread context.
+ */
+void rt_timer_reclaim_execute(void)
+{
+    while (1)
+    {
+        rt_timer_t timer = RT_NULL;
+        rt_base_t level;
+
+        level = rt_spin_lock_irqsave(&_timer_reclaim_lock);
+        if (!rt_list_isempty(&_timer_reclaim_list))
+        {
+            rt_list_t *node = _timer_reclaim_list.next;
+
+            rt_list_remove(node);
+            timer = rt_container_of(node, struct rt_timer, reclaim_node);
+        }
+        rt_spin_unlock_irqrestore(&_timer_reclaim_lock, level);
+
+        if (timer == RT_NULL)
+        {
+            break;
+        }
+
+        rt_object_delete(&(timer->parent));
+    }
+}
+#endif /* RT_USING_HEAP */
+
 /**
  * @brief This function will delete a timer and release timer memory
  *
  * @param timer the timer to be deleted
  *
  * @return the operation status, RT_EOK on OK; -RT_ERROR on error
+ *
+ * @note A timeout function is allowed to delete its own timer. _timer_check()
+ *       still dereferences the timer after the callback returns, so such a
+ *       timer is only marked for release here and the actual rt_object_delete()
+ *       is performed when the last dispatch reference is dropped. Deletion from
+ *       an interrupt context is handed over to rt_timer_reclaim_execute().
  */
 rt_err_t rt_timer_delete(rt_timer_t timer)
 {
@@ -389,15 +556,100 @@ rt_err_t rt_timer_delete(rt_timer_t timer)
 
     level = rt_spin_lock_irqsave(spinlock);
 
+    if (timer->delete_pending)
+    {
+        /* A previous rt_timer_delete() already handed the release over to
+         * _timer_check(): releasing here again would free the object twice. */
+        rt_spin_unlock_irqrestore(spinlock, level);
+        return RT_EOK;
+    }
+
     _timer_remove(timer);
     /* stop timer */
     timer->parent.flag &= ~RT_TIMER_FLAG_ACTIVATED;
+
+    if (rt_atomic_load(&timer->dispatch_ref) != 0)
+    {
+        /* The timer is being dispatched right now - the callback may even be
+         * the caller of this function. _timer_check() dereferences the timer
+         * after the callback returns, so the object must stay alive until that
+         * dispatch reference is dropped. Forbid a re-arm in the meantime. */
+        timer->closing = RT_TRUE;
+        timer->delete_pending = RT_TRUE;
+        rt_spin_unlock_irqrestore(spinlock, level);
+        return RT_EOK;
+    }
+
+    timer->closing = RT_TRUE;
+    timer->delete_pending = RT_TRUE;
     rt_spin_unlock_irqrestore(spinlock, level);
-    rt_object_delete(&(timer->parent));
+
+    _timer_release(timer);
 
     return RT_EOK;
 }
 RTM_EXPORT(rt_timer_delete);
+
+/**
+ * @brief Close a timer: detach it and forbid further dispatch or re-arm
+ *
+ * The caller (LWP object reclamation) must follow this with
+ * rt_timer_dispatch_wait() and only then release the timer object, because
+ * _timer_check() keeps a pointer to the timer while a callback runs.
+ *
+ * The timeout parameter is detached (set to RT_NULL) under the timer lock, so
+ * a concurrent control path can no longer replace it while the caller waits.
+ *
+ * @param timer the timer to be closed
+ *
+ * @return The parameter that was registered when the timer was closed
+ */
+void *rt_timer_close(rt_timer_t timer)
+{
+    rt_base_t level;
+    struct rt_spinlock *spinlock;
+    void *parameter;
+
+    RT_ASSERT(timer != RT_NULL);
+    RT_ASSERT(rt_object_get_type(&timer->parent) == RT_Object_Class_Timer);
+
+    spinlock = _timerlock_idx(timer);
+    level = rt_spin_lock_irqsave(spinlock);
+
+    _timer_remove(timer);
+    timer->parent.flag &= ~RT_TIMER_FLAG_ACTIVATED;
+    timer->closing = RT_TRUE;
+
+    /* Detach the callback parameter in the same critical section: while the
+     * owner waits for the dispatch reference to drain, no other path may swap
+     * the parameter and change what will be released. */
+    parameter = timer->parameter;
+    timer->parameter = RT_NULL;
+
+    rt_spin_unlock_irqrestore(spinlock, level);
+
+    return parameter;
+}
+RTM_EXPORT(rt_timer_close);
+
+/**
+ * @brief Wait until a closed timer is no longer dispatched
+ *
+ * Must be called from a thread context after rt_timer_close().
+ *
+ * @param timer the closed timer
+ */
+void rt_timer_dispatch_wait(rt_timer_t timer)
+{
+    RT_ASSERT(timer != RT_NULL);
+    RT_DEBUG_NOT_IN_INTERRUPT;
+
+    while (rt_atomic_load(&timer->dispatch_ref) != 0)
+    {
+        rt_thread_mdelay(1);
+    }
+}
+RTM_EXPORT(rt_timer_dispatch_wait);
 #endif /* RT_USING_HEAP */
 
 /**
@@ -486,6 +738,53 @@ static rt_err_t _timer_start(rt_list_t *timer_list, rt_timer_t timer)
 }
 
 /**
+ * @brief Drop the in-flight dispatch reference taken by _timer_check()
+ *
+ * Must be called with the timer list lock held; the lock state is passed in
+ * and out because the release below may temporarily drop the lock.
+ *
+ * A timer whose timeout function called rt_timer_delete() only gets marked for
+ * release there, because _timer_check() still dereferences it after the
+ * callback returns. The last dispatch reference dropped here then hands the
+ * timer over to _timer_release(), which frees it here when this runs in a
+ * thread context, or queues it for rt_timer_reclaim_execute() when the dispatch
+ * itself runs in an interrupt.
+ *
+ * A timeout function that detaches its own timer never reaches here: its
+ * dispatch reference was consumed by _timer_detach() and the dispatch frame
+ * skipped, so the timer may already be released.
+ *
+ * @param timer the dispatched timer
+ * @param lock  the timer list lock
+ * @param level in: current lock state, out: the same state after a release
+ */
+static void _timer_dispatch_put(rt_timer_t timer, struct rt_spinlock *lock, rt_base_t *level)
+{
+    rt_atomic_sub(&timer->dispatch_ref, 1);
+
+#ifdef RT_USING_HEAP
+    if (timer->delete_pending && (rt_atomic_load(&timer->dispatch_ref) == 0))
+    {
+        /* rt_timer_delete() ran while the callback was in flight: the timer is
+         * already detached, and the dispatch path is done with it now. */
+        rt_spin_unlock_irqrestore(lock, *level);
+        _timer_release(timer);
+        *level = rt_spin_lock_irqsave(lock);
+        return;
+    }
+#endif /* RT_USING_HEAP */
+
+    if ((rt_atomic_load(&timer->dispatch_ref) == 0) &&
+        (rt_atomic_load(&timer->detach_pending) != 0))
+    {
+        /* rt_timer_detach() ran while the callback was in flight: this is the
+         * last dereference of the timer on the dispatch path, so clear the
+         * flag and let rt_timer_detach_wait() proceed. */
+        rt_atomic_store(&timer->detach_pending, 0);
+    }
+}
+
+/**
  * @brief This function will check timer list, if a timeout event happens,
  *        the corresponding timeout function will be invoked.
  *
@@ -498,6 +797,16 @@ static void _timer_check(rt_list_t *timer_list, struct rt_spinlock *lock)
     rt_tick_t current_tick;
     rt_base_t level;
     rt_list_t list;
+    struct rt_thread *self;
+    struct rt_timer *saved_timer;
+    rt_bool_t saved_self_detached;
+    rt_bool_t self_detached;
+    rt_uint8_t saved_dispatch_nest;
+
+    self = rt_thread_self();
+    saved_timer = RT_NULL;
+    saved_self_detached = RT_FALSE;
+    saved_dispatch_nest = 0;
 
     level = rt_spin_lock_irqsave(lock);
 
@@ -521,6 +830,25 @@ static void _timer_check(rt_list_t *timer_list, struct rt_spinlock *lock)
         {
             RT_OBJECT_HOOK_CALL(rt_timer_enter_hook, (t));
 
+            /* Take a dispatch reference before dropping the lock: the timer is
+             * still dereferenced below after the callback returns, so its
+             * owner must wait until this reference is dropped again before it
+             * may release the timer object. */
+            rt_atomic_add(&t->dispatch_ref, 1);
+            /* Publish the timer this thread is dispatching, so a callback that
+             * detaches its own timer can recognise itself without waiting.
+             * The previous frame (nested dispatch) is saved and restored, so
+             * the handshake always belongs to the innermost dispatch frame. */
+            if (self != RT_NULL)
+            {
+                saved_timer = self->dispatching_timer;
+                saved_self_detached = self->timer_self_detached;
+                saved_dispatch_nest = self->dispatching_timer_nest;
+                self->dispatching_timer = t;
+                self->timer_self_detached = RT_FALSE;
+                self->dispatching_timer_nest = rt_interrupt_get_nest();
+            }
+
             /* remove timer from timer list firstly */
             _timer_remove(t);
             if (!(t->parent.flag & RT_TIMER_FLAG_PERIODIC))
@@ -536,23 +864,59 @@ static void _timer_check(rt_list_t *timer_list, struct rt_spinlock *lock)
             /* call timeout function */
             t->timeout_func(t->parameter);
 
-            RT_OBJECT_HOOK_CALL(rt_timer_exit_hook, (t));
+            /* The callback may have detached its own timer and released the
+             * object that embeds it. Read the verdict from the handshake in the
+             * thread object and stop using t, so no field of a released timer
+             * is touched on the way out of the dispatch. */
+            self_detached = (self != RT_NULL) &&
+                            (self->dispatching_timer == t) &&
+                            self->timer_self_detached;
+
+            if (!self_detached)
+            {
+                RT_OBJECT_HOOK_CALL(rt_timer_exit_hook, (t));
+
+                self_detached = (self != RT_NULL) &&
+                                (self->dispatching_timer == t) &&
+                                self->timer_self_detached;
+            }
+
+            if (self != RT_NULL)
+            {
+                self->dispatching_timer = saved_timer;
+                self->timer_self_detached = saved_self_detached;
+                self->dispatching_timer_nest = saved_dispatch_nest;
+            }
 
             level = rt_spin_lock_irqsave(lock);
+
+            if (self_detached)
+            {
+                /* _timer_detach() already dropped this frame's dispatch
+                 * reference and the timer may be gone: the row was removed
+                 * from the temporary list by that detach, so there is nothing
+                 * left to undo here. */
+                continue;
+            }
 
             /* Check whether the timer object is detached or started again */
             if (rt_list_isempty(&list))
             {
+                /* The callback may have deleted the timer itself: the object is
+                 * still alive because this dispatch reference is held, and the
+                 * last reference releases it. */
+                _timer_dispatch_put(t, lock, &level);
                 continue;
             }
             rt_list_remove(&(t->row[RT_TIMER_SKIP_LIST_LEVEL - 1]));
-            if ((t->parent.flag & RT_TIMER_FLAG_PERIODIC) &&
+            if (!t->closing && (t->parent.flag & RT_TIMER_FLAG_PERIODIC) &&
                 (t->parent.flag & RT_TIMER_FLAG_ACTIVATED))
             {
                 /* start it */
                 t->parent.flag &= ~RT_TIMER_FLAG_ACTIVATED;
                 _timer_start(timer_list, t);
             }
+            _timer_dispatch_put(t, lock, &level);
         }
         else
         {
@@ -613,9 +977,17 @@ rt_err_t rt_timer_start(rt_timer_t timer)
 
     level = rt_spin_lock_irqsave(spinlock);
 
-    err = _timer_start(timer_list, timer);
-
-    rt_spin_unlock_irqrestore(spinlock, level);
+    if (timer->closing)
+    {
+        /* A closed timer is being reclaimed and must not be re-armed. */
+        rt_spin_unlock_irqrestore(spinlock, level);
+        err = -RT_ERROR;
+    }
+    else
+    {
+        err = _timer_start(timer_list, timer);
+        rt_spin_unlock_irqrestore(spinlock, level);
+    }
 
     if (is_thread_timer)
     {
@@ -684,6 +1056,16 @@ rt_err_t rt_timer_control(rt_timer_t timer, int cmd, void *arg)
     spinlock = _timerlock_idx(timer);
 
     level = rt_spin_lock_irqsave(spinlock);
+    if (timer->closing &&
+        ((cmd == RT_TIMER_CTRL_SET_TIME) || (cmd == RT_TIMER_CTRL_SET_ONESHOT) ||
+         (cmd == RT_TIMER_CTRL_SET_PERIODIC) || (cmd == RT_TIMER_CTRL_SET_FUNC) ||
+         (cmd == RT_TIMER_CTRL_SET_PARM)))
+    {
+        /* A closing timer is being reclaimed: its callback and parameter are
+         * about to be released, so no mutating control may touch them. */
+        rt_spin_unlock_irqrestore(spinlock, level);
+        return -RT_ERROR;
+    }
     switch (cmd)
     {
     case RT_TIMER_CTRL_GET_TIME:
@@ -842,6 +1224,10 @@ void rt_system_timer_init(void)
 
     rt_spin_lock_init(&_htimer_lock);
 #endif
+
+#ifdef RT_USING_HEAP
+    rt_spin_lock_init(&_timer_reclaim_lock);
+#endif /* RT_USING_HEAP */
 }
 
 /**

@@ -27,6 +27,13 @@ rt_align(RT_ALIGN_SIZE) static rt_uint8_t rt_system_stack[SYSTEM_THREAD_STACK_SI
 static struct rt_semaphore system_sem;
 #endif
 
+#if defined(RT_USING_SMART) && defined(RT_USING_LWP)
+extern void lwp_reclaim_execute(void);
+#endif
+#ifdef RT_USING_SMART
+extern void lwp_user_object_release_refs(struct rt_thread *thread);
+#endif
+
 /**
  * @brief Enqueue a thread to defunct queue.
  *
@@ -44,6 +51,20 @@ void rt_thread_defunct_enqueue(rt_thread_t thread)
     rt_sem_release(&system_sem);
 #endif
 }
+
+/**
+ * @brief Wake up the system defunct thread
+ *
+ * Safe to call from an interrupt: it only releases the wakeup semaphore.  LWP
+ * object reclamation uses this to hand destroyed objects to a thread context.
+ */
+void rt_defunct_wakeup(void)
+{
+#if defined(RT_USING_SMP) || defined(RT_USING_SMART)
+    rt_sem_release(&system_sem);
+#endif
+}
+RTM_EXPORT(rt_defunct_wakeup);
 
 /**
  * @brief Dequeue a thread from defunct queue.
@@ -70,6 +91,11 @@ rt_thread_t rt_thread_defunct_dequeue(void)
  */
 void rt_defunct_execute(void)
 {
+#ifdef RT_USING_HEAP
+    /* Timers deleted from an interrupt can only be released here. */
+    rt_timer_reclaim_execute();
+#endif /* RT_USING_HEAP */
+
     /* Loop until there is no dead thread. So one call to rt_defunct_execute
      * will do all the cleanups. */
     while (1)
@@ -87,6 +113,16 @@ void rt_defunct_execute(void)
         {
             break;
         }
+
+#ifdef RT_USING_SMART
+#ifdef RT_USING_SMP
+        while (RT_SCHED_CTX(thread).oncpu != RT_CPU_DETACHED)
+        {
+            rt_thread_mdelay(1);
+        }
+#endif
+        lwp_user_object_release_refs(thread);
+#endif
 
 #ifdef RT_USING_MODULE
         module = (struct rt_dlmodule *)thread->parent.module_id;
@@ -127,6 +163,10 @@ void rt_defunct_execute(void)
         /* if need free, delete it */
         if (object_is_systemobject == RT_FALSE)
         {
+            /* The thread timer is embedded in the thread object. Even after
+             * rt_timer_detach(), _timer_check() may still hold a dispatch
+             * reference on it, so wait before releasing the object. */
+            rt_timer_detach_wait(&thread->thread_timer);
             /* release thread's stack */
 #ifdef RT_USING_HW_STACK_GUARD
             RT_KERNEL_FREE(thread->stack_buf);
@@ -154,6 +194,11 @@ static void rt_thread_system_entry(void *parameter)
             RT_ASSERT(0);
         }
         rt_defunct_execute();
+#if defined(RT_USING_SMART) && defined(RT_USING_LWP)
+        /* Last-reference LWP objects are destroyed here: this context may
+         * block (wait for timer dispatch references) and take the heap lock. */
+        lwp_reclaim_execute();
+#endif
     }
 }
 #endif
