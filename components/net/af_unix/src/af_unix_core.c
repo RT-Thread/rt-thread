@@ -13,6 +13,11 @@
 #include <af_unix.h>
 #include "af_unix_internal.h"
 
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
+#include <lwp.h>
+#include <lwp_user_mm.h>
+#endif
+
 static struct rt_mutex af_unix_core_lock;
 static struct af_unix_socket *af_unix_handles[SAL_SOCKETS_NUM];
 
@@ -900,9 +905,90 @@ static int af_unix_shutdown(int handle, int how)
     return result;
 }
 
+/* Read an int ioctl argument, translating it from user space if needed. */
+static int af_unix_ioctl_get_int(void *argument, int *value)
+{
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
+    if (lwp_self() != RT_NULL)
+    {
+        if (!lwp_user_accessable(argument, sizeof(*value)))
+        {
+            return -1;
+        }
+
+        return lwp_get_from_user(value, argument, sizeof(*value)) == sizeof(*value) ? 0 : -1;
+    }
+#endif
+
+    *value = *(int *)argument;
+    return 0;
+}
+
+/* Write an int ioctl argument, translating it to user space if needed. */
+static int af_unix_ioctl_put_int(void *argument, int value)
+{
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
+    if (lwp_self() != RT_NULL)
+    {
+        struct rt_lwp *lwp = lwp_self();
+        rt_varea_t varea;
+        rt_size_t offset;
+
+        if (!lwp_user_accessable(argument, sizeof(value)))
+        {
+            return -1;
+        }
+
+        varea = rt_aspace_query(lwp->aspace, argument);
+        offset = (rt_size_t)argument & ARCH_PAGE_MASK;
+
+        /*
+         * lwp_put_to_user() copies a whole page, updates it and writes the
+         * page back. A word writeback would therefore discard concurrent
+         * updates to other variables in the same page. When the page is
+         * writable and the word does not cross a page boundary, write through
+         * the kernel alias of the user frame instead, after resolving a
+         * pending copy-on-write.
+         */
+        if (varea != RT_NULL &&
+            !((rt_size_t)argument & (sizeof(value) - 1)) &&
+            offset + sizeof(value) <= ARCH_PAGE_SIZE &&
+            rt_hw_mmu_attr_test_perm(varea->attr,
+                                     RT_HW_MMU_PROT_WRITE | RT_HW_MMU_PROT_USER))
+        {
+            struct rt_aspace_fault_msg msg;
+            void *pa, *kaddr;
+
+            msg.fault_op = MM_FAULT_OP_WRITE;
+            msg.fault_type = MM_FAULT_TYPE_GENERIC_MMU;
+            msg.fault_vaddr = argument;
+            msg.off = 0;
+            rt_aspace_fault_try_fix(lwp->aspace, &msg);
+
+            pa = lwp_v2p(lwp, argument);
+            if (pa != ARCH_MAP_FAILED)
+            {
+                kaddr = rt_kmem_p2v(pa);
+                if (kaddr != RT_NULL)
+                {
+                    rt_memcpy(kaddr, &value, sizeof(value));
+                    return 0;
+                }
+            }
+        }
+
+        return lwp_put_to_user(argument, &value, sizeof(value)) == sizeof(value) ? 0 : -1;
+    }
+#endif
+
+    *(int *)argument = value;
+    return 0;
+}
+
 static int af_unix_ioctl(int handle, long command, void *argument)
 {
     int result = 0;
+    int value;
     struct af_unix_socket *sock;
 
     sock = af_unix_socket_get(handle);
@@ -926,7 +1012,11 @@ static int af_unix_ioctl(int handle, long command, void *argument)
         {
             result = af_unix_error(EINVAL);
         }
-        else if (*(int *)argument != 0)
+        else if (af_unix_ioctl_get_int(argument, &value) != 0)
+        {
+            result = af_unix_error(EFAULT);
+        }
+        else if (value != 0)
         {
             sock->flags |= O_NONBLOCK;
         }
@@ -940,21 +1030,27 @@ static int af_unix_ioctl(int handle, long command, void *argument)
         {
             result = af_unix_error(EINVAL);
         }
-        else if (sock->type == SOCK_STREAM)
-        {
-            *(int *)argument = (int)sock->stream_length;
-        }
-        else if (rt_list_isempty(&sock->message_queue))
-        {
-            *(int *)argument = 0;
-        }
         else
         {
-            struct af_unix_message *message;
+            int length = 0;
 
-            message = rt_list_entry(sock->message_queue.next,
-                                    struct af_unix_message, node);
-            *(int *)argument = (int)message->length;
+            if (sock->type == SOCK_STREAM)
+            {
+                length = (int)sock->stream_length;
+            }
+            else if (!rt_list_isempty(&sock->message_queue))
+            {
+                struct af_unix_message *message;
+
+                message = rt_list_entry(sock->message_queue.next,
+                                        struct af_unix_message, node);
+                length = (int)message->length;
+            }
+
+            if (af_unix_ioctl_put_int(argument, length) != 0)
+            {
+                result = af_unix_error(EFAULT);
+            }
         }
         break;
     default:
