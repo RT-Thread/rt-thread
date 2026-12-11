@@ -272,7 +272,6 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
     case RT_DEVICE_CTRL_SET_INT:
 
         HAL_NVIC_SetPriority(uart->config->irq_type, 1, 0);
-        HAL_NVIC_EnableIRQ(uart->config->irq_type);
 
         if (ctrl_arg == RT_DEVICE_FLAG_INT_RX)
         {
@@ -282,6 +281,8 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         {
             __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_TXE);
         }
+
+        HAL_NVIC_EnableIRQ(uart->config->irq_type);
         break;
 
     case RT_DEVICE_CTRL_CONFIG:
