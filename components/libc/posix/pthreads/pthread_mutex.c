@@ -16,6 +16,12 @@
 
 const pthread_mutexattr_t pthread_default_mutexattr = PTHREAD_PROCESS_PRIVATE;
 
+#define MUTEX_UNINITIALIZED (-1)
+#define MUTEX_INITIALIZING  (-2)
+
+static RT_DEFINE_SPINLOCK(pthread_mutex_init_guard);
+static rt_uint16_t pthread_mutex_number;
+
 /**
  * @brief Initializes a mutex attributes object.
  *
@@ -296,18 +302,19 @@ RTM_EXPORT(pthread_mutexattr_getpshared);
 int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr)
 {
     rt_err_t result;
+    rt_base_t level;
+    rt_uint16_t number;
+    pthread_mutexattr_t value;
     char name[RT_NAME_MAX];
-    static rt_uint16_t pthread_mutex_number = 0;
 
     if (!mutex)
         return EINVAL;
 
-    /* build mutex name */
-    rt_snprintf(name, sizeof(name), "pmtx%02d", pthread_mutex_number ++);
-    if (attr == RT_NULL)
-        mutex->attr = pthread_default_mutexattr;
-    else
-        mutex->attr = *attr;
+    value = attr == RT_NULL ? pthread_default_mutexattr : *attr;
+    level = rt_spin_lock_irqsave(&pthread_mutex_init_guard);
+    number = pthread_mutex_number++;
+    rt_spin_unlock_irqrestore(&pthread_mutex_init_guard, level);
+    rt_snprintf(name, sizeof(name), "pmtx%02d", number);
 
     /* init mutex lock */
     result = rt_mutex_init(&(mutex->lock), name, RT_IPC_FLAG_PRIO);
@@ -318,9 +325,70 @@ int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr)
     rt_object_detach(&(mutex->lock.parent.parent));
     mutex->lock.parent.parent.type = RT_Object_Class_Mutex;
 
+    /* Publish the attributes only after the whole mutex is ready. */
+    level = rt_spin_lock_irqsave(&pthread_mutex_init_guard);
+    mutex->attr = value;
+    rt_spin_unlock_irqrestore(&pthread_mutex_init_guard, level);
+
     return 0;
 }
 RTM_EXPORT(pthread_mutex_init);
+
+/*
+ * No spinlock is held while initializing the kernel object: its object
+ * container has its own lock. The initializer stays non-preemptible until
+ * publication so a higher-priority waiter cannot starve it on the same CPU.
+ */
+static int pthread_mutex_ensure_initialized(pthread_mutex_t *mutex,
+                                            pthread_mutexattr_t *attr)
+{
+    rt_base_t level;
+    pthread_mutexattr_t state;
+    int result;
+
+    for (;;)
+    {
+        level = rt_spin_lock_irqsave(&pthread_mutex_init_guard);
+        state = mutex->attr;
+        if (state != MUTEX_UNINITIALIZED && state != MUTEX_INITIALIZING)
+        {
+            *attr = state;
+            rt_spin_unlock_irqrestore(&pthread_mutex_init_guard, level);
+            return 0;
+        }
+        rt_spin_unlock_irqrestore(&pthread_mutex_init_guard, level);
+
+        if (state == MUTEX_INITIALIZING)
+        {
+            continue;
+        }
+
+        rt_enter_critical();
+        level = rt_spin_lock_irqsave(&pthread_mutex_init_guard);
+        if (mutex->attr != MUTEX_UNINITIALIZED)
+        {
+            rt_spin_unlock_irqrestore(&pthread_mutex_init_guard, level);
+            rt_exit_critical();
+            continue;
+        }
+        mutex->attr = MUTEX_INITIALIZING;
+        rt_spin_unlock_irqrestore(&pthread_mutex_init_guard, level);
+
+        result = pthread_mutex_init(mutex, RT_NULL);
+        if (result != 0)
+        {
+            level = rt_spin_lock_irqsave(&pthread_mutex_init_guard);
+            mutex->attr = MUTEX_UNINITIALIZED;
+            rt_spin_unlock_irqrestore(&pthread_mutex_init_guard, level);
+        }
+        rt_exit_critical();
+        if (result == 0)
+        {
+            *attr = pthread_default_mutexattr;
+        }
+        return result;
+    }
+}
 
 /**
  * @brief Destroys a mutex object.
@@ -349,15 +417,37 @@ RTM_EXPORT(pthread_mutex_init);
  */
 int pthread_mutex_destroy(pthread_mutex_t *mutex)
 {
-    if (!mutex || mutex->attr == -1)
+    rt_base_t level;
+    pthread_mutexattr_t state;
+
+    if (!mutex)
+    {
         return EINVAL;
+    }
+
+    level = rt_spin_lock_irqsave(&pthread_mutex_init_guard);
+    state = mutex->attr;
+    if (state == MUTEX_UNINITIALIZED)
+    {
+        rt_spin_unlock_irqrestore(&pthread_mutex_init_guard, level);
+        return EINVAL;
+    }
+    if (state == MUTEX_INITIALIZING)
+    {
+        rt_spin_unlock_irqrestore(&pthread_mutex_init_guard, level);
+        return EBUSY;
+    }
 
     /* it's busy */
     if (mutex->lock.owner != RT_NULL)
+    {
+        rt_spin_unlock_irqrestore(&pthread_mutex_init_guard, level);
         return EBUSY;
+    }
 
     rt_memset(mutex, 0, sizeof(pthread_mutex_t));
-    mutex->attr = -1;
+    mutex->attr = MUTEX_UNINITIALIZED;
+    rt_spin_unlock_irqrestore(&pthread_mutex_init_guard, level);
 
     return 0;
 }
@@ -395,17 +485,18 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
 {
     int mtype;
     rt_err_t result;
+    pthread_mutexattr_t attr;
 
     if (!mutex)
         return EINVAL;
 
-    if (mutex->attr == -1)
+    result = pthread_mutex_ensure_initialized(mutex, &attr);
+    if (result != 0)
     {
-        /* init mutex */
-        pthread_mutex_init(mutex, RT_NULL);
+        return result;
     }
 
-    mtype = mutex->attr & MUTEXATTR_TYPE_MASK;
+    mtype = attr & MUTEXATTR_TYPE_MASK;
     rt_enter_critical();
     if (mutex->lock.owner == rt_thread_self() &&
         mtype != PTHREAD_MUTEX_RECURSIVE)
@@ -454,19 +545,20 @@ RTM_EXPORT(pthread_mutex_lock);
 int pthread_mutex_unlock(pthread_mutex_t *mutex)
 {
     rt_err_t result;
+    pthread_mutexattr_t attr;
 
     if (!mutex)
         return EINVAL;
-    if (mutex->attr == -1)
+    result = pthread_mutex_ensure_initialized(mutex, &attr);
+    if (result != 0)
     {
-        /* init mutex */
-        pthread_mutex_init(mutex, RT_NULL);
+        return result;
     }
 
     if (mutex->lock.owner != rt_thread_self())
     {
         int mtype;
-        mtype = mutex->attr & MUTEXATTR_TYPE_MASK;
+        mtype = attr & MUTEXATTR_TYPE_MASK;
 
         /* error check, return EPERM */
         if (mtype == PTHREAD_MUTEX_ERRORCHECK)
@@ -513,17 +605,18 @@ RTM_EXPORT(pthread_mutex_unlock);
 int pthread_mutex_trylock(pthread_mutex_t *mutex)
 {
     rt_err_t result;
+    pthread_mutexattr_t attr;
     int mtype;
 
     if (!mutex)
         return EINVAL;
-    if (mutex->attr == -1)
+    result = pthread_mutex_ensure_initialized(mutex, &attr);
+    if (result != 0)
     {
-        /* init mutex */
-        pthread_mutex_init(mutex, RT_NULL);
+        return result;
     }
 
-    mtype = mutex->attr & MUTEXATTR_TYPE_MASK;
+    mtype = attr & MUTEXATTR_TYPE_MASK;
     rt_enter_critical();
     if (mutex->lock.owner == rt_thread_self() &&
         mtype != PTHREAD_MUTEX_RECURSIVE)
