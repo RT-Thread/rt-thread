@@ -335,7 +335,7 @@
               <MiscControls />
               <Define>__STDC_LIMIT_MACROS, __RTTHREAD__, RT_USING_ARMLIBC, __CLK_TCK=RT_TICK_PER_SECOND, RT_USING_LIBC</Define>
               <Undefine />
-              <IncludePath>..\..\..\examples\utest\testcases\tmpfs;..\libraries\nu_packages\Demo;..\libraries\ma35\StdDriver\inc;..\..\..\libcpu\arm\common;..\..\..\examples\utest\testcases\mm;..\..\..\components\libc\compilers\common\extension;..\..\..\components\libc\posix\io\eventfd;..\..\..\components\utilities\utest;..\..\..\examples\utest\testcases\utest;..\..\..\examples\utest\testcases\smp_call;.;..\..\..\components\libc\posix\io\poll;..\libraries\nu_packages\TPC;..\libraries\ma35\Device\Nuvoton\MA35D1\Include;..\..\..\components\drivers\include;..\libraries\nu_packages\NuUtils\inc;board;..\..\..\components\libc\compilers\common\include;..\libraries\ma35\rtt_port;..\..\..\components\drivers\include;..\..\..\libcpu\arm\cortex-m4;..\..\..\examples\utest\testcases\kernel;..\..\..\include;..\..\..\components\drivers\smp_call;..\..\..\components\libc\posix\io\epoll;..\..\..\components\drivers\phy;..\..\..\examples\utest\testcases\lwp;..\..\..\components\drivers\include;..\..\..\components\utilities\ulog;board\nutool_pincfg;..\libraries\ma35\libcpu\arm\cortex-m4;..\..\..\components\libc\posix\ipc;..\libraries\ma35\CMSIS\Include;..\..\..\components\finsh;..\..\..\components\drivers\include;..\..\..\components\libc\compilers\common\extension\fcntl\octal;..\..\..\examples\utest\testcases\drivers\ipc;applications;..\..\..\examples\utest\testcases\kernel\smp;..\..\..\components\drivers\include</IncludePath>
+              <IncludePath>..\..\..\examples\utest\testcases\tmpfs;..\libraries\nu_packages\Demo;..\libraries\nuvoton-series-latest\MA35D1\StdDriver\inc;..\..\..\libcpu\arm\common;..\..\..\examples\utest\testcases\mm;..\..\..\components\libc\compilers\common\extension;..\..\..\components\libc\posix\io\eventfd;..\..\..\components\utilities\utest;..\..\..\examples\utest\testcases\utest;..\..\..\examples\utest\testcases\smp_call;.;..\..\..\components\libc\posix\io\poll;..\libraries\nu_packages\TPC;..\libraries\nuvoton-series-latest\MA35D1\Device\Nuvoton\MA35D1\Include;..\..\..\components\drivers\include;..\libraries\nu_packages\NuUtils\inc;board;..\..\..\components\libc\compilers\common\include;..\libraries\ma35\rtt_port;..\..\..\components\drivers\include;..\..\..\libcpu\arm\cortex-m4;..\..\..\examples\utest\testcases\kernel;..\..\..\include;..\..\..\components\drivers\smp_call;..\..\..\components\libc\posix\io\epoll;..\..\..\components\drivers\phy;..\..\..\examples\utest\testcases\lwp;..\..\..\components\drivers\include;..\..\..\components\utilities\ulog;board\nutool_pincfg;..\libraries\nuvoton-series-latest\MA35D1\libcpu\arm\cortex-m4;..\..\..\components\libc\posix\ipc;..\libraries\nuvoton-series-latest\CMSIS\Core\Include;..\..\..\components\finsh;..\..\..\components\drivers\include;..\..\..\components\libc\compilers\common\extension\fcntl\octal;..\..\..\examples\utest\testcases\drivers\ipc;applications;..\..\..\examples\utest\testcases\kernel\smp;..\..\..\components\drivers\include</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -475,7 +475,7 @@
             <File>
               <FileName>interrupt.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\libcpu\arm\cortex-m4\interrupt.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\libcpu\arm\cortex-m4\interrupt.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -716,14 +716,14 @@
             <File>
               <FileName>startup_ma35d1_subm.s</FileName>
               <FileType>2</FileType>
-              <FilePath>..\libraries\ma35\Device\Nuvoton\MA35D1\Source\ARM\startup_ma35d1_subm.s</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\Device\Nuvoton\MA35D1\Source\ARM\startup_ma35d1_subm.s</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>system_ma35d1_subm.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\Device\Nuvoton\MA35D1\Source\system_ma35d1_subm.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\Device\Nuvoton\MA35D1\Source\system_ma35d1_subm.c</FilePath>
             </File>
           </Files>
           <Files>
@@ -1380,210 +1380,210 @@
             <File>
               <FileName>nu_timer.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_timer.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_timer.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_disp.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_disp.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_disp.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_ebi.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_ebi.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_ebi.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_pdma.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_pdma.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_pdma.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_ssmcc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_ssmcc.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_ssmcc.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_eadc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_eadc.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_eadc.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_wdt.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_wdt.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_wdt.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_whc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_whc.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_whc.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_rtc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_rtc.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_rtc.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_sc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_sc.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_sc.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_timer_pwm.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_timer_pwm.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_timer_pwm.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_epwm.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_epwm.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_epwm.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_gpio.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_gpio.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_gpio.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_sspcc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_sspcc.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_sspcc.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_wwdt.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_wwdt.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_wwdt.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_scuart.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_scuart.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_scuart.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_adc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_adc.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_adc.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_sdh.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_sdh.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_sdh.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_i2c.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_i2c.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_i2c.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_ecap.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_ecap.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_ecap.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_i2s.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_i2s.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_i2s.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_sys.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_sys.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_sys.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_clk.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_clk.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_clk.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_canfd.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_canfd.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_canfd.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_spi.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_spi.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_spi.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_ccap.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_ccap.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_ccap.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_qspi.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_qspi.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_qspi.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_uart.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_uart.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_uart.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_kpi.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_kpi.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_kpi.c</FilePath>
             </File>
           </Files>
           <Files>
             <File>
               <FileName>nu_qei.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\libraries\ma35\StdDriver\src\nu_qei.c</FilePath>
+              <FilePath>..\libraries\nuvoton-series-latest\MA35D1\StdDriver\src\nu_qei.c</FilePath>
             </File>
           </Files>
         </Group>

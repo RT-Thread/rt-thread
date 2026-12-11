@@ -17,6 +17,7 @@
 
 #include <rtdevice.h>
 #include "NuMicro.h"
+#include "nu_trng.h"
 
 #define NU_CRYPTO_TRNG_NAME "nu_TRNG"
 
