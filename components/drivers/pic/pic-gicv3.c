@@ -700,17 +700,53 @@ static int gicv3_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
     int irq, hwirq_type, irq_index;
 
     hwirq_type = gicv3_hwirq_type(hwirq);
+    if (hwirq_type == SGI_TYPE || hwirq_type == UNKNOW_TYPE)
+    {
+        return -1;
+    }
+
     if (hwirq_type != LPI_TYPE)
     {
+        rt_size_t non_lpi_nr = pic->irq_nr;
+
+#ifdef RT_PIC_ARM_GIC_V3_ITS
+        if (non_lpi_nr >= _gic.lpi_nr)
+        {
+            non_lpi_nr -= _gic.lpi_nr;
+        }
+#endif
+        if (hwirq < GIC_SGI_NR)
+        {
+            return -1;
+        }
+
         irq_index = hwirq - GIC_SGI_NR;
+        if ((rt_size_t)irq_index >= non_lpi_nr)
+        {
+            return -1;
+        }
     }
     else
     {
-        irq_index = _gic.irq_nr - _gic.lpi_nr + hwirq - 8192;
+#ifdef RT_PIC_ARM_GIC_V3_ITS
+        if (_gic.lpi_nr == 0 || hwirq < 8192 || (rt_size_t)(hwirq - 8192) >= _gic.lpi_nr)
+        {
+            return -1;
+        }
+
+        irq_index = (int)(_gic.irq_nr - _gic.lpi_nr) + (hwirq - 8192);
+        if (irq_index < 0 || (rt_size_t)irq_index >= pic->irq_nr)
+        {
+            return -1;
+        }
+#else
+        return -1;
+#endif
     }
+
     pirq = rt_pic_find_irq(pic, irq_index);
 
-    if (pirq && hwirq >= GIC_SGI_NR)
+    if (pirq)
     {
         pirq->mode = mode;
         pirq->priority = GICD_INT_DEF_PRI;

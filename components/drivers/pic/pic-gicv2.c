@@ -349,10 +349,23 @@ static rt_err_t gicv2_irq_get_state(struct rt_pic *pic, int hwirq, int type, rt_
 
 static int gicv2_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
 {
-    int irq, irq_index = hwirq - GIC_SGI_NR;
-    struct rt_pic_irq *pirq = rt_pic_find_irq(pic, irq_index);
+    int irq, irq_index;
+    struct rt_pic_irq *pirq;
 
-    if (pirq && hwirq >= GIC_SGI_NR)
+    if (hwirq < GIC_SGI_NR)
+    {
+        return -1;
+    }
+
+    irq_index = hwirq - GIC_SGI_NR;
+    if ((rt_size_t)irq_index >= pic->irq_nr)
+    {
+        return -1;
+    }
+
+    pirq = rt_pic_find_irq(pic, irq_index);
+
+    if (pirq)
     {
         pirq->mode = mode;
         pirq->priority = GICD_INT_DEF_PRI;
