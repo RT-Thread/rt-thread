@@ -173,7 +173,7 @@ static rt_err_t _args_override_argv0(struct lwp_args_info *ai, struct lwp_args_i
     ai_bytes_tobe_copied = ai->strings_length - (ai->argv0_strlen + 1);
     new_strbuf_size = ai_bytes_tobe_copied + ow_ai->strings_length;
     new_strbuf = rt_malloc(new_strbuf_size);
-    if (!new_argv)
+    if (!new_strbuf)
     {
         rt_free(new_argv);
         return -RT_ENOMEM;
