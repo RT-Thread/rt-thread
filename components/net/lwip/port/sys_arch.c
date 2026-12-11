@@ -20,6 +20,7 @@
 
 #include <rtthread.h>
 #include <rthw.h>
+#include <string.h>
 
 #include <arch/sys_arch.h>
 #include <lwip/sys.h>
@@ -496,6 +497,13 @@ void sys_mbox_set_invalid(sys_mbox_t *mbox)
 
 /* ====================== System ====================== */
 
+static volatile sys_thread_t tcpip_thread_handle;
+
+sys_thread_t sys_tcpip_thread_get(void)
+{
+    return tcpip_thread_handle;
+}
+
 /*
  * Start a new thread named "name" with priority "prio" that will begin
  * its execution in the function "thread()". The "arg" argument will be
@@ -514,6 +522,12 @@ sys_thread_t sys_thread_new(const char    *name,
     /* create thread */
     t = rt_thread_create(name, thread, arg, stacksize, prio, 20);
     RT_ASSERT(t != RT_NULL);
+
+    if (tcpip_thread_handle == RT_NULL && name != RT_NULL &&
+        strcmp(name, TCPIP_THREAD_NAME) == 0)
+    {
+        tcpip_thread_handle = t;
+    }
 
     /* startup thread */
     rt_thread_startup(t);
