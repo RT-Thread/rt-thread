@@ -298,9 +298,9 @@ RTM_EXPORT(rt_timer_init);
  * this before releasing that object, otherwise the dispatcher would touch
  * freed memory in _timer_check() / _timer_dispatch_put().
  *
- * A timeout function that detaches its own timer must NOT call this: that
- * frame's dispatch reference is dropped by rt_timer_detach() itself, and the
- * dispatch path does not touch the timer again once the callback returned.
+ * A timeout function that successfully calls rt_timer_detach() may release
+ * its timer immediately. After a nowait detach, the owner must wait from a
+ * context that can block before releasing the timer.
  *
  * @param timer the detached timer
  */
@@ -322,6 +322,9 @@ static rt_err_t _timer_detach(rt_timer_t timer, rt_bool_t allow_wait)
     rt_base_t level;
     struct rt_spinlock *spinlock;
     struct rt_thread *self;
+    rt_atomic_t refs;
+    rt_bool_t self_dispatch;
+    rt_bool_t can_wait;
     rt_bool_t pending = RT_FALSE;
 
     /* parameter check */
@@ -329,44 +332,42 @@ static rt_err_t _timer_detach(rt_timer_t timer, rt_bool_t allow_wait)
     RT_ASSERT(rt_object_get_type(&timer->parent) == RT_Object_Class_Timer);
     RT_ASSERT(rt_object_is_systemobject(&timer->parent));
 
+    can_wait = allow_wait && rt_scheduler_is_available();
     spinlock = _timerlock_idx(timer);
     level = rt_spin_lock_irqsave(spinlock);
-
-    _timer_remove(timer);
-    /* stop timer */
-    timer->parent.flag &= ~RT_TIMER_FLAG_ACTIVATED;
-    /* A detached timer must never be re-armed behind the dispatch path. */
-    timer->closing = RT_TRUE;
-
     /* Identify the dispatcher through the dispatch handshake kept in the
      * thread object, never through a field of the timer: in the self-detach
      * case the timer may be freed by the callback before the dispatch frame
      * gets to look at it again. */
     self = rt_thread_self();
+    refs = rt_atomic_load(&timer->dispatch_ref);
+    self_dispatch = (self != RT_NULL) && (self->dispatching_timer == timer) &&
+                    (rt_interrupt_get_nest() == self->dispatching_timer_nest);
 
-    if (rt_atomic_load(&timer->dispatch_ref) != 0)
+    /* A failed synchronous detach must leave the timer available for retry. */
+    if (allow_wait && refs != 0 &&
+        (self_dispatch ? refs > 1 : !can_wait))
     {
-        if ((self != RT_NULL) && (self->dispatching_timer == timer) &&
-            (rt_interrupt_get_nest() == self->dispatching_timer_nest))
+        rt_spin_unlock_irqrestore(spinlock, level);
+        return -RT_EBUSY;
+    }
+
+    _timer_remove(timer);
+    timer->parent.flag &= ~RT_TIMER_FLAG_ACTIVATED;
+    timer->closing = RT_TRUE;
+
+    if (refs != 0)
+    {
+        if (self_dispatch)
         {
             /* Detached by its own callback. Waiting for ourselves would
              * deadlock, so take this frame's dispatch reference right here and
-             * tell the dispatch frame to stop touching the timer: the callback
-             * is free to release the object that embeds it as soon as we
-             * return. The reference is booked against this frame, so this is
-             * safe even if the callback re-armed the timer and another core
-             * dispatches it concurrently - that frame keeps its own reference
-             * and drops it on its way out. */
+             * tell the dispatch frame to stop touching the timer. With
+             * nowait detach, other frames may still hold references. */
             rt_atomic_sub(&timer->dispatch_ref, 1);
-            if (rt_atomic_load(&timer->dispatch_ref) == 0)
-            {
-                /* This was the last dispatch: any stale pending handshake from
-                 * a nowait detach can no longer be completed by a dispatcher. */
-                rt_atomic_store(&timer->detach_pending, 0);
-            }
             self->timer_self_detached = RT_TRUE;
         }
-        else
+        if (rt_atomic_load(&timer->dispatch_ref) != 0)
         {
             /* _timer_check() is dereferencing this timer right now (the
              * callback may even be running on another core). The object
@@ -385,7 +386,7 @@ static rt_err_t _timer_detach(rt_timer_t timer, rt_bool_t allow_wait)
 
     /* Not our own dispatch frame: the dispatcher clears detach_pending when it
      * drops the last reference, and only then may the embedding object go. */
-    if (pending && allow_wait && (rt_interrupt_get_nest() == 0))
+    if (pending && allow_wait)
     {
         rt_timer_detach_wait(timer);
     }
@@ -398,7 +399,8 @@ static rt_err_t _timer_detach(rt_timer_t timer, rt_bool_t allow_wait)
  *
  * @param timer is the timer to be detached
  *
- * @return the status of detach
+ * @return RT_EOK if detached, or -RT_EBUSY if an in-flight dispatch
+ *         prevents synchronous detach in the caller's context.
  */
 rt_err_t rt_timer_detach(rt_timer_t timer)
 {
