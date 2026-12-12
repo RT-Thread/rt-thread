@@ -35,6 +35,14 @@ struct rt_i2c_bit_ops
 rt_err_t rt_i2c_bit_add_bus(struct rt_i2c_bus_device *bus,
                             const char               *bus_name);
 
+/**
+ * @brief Run the common bus clear using the bit-banging backend's line operations.
+ * @param ops The bit-banging instance, with open-drain pin configuration.
+ * @return The result of rt_i2c_bus_clear().
+ * Call before registering the bus or in thread context with the bus lock held.
+ */
+rt_err_t rt_i2c_bit_bus_clear(struct rt_i2c_bit_ops *ops);
+
 #ifdef __cplusplus
 }
 #endif
