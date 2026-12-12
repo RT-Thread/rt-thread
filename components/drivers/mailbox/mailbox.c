@@ -232,7 +232,7 @@ struct rt_mbox_chan *rt_mbox_request_by_index(struct rt_mbox_client *client, int
     struct rt_mbox_controller *ctrl;
     struct rt_mbox_chan *chan = RT_NULL;
 
-    if (!client && index < 0)
+    if (!client || index < 0)
     {
         return rt_err_ptr(-RT_EINVAL);
     }
