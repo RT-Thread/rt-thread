@@ -1,0 +1,8 @@
+import os
+from building import *
+
+objs = SConscript('applications/SConscript')
+objs += SConscript('board/SConscript')
+if os.path.isfile(os.path.join(GetCurrentDir(), 'packages', 'SConscript')):
+    objs += SConscript('packages/SConscript')
+Return('objs')

@@ -1,6 +1,12 @@
 config SOC_FAMILY_STM32
     bool
 
+config SOC_SERIES_STM32C5
+    bool
+    select ARCH_ARM_CORTEX_M33
+    select SOC_FAMILY_STM32
+    select PKG_USING_STM32C5_HAL_DRIVER
+
 config SOC_SERIES_STM32F0
     bool
     select ARCH_ARM_CORTEX_M0
