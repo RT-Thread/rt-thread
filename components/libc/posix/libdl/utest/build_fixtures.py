@@ -8,12 +8,35 @@ import struct
 import subprocess
 
 
+def undefined_dynamic_symbols(data, sections):
+    """Names of the dynamic symbols that stay undefined (kernel imports).
+
+    Checking the dynamic symbol table proves the import really is an
+    unresolved reference the loader has to bind, which a byte string search
+    cannot show.
+    """
+    names = []
+    for section in sections:
+        if section[1] != 11:  # SHT_DYNSYM
+            continue
+        strings = sections[section[6]]  # sh_link -> .dynstr
+        table = data[strings[4]:strings[4] + strings[5]]
+        for pos in range(section[4], section[4] + section[5], 16):
+            symbol = struct.unpack_from('<IIIBBH', data, pos)
+            if symbol[5] != 0:  # st_shndx != SHN_UNDEF
+                continue
+            label = table[symbol[0]:].split(b'\0', 1)[0].decode()
+            if label:
+                names.append(label)
+    return names
+
+
 def verify_fixture(name, data):
     """Check the ELF shape so a compiler change cannot silently remove a test."""
     if data[:6] != b'\x7fELF\x01\x01':
         raise RuntimeError(name + ': expected little-endian ELF32')
     kind, machine = struct.unpack_from('<HH', data, 16)
-    if machine != 40 or kind != (3 if name in ('dg_dyn', 'dg_imp') else 1):
+    if machine != 40 or kind != (3 if name in ('dg_dyn', 'dg_imp', 'di_init') else 1):
         raise RuntimeError(name + ': incorrect ARM ELF type')
     offset = struct.unpack_from('<I', data, 32)[0]
     stride, count, strings = struct.unpack_from('<HHH', data, 46)
@@ -57,6 +80,13 @@ def verify_fixture(name, data):
     elif name == 'dg_imp':
         # Dynamic symbols are in .dynsym; inspect the string table as well.
         assert b'rt_kprintf\0' in data
+    elif name == 'di_init':
+        # The explicit gate and the observable entry signal must stay
+        # unresolved kernel imports, so the loader really has to bind them.
+        undefined = undefined_dynamic_symbols(data, sections)
+        assert 'dlmodule_utest_init_enter' in undefined
+        assert 'dlmodule_utest_init_wait' in undefined
+        assert b'dlmodule_utest_init_wait\0' in data
 
 
 def build(cc, output):
@@ -78,6 +108,7 @@ def build(cc, output):
         ('dt_text', 'multi_text', [], []),
         ('du_sym', 'undefined', [], []),
         ('dz_none', 'undefined', ['-DZERO_EXPORTS'], []),
+        ('di_init', 'slow_init', ['-fPIC', '-mlong-calls'], ['-shared']),
     ]
     lines = ['/* Generated ELF fixtures; do not edit. */',
              'struct dlmodule_fixture { const char *name; const unsigned char *data; unsigned size; };']
