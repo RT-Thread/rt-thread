@@ -223,6 +223,15 @@ mqd_t mq_open(const char *name, int oflag, ...)
             rt_set_errno(EINVAL);
             goto out;
         }
+        {
+            rt_size_t msg_slot_size = RT_ALIGN((rt_size_t)attr->mq_msgsize, RT_ALIGN_SIZE) +
+                                      sizeof(struct rt_mq_message);
+            if ((rt_size_t)attr->mq_maxmsg > ((rt_size_t)-1) / msg_slot_size)
+            {
+                rt_set_errno(EINVAL);
+                goto out;
+            }
+        }
         created = (struct mqueue_file *)rt_calloc(1, sizeof(*created));
         if (created == RT_NULL)
         {
