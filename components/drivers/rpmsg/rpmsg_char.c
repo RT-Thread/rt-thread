@@ -140,7 +140,13 @@ static rt_err_t rpmsg_char_rx_callback(struct rt_rpmsg_device *rdev,
     struct rt_rpmsg_endpoint *ept;
     struct rt_rpmsg_endpoint_info info;
 
-    RT_ASSERT(len <= RT_RPMSG_CHAR_MSG_SIZE_MAX);
+    if (len > RT_RPMSG_CHAR_MSG_SIZE_MAX)
+    {
+        LOG_W("%s: drop oversized message (len: %u > %u)",
+                rt_dm_dev_get_name(&rdev->parent), len, RT_RPMSG_CHAR_MSG_SIZE_MAX);
+
+        return -RT_EINVAL;
+    }
 
     info.src = RT_RPMSG_ADDR_ANY;
     info.dst = src;

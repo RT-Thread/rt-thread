@@ -234,22 +234,31 @@ static void virtio_rpmsg_rx_done(struct rt_virtqueue *vq)
                 rt_le16_to_cpu(msg->flags),
                 rt_le32_to_cpu(msg->reserved));
 
-        info.src = rt_le32_to_cpu(msg->dst);
-        info.dst = RT_RPMSG_ADDR_ANY;
-        info.name[0] = '\0';
-
-        if (rt_le32_to_cpu(msg->dst) == RT_RPMSG_NS_ADDR && vrpmsg->ns)
+        if (len < sizeof(*msg) || len > VIRTIO_RPMSG_MAX_BUF_SIZE ||
+                msg_len > len - sizeof(*msg))
         {
-            ept = rt_rpmsg_find_endpoint(vrpmsg->ns, &info);
+            LOG_W("%s: drop invalid frame (used len: %u, msg len: %u)",
+                    rt_dm_dev_get_name(&vrpmsg->vdev->parent), len, msg_len);
         }
         else
         {
-            ept = rt_rpmsg_find_endpoint(rdev, &info);
-        }
+            info.src = rt_le32_to_cpu(msg->dst);
+            info.dst = RT_RPMSG_ADDR_ANY;
+            info.name[0] = '\0';
 
-        if (ept && ept->rx_callback)
-        {
-            ept->rx_callback(rdev, rt_le32_to_cpu(msg->src), msg->data, msg_len);
+            if (rt_le32_to_cpu(msg->dst) == RT_RPMSG_NS_ADDR && vrpmsg->ns)
+            {
+                ept = rt_rpmsg_find_endpoint(vrpmsg->ns, &info);
+            }
+            else
+            {
+                ept = rt_rpmsg_find_endpoint(rdev, &info);
+            }
+
+            if (ept && ept->rx_callback)
+            {
+                ept->rx_callback(rdev, rt_le32_to_cpu(msg->src), msg->data, msg_len);
+            }
         }
 
         rt_virtqueue_add_inbuf(vq, msg, VIRTIO_RPMSG_MAX_BUF_SIZE);
