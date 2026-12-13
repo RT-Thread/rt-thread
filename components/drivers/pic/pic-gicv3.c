@@ -284,8 +284,8 @@ _get_max_irq:
         _gic.lpi_nr = 1UL << GICD_TYPER_ID_BITS(_gic.gicd_typer);
     }
 
-    /* SPI + eSPI + LPIs */
-    _gic.irq_nr = _gic.line_nr - 32 + _gic.espi_nr;
+    /* SGI + PPI + SPI + eSPI (+ LPIs when ITS is enabled) */
+    _gic.irq_nr = _gic.line_nr + _gic.espi_nr;
 #ifdef RT_PIC_ARM_GIC_V3_ITS
     /* ITS will allocate  the same number of lpi PIRQs */
     _gic.lpi_nr = rt_min_t(rt_size_t, RT_PIC_ARM_GIC_V3_ITS_IRQ_MAX, _gic.lpi_nr);
@@ -694,10 +694,28 @@ static rt_err_t gicv3_irq_get_state(struct rt_pic *pic, int hwirq, int type, rt_
     return err;
 }
 
+rt_inline rt_size_t gicv3_non_lpi_irq_nr(const struct gicv3 *gic)
+{
+    rt_size_t non_lpi_nr = gic->espi_nr;
+
+    if (gic->line_nr > GIC_SGI_NR)
+    {
+        non_lpi_nr += gic->line_nr - GIC_SGI_NR;
+    }
+
+    if (non_lpi_nr > gic->parent.irq_nr)
+    {
+        non_lpi_nr = gic->parent.irq_nr;
+    }
+
+    return non_lpi_nr;
+}
+
 static int gicv3_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
 {
     struct rt_pic_irq *pirq;
     int irq, hwirq_type, irq_index;
+    rt_size_t non_lpi_nr = gicv3_non_lpi_irq_nr(&_gic);
 
     hwirq_type = gicv3_hwirq_type(hwirq);
     if (hwirq_type == SGI_TYPE || hwirq_type == UNKNOW_TYPE)
@@ -707,14 +725,6 @@ static int gicv3_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
 
     if (hwirq_type != LPI_TYPE)
     {
-        rt_size_t non_lpi_nr = pic->irq_nr;
-
-#ifdef RT_PIC_ARM_GIC_V3_ITS
-        if (non_lpi_nr >= _gic.lpi_nr)
-        {
-            non_lpi_nr -= _gic.lpi_nr;
-        }
-#endif
         if (hwirq < GIC_SGI_NR)
         {
             return -1;
@@ -734,7 +744,7 @@ static int gicv3_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
             return -1;
         }
 
-        irq_index = (int)(_gic.irq_nr - _gic.lpi_nr) + (hwirq - 8192);
+        irq_index = (int)non_lpi_nr + (hwirq - 8192);
         if (irq_index < 0 || (rt_size_t)irq_index >= pic->irq_nr)
         {
             return -1;
@@ -880,7 +890,7 @@ static rt_bool_t gicv3_handler(void *data)
             }
             else
             {
-                irq_index = gic->irq_nr - gic->lpi_nr + hwirq - 8192;
+                irq_index = (int)gicv3_non_lpi_irq_nr(gic) + (hwirq - 8192);
             }
 
             pirq = rt_pic_find_irq(&gic->parent, irq_index);
