@@ -958,12 +958,26 @@ static int af_unix_ioctl_put_int(void *argument, int value)
         {
             struct rt_aspace_fault_msg msg;
             void *pa, *kaddr;
+            int fixed;
 
             msg.fault_op = MM_FAULT_OP_WRITE;
             msg.fault_type = MM_FAULT_TYPE_GENERIC_MMU;
             msg.fault_vaddr = argument;
             msg.off = 0;
-            rt_aspace_fault_try_fix(lwp->aspace, &msg);
+            fixed = rt_aspace_fault_try_fix(lwp->aspace, &msg);
+
+            /*
+             * A private file mapping keeps a writable varea attr while the
+             * hardware mapping still points to the read-only shared page until
+             * copy-on-write is resolved. If that resolution failed, a write
+             * through the kernel alias would corrupt the shared page.
+             */
+            if (fixed != MM_FAULT_FIXABLE_TRUE &&
+                (varea->flag & (MMF_MAP_PRIVATE | MMF_MAP_PRIVATE_DONT_SYNC)) &&
+                varea->mem_obj != lwp->aspace->private_object)
+            {
+                return -1;
+            }
 
             pa = lwp_v2p(lwp, argument);
             if (pa != ARCH_MAP_FAILED)
