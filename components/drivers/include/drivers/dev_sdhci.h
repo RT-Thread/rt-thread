@@ -461,6 +461,9 @@ struct rt_sdhci_host
     rt_uint8_t   pwr;                                   /* Current voltage */
     rt_uint8_t   drv_type;                              /* Current UHS-I driver type */
     rt_bool_t    reinit_uhs;                            /* Force UHS-related re-initialization */
+    /* Set under host->lock while the host is being torn down: no path may
+     * write a non-zero INT_ENABLE or SIGNAL_ENABLE back afterwards. */
+    rt_bool_t removing;
 
     rt_bool_t runtime_suspended;                        /* Host is runtime suspended */
     rt_bool_t bus_on;                                   /* Bus power prevents runtime suspend */

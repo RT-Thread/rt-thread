@@ -121,8 +121,28 @@ void rt_sdhci_enable_v4_mode(struct rt_sdhci_host *host)
     sdhci_do_enable_v4_mode(host);
 }
 
+static void sdhci_writel_int_enable(struct rt_sdhci_host *host, rt_uint32_t ier)
+{
+    /* A host that is being removed must never get a non-zero interrupt
+     * enable back: the handler is about to be uninstalled. */
+    if (host->removing)
+    {
+        ier = 0;
+    }
+
+    rt_sdhci_writel(host, ier, RT_SDHCI_INT_ENABLE);
+}
+
 static void sdhci_writel_signal_enable(struct rt_sdhci_host *host, rt_uint32_t ier)
 {
+    /* A host that is being removed must never get a non-zero signal enable
+     * back: an in-flight detection may still run set_ios()/reinit() while the
+     * handler is about to be uninstalled. */
+    if (host->removing)
+    {
+        ier = 0;
+    }
+
     rt_sdhci_writel(host, ier, RT_SDHCI_SIGNAL_ENABLE);
 }
 
@@ -137,7 +157,7 @@ void rt_sdhci_data_irq_timeout(struct rt_sdhci_host *host, rt_bool_t enable)
         host->ier &= ~RT_SDHCI_INT_DATA_TIMEOUT;
     }
 
-    rt_sdhci_writel(host, host->ier, RT_SDHCI_INT_ENABLE);
+    sdhci_writel_int_enable(host, host->ier);
     sdhci_writel_signal_enable(host, host->ier);
 }
 
@@ -229,6 +249,7 @@ void rt_sdhci_cleanup_host(struct rt_sdhci_host *host)
     if (host->sdhci_core_to_disable_vqmmc)
     {
         rt_regulator_disable(mmc->rthost.supply.vqmmc);
+        host->sdhci_core_to_disable_vqmmc = RT_FALSE;
     }
 }
 
@@ -245,7 +266,17 @@ static void sdhci_set_default_irqs(struct rt_sdhci_host *host)
         host->ier |= RT_SDHCI_INT_RETUNE;
     }
 
-    rt_sdhci_writel(host, host->ier, RT_SDHCI_INT_ENABLE);
+    if (host->removing)
+    {
+        /* sdhci_reinit() can still be reached from an in-flight detection:
+         * keep the controller interrupts off for a host that is going away. */
+        rt_sdhci_writel(host, 0, RT_SDHCI_INT_ENABLE);
+        sdhci_writel_signal_enable(host, 0);
+
+        return;
+    }
+
+    sdhci_writel_int_enable(host, host->ier);
     sdhci_writel_signal_enable(host, host->ier);
 }
 
@@ -289,8 +320,12 @@ rt_inline void sdhci_auto_cmd_select(struct rt_sdhci_host *host,
 static rt_bool_t sdhci_present_error(struct rt_sdhci_host *host,
                                      struct rt_mmcsd_cmd *cmd, rt_bool_t present)
 {
-    if (!present || host->flags & RT_SDHCI_DEVICE_DEAD)
+    if (!host->complete_wq || !present || host->flags & RT_SDHCI_DEVICE_DEAD ||
+        host->removing)
     {
+        /* A host that is being removed still answers, but only with an
+         * error, so that an in-flight detection can drain instead of waiting
+         * for an interrupt that will never be delivered. */
         cmd->err = -ENOMEDIUM;
         return RT_TRUE;
     }
@@ -346,6 +381,12 @@ static void sdhci_set_card_detection(struct rt_sdhci_host *host, rt_bool_t enabl
         return;
     }
 
+    if (host->removing)
+    {
+        /* The controller interrupts are being shut down for good. */
+        return;
+    }
+
     if (enable)
     {
         present = rt_sdhci_readl(host, RT_SDHCI_PRESENT_STATE) & RT_SDHCI_CARD_PRESENT;
@@ -357,7 +398,7 @@ static void sdhci_set_card_detection(struct rt_sdhci_host *host, rt_bool_t enabl
         host->ier &= ~(RT_SDHCI_INT_CARD_REMOVE | RT_SDHCI_INT_CARD_INSERT);
     }
 
-    rt_sdhci_writel(host, host->ier, RT_SDHCI_INT_ENABLE);
+    sdhci_writel_int_enable(host, host->ier);
     sdhci_writel_signal_enable(host, host->ier);
 }
 
@@ -655,7 +696,7 @@ static void sdhci_set_transfer_irqs(struct rt_sdhci_host *host)
         host->ier &= ~RT_SDHCI_INT_AUTO_CMD_ERR;
     }
 
-    rt_sdhci_writel(host, host->ier, RT_SDHCI_INT_ENABLE);
+    sdhci_writel_int_enable(host, host->ier);
     sdhci_writel_signal_enable(host, host->ier);
 }
 
@@ -1288,7 +1329,7 @@ static void rt_sdhci_enable_io_irq_nolock(struct rt_sdhci_host *host, int enable
             host->ier &= ~RT_SDHCI_INT_CARD_INT;
         }
 
-        rt_sdhci_writel(host, host->ier, RT_SDHCI_INT_ENABLE);
+        sdhci_writel_int_enable(host, host->ier);
         sdhci_writel_signal_enable(host, host->ier);
     }
 }
@@ -1538,7 +1579,10 @@ static void sdhci_finish_mrq(struct rt_sdhci_host *host, struct rt_mmcsd_req *mr
 {
     __sdhci_finish_mrq(host, mrq);
 
-    rt_workqueue_submit_work(host->complete_wq, &host->complete_work, 0);
+    if (host->complete_wq)
+    {
+        rt_workqueue_submit_work(host->complete_wq, &host->complete_work, 0);
+    }
 }
 
 static void sdhci_error_out_mrqs(struct rt_sdhci_host *host, int err)
@@ -2223,12 +2267,11 @@ static void sdhci_poll_work_fn(struct rt_work *work, void *data)
 
     sdhci_schedule_complete(host);
     active = host->cmd || host->data || host->data_cmd;
-    rt_spin_unlock_irqrestore(&host->lock, flags);
-
     if (active && host->irq_wq)
     {
         rt_workqueue_submit_work(host->irq_wq, &host->poll_work, 1);
     }
+    rt_spin_unlock_irqrestore(&host->lock, flags);
 }
 
 static void sdhci_start_poll(struct rt_sdhci_host *host)
@@ -2259,7 +2302,7 @@ static void sdhci_irq(int irq, void *dev_id)
 
     rt_spin_lock(&host->lock);
 
-    if (host->runtime_suspended)
+    if (!host->irq_wq || host->runtime_suspended)
     {
         rt_spin_unlock(&host->lock);
         return;
@@ -2295,7 +2338,7 @@ static void sdhci_irq(int irq, void *dev_id)
 
             host->ier &= ~(RT_SDHCI_INT_CARD_INSERT | RT_SDHCI_INT_CARD_REMOVE);
             host->ier |= present ? RT_SDHCI_INT_CARD_REMOVE : RT_SDHCI_INT_CARD_INSERT;
-            rt_sdhci_writel(host, host->ier, RT_SDHCI_INT_ENABLE);
+            sdhci_writel_int_enable(host, host->ier);
             sdhci_writel_signal_enable(host, host->ier);
 
             rt_sdhci_writel(host, intmask & (RT_SDHCI_INT_CARD_INSERT | RT_SDHCI_INT_CARD_REMOVE),
@@ -2393,7 +2436,12 @@ _out:
 
     if (result == IRQ_WAIT)
     {
-        rt_workqueue_submit_work(host->irq_wq, &host->irq_work, 0);
+        rt_spin_lock(&host->lock);
+        if (host->irq_wq)
+        {
+            rt_workqueue_submit_work(host->irq_wq, &host->irq_work, 0);
+        }
+        rt_spin_unlock(&host->lock);
     }
 }
 
@@ -2446,11 +2494,23 @@ static rt_bool_t sdhci_send_command_retry(struct rt_sdhci_host *host,
     return RT_TRUE;
 }
 
+static void sdhci_notify_done(struct rt_sdhci_host *host, struct rt_mmcsd_req *mrq)
+{
+    if (host->ops->request_done)
+    {
+        host->ops->request_done(host, mrq);
+    }
+    else
+    {
+        rt_mmc_request_done(host->mmc, mrq);
+    }
+}
+
 static rt_bool_t rt_sdhci_start_request_done(struct rt_sdhci_host *host)
 {
     int i;
     rt_base_t flags;
-    struct rt_mmcsd_req *mrq;
+    struct rt_mmcsd_req *mrq = RT_NULL;
 
     flags = rt_spin_lock_irqsave(&host->lock);
 
@@ -2534,14 +2594,7 @@ static rt_bool_t rt_sdhci_start_request_done(struct rt_sdhci_host *host)
 
     rt_spin_unlock_irqrestore(&host->lock, flags);
 
-    if (host->ops->request_done)
-    {
-        host->ops->request_done(host, mrq);
-    }
-    else
-    {
-        rt_mmc_request_done(host->mmc, mrq);
-    }
+    sdhci_notify_done(host, mrq);
 
     return RT_FALSE;
 }
@@ -2621,6 +2674,13 @@ void rt_sdhci_start_request(struct rt_mmc_host *mmc, struct rt_mmcsd_req *mrq)
     return;
 
 _out_finish:
+    /* A retry may arrive after the completion queue was withdrawn. */
+    if (!host->complete_wq)
+    {
+        rt_spin_unlock_irqrestore(&host->lock, flags);
+        sdhci_notify_done(host, mrq);
+        return;
+    }
     sdhci_finish_mrq(host, mrq);
     rt_spin_unlock_irqrestore(&host->lock, flags);
 }
@@ -2644,6 +2704,11 @@ static void sdhci_timeout_timer(void *parameter)
     struct rt_sdhci_host *host = parameter;
 
     flags = rt_spin_lock_irqsave(&host->lock);
+    if (!host->complete_wq)
+    {
+        rt_spin_unlock_irqrestore(&host->lock, flags);
+        return;
+    }
 
     if (host->cmd && !sdhci_data_line_cmd(host->cmd))
     {
@@ -2676,6 +2741,11 @@ static void sdhci_timeout_data_timer(void *parameter)
     struct rt_sdhci_host *host = parameter;
 
     flags = rt_spin_lock_irqsave(&host->lock);
+    if (!host->complete_wq)
+    {
+        rt_spin_unlock_irqrestore(&host->lock, flags);
+        return;
+    }
 
     if (host->data || host->data_cmd || (host->cmd && sdhci_data_line_cmd(host->cmd)))
     {
@@ -2839,13 +2909,13 @@ void rt_sdhci_start_tuning(struct rt_sdhci_host *host)
     }
     rt_sdhci_writew(host, ctrl, RT_SDHCI_HOST_CONTROL2);
 
-    rt_sdhci_writel(host, RT_SDHCI_INT_DATA_AVAIL, RT_SDHCI_INT_ENABLE);
+    sdhci_writel_int_enable(host, RT_SDHCI_INT_DATA_AVAIL);
     sdhci_writel_signal_enable(host, RT_SDHCI_INT_DATA_AVAIL);
 }
 
 void rt_sdhci_end_tuning(struct rt_sdhci_host *host)
 {
-    rt_sdhci_writel(host, host->ier, RT_SDHCI_INT_ENABLE);
+    sdhci_writel_int_enable(host, host->ier);
     sdhci_writel_signal_enable(host, host->ier);
 }
 
@@ -2928,6 +2998,147 @@ static const struct rt_mmc_host_ops rt_sdhci_ops = {
     .card_busy = sdhci_card_busy,
 };
 
+static void sdhci_cancel_sync(struct rt_workqueue *queue, struct rt_work *work)
+{
+    while (rt_workqueue_cancel_work_sync(queue, work) != RT_EOK)
+    {
+        rt_thread_mdelay(1);
+    }
+}
+
+static void sdhci_stop_queue(struct rt_workqueue *queue)
+{
+    while (rt_workqueue_destroy(queue) != RT_EOK)
+    {
+        rt_thread_mdelay(1);
+    }
+}
+
+static void sdhci_stop_workers(struct rt_sdhci_host *host)
+{
+    struct rt_workqueue *irq_wq, *complete_wq;
+    rt_base_t flags;
+
+    /* Unpublish both queues under the submission lock. Never wait for a
+     * callback with this lock held, callbacks acquire it too. */
+    flags = rt_spin_lock_irqsave(&host->lock);
+    irq_wq = host->irq_wq;
+    complete_wq = host->complete_wq;
+    if (complete_wq)
+    {
+        /* No command may defer completion past the final drain. */
+        sdhci_error_out_mrqs(host, -ENOMEDIUM);
+        if (host->deferred_cmd)
+        {
+            host->deferred_cmd->err = -ENOMEDIUM;
+            sdhci_finish_mrq(host, host->deferred_cmd->mrq);
+        }
+    }
+    host->irq_wq = RT_NULL;
+    host->complete_wq = RT_NULL;
+    rt_spin_unlock_irqrestore(&host->lock, flags);
+
+    if (irq_wq)
+    {
+        sdhci_cancel_sync(irq_wq, &host->poll_work);
+        sdhci_cancel_sync(irq_wq, &host->irq_work);
+        sdhci_stop_queue(irq_wq);
+    }
+    if (complete_wq)
+    {
+        sdhci_cancel_sync(complete_wq, &host->complete_work);
+        /* Cancellation can discard a pending wakeup. Finish the requests
+         * synchronously after all workers have relinquished their slots. */
+        sdhci_complete_work(&host->complete_work, host);
+        sdhci_stop_queue(complete_wq);
+        rt_timer_detach(&host->timer);
+        rt_timer_detach(&host->data_timer);
+    }
+}
+
+static rt_bool_t sdhci_is_removing(struct rt_sdhci_host *host)
+{
+    rt_base_t flags;
+    rt_bool_t removing;
+
+    flags = rt_spin_lock_irqsave(&host->lock);
+    removing = host->removing;
+    rt_spin_unlock_irqrestore(&host->lock, flags);
+
+    return removing;
+}
+
+/* rt_hw_interrupt_install() drops the result of rt_pic_attach_irq() and
+ * always returns RT_NULL, so it cannot tell a failed installation from a
+ * successful one. Use the call that reports the error where it exists. */
+static rt_err_t sdhci_install_irq(struct rt_sdhci_host *host)
+{
+#ifdef RT_USING_PIC
+    return rt_pic_attach_irq(host->irq, sdhci_irq, host,
+                             mmc_hostname(host->mmc), RT_IRQ_F_NONE);
+#else
+    /* Without the PIC layer the generic wrapper reports nothing, so the
+     * installation cannot be verified here. */
+    rt_hw_interrupt_install(host->irq, sdhci_irq, host, mmc_hostname(host->mmc));
+
+    return RT_EOK;
+#endif
+}
+
+static void sdhci_uninstall_irq(struct rt_sdhci_host *host)
+{
+#ifdef RT_USING_PIC
+    rt_pic_detach_irq(host->irq, host);
+#else
+    rt_hw_interrupt_uninstall(host->irq, sdhci_irq, host);
+#endif
+}
+
+/* Shared teardown of rt_sdhci_uninit_host() and of the rt_sdhci_init_host()
+ * error path. */
+static void sdhci_quiesce_host(struct rt_sdhci_host *host, rt_bool_t dead)
+{
+    struct rt_mmc_host *mmc = host->mmc;
+    rt_base_t flags;
+
+    /* Refuse new detections and stop every in-flight set_ios()/reinit() from
+     * writing a non-zero INT_ENABLE or SIGNAL_ENABLE back. */
+    flags = rt_spin_lock_irqsave(&host->lock);
+    host->removing = RT_TRUE;
+    rt_spin_unlock_irqrestore(&host->lock, flags);
+
+    /* mmcsd_change() may already have queued this host for the detection
+     * thread, otherwise the detection thread would touch the host after
+     * rt_mmc_remove_host() released it. */
+    if (dead)
+    {
+        /* The controller is gone: withdraw the queues first, so that an
+         * in-flight request is answered with an error instead of waiting for
+         * an interrupt that can never arrive. */
+        sdhci_stop_workers(host);
+        mmcsd_stop_detect(&mmc->rthost);
+    }
+    else
+    {
+        /* Keep the queues alive, so that an in-flight detection still gets
+         * its acknowledgements, and wait until every queued and in-flight
+         * detection is done before the final shutdown. */
+        mmcsd_stop_detect(&mmc->rthost);
+        sdhci_stop_workers(host);
+    }
+
+    if (!dead)
+    {
+        sdhci_reset_for_all(host);
+    }
+
+    /* Nothing can re-enable the controller interrupts any more. */
+    rt_sdhci_writel(host, 0, RT_SDHCI_INT_ENABLE);
+    rt_sdhci_writel(host, 0, RT_SDHCI_SIGNAL_ENABLE);
+
+    sdhci_uninstall_irq(host);
+}
+
 void rt_sdhci_uninit_host(struct rt_sdhci_host *host, rt_bool_t dead)
 {
     unsigned long flags;
@@ -2951,24 +3162,17 @@ void rt_sdhci_uninit_host(struct rt_sdhci_host *host, rt_bool_t dead)
 
     sdhci_set_card_detection(host, RT_FALSE);
 
-    rt_mmc_remove_host(mmc);
+    sdhci_quiesce_host(host, dead);
 
-    if (!dead)
-    {
-        sdhci_reset_for_all(host);
-    }
-
-    rt_sdhci_writel(host, 0, RT_SDHCI_INT_ENABLE);
-    rt_sdhci_writel(host, 0, RT_SDHCI_SIGNAL_ENABLE);
-
-    rt_timer_delete(&host->timer);
-    rt_timer_delete(&host->data_timer);
-
-    rt_workqueue_destroy(host->complete_wq);
+    /* Let the current bus owner consume the acknowledgement and finish
+     * any retries before the embedded IPC objects can be detached. */
+    mmcsd_host_lock(&mmc->rthost);
+    mmcsd_host_unlock(&mmc->rthost);
 
     if (host->sdhci_core_to_disable_vqmmc)
     {
         rt_regulator_disable(mmc->rthost.supply.vqmmc);
+        host->sdhci_core_to_disable_vqmmc = RT_FALSE;
     }
 }
 
@@ -3731,6 +3935,7 @@ _unreg:
     if (host->sdhci_core_to_disable_vqmmc)
     {
         rt_regulator_disable(mmc->rthost.supply.vqmmc);
+        host->sdhci_core_to_disable_vqmmc = RT_FALSE;
     }
 _undma:
     if (ret && host->bounce_buffer)
@@ -3777,7 +3982,14 @@ static void sdhci_init(struct rt_sdhci_host *host, int soft)
 
 static void sdhci_reinit(struct rt_sdhci_host *host)
 {
-    rt_uint32_t cd = host->ier & (RT_SDHCI_INT_CARD_REMOVE | RT_SDHCI_INT_CARD_INSERT);
+    rt_uint32_t cd;
+
+    if (host->removing)
+    {
+        return;
+    }
+
+    cd = host->ier & (RT_SDHCI_INT_CARD_REMOVE | RT_SDHCI_INT_CARD_INSERT);
 
     sdhci_init(host, 0);
     sdhci_enable_card_detection(host);
@@ -3797,6 +4009,10 @@ int rt_sdhci_init_host(struct rt_sdhci_host *host)
     len = sdio_host_set_name(&mmc->rthost, dev_name);
     dev_name[sizeof(dev_name) - 1] = '\0';
     len = rt_strlen(dev_name);
+
+    /* A host that is registered again must be allowed to enable its
+     * interrupts again. */
+    host->removing = RT_FALSE;
 
     if ((mmc->caps2 & MMC_CAP2_CQE) && (host->quirks & RT_SDHCI_QUIRK_BROKEN_CQE))
     {
@@ -3820,13 +4036,34 @@ int rt_sdhci_init_host(struct rt_sdhci_host *host)
 
     rt_wqueue_init(&host->buf_ready_int);
 
-    sdhci_init(host, 0);
-
     rt_snprintf(&dev_name[len], sizeof(dev_name) - len, "-irq");
     host->irq_wq = rt_workqueue_create(dev_name, RT_SYSTEM_WORKQUEUE_STACKSIZE, 1);
+    if (!host->irq_wq)
+    {
+        /* sdhci_init() has not run yet, so this path never turns the
+         * controller interrupts on without a handler. */
+        sdhci_stop_workers(host);
+        return -ENOMEM;
+    }
     rt_work_init(&host->irq_work, sdhci_thread_irq, host);
     rt_work_init(&host->poll_work, sdhci_poll_work_fn, host);
-    rt_hw_interrupt_install(host->irq, sdhci_irq, host, mmc_hostname(mmc));
+
+    ret = (int)sdhci_install_irq(host);
+    if (ret != RT_EOK)
+    {
+        /* Nothing is installed: the controller must not be initialized or
+         * unmasked, and no handler may be uninstalled. */
+        sdhci_stop_workers(host);
+        return ret;
+    }
+
+    /* sdhci_init() enables the controller interrupts, so it runs only after
+     * both queues exist and sdhci_irq() is installed. Whether the interrupt
+     * line is still masked at the interrupt controller until
+     * rt_pic_irq_unmask() below is a platform property that this function
+     * does not establish by itself. */
+    sdhci_init(host, 0);
+
     rt_pic_irq_unmask(host->irq);
 
     ret = rt_mmc_add_host(mmc);
@@ -3844,10 +4081,9 @@ int rt_sdhci_init_host(struct rt_sdhci_host *host)
     return 0;
 
 _unirq:
-    sdhci_reset_for_all(host);
-    rt_sdhci_writel(host, 0, RT_SDHCI_INT_ENABLE);
-    rt_sdhci_writel(host, 0, RT_SDHCI_SIGNAL_ENABLE);
-
+    /* rt_mmc_add_host() may already have queued a detection before it
+     * reported the failure, so the shared teardown drains it as well. */
+    sdhci_quiesce_host(host, RT_FALSE);
     return ret;
 }
 
@@ -3889,7 +4125,7 @@ void rt_sdhci_ios_set(struct rt_mmc_host *mmc, struct rt_mmcsd_io_cfg *ios)
         return;
     }
 
-    if (host->flags & RT_SDHCI_DEVICE_DEAD)
+    if (host->flags & RT_SDHCI_DEVICE_DEAD || sdhci_is_removing(host))
     {
         if (mmc->rthost.supply.vmmc && ios->power_mode == MMC_POWER_OFF)
         {
@@ -4035,5 +4271,6 @@ void rt_sdhci_ios_set(struct rt_mmc_host *mmc, struct rt_mmcsd_io_cfg *ios)
 void rt_sdhci_free_host(struct rt_sdhci_host *host)
 {
     rt_sdhci_cleanup_host(host);
-    rt_free(host);
+    /* host is embedded in the private area of the MMC allocation. */
+    rt_mmc_remove_host(host->mmc);
 }
