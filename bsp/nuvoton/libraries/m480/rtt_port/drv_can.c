@@ -480,7 +480,7 @@ static rt_err_t nu_can_control(struct rt_can_device *can, int cmd, void *arg)
     break;
 
     default:
-        return -(RT_EINVAL);
+        return -RT_ENOSYS;
     }
 
     return RT_EOK;

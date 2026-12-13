@@ -448,7 +448,7 @@ rt_err_t ra_can_control(struct rt_can_device *can_dev, int cmd, void *arg)
         rt_memcpy(arg, &can->can_dev.status, sizeof(can->can_dev.status));
         break;
     default:
-        return -RT_ERROR;
+        return -RT_ENOSYS;
     }
     return RT_EOK;
 }

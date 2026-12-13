@@ -19,6 +19,9 @@
 #include "fcan.h"
 #include "fio_mux.h"
 #include "interrupt.h"
+#ifdef RT_USING_SMP
+#include "gicv3.h"
+#endif
 #include "fcpu_info.h"
 #ifdef RT_USING_SMART
 #include <ioremap.h>
@@ -65,6 +68,8 @@ static void CanErrorCallback(void *args)
     LOG_E("txerr_cnt is %x.", FCAN_ERR_CNT_TFN_GET(FCAN_READ_REG32(base_addr, FCAN_ERR_CNT_OFFSET)));
 }
 
+static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg);
+
 static rt_err_t _can_config(struct rt_can_device *can, struct can_configure *cfg)
 {
     RT_ASSERT(can);
@@ -76,13 +81,40 @@ static rt_err_t _can_config(struct rt_can_device *can, struct can_configure *cfg
     rt_kprintf("CAN%d begin to config.\n", drv_can->can_handle.config.instance_id);
 
     FIOPadSetCanMux(drv_can->can_handle.config.instance_id);
-    FCanConfig *config_p;
-    config_p = FCanLookupConfig(drv_can->can_handle.config.instance_id);
+    FCanConfig config = *FCanLookupConfig(drv_can->can_handle.config.instance_id);
+    FCanIntrEventConfig saved_events[FCAN_INTR_EVENT_NUM];
+    rt_uint32_t saved_enables;
+    rt_bool_t was_open = (can->parent.open_flag & RT_DEVICE_OFLAG_OPEN) != 0;
 #ifdef RT_USING_SMART
-    config_p->base_address = (uintptr)rt_ioremap((void *)config_p->base_address, 0x1000);
+    /* Reuse the instance mapping and keep the SDK's lookup table physical. */
+    if (drv_can->can_handle.config.base_address != 0U)
+    {
+        config.base_address = drv_can->can_handle.config.base_address;
+    }
+    else
+    {
+        config.base_address = (uintptr)rt_ioremap((void *)config.base_address, 0x1000);
+        if (config.base_address == 0U)
+        {
+            return -RT_ENOMEM;
+        }
+    }
 #endif
+    if (was_open)
+    {
+        rt_err_t result = _can_control(can, RT_DEVICE_CTRL_CLR_INT, (void *)RT_DEVICE_CAN_INT_ERR);
+
+        if (result != RT_EOK)
+        {
+            return result;
+        }
+        /* The SDK reset also clears registered handlers and interrupt enables. */
+        rt_memcpy(saved_events, drv_can->can_handle.intr_event, sizeof(saved_events));
+        saved_enables = FCAN_READ_REG32(config.base_address, FCAN_INTR_OFFSET) &
+                        (FCAN_INTR_REIE_MASK | FCAN_INTR_TEIE_MASK | FCAN_INTR_EIE_MASK);
+    }
     /*CAN config init*/
-    status = FCanCfgInitialize(&(drv_can->can_handle), config_p);
+    status = FCanCfgInitialize(&(drv_can->can_handle), &config);
     if (status != FT_SUCCESS)
     {
         LOG_E("CAN %d initialize error, status = %#x.", drv_can->can_handle.config.instance_id, status);
@@ -153,6 +185,15 @@ static rt_err_t _can_config(struct rt_can_device *can, struct can_configure *cfg
     FCanSetMode(&(drv_can->can_handle), FCAN_PROBE_NORMAL_MODE);
     /* enable can transfer */
     FCanEnable(&(drv_can->can_handle), RT_TRUE);
+    if (was_open)
+    {
+        rt_memcpy(drv_can->can_handle.intr_event, saved_events, sizeof(saved_events));
+        FCAN_WRITE_REG32(config.base_address, FCAN_INTR_OFFSET, saved_enables);
+        if (can->can_rx == RT_NULL)
+        {
+            rt_hw_interrupt_umask(config.irq_num);
+        }
+    }
 
     return RT_EOK;
 }
@@ -160,7 +201,7 @@ static rt_err_t _can_config(struct rt_can_device *can, struct can_configure *cfg
 static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
 {
     RT_ASSERT(can);
-    rt_uint32_t argval;
+    rt_uint32_t argval = (rt_uint32_t)(rt_ubase_t)arg;
     struct phytium_can *drv_can;
     drv_can = (struct phytium_can *)can->parent.user_data;
     RT_ASSERT(drv_can != RT_NULL);
@@ -174,9 +215,38 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
 
     switch (cmd)
     {
+    case RT_DEVICE_CTRL_CLR_INT:
     case RT_DEVICE_CTRL_SET_INT:
+        if (argval != RT_DEVICE_FLAG_INT_RX && argval != RT_DEVICE_FLAG_INT_TX &&
+            argval != RT_DEVICE_CAN_INT_ERR)
+        {
+            return -RT_ENOSYS;
+        }
+        if (cmd == RT_DEVICE_CTRL_CLR_INT)
+        {
+            if (rt_interrupt_get_nest() > 0 || drv_can->can_handle.config.base_address == 0U)
+            {
+                return -RT_EINVAL;
+            }
+            /* The SDK handler can re-enable RX, so mask the shared vector. */
+            rt_hw_interrupt_mask(drv_can->can_handle.config.irq_num);
+            rt_hw_dsb();
+#ifdef RT_USING_SMP
+            rt_tick_t start = rt_tick_get();
+
+            /* GIC status bit 1 stays set until the handler on the target CPU exits. */
+            while (arm_gic_get_irq_status(0, drv_can->can_handle.config.irq_num) & 2U)
+            {
+                if (rt_tick_get() - start >= rt_tick_from_millisecond(10))
+                {
+                    return -RT_ETIMEOUT;
+                }
+                rt_thread_delay(1);
+            }
+#endif
+            break;
+        }
         rt_hw_interrupt_set_target_cpus(drv_can->can_handle.config.irq_num, cpu_id);
-        argval = (rt_uint32_t)arg;
         /*Open different interrupts*/
         if (argval == RT_DEVICE_CAN_INT_ERR)
         {
@@ -208,7 +278,10 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
         break;
 
     case RT_CAN_CMD_SET_MODE:
-        argval = (rt_uint32_t)arg;
+        if (argval != RT_CAN_MODE_LISTEN && argval != RT_CAN_MODE_NORMAL)
+        {
+            return -RT_ENOSYS;
+        }
         FCanEnable(&(drv_can->can_handle), RT_FALSE);
         if (argval == RT_CAN_MODE_LISTEN)
         {
@@ -224,7 +297,6 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
         break;
 
     case RT_CAN_CMD_SET_BAUD:
-        argval = (rt_uint32_t)arg;
         if (argval != CAN1MBaud &&
             argval != CAN800kBaud &&
             argval != CAN500kBaud &&
@@ -267,9 +339,8 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
         }
         break;
 
-    case RT_CAN_CMD_SET_BAUD_FD:
 #if defined RT_CAN_USING_CANFD
-        argval = (rt_uint32_t)arg;
+    case RT_CAN_CMD_SET_BAUD_FD:
         if (argval != drv_can->device.config.baud_rate_fd)
         {
             FCanBaudrateConfig arb_segment_config;
@@ -298,11 +369,11 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
             }
             FCanEnable(&(drv_can->can_handle), RT_TRUE);
         }
-#endif
         break;
+#endif
 
-    case RT_CAN_CMD_SET_FILTER:
 #ifdef RT_CAN_USING_HDR
+    case RT_CAN_CMD_SET_FILTER:
         filter_cfg = (struct rt_can_filter_config *)arg;
         FCanEnable(&(drv_can->can_handle), RT_FALSE);
         for (int i = 0; i < filter_cfg->count; i++)
@@ -319,8 +390,10 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
             }
         }
         FCanEnable(&(drv_can->can_handle), RT_TRUE);
-#endif
         break;
+#endif
+    default:
+        return -RT_ENOSYS;
     }
 
     return RT_EOK;

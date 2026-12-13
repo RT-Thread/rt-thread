@@ -334,6 +334,8 @@ static rt_err_t _can_control(struct rt_can_device *can_device, int cmd, void *ar
         rt_memcpy(arg, &drv_can->device.status, sizeof(drv_can->device.status));
     }
     break;
+    default:
+        return -RT_ENOSYS;
     }
 
     return RT_EOK;

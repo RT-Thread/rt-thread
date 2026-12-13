@@ -295,18 +295,18 @@ static rt_err_t can_control(struct rt_can_device *can_dev, int cmd, void *arg)
         break;
     }
     case RT_CAN_CMD_SET_MODE:
-        res = -RT_ERROR;
+        res = -RT_ENOSYS;
         break;
 
     case RT_CAN_CMD_SET_PRIV:
-        res = -RT_ERROR;
+        res = -RT_ENOSYS;
         break;
     case RT_CAN_CMD_GET_STATUS:
         FLEXCAN_GetBusErrCount(can->base, (rt_uint8_t *)(&can->can_dev.status.snderrcnt), (rt_uint8_t *)(&can->can_dev.status.rcverrcnt));
         rt_memcpy(arg, &can->can_dev.status, sizeof(can->can_dev.status));
         break;
     default:
-        res = -RT_ERROR;
+        res = -RT_ENOSYS;
         break;
     }
 

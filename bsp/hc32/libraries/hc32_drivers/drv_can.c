@@ -949,7 +949,7 @@ static rt_err_t _can_control(struct rt_can_device *can, int cmd, void *arg)
         return _canfd_control(p_can_dev, cmd, arg);
 #endif
     default:
-        return -(RT_EINVAL);
+        return -RT_ENOSYS;
     }
     return RT_EOK;
 }

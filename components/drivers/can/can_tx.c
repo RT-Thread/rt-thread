@@ -258,14 +258,12 @@ rt_err_t rt_can_tx_set_accepting(struct rt_can_device *can, rt_bool_t accepting)
  *
  * A sender that acquired tx_lock first either submits and makes TX non-idle, or
  * finishes before this check. A sender arriving later observes accepting=false.
- * Only an explicit forced controller stop may bypass the normal idle gate.
  *
  * @param can CAN device entering a management operation.
  * @param was_accepting Receives the prior admission state for a later restore.
- * @param force Permit explicit controller deinitialization without waiting for TX idle.
  * @return RT_EOK when management may proceed, -RT_EBUSY when TX is not idle.
  */
-rt_err_t rt_can_tx_begin_management(struct rt_can_device *can, rt_bool_t *was_accepting, rt_bool_t force)
+rt_err_t rt_can_tx_begin_management(struct rt_can_device *can, rt_bool_t *was_accepting)
 {
     struct rt_can_tx *tx;
     rt_base_t level;
@@ -286,7 +284,7 @@ rt_err_t rt_can_tx_begin_management(struct rt_can_device *can, rt_bool_t *was_ac
 
     *was_accepting = tx->accepting;
     tx->accepting = RT_FALSE;
-    if (!force && _tx_busy_mask_locked(can, tx) != 0)
+    if (_tx_busy_mask_locked(can, tx) != 0)
     {
         tx->accepting = *was_accepting;
         rt_spin_unlock_irqrestore(&can->tx_lock, level);
@@ -317,51 +315,6 @@ rt_bool_t rt_can_tx_is_idle(struct rt_can_device *can)
     rt_spin_unlock_irqrestore(&can->tx_lock, level);
 
     return idle;
-}
-
-/**
- * @brief Release abandoned TX ownership after a confirmed forced controller stop.
- *
- * A successful hardware stop must suppress old TX terminals before this call.
- * ACTIVE blocking waiters become FAILED and retain their slot until the waiter
- * returns; nonblocking/timed-out slots may be released immediately.
- */
-void rt_can_tx_retire_after_stop(struct rt_can_device *can)
-{
-    /* Published TX runtime, IRQ-save lock state and affected mailbox index. */
-    struct rt_can_tx *tx;
-    rt_base_t level;
-    rt_uint32_t mailbox;
-
-    RT_ASSERT(can != RT_NULL);
-
-    level = rt_spin_lock_irqsave(&can->tx_lock);
-    tx = can->can_tx;
-    if (tx != RT_NULL)
-    {
-        for (mailbox = 0; mailbox < can->config.sndboxnumber; mailbox++)
-        {
-            /* Current hardware-mailbox owner, invalidated by controller deinit. */
-            struct rt_can_tx_slot *slot = &tx->slots[mailbox];
-
-            slot->pending = RT_FALSE;
-            if (slot->state == RT_CAN_TX_SLOT_ACTIVE)
-            {
-                /* Wake the owner, but do not reuse its slot before it consumes FAILED. */
-                slot->state = RT_CAN_TX_SLOT_FAILED;
-                rt_completion_done(&slot->completion);
-            }
-            else if (slot->state != RT_CAN_TX_SLOT_DONE && slot->state != RT_CAN_TX_SLOT_FAILED)
-            {
-                slot->state = RT_CAN_TX_SLOT_FREE;
-                can->status.sndchange &= ~(1UL << mailbox);
-            }
-        }
-        tx->accepting = RT_FALSE;
-        /* FORCE_STOP requires quiesced writers; wake all masks to recheck admission/idle. */
-        (void)rt_event_send(&tx->wait_event, _tx_mailbox_mask(can));
-    }
-    rt_spin_unlock_irqrestore(&can->tx_lock, level);
 }
 
 /**

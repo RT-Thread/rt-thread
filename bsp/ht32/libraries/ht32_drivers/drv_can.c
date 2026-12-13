@@ -452,7 +452,7 @@ rt_err_t ht32_can_control(struct rt_can_device *can, int cmd, void *arg)
         break;
     }
     default:
-        return -RT_ERROR;
+        return -RT_ENOSYS;
     }
     return RT_EOK;
 }

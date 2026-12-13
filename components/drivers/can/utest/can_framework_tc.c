@@ -727,7 +727,7 @@ static void test_private_mailbox_wait(void)
     uassert_int_equal(rt_can_tx_drain(&can_tc_dev, 0), RT_EOK);
 
 out:
-    /* Writers have finite deadlines. Join them before forcing STOP or closing. */
+    /* Writers have finite deadlines. Join them before closing. */
     if (returned_mask != 0)
     {
         (void)rt_event_recv(&progress, returned_mask, RT_EVENT_FLAG_AND, RT_WAITING_FOREVER, RT_NULL);
@@ -735,11 +735,13 @@ out:
         (void)rt_event_recv(&progress, exited_mask, RT_EVENT_FLAG_AND, RT_WAITING_FOREVER, RT_NULL);
     }
     can_tc_sim.submit_event = RT_NULL;
-    /* On failure, the fake controller can STOP and retire any orphaned requests. */
-    if (rt_can_tx_drain(&can_tc_dev, 0) != RT_EOK)
+    /* Finish any requests the fake controller still owes after a test failure. */
+    for (mailbox = 0; mailbox < CAN_TC_TX_MAILBOXES; mailbox++)
     {
-        uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_FORCE_STOP, RT_NULL), RT_EOK);
-        uassert_int_equal(rt_can_tx_drain(&can_tc_dev, 0), RT_EOK);
+        if (can_tc_tx_pending(mailbox))
+        {
+            rt_hw_can_isr(&can_tc_dev, RT_CAN_EVENT_TX_FAIL | (mailbox << 8));
+        }
     }
     uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_SET_PRIV, (void *)(rt_ubase_t)RT_CAN_MODE_NOPRIV), RT_EOK);
     uassert_int_equal(rt_event_detach(&progress), RT_EOK);
@@ -959,7 +961,7 @@ out:
     uassert_int_equal(can_framework_cleanup(), RT_EOK);
 }
 
-/** @brief Verify final-close error mapping and the original error on recovery. */
+/** @brief Finish without hardware STOP only after interrupt delivery is disabled. */
 static void test_close_unsupported_stop(void)
 {
     rt_device_t dev = rt_device_find(CAN_TC_DEV_NAME);
@@ -970,7 +972,7 @@ static void test_close_unsupported_stop(void)
     {
         return;
     }
-    result = rt_device_open(dev, RT_DEVICE_FLAG_INT_TX);
+    result = rt_device_open(dev, RT_DEVICE_FLAG_INT_RX | RT_DEVICE_FLAG_INT_TX);
     uassert_int_equal(result, RT_EOK);
     if (result != RT_EOK)
     {
@@ -978,6 +980,7 @@ static void test_close_unsupported_stop(void)
     }
 
     can_tc_sim.stop_result = -RT_ENOSYS;
+    can_tc_sim.rx_irq_clear_result = -RT_ENOSYS;
     uassert_int_equal(rt_device_close(dev), -RT_EIO);
     uassert_int_equal(dev->ref_count, 0);
     uassert_int_equal(dev->open_flag & (RT_DEVICE_FLAG_INT_TX | RT_DEVICE_OFLAG_OPEN),
@@ -985,9 +988,16 @@ static void test_close_unsupported_stop(void)
     uassert_not_null(can_tc_dev.can_tx);
     uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_RECOVER_CLOSE, RT_NULL), -RT_ENOSYS);
 
-    can_tc_sim.stop_result = RT_EOK;
+    can_tc_sim.rx_irq_clear_result = RT_EOK;
+    can_tc_sim.stop_result = -RT_EIO;
+    uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_RECOVER_CLOSE, RT_NULL), -RT_EIO);
+    uassert_not_null(can_tc_dev.can_tx);
+
+    can_tc_sim.stop_result = -RT_ENOSYS;
     uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_RECOVER_CLOSE, RT_NULL), RT_EOK);
     uassert_null(can_tc_dev.can_tx);
+    uassert_int_equal(rt_device_open(dev, RT_DEVICE_FLAG_INT_TX), RT_EOK);
+    uassert_int_equal(rt_device_close(dev), RT_EOK);
     uassert_int_equal(can_framework_cleanup(), RT_EOK);
 }
 

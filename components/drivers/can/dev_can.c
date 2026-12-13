@@ -326,9 +326,9 @@ out_unlock:
  * Before final close or a retry, the application stops TX producers,
  * including ISR submitters, prevents new drain calls, and waits for all
  * in-flight rt_device_write() and rt_can_tx_drain() calls to return. This
- * helper then waits for the hardware TX mailboxes to drain before stopping
- * the controller and releasing the runtimes. If teardown cannot finish,
- * the runtimes stay available for a later retry.
+ * helper drains TX and disables interrupt delivery before releasing the
+ * runtimes. Hardware STOP may be skipped only when the BSP returns -RT_ENOSYS.
+ * If teardown cannot finish, the runtimes stay available for a later retry.
  *
  * @param can CAN device whose last reference has been released.
  * @return RT_EOK, -RT_ETIMEOUT while TX remains pending, or another teardown error.
@@ -340,6 +340,7 @@ static rt_err_t _can_finish_close_locked(struct rt_can_device *can)
     rt_base_t level;                      /* Local interrupt state saved by rx_lock. */
     rt_err_t result = RT_EOK;             /* First cleanup error after which teardown can continue. */
     rt_err_t tmp_result;                  /* Result of the current teardown step. */
+    rt_uint16_t open_flag = dev->open_flag;
 
     (void)rt_can_tx_set_accepting(can, RT_FALSE);
 
@@ -370,24 +371,46 @@ static rt_err_t _can_finish_close_locked(struct rt_can_device *can)
     {
         tmp_result = can->ops->control(can, RT_DEVICE_CTRL_CLR_INT,
                                        (void *)RT_DEVICE_FLAG_INT_TX);
-        if (result == RT_EOK && tmp_result != RT_EOK)
+        if (tmp_result != RT_EOK)
         {
-            result = tmp_result;
+            goto fail;
         }
     }
 
     tmp_result = can->ops->control(can, RT_DEVICE_CTRL_CLR_INT,
                                    (void *)RT_DEVICE_CAN_INT_ERR);
-    if (result == RT_EOK && tmp_result != RT_EOK)
-    {
-        result = tmp_result;
-    }
-
-    /* BSP STOP must quiesce the controller before Generic can release its runtime. */
-    tmp_result = can->ops->control(can, RT_CAN_CMD_START, (void *)(rt_ubase_t)0);
     if (tmp_result != RT_EOK)
     {
         goto fail;
+    }
+
+    /* TX is idle and IRQs for the opened directions and errors are disabled. */
+    tmp_result = can->ops->control(can, RT_CAN_CMD_START, (void *)(rt_ubase_t)0);
+    if (tmp_result != RT_EOK && tmp_result != -RT_ENOSYS)
+    {
+        goto fail;
+    }
+    if (tmp_result == -RT_ENOSYS)
+    {
+        /* SDKs may enable hardware IRQs even for directions the device did not open. */
+        if (!(open_flag & RT_DEVICE_FLAG_INT_RX))
+        {
+            tmp_result = can->ops->control(can, RT_DEVICE_CTRL_CLR_INT,
+                                           (void *)RT_DEVICE_FLAG_INT_RX);
+            if (tmp_result != RT_EOK)
+            {
+                goto fail;
+            }
+        }
+        if (!(open_flag & RT_DEVICE_FLAG_INT_TX))
+        {
+            tmp_result = can->ops->control(can, RT_DEVICE_CTRL_CLR_INT,
+                                           (void *)RT_DEVICE_FLAG_INT_TX);
+            if (tmp_result != RT_EOK)
+            {
+                goto fail;
+            }
+        }
     }
 
     tmp_result = rt_can_rx_close(can);
@@ -413,9 +436,7 @@ static rt_err_t _can_finish_close_locked(struct rt_can_device *can)
 #endif /* RT_CAN_USING_BUS_HOOK */
 
     /*
-    * Final close has deinitialized the BSP controller via
-    * RT_CAN_CMD_START(0). Mark the RT-Thread device uninitialized
-    * so the next rt_device_open() runs rt_can_init() again.
+     * Reinitialization at the next open also resets controllers that lack STOP.
     */
     dev->flag &= ~RT_DEVICE_FLAG_ACTIVATED;
     dev->open_flag = RT_DEVICE_OFLAG_CLOSE;
@@ -617,20 +638,19 @@ static rt_err_t _can_validate_filter(struct rt_can_device *can,
  * @brief Execute a controller-management command from a TX-idle/RX-paused boundary.
  *
  * can->lock serializes management operations. TX admission is closed atomically
- * with the normal idle check (except explicit forced STOP); RX admission is then
- * paused and pinned ISR/callback work is drained before hardware changes. A failed BSP operation or RX resume keeps
- * data paths fail-closed instead of resuming on uncertain hardware state. Generic
- * CAN does not retain or replay hardware filter programming across reconfiguration.
+ * with the TX idle check. RX admission is then paused and pinned ISR/callback
+ * work is drained before hardware changes. A failed BSP operation or RX resume
+ * keeps data paths closed. Generic CAN does not retain or replay hardware filter
+ * programming across reconfiguration.
  *
  * @param can CAN device to reconfigure.
  * @param cmd CAN control command when use_configure is RT_FALSE.
  * @param args Command/configuration arguments.
  * @param use_configure Select ops->configure() instead of ops->control().
- * @param force Permit explicit hardware deinitialization while TX ownership is pending.
  * @return RT_EOK on success or a validation/quiesce/BSP/resume error.
  */
 static rt_err_t _can_reconfigure(struct rt_can_device *can, int cmd, void *args,
-                                 rt_bool_t use_configure, rt_bool_t force)
+                                 rt_bool_t use_configure)
 {
     rt_bool_t was_accepting = RT_FALSE;
     rt_bool_t rx_was_enabled;
@@ -649,10 +669,6 @@ static rt_err_t _can_reconfigure(struct rt_can_device *can, int cmd, void *args,
         return -RT_EINVAL;
     }
     if (use_configure && args == RT_NULL)
-    {
-        return -RT_EINVAL;
-    }
-    if (force && (use_configure || cmd != RT_CAN_CMD_FORCE_STOP))
     {
         return -RT_EINVAL;
     }
@@ -694,8 +710,8 @@ static rt_err_t _can_reconfigure(struct rt_can_device *can, int cmd, void *args,
         }
     }
 
-    /* Stage 1: close TX admission; force STOP bypasses the hardware-idle check. */
-    result = rt_can_tx_begin_management(can, &was_accepting, force);
+    /* Stage 1: close TX admission only when TX is idle. */
+    result = rt_can_tx_begin_management(can, &was_accepting);
     if (result != RT_EOK)
     {
         goto out_unlock;
@@ -725,7 +741,7 @@ static rt_err_t _can_reconfigure(struct rt_can_device *can, int cmd, void *args,
              * -RT_ENOSYS means the BSP changed no IRQ state. An open RX gate
              * confirms the failure happened before the pin drain.
              */
-            if (!force && result == -RT_ENOSYS &&
+            if (result == -RT_ENOSYS &&
                 (can->parent.open_flag & RT_DEVICE_FLAG_INT_RX))
             {
                 (void)rt_can_tx_set_accepting(can, was_accepting);
@@ -734,35 +750,36 @@ static rt_err_t _can_reconfigure(struct rt_can_device *can, int cmd, void *args,
         }
     }
 
-    if (!use_configure && (cmd == RT_CAN_CMD_START || cmd == RT_CAN_CMD_FORCE_STOP))
+    if (!use_configure && cmd == RT_CAN_CMD_START)
     {
-        start_enable = (cmd == RT_CAN_CMD_START && (rt_uint32_t)(rt_ubase_t)args != 0) ? RT_TRUE : RT_FALSE;
+        start_enable = (rt_uint32_t)(rt_ubase_t)args != 0 ? RT_TRUE : RT_FALSE;
         keep_rx_paused = start_enable ? RT_FALSE : RT_TRUE;
     }
 
     /* Stage 3: hardware mutation is allowed only inside the quiet window. */
-    if (force)
-    {
-        /* Disable TX/error IRQs before STOP; only a confirmed STOP can retire TX ownership. */
-        result = can->ops->control(can, RT_DEVICE_CTRL_CLR_INT, (void *)RT_DEVICE_FLAG_INT_TX);
-        if (result != RT_EOK)
-        {
-            goto out_unlock;
-        }
-        result = can->ops->control(can, RT_DEVICE_CTRL_CLR_INT, (void *)RT_DEVICE_CAN_INT_ERR);
-        if (result != RT_EOK)
-        {
-            goto out_unlock;
-        }
-        result = can->ops->control(can, RT_CAN_CMD_START, (void *)(rt_ubase_t)0);
-    }
-    else if (use_configure)
+    if (use_configure)
     {
         result = can->ops->configure(can, (struct can_configure *)args);
     }
     else
     {
         result = can->ops->control(can, cmd, args);
+    }
+    if (result == -RT_ENOSYS)
+    {
+        /* The BSP rejected the operation before changing hardware. */
+        if (rx_was_enabled)
+        {
+            rt_err_t resume_result = rt_can_rx_resume(can);
+
+            if (resume_result != RT_EOK)
+            {
+                result = resume_result;
+                goto out_unlock;
+            }
+        }
+        (void)rt_can_tx_set_accepting(can, was_accepting);
+        goto out_unlock;
     }
     if (result != RT_EOK)
     {
@@ -772,12 +789,6 @@ static rt_err_t _can_reconfigure(struct rt_can_device *can, int cmd, void *args,
          * closed; the user/BSP decides how to recover the controller.
          */
         goto out_unlock;
-    }
-
-    if (force)
-    {
-        /* Only BSP-confirmed STOP/deinit may retire unreported hardware requests. */
-        rt_can_tx_retire_after_stop(can);
     }
 
     if (use_configure)
@@ -846,7 +857,7 @@ static rt_err_t _can_reconfigure(struct rt_can_device *can, int cmd, void *args,
     }
 
     /* Stage 5: TX admission is the last data path reopened. */
-    if (!use_configure && (cmd == RT_CAN_CMD_START || cmd == RT_CAN_CMD_FORCE_STOP))
+    if (!use_configure && cmd == RT_CAN_CMD_START)
     {
         (void)rt_can_tx_set_accepting(can, start_enable ? RT_TRUE : RT_FALSE);
     }
@@ -890,7 +901,7 @@ static rt_err_t rt_can_control(struct rt_device *dev, int cmd, void *args)
         break;
 
     case RT_DEVICE_CTRL_CONFIG:
-        result = _can_reconfigure(can, cmd, args, RT_TRUE, RT_FALSE);
+        result = _can_reconfigure(can, cmd, args, RT_TRUE);
         break;
 
     case RT_CAN_CMD_SET_FILTER:
@@ -900,18 +911,14 @@ static rt_err_t rt_can_control(struct rt_device *dev, int cmd, void *args)
     case RT_CAN_CMD_SET_BITTIMING:
     case RT_CAN_CMD_SET_CANFD:
     case RT_CAN_CMD_START:
-        result = _can_reconfigure(can, cmd, args, RT_FALSE, RT_FALSE);
+        result = _can_reconfigure(can, cmd, args, RT_FALSE);
         break;
 
     case RT_CAN_CMD_SET_PRIV:
         if ((rt_uint32_t)(rt_ubase_t)args != can->config.privmode)
         {
-            result = _can_reconfigure(can, cmd, args, RT_FALSE, RT_FALSE);
+            result = _can_reconfigure(can, cmd, args, RT_FALSE);
         }
-        break;
-
-    case RT_CAN_CMD_FORCE_STOP:
-        result = _can_reconfigure(can, cmd, args, RT_FALSE, RT_TRUE);
         break;
 
     case RT_CAN_CMD_RECOVER_CLOSE:
@@ -962,11 +969,13 @@ static rt_err_t rt_can_control(struct rt_device *dev, int cmd, void *args)
 #endif /* RT_CAN_USING_STATUS_POLLING */
         break;
 
-#ifdef RT_CAN_USING_BUS_HOOK
     case RT_CAN_CMD_SET_BUS_HOOK:
+#ifdef RT_CAN_USING_BUS_HOOK
         can->bus_hook = (rt_can_bus_hook)args;
-        break;
+#else
+        result = -RT_ENOSYS;
 #endif /* RT_CAN_USING_BUS_HOOK */
+        break;
 
     default:
         result = can->ops != RT_NULL && can->ops->control != RT_NULL ? can->ops->control(can, cmd, args) : -RT_ENOSYS;
@@ -1175,6 +1184,7 @@ int cmd_canstat(int argc, void **argv)
     if (argc >= 2)
     {
         struct rt_can_status status;
+        rt_err_t result;
         rt_device_t candev = rt_device_find(argv[1]);
         if (candev == RT_NULL)
         {
@@ -1183,7 +1193,12 @@ int cmd_canstat(int argc, void **argv)
         }
 
         rt_kprintf(" Found can device: %s...", argv[1]);
-        rt_device_control(candev, RT_CAN_CMD_GET_STATUS, &status);
+        result = rt_device_control(candev, RT_CAN_CMD_GET_STATUS, &status);
+        if (result != RT_EOK)
+        {
+            rt_kprintf("\n CAN status unavailable: %d\n", (int)result);
+            return result;
+        }
         rt_kprintf("\n Receive...error..count: %010ld. Send.....error....count: %010ld.",
                    status.rcverrcnt, status.snderrcnt);
         rt_kprintf("\n Bit..pad..error..count: %010ld. Format...error....count: %010ld",

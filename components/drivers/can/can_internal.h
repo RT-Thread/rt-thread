@@ -170,11 +170,10 @@ rt_err_t rt_can_tx_set_accepting(struct rt_can_device *can, rt_bool_t accepting)
  *
  * @param can CAN device entering a management operation.
  * @param was_accepting Receives the previous admission state for later restoration.
- * @param force Permit an explicitly requested hardware STOP while TX is not idle.
  * @return RT_EOK when TX may be quiesced, -RT_EBUSY when work is active, or an error.
  * @note Thread-side management helper; caller serializes management with can->lock.
  */
-rt_err_t rt_can_tx_begin_management(struct rt_can_device *can, rt_bool_t *was_accepting, rt_bool_t force);
+rt_err_t rt_can_tx_begin_management(struct rt_can_device *can, rt_bool_t *was_accepting);
 
 /**
  * @brief Query the complete Generic TX-idle invariant.
@@ -186,20 +185,6 @@ rt_err_t rt_can_tx_begin_management(struct rt_can_device *can, rt_bool_t *was_ac
  * @note Safe from thread context; state is sampled under can->tx_lock.
  */
 rt_bool_t rt_can_tx_is_idle(struct rt_can_device *can);
-
-/**
- * @brief Release abandoned TX ownership after a confirmed forced controller stop.
- *
- * A successful hardware stop must have already suppressed old TX terminals. An
- * ACTIVE blocking slot is converted to FAILED and wakes its owner, while
- * non-blocking and timed-out slots are reclaimed immediately. The caller must
- * only invoke this helper after the BSP confirmed that the controller no longer
- * owns the pending requests.
- *
- * @param can CAN device whose stale TX ownership is retired.
- * @note Thread context only; the caller serializes this against final close.
- */
-void rt_can_tx_retire_after_stop(struct rt_can_device *can);
 
 /**
  * @brief Drain TX after the caller has already established device lifetime serialization.

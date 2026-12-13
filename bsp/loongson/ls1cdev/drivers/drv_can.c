@@ -263,6 +263,35 @@ static rt_err_t control(struct rt_can_device *can, int cmd, void *arg)
     pbxcan = (struct ls1c_bxcan *)can->parent.user_data;
     switch (cmd)
     {
+    case RT_DEVICE_CTRL_SET_INT:
+    case RT_DEVICE_CTRL_CLR_INT:
+    {
+        rt_uint8_t irq_mask;
+
+        switch ((rt_ubase_t)arg)
+        {
+        case RT_DEVICE_FLAG_INT_RX:
+            irq_mask = CAN_IER_RIE | CAN_IER_DOIE;
+            break;
+        case RT_DEVICE_FLAG_INT_TX:
+            irq_mask = CAN_IER_TIE;
+            break;
+        case RT_DEVICE_CAN_INT_ERR:
+            irq_mask = CAN_IER_EIE | CAN_IER_EPIE | CAN_IER_ALIE;
+            break;
+        default:
+            return -RT_ENOSYS;
+        }
+        if (cmd == RT_DEVICE_CTRL_SET_INT)
+        {
+            pbxcan->reg->IER |= irq_mask;
+        }
+        else
+        {
+            pbxcan->reg->IER &= ~irq_mask;
+        }
+        break;
+    }
     case RT_CAN_CMD_SET_FILTER:
         return setfilter(pbxcan, (struct rt_can_filter_config *)arg);
         break;
@@ -340,6 +369,8 @@ static rt_err_t control(struct rt_can_device *can, int cmd, void *arg)
         }
     }
     break;
+    default:
+        return -RT_ENOSYS;
     }
 
     return RT_EOK;
