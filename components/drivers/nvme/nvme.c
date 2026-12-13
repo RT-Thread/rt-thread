@@ -462,6 +462,11 @@ static rt_ssize_t nvme_blk_read(struct rt_blk_disk *disk, rt_off_t sector,
     struct rt_nvme_device *ndev = rt_disk_to_nvme_device(disk);
     struct rt_nvme_controller *nvme = ndev->ctrl;
 
+    if (!sector_count)
+    {
+        return 0;
+    }
+
     buffer_size = (1 << ndev->lba_shift) * sector_count;
     buffer_dma = (rt_ubase_t)rt_kmem_v2p(buffer);
 
@@ -526,6 +531,11 @@ static rt_ssize_t nvme_blk_write(struct rt_blk_disk *disk, rt_off_t sector,
     const void *dma_ptr = buffer;
     struct rt_nvme_device *ndev = rt_disk_to_nvme_device(disk);
     struct rt_nvme_controller *nvme = ndev->ctrl;
+
+    if (!sector_count)
+    {
+        return 0;
+    }
 
     buffer_size = (1 << ndev->lba_shift) * sector_count;
     buffer_dma = (rt_ubase_t)rt_kmem_v2p((void *)buffer);

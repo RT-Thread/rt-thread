@@ -329,7 +329,7 @@ def PrepareBuilding(env, root_directory, has_libcpu=False, remove_components = [
 
     # patch for win32 spawn
     if env['PLATFORM'] == 'win32':
-        win32_spawn = Win32Spawn()
+        win32_spawn = Win32Spawn(rtconfig.PLATFORM == 'gcc')
         win32_spawn.env = env
         env['SPAWN'] = win32_spawn.spawn
 
@@ -381,7 +381,7 @@ def PrepareBuilding(env, root_directory, has_libcpu=False, remove_components = [
 
     attach_global_macros = GetOption('global-macros')
     if attach_global_macros:
-        attach_global_macros = attach_global_macros.split(',')
+        attach_global_macros = [config.strip() for config in attach_global_macros.split(',')]
         if isinstance(attach_global_macros, list):
             for config in attach_global_macros:
                 if isinstance(config, str):
@@ -474,7 +474,7 @@ def PrepareModuleBuilding(env, root_directory, bsp_directory):
 
     # patch for win32 spawn
     if env['PLATFORM'] == 'win32':
-        win32_spawn = Win32Spawn()
+        win32_spawn = Win32Spawn(rtconfig.PLATFORM == 'gcc')
         win32_spawn.env = env
         env['SPAWN'] = win32_spawn.spawn
 

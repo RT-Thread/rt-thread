@@ -1104,19 +1104,19 @@ static rt_ssize_t _can_sendmsg(struct rt_can_device *can, const void *buf, rt_ui
     switch (box_num)
     {
     case CAN_MAILBOX0:
-        if ((CAN_TSTAT(can_x) & (CAN_TSTAT_TME0 | CAN_TSTAT_MTF0)) != CAN_TSTAT_TME0)
+        if (!(CAN_TSTAT(can_x) & CAN_TSTAT_TME0))
         {
             return -RT_EBUSY;
         }
         break;
     case CAN_MAILBOX1:
-        if ((CAN_TSTAT(can_x) & (CAN_TSTAT_TME1 | CAN_TSTAT_MTF1)) != CAN_TSTAT_TME1)
+        if (!(CAN_TSTAT(can_x) & CAN_TSTAT_TME1))
         {
             return -RT_EBUSY;
         }
         break;
     case CAN_MAILBOX2:
-        if ((CAN_TSTAT(can_x) & (CAN_TSTAT_TME2 | CAN_TSTAT_MTF2)) != CAN_TSTAT_TME2)
+        if (!(CAN_TSTAT(can_x) & CAN_TSTAT_TME2))
         {
             return -RT_EBUSY;
         }
