@@ -67,9 +67,15 @@ config RT_USING_AMP
         endchoice
     endif
 
+config RT_SINGLE_CORE
+    bool
+    help
+        Select this on boards that cannot run an SMP kernel.
+
 config RT_USING_SMP
     bool "Enable SMP (Symmetric multiprocessing)"
     default n
+    depends on !RT_SINGLE_CORE
     help
         This option should be selected by machines which have an SMP-
         capable CPU.
