@@ -162,8 +162,18 @@ static void _dlmodule_exit(void)
         struct rt_object    *object = RT_NULL;
         struct rt_list_node *node = RT_NULL;
 
-        /* set stat to closing */
+        /* Exclude new dlopen references before suspending the module. */
+        struct rt_object_information *info = rt_object_get_information(RT_Object_Class_Module);
+        rt_base_t level = rt_spin_lock_irqsave(&info->spinlock);
         module->stat = RT_DLMODULE_STAT_CLOSING;
+        /* The walk below reads every node of object_list, and rt_enter_critical()
+         * only protects this core: a subthread that reaches the defunct pass on
+         * another core could unlink its node and release the object while the
+         * walk still reads it. Publish that the walk is in flight under the same
+         * lock the subthread side reads it with, so that side comes back later
+         * instead of releasing anything. */
+        module->exiting_threads = RT_TRUE;
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
 
         /* suspend all threads in this module */
         for (node = module->object_list.next; node != &(module->object_list); node = node->next)
@@ -179,10 +189,27 @@ static void _dlmodule_exit(void)
                     (RT_SCHED_CTX(thread).stat & RT_THREAD_STAT_MASK) != RT_THREAD_INIT)
                 {
                     rt_timer_stop(&(thread->thread_timer));
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+                    /* A suspended module thread cannot finish a claimed
+                     * handoff while its module is being torn down. */
+                    if (rt_thread_suspend(thread) == RT_EOK)
+                    {
+                        rt_ipc_handoff_thread_cleanup(thread);
+                    }
+#else
                     rt_thread_suspend(thread);
+#endif
                 }
             }
         }
+
+        /* Every node the walk above read is either still linked, or owned by
+         * the flow that unlinked it under its own lock: the subthread side may
+         * unlink and release again. No spinlock is held across the walk, which
+         * suspends threads. */
+        level = rt_spin_lock_irqsave(&info->spinlock);
+        module->exiting_threads = RT_FALSE;
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
     }
     rt_exit_critical();
 
@@ -236,6 +263,7 @@ struct rt_dlmodule *dlmodule_create(void)
     if (module)
     {
         module->stat = RT_DLMODULE_STAT_INIT;
+        module->exiting_threads = RT_FALSE;
 
         /* set initial priority and stack size */
         module->priority = RT_THREAD_PRIORITY_MAX - 1;
@@ -247,79 +275,264 @@ struct rt_dlmodule *dlmodule_create(void)
     return module;
 }
 
-void dlmodule_destroy_subthread(struct rt_dlmodule *module, rt_thread_t thread)
+#ifdef RT_USING_SMP
+/* rt_thread_close() only marks RT_THREAD_CLOSE: the core that was running the
+ * thread keeps executing it until that core reschedules, and only that
+ * reschedule detaches it. Handing a dlopen() reservation over or releasing the
+ * stack before that point would either leave the reservation owned by a flow
+ * that can still run, or free memory the other core still uses. This path
+ * never reaches the defunct pass, so nothing would repeat the hand over. */
+static void _dlmodule_wait_subthread_detached(rt_thread_t thread)
 {
+    rt_sched_lock_level_t slvl;
+
+    if (thread == rt_thread_self())
+    {
+        /* The thread destroys itself: it is never seen detached while it is
+         * the one waiting for it. */
+        return;
+    }
+
+    for (;;)
+    {
+        rt_bool_t detached;
+
+        rt_sched_lock(&slvl);
+        detached = (RT_SCHED_CTX(thread).oncpu == RT_CPU_DETACHED);
+        rt_sched_unlock(slvl);
+
+        if (detached)
+        {
+            return;
+        }
+
+        /* Give the core that still runs the thread a chance to reschedule. */
+        rt_thread_mdelay(1);
+    }
+}
+#endif /* RT_USING_SMP */
+
+/* Close a subthread of a module and free it, when this flow may own it.
+ *
+ * owned selects who holds the exclusive right to reap the thread: the caller
+ * already owns it, because the defunct pass hands the thread it took over to
+ * the teardown, or this flow has to take the thread from the defunct queue
+ * first.
+ *
+ * Returns RT_EOK when the thread has been destroyed here. Returns -RT_EBUSY
+ * when the thread must be left alone, and the caller must keep the module
+ * alive because the thread that is still to be reaped references it: either
+ * the teardown runs on that very thread, or the defunct pass has already
+ * taken it out of the defunct queue and owns the only right to reap it. */
+static rt_err_t _dlmodule_destroy_subthread(struct rt_dlmodule *module, rt_thread_t thread,
+                                            rt_bool_t owned)
+{
+    struct rt_object_information *info = rt_object_get_information(RT_Object_Class_Module);
+    rt_thread_cleanup_t cleanup;
+    rt_base_t level;
+
     RT_ASSERT(thread->parent.module_id== module);
+
+    if (thread == rt_thread_self())
+    {
+        /* The teardown runs on this thread. Closing it and releasing its
+         * stack would destroy the memory this flow is executing on, and the
+         * thread never reaches the defunct pass on its own while it is the
+         * one tearing the module down. Leave it to its own exit path, which
+         * enqueues it and lets the defunct pass reap it. */
+        return -RT_EBUSY;
+    }
+
+    /* Retire the main thread record before the object goes away: it is the
+     * token that tells the teardown apart from a plain subthread, and a
+     * teardown that fails half way keeps the module alive. */
+    level = rt_spin_lock_irqsave(&info->spinlock);
+    if (module->main_thread == thread)
+    {
+        module->main_thread = RT_NULL;
+    }
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
 
     /* lock scheduler to prevent scheduling in cleanup function. */
     rt_enter_critical();
 
     rt_thread_close(thread);
 
-    /* remove thread from thread_list (defunct thread list) */
-    rt_list_remove(&RT_THREAD_LIST_NODE(thread));
-
-    /* invoke thread cleanup */
-    if (thread->cleanup != RT_NULL)
-        thread->cleanup(thread);
-
     rt_exit_critical();
+
+#ifdef RT_USING_SMP
+    /* The scheduler may still be running the closed thread on another core.
+     * Nothing below is safe until it has really left that core. */
+    _dlmodule_wait_subthread_detached(thread);
+#endif
+
+    /* The closed thread may have returned from its entry on that core and
+     * enqueued itself on the defunct queue before it was switched out, and a
+     * node that is still queued may also be taken by a running defunct pass.
+     * The node is the claim: only the flow that removes it under the queue
+     * lock may free the thread, so this path either owns the thread from
+     * here on, or it leaves the thread to the flow that owns it. Waiting
+     * for the detachment above is what makes this stable: a detached thread
+     * can never enqueue itself again. */
+    if (!owned && !rt_thread_defunct_take(thread))
+    {
+        /* The defunct pass owns the thread and will reap it. Releasing the
+         * module now would leave that pass with a module that is gone. */
+        return -RT_EBUSY;
+    }
+
+    /* This path closes and frees the thread without passing _thread_detach()
+     * or the defunct pass, so a reservation a dlopen() of this thread still
+     * owns would stay on _pending and block the name forever. The thread is
+     * confirmed detached above, so the flow can no longer run and the rollback
+     * is safe to hand over.
+     * No spinlock is held here, so taking _pending_lock and then the module
+     * object list lock inside it keeps the documented order. */
+    rt_dlopen_thread_gone(thread);
 
 #ifdef RT_USING_SIGNALS
     rt_thread_free_sig(thread);
 #endif
 
+    /* store the point of "thread->cleanup" avoid to lose */
+    cleanup = thread->cleanup;
+
     if (thread->parent.type & RT_Object_Class_Static)
     {
         /* detach object */
         rt_object_detach((rt_object_t)thread);
+
+        /* A static object's cleanup is allowed to release the thread object
+         * itself: a pthread frees its control block there. Everything that
+         * reads the thread therefore happens before it, and the claim is
+         * dropped first, so that no walk of the claimed list ever meets the
+         * node of a released object. */
+        rt_thread_defunct_release(thread);
+
+        /* lock scheduler to prevent scheduling in cleanup function. */
+        rt_enter_critical();
+
+        if (cleanup != RT_NULL)
+        {
+            cleanup(thread);
+        }
+
+        rt_exit_critical();
+
+        /* The object may be gone: nothing below may read the thread. */
+        return RT_EOK;
     }
-#ifdef RT_USING_HEAP
-    else
+
+    /* lock scheduler to prevent scheduling in cleanup function. */
+    rt_enter_critical();
+
+    if (cleanup != RT_NULL)
     {
-        /* release thread's stack */
-        RT_KERNEL_FREE(thread->stack_addr);
-        /* delete thread object */
-        rt_object_delete((rt_object_t)thread);
+        cleanup(thread);
     }
+
+    rt_exit_critical();
+
+#ifdef RT_USING_HEAP
+    /* release thread's stack */
+    RT_KERNEL_FREE(thread->stack_addr);
 #endif
+
+    /* The object is about to go away: drop the claim first, so that no walk
+     * of the claimed list ever meets the node of a released object. */
+    rt_thread_defunct_release(thread);
+
+#ifdef RT_USING_HEAP
+    /* delete thread object */
+    rt_object_delete((rt_object_t)thread);
+#endif
+
+    return RT_EOK;
 }
 
-/**
- * @brief destroy dynamic module and cleanup all kernel objects inside it.
- *
- * @param module Pointer to the module to be destroyed.
- * @return rt_err_t  On success, it returns RT_EOK. Otherwise, it returns the error code.
- */
-rt_err_t dlmodule_destroy(struct rt_dlmodule* module)
+rt_err_t dlmodule_destroy_subthread(struct rt_dlmodule *module, rt_thread_t thread)
 {
+    return _dlmodule_destroy_subthread(module, thread, RT_FALSE);
+}
+
+/* Tear a module down. run_cleanup selects whether the module's own
+ * destructor runs: a module whose module_init() never returned must not run
+ * it, because the destructor may touch state the initialization never set up.
+ * The caller must own the module and must have excluded every other user.
+ * claimed is a thread the defunct pass already owns and hands over to this
+ * teardown, and consumed reports whether the teardown took it over: a thread
+ * that was not needed here stays with the pass that owns it. */
+static rt_err_t _dlmodule_teardown(struct rt_dlmodule *module, rt_bool_t run_cleanup,
+                                   struct dlmodule_load_ctx *ctx, rt_thread_t claimed,
+                                   rt_bool_t *consumed)
+{
+    struct rt_object_information *info = rt_object_get_information(RT_Object_Class_Module);
+    rt_base_t level;
+    rt_err_t result = RT_EOK;
     int i;
+    struct rt_object *object = RT_NULL;
+    struct rt_list_node *node = RT_NULL;
 
-    RT_DEBUG_NOT_IN_INTERRUPT;
-
-    /* check parameter */
-    if (module == RT_NULL)
-        return -RT_ERROR;
-
-    /* can not destroy a running module */
-    if (module->stat == RT_DLMODULE_STAT_RUNNING)
-        return -RT_EBUSY;
-
-    /* do module cleanup */
-    if (module->cleanup_func)
+    /* Cleanup can run destructors which need to sleep while draining IPC. */
+    if (run_cleanup && module->cleanup_func)
     {
-        rt_enter_critical();
         module->cleanup_func(module);
-        rt_exit_critical();
     }
 
-    /* list_object(&(module->object_list));*/
-
-    /* cleanup for all kernel objects inside module*/
+    /* Tear the mailbox and message queue objects down first. Their storage
+     * lives in the module memory space, so an object whose handoff cannot be
+     * drained keeps the whole module alive: report the error and let the
+     * caller retry instead of freeing memory a handoff thread still uses.
+     * Objects already torn down are unlinked from object_list, so a retry
+     * only sees what is still pending. No thread is destroyed before this
+     * pass succeeded. */
+    for (node = module->object_list.next; node != &(module->object_list);)
     {
-        struct rt_object *object = RT_NULL;
-        struct rt_list_node *node = RT_NULL;
+        object = rt_list_entry(node, struct rt_object, list);
 
+        /* to next node */
+        node = node->next;
+
+        switch (object->type & ~RT_Object_Class_Static)
+        {
+#ifdef RT_USING_MAILBOX
+        case RT_Object_Class_MailBox:
+            if (object->type & RT_Object_Class_Static)
+            {
+                result = rt_mb_detach((rt_mailbox_t)object);
+            }
+            else
+            {
+                result = rt_mb_delete((rt_mailbox_t)object);
+            }
+            break;
+#endif
+#ifdef RT_USING_MESSAGEQUEUE
+        case RT_Object_Class_MessageQueue:
+            if (object->type & RT_Object_Class_Static)
+            {
+                result = rt_mq_detach((rt_mq_t)object);
+            }
+            else
+            {
+                result = rt_mq_delete((rt_mq_t)object);
+            }
+            break;
+#endif
+        default:
+            break;
+        }
+        if (result != RT_EOK)
+        {
+            level = rt_spin_lock_irqsave(&info->spinlock);
+            module->stat = RT_DLMODULE_STAT_CLOSED;
+            rt_spin_unlock_irqrestore(&info->spinlock, level);
+            return result;
+        }
+    }
+
+    /* cleanup for all remaining kernel objects inside module*/
+    {
         /* detach/delete all threads in this module */
         for (node = module->object_list.next; node != &(module->object_list); )
         {
@@ -336,8 +549,35 @@ rt_err_t dlmodule_destroy(struct rt_dlmodule* module)
                 switch (object_type)
                 {
                 case RT_Object_Class_Thread:
-                    dlmodule_destroy_subthread(module, (rt_thread_t)object);
+                {
+                    /* Whether this is the thread the defunct pass handed over
+                     * has to be decided before the object goes away. */
+                    rt_bool_t owned = (object == (rt_object_t)claimed);
+
+                    result = _dlmodule_destroy_subthread(module, (rt_thread_t)object, owned);
+                    if (result != RT_EOK)
+                    {
+                        /* The thread is not ours to destroy: it is the thread
+                         * this teardown runs on, or a defunct pass already
+                         * took it. Keep the module alive so the reaper that
+                         * owns the thread still finds it, and retry later. */
+                        level = rt_spin_lock_irqsave(&info->spinlock);
+                        module->stat = RT_DLMODULE_STAT_CLOSED;
+                        rt_spin_unlock_irqrestore(&info->spinlock, level);
+                        return result;
+                    }
+                    if (owned)
+                    {
+                        /* The thread the defunct pass handed over was
+                         * destroyed here: that pass must not touch it. */
+                        if (consumed != RT_NULL)
+                        {
+                            *consumed = RT_TRUE;
+                        }
+                        claimed = RT_NULL;
+                    }
                     break;
+                }
 #ifdef RT_USING_SEMAPHORE
                 case RT_Object_Class_Semaphore:
                     rt_sem_detach((rt_sem_t)object);
@@ -353,16 +593,7 @@ rt_err_t dlmodule_destroy(struct rt_dlmodule* module)
                     rt_event_detach((rt_event_t)object);
                     break;
 #endif
-#ifdef RT_USING_MAILBOX
-                case RT_Object_Class_MailBox:
-                    rt_mb_detach((rt_mailbox_t)object);
-                    break;
-#endif
-#ifdef RT_USING_MESSAGEQUEUE
-                case RT_Object_Class_MessageQueue:
-                    rt_mq_detach((rt_mq_t)object);
-                    break;
-#endif
+                    /* mailboxes and message queues are torn down above */
 #ifdef RT_USING_MEMHEAP
                 case RT_Object_Class_MemHeap:
                     rt_memheap_detach((struct rt_memheap*)object);
@@ -386,8 +617,32 @@ rt_err_t dlmodule_destroy(struct rt_dlmodule* module)
                 switch (object_type)
                 {
                 case RT_Object_Class_Thread:
-                    dlmodule_destroy_subthread(module, (rt_thread_t)object);
+                {
+                    /* See the static branch above: the owner is decided
+                     * before the object goes away. */
+                    rt_bool_t owned = (object == (rt_object_t)claimed);
+
+                    result = _dlmodule_destroy_subthread(module, (rt_thread_t)object, owned);
+                    if (result != RT_EOK)
+                    {
+                        /* See the static branch above: the module stays
+                         * alive for the reaper that owns this thread. */
+                        level = rt_spin_lock_irqsave(&info->spinlock);
+                        module->stat = RT_DLMODULE_STAT_CLOSED;
+                        rt_spin_unlock_irqrestore(&info->spinlock, level);
+                        return result;
+                    }
+                    if (owned)
+                    {
+                        /* See the static branch above. */
+                        if (consumed != RT_NULL)
+                        {
+                            *consumed = RT_TRUE;
+                        }
+                        claimed = RT_NULL;
+                    }
                     break;
+                }
 #ifdef RT_USING_SEMAPHORE
                 case RT_Object_Class_Semaphore:
                     rt_sem_delete((rt_sem_t)object);
@@ -403,18 +658,9 @@ rt_err_t dlmodule_destroy(struct rt_dlmodule* module)
                     rt_event_delete((rt_event_t)object);
                     break;
 #endif
-#ifdef RT_USING_MAILBOX
-                case RT_Object_Class_MailBox:
-                    rt_mb_delete((rt_mailbox_t)object);
-                    break;
-#endif
-#ifdef RT_USING_MESSAGEQUEUE
-                case RT_Object_Class_MessageQueue:
-                    rt_mq_delete((rt_mq_t)object);
-                    break;
-#endif
+                    /* mailboxes and message queues are torn down above */
 #ifdef RT_USING_MEMHEAP
-                /* no delete operation */
+                    /* no delete operation */
 #endif
 #ifdef RT_USING_MEMPOOL
                 case RT_Object_Class_MemPool:
@@ -432,23 +678,271 @@ rt_err_t dlmodule_destroy(struct rt_dlmodule* module)
         }
     }
 
-    if (module->cmd_line) rt_free(module->cmd_line);
-    /* release module symbol table */
-    for (i = 0; i < module->nsym; i ++)
+    if (module->cmd_line)
     {
-        rt_free((void *)module->symtab[i].name);
+        char *cmd_line = module->cmd_line;
+        module->cmd_line = RT_NULL;
+        rt_free(cmd_line);
     }
+    /* release module symbol table */
     if (module->symtab != RT_NULL)
     {
-        rt_free(module->symtab);
+        struct rt_module_symtab *symtab = module->symtab;
+
+        for (i = 0; i < module->nsym; i++)
+        {
+            if (symtab[i].name)
+            {
+                const char *name = symtab[i].name;
+                /* Retire the slot before releasing it. A reclaimer deleted in
+                 * the middle of this teardown hands a table to the next thread
+                 * that walks only the names it has not released yet, so no
+                 * block is ever released twice. */
+                symtab[i].name = RT_NULL;
+                rt_free((void *)name);
+            }
+        }
+        module->nsym = 0;
+        module->symtab = RT_NULL;
+        rt_free(symtab);
     }
 
     /* destory module */
-    rt_free(module->mem_space);
+    {
+        rt_addr_t mem_space = module->mem_space;
+        module->mem_space = RT_NULL;
+        module->mem_size = 0;
+        rt_free(mem_space);
+    }
+    /* Retire the exclusive claim before the object can be reused. */
+    if (ctx)
+    {
+        level = rt_spin_lock_irqsave(&info->spinlock);
+        ctx->module = RT_NULL;
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
+    }
     /* delete module object */
     rt_object_delete((rt_object_t)module);
 
     return RT_EOK;
+}
+
+/**
+ * @brief Take the exclusive right to tear a module down.
+ *
+ * @param module  the module to destroy.
+ * @param cleanup set to RT_TRUE when the module's own destructor still has to
+ *                run.
+ * @param claimed the thread that owns the right to destroy this module, or
+ *                RT_NULL when the caller does not come from the defunct pass.
+ *
+ * @return RT_EOK when this flow owns the module and every other user is
+ *         excluded, -RT_ERROR on a NULL module, and -RT_EBUSY while the
+ *         module is loading, running, already being destroyed, still
+ *         referenced, or still owned by a main thread this flow is not.
+ *
+ * @note The module lock is what makes this exclusive: a teardown that is
+ *       already in flight leaves the module alive and in DESTROYING, so this
+ *       flow never reads a module another flow is about to release.
+ *
+ * @note A module that was started with dlmodule_exec() is owned by its main
+ *       thread: only that thread, once the defunct pass has taken it, may
+ *       release the module. Every other entry has to wait, so a subthread that
+ *       exits first can never free a module its main thread still runs.
+ */
+static rt_err_t _dlmodule_destroy_enter(struct rt_dlmodule *module, rt_bool_t *cleanup,
+                                        rt_thread_t claimed)
+{
+    struct rt_object_information *info;
+    rt_base_t level;
+
+    RT_DEBUG_NOT_IN_INTERRUPT;
+
+    /* check parameter */
+    if (module == RT_NULL)
+    {
+        return -RT_ERROR;
+    }
+
+    info = rt_object_get_information(RT_Object_Class_Module);
+    level = rt_spin_lock_irqsave(&info->spinlock);
+    if (module->stat == RT_DLMODULE_STAT_LOADING ||
+        module->stat == RT_DLMODULE_STAT_RUNNING ||
+        module->stat == RT_DLMODULE_STAT_DESTROYING || module->nref > 1 ||
+        (module->main_thread != RT_NULL && module->main_thread != claimed))
+    {
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
+        return -RT_EBUSY;
+    }
+
+    *cleanup = module->stat != RT_DLMODULE_STAT_CLOSED;
+    module->stat = RT_DLMODULE_STAT_DESTROYING;
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    return RT_EOK;
+}
+
+/**
+ * @brief destroy dynamic module and cleanup all kernel objects inside it.
+ *
+ * @param module Pointer to the module to be destroyed.
+ * @return rt_err_t  On success, it returns RT_EOK. Otherwise, it returns the error code.
+ *
+ * @note A mailbox or message queue whose handoff cannot be drained keeps the
+ *       module and its memory alive and the error is returned, so the caller
+ *       can retry. The module cleanup function is only run once.
+ */
+rt_err_t dlmodule_destroy(struct rt_dlmodule *module)
+{
+    rt_bool_t cleanup;
+    rt_err_t result = _dlmodule_destroy_enter(module, &cleanup, RT_NULL);
+
+    if (result != RT_EOK)
+    {
+        return result;
+    }
+
+    return _dlmodule_teardown(module, cleanup, RT_NULL, RT_NULL, RT_NULL);
+}
+
+/**
+ * @brief Destroy a module on behalf of the defunct pass, which already owns a
+ *        thread of that module.
+ *
+ * @param module   Pointer to the module to be destroyed.
+ * @param thread   the thread the defunct pass owns and hands over.
+ * @param consumed set to RT_TRUE when the teardown took that thread over and
+ *                 released it.
+ *
+ * @return rt_err_t  On success, it returns RT_EOK. Otherwise, it returns the error code.
+ *
+ * @note The pass never puts the thread back on the queue, so no other core can
+ *       take it while the module is being destroyed, and nothing has to find
+ *       it back by address afterwards. A teardown that did not need the thread
+ *       leaves it to the pass that owns it.
+ *
+ * @note A module that still has a main thread is only ever torn down by that
+ *       main thread. Any other thread of the module that reached the pass on
+ *       its own is taken out of the module here, under the module lock and
+ *       mutually exclusive with a teardown, and RT_EOK is returned with
+ *       @p consumed untouched: the pass reaps it as a plain thread instead of
+ *       waiting for a module that may run for a long time. -RT_EBUSY is only
+ *       returned while a teardown is in flight, or while the main thread is
+ *       still walking the module object list to suspend its subthreads, so the
+ *       pass retries later without ever touching a module that is going away
+ *       and without ever unlinking a node a walk is reading.
+ */
+rt_err_t dlmodule_destroy_claimed(struct rt_dlmodule *module, rt_thread_t thread,
+                                  rt_bool_t *consumed)
+{
+    struct rt_object_information *info;
+    rt_bool_t cleanup;
+    rt_err_t result;
+    rt_base_t level;
+
+    if (consumed != RT_NULL)
+    {
+        *consumed = RT_FALSE;
+    }
+
+    info = rt_object_get_information(RT_Object_Class_Module);
+    level = rt_spin_lock_irqsave(&info->spinlock);
+
+    if (module->stat == RT_DLMODULE_STAT_DESTROYING || module->exiting_threads)
+    {
+        /* A teardown, or the exit walk of the main thread, is reading the
+         * module object list right now. Unlinking the node here, and releasing
+         * the object afterwards, would leave that walk on a node that is gone:
+         * come back on a later pass instead, and keep the node linked. */
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
+        return -RT_EBUSY;
+    }
+
+    if (module->main_thread != RT_NULL && module->main_thread != thread)
+    {
+        struct rt_object_information *oinfo;
+        rt_base_t olevel;
+
+        /* A subthread of a module that is still owned by its main thread: take
+         * it out of the module so the pass reaps it as a plain thread, and a
+         * teardown that starts later never meets it.
+         *
+         * The node is known, so it is unlinked directly, and under the lock of
+         * its own object class: that is the lock src/object.c takes when it
+         * links a node on the object list of a module and when it unlinks it
+         * again. Searching the list under the module lock would protect
+         * nothing, because a concurrent insert or remove does not take that
+         * lock. This thread is owned by the pass that calls here, so its node
+         * cannot be released while it is read, and no spinlock is held across
+         * a suspend. */
+        oinfo = rt_object_get_information((enum rt_object_class_type)thread->parent.type);
+        olevel = rt_spin_lock_irqsave(&oinfo->spinlock);
+        rt_list_remove(&(thread->parent.list));
+        rt_spin_unlock_irqrestore(&oinfo->spinlock, olevel);
+
+        thread->parent.module_id = RT_NULL;
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+        return RT_EOK;
+    }
+
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    result = _dlmodule_destroy_enter(module, &cleanup, thread);
+    if (result != RT_EOK)
+    {
+        return result;
+    }
+
+    return _dlmodule_teardown(module, cleanup, RT_NULL, thread, consumed);
+}
+
+/* The stopped loader's context stays linked until teardown succeeds.
+ * Consume a shared reference exactly once. For the last reference, record
+ * ownership of DESTROYING before sleeping so a successor can resume the
+ * IPC drain without running cleanup twice. */
+rt_err_t dlmodule_reclaim(struct dlmodule_load_ctx *ctx)
+{
+    struct rt_object_information *info = rt_object_get_information(RT_Object_Class_Module);
+    struct rt_dlmodule *module;
+    rt_bool_t cleanup = RT_FALSE;
+    rt_base_t level = rt_spin_lock_irqsave(&info->spinlock);
+
+    module = ctx->module;
+    if (!module)
+    {
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
+        return RT_EOK;
+    }
+
+    if (!ctx->reaped)
+    {
+        if (module->nref > 1)
+        {
+            module->nref--;
+            ctx->module = RT_NULL;
+            rt_spin_unlock_irqrestore(&info->spinlock, level);
+            return RT_EOK;
+        }
+        if (module->nref == 1 && !module->main_thread &&
+            module->stat != RT_DLMODULE_STAT_RUNNING &&
+            module->stat != RT_DLMODULE_STAT_DESTROYING &&
+            module->stat != RT_DLMODULE_STAT_LOADING)
+        {
+            module->nref = 0;
+            cleanup = module->stat != RT_DLMODULE_STAT_CLOSED;
+        }
+        else if (module->nref || module->stat != RT_DLMODULE_STAT_LOADING)
+        {
+            rt_spin_unlock_irqrestore(&info->spinlock, level);
+            return -RT_EBUSY;
+        }
+        ctx->reaped = RT_TRUE;
+    }
+    module->stat = RT_DLMODULE_STAT_DESTROYING;
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    return _dlmodule_teardown(module, cleanup, ctx, RT_NULL, RT_NULL);
 }
 
 /**
@@ -478,26 +972,111 @@ struct rt_dlmodule *rt_module_self(void)
     return dlmodule_self();
 }
 
+/* Claim the load: mark the module LOADING and hand it to the load context
+ * under the module object list lock. The canceller takes the same lock, so a
+ * load that was already cancelled never starts. */
+static rt_bool_t _dlmodule_load_claim(struct rt_object_information *info,
+                                      struct rt_dlmodule *module,
+                                      struct dlmodule_load_ctx *ctx)
+{
+    rt_base_t level;
+    rt_bool_t claimed = RT_TRUE;
+
+    level = rt_spin_lock_irqsave(&info->spinlock);
+    if (ctx && ctx->aborted)
+    {
+        claimed = RT_FALSE;
+    }
+    else
+    {
+        module->stat = RT_DLMODULE_STAT_LOADING;
+        if (ctx)
+        {
+            ctx->module = module;
+        }
+    }
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    return claimed;
+}
+
+/* Publish the first reference only after initialization returned. Cancelling
+ * takes the same lock, so a load that was cancelled while it was initializing
+ * can never publish: the module stays unpublished for the reclaimer. */
+static rt_bool_t _dlmodule_load_publish(struct rt_object_information *info,
+                                        struct rt_dlmodule *module,
+                                        struct dlmodule_load_ctx *ctx)
+{
+    rt_base_t level;
+    rt_bool_t published = RT_TRUE;
+
+    level = rt_spin_lock_irqsave(&info->spinlock);
+    if (ctx && ctx->aborted)
+    {
+        published = RT_FALSE;
+    }
+    else
+    {
+        module->nref = 1;
+        module->stat = RT_DLMODULE_STAT_INIT;
+    }
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    return published;
+}
+
+/* Take the module back from the load context before tearing it down here.
+ * RT_FALSE means a reclaimer already owns it and this flow must not touch it
+ * anymore. */
+static rt_bool_t _dlmodule_load_disown(struct rt_object_information *info,
+                                       struct rt_dlmodule *module,
+                                       struct dlmodule_load_ctx *ctx)
+{
+    rt_base_t level;
+    rt_bool_t mine = RT_TRUE;
+
+    if (!ctx)
+    {
+        return RT_TRUE;
+    }
+
+    level = rt_spin_lock_irqsave(&info->spinlock);
+    if (ctx->reaped)
+    {
+        mine = RT_FALSE;
+    }
+    else if (ctx->module == module)
+    {
+        ctx->module = RT_NULL;
+    }
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    return mine;
+}
+
 /**
- * @brief load an ELF module to memory.
+ * @brief load an ELF module to memory, cancellable through a load context.
  *
  * @param filename the path to the module to load.
+ * @param ctx the load context, or RT_NULL for a load that cannot be cancelled.
  * @return struct rt_dlmodule* On success, it returns a pointer to the module object. otherwise, RT_NULL is returned.
  *
- * @note the function is used to load an ELF (Executable and Linkable Format) module from a file, validate it,
- *       and initialize it as a dynamically loaded module. what it implements are as follows:
- *       1. Load and Validate ELF: It loads an ELF file, checks its validity, and identifies it as either a relocatable or shared object.
- *       2. Memory Allocation and Cleanup: Uses rt_malloc and rt_free to allocate and free memory for module data.
- *          Error handling ensures all resources are released if an error occurs.
- *       3. Symbol Resolution and Initialization: Sets up init function and cleanup function, and calls the module_init function if it is present.
- *       4. Cache Management: Optionally (when RT_USING_CACHE defined) flushes data and invalidates instruction caches to ensure the module is correctly loaded into memory.
+ * @note The load context ties the unpublished module to the dlopen()
+ *       reservation that owns it. When the loading thread is closed or
+ *       deleted, the canceller marks the context aborted under the module
+ *       object list lock, which is the lock the publish step takes as well.
+ *       A cancelled load therefore never publishes, and the module stays
+ *       owned by the reclaimer, which rolls it back from a sleepable context
+ *       once the cancelled flow has stopped.
  */
-struct rt_dlmodule* dlmodule_load(const char* filename)
+struct rt_dlmodule *dlmodule_load_ctx(const char *filename, struct dlmodule_load_ctx *ctx)
 {
 #ifdef RT_USING_POSIX_FS
     int fd = -1, length = 0;
 #endif
     rt_err_t ret = RT_EOK;
+    struct rt_object_information *info = rt_object_get_information(RT_Object_Class_Module);
+    rt_base_t level;
     rt_uint8_t *module_ptr = RT_NULL;
     struct rt_dlmodule *module = RT_NULL;
 
@@ -508,7 +1087,10 @@ struct rt_dlmodule* dlmodule_load(const char* filename)
         length = lseek(fd, 0, SEEK_END);
         lseek(fd, 0, SEEK_SET);
 
-        if (length == 0) goto __exit;
+        if (length == 0)
+        {
+            goto __exit;
+        }
 
         module_ptr = (uint8_t*) rt_malloc (length);
         if (!module_ptr) goto __exit;
@@ -546,8 +1128,18 @@ struct rt_dlmodule* dlmodule_load(const char* filename)
     module = dlmodule_create();
     if (!module) goto __exit;
 
-    /* set the name of module */
+    /* set the name of module. The object is already linked, but a caller
+     * can only match it once nref is published below, so the name is set
+     * outside the lock: dlmodule_extract_name() asserts, and asserting
+     * under a spinlock would deadlock on the console. */
     _dlmodule_set_name(module, filename);
+
+    /* Mark the load as claimed before anything can be reused, and hand the
+     * unpublished module to the load context in the same critical section. */
+    if (!_dlmodule_load_claim(info, module, ctx))
+    {
+        goto __exit;
+    }
 
     LOG_D("rt_module_load: %.*s", RT_NAME_MAX, module->parent.name);
 
@@ -570,9 +1162,7 @@ struct rt_dlmodule* dlmodule_load(const char* filename)
 
     /* release module data */
     rt_free(module_ptr);
-
-    /* increase module reference count */
-    module->nref ++;
+    module_ptr = RT_NULL;
 
     /* deal with cache */
 #ifdef RT_USING_CACHE
@@ -583,23 +1173,64 @@ struct rt_dlmodule* dlmodule_load(const char* filename)
     /* set module initialization and cleanup function */
     module->init_func = dlsym(module, "module_init");
     module->cleanup_func = dlsym(module, "module_cleanup");
-    module->stat = RT_DLMODULE_STAT_INIT;
     /* do module initialization */
     if (module->init_func)
     {
         module->init_func(module);
     }
 
+    /* Publish the first reference only after initialization returns. A load
+     * that was cancelled in the meantime must not publish. */
+    if (!_dlmodule_load_publish(info, module, ctx))
+    {
+        goto __cancelled;
+    }
+
     return module;
+
+__cancelled:
+    /* The reclaimer owns the module now and rolls it back once the cancelled
+     * flow has stopped. This flow must not touch the module anymore. */
+    return RT_NULL;
 
 __exit:
 #ifdef RT_USING_POSIX_FS
     if (fd >= 0) close(fd);
 #endif
     if (module_ptr) rt_free(module_ptr);
-    if (module) dlmodule_destroy(module);
+    if (module)
+    {
+        /* Give the module back to the load context first, so a reclaimer never
+         * touches a module this flow already tore down. */
+        if (_dlmodule_load_disown(info, module, ctx))
+        {
+            level = rt_spin_lock_irqsave(&info->spinlock);
+            module->stat = RT_DLMODULE_STAT_INIT;
+            rt_spin_unlock_irqrestore(&info->spinlock, level);
+            dlmodule_destroy(module);
+        }
+    }
 
     return RT_NULL;
+}
+
+/**
+ * @brief load an ELF module to memory.
+ *
+ * @param filename the path to the module to load.
+ * @return struct rt_dlmodule* On success, it returns a pointer to the module object. otherwise, RT_NULL is returned.
+ *
+ * @note the function is used to load an ELF (Executable and Linkable Format) module from a file, validate it,
+ *       and initialize it as a dynamically loaded module. what it implements are as follows:
+ *       1. Load and Validate ELF: It loads an ELF file, checks its validity, and identifies it as either a relocatable or shared object.
+ *       2. Memory Allocation and Cleanup: Uses rt_malloc and rt_free to allocate and free memory for module data.
+ *          Error handling ensures all resources are released if an error occurs.
+ *       3. Symbol Resolution and Initialization: Sets up init function and cleanup function, and calls the module_init function if it is present.
+ *       4. Cache Management: Optionally (when RT_USING_CACHE defined) flushes data and invalidates instruction caches to ensure the module is correctly loaded into memory.
+ */
+struct rt_dlmodule *dlmodule_load(const char *filename)
+{
+    return dlmodule_load_ctx(filename, RT_NULL);
 }
 
 /**
@@ -674,7 +1305,10 @@ struct rt_dlmodule* dlmodule_load_custom(const char* filename, struct rt_dlmodul
             length = lseek(fd, 0, SEEK_END);
             lseek(fd, 0, SEEK_SET);
 
-            if (length == 0) goto __exit;
+            if (length == 0)
+            {
+                goto __exit;
+            }
 
             module_ptr = (uint8_t*) rt_malloc (length);
             if (!module_ptr) goto __exit;

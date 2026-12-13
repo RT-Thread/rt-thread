@@ -306,27 +306,47 @@ rt_err_t dlmodule_load_shared_object(struct rt_dlmodule* module, void *module_pt
                 count ++;
         }
 
-        module->symtab = (struct rt_module_symtab *)rt_malloc
-                         (count * sizeof(struct rt_module_symtab));
-        module->nsym = count;
-        for (i = 0, count = 0; i < shdr[index].sh_size / sizeof(Elf_Sym); i++)
+        if (count > RT_UINT16_MAX)
         {
-            rt_size_t length;
+            return -RT_ERROR;
+        }
 
-            if ((ELF_ST_BIND(symtab[i].st_info) != STB_GLOBAL) ||
-                (ELF_ST_TYPE(symtab[i].st_info) != STT_FUNC))
-                continue;
+        module->nsym = 0;
+        if (count > 0)
+        {
+            module->symtab = rt_calloc(count, sizeof(*module->symtab));
+            if (module->symtab == RT_NULL)
+            {
+                LOG_E("Module: allocate symbol table failed.\n");
+                return -RT_ENOMEM;
+            }
 
-            length = rt_strlen((const char *)(strtab + symtab[i].st_name)) + 1;
+            for (i = 0; i < shdr[index].sh_size / sizeof(Elf_Sym); i++)
+            {
+                struct rt_module_symtab *slot;
+                rt_size_t length;
 
-            module->symtab[count].addr =
-                (void *)(module->mem_space + symtab[i].st_value - module->vstart_addr);
-            module->symtab[count].name = rt_malloc(length);
-            rt_memset((void *)module->symtab[count].name, 0, length);
-            rt_memcpy((void *)module->symtab[count].name,
-                      strtab + symtab[i].st_name,
-                      length);
-            count ++;
+                if ((ELF_ST_BIND(symtab[i].st_info) != STB_GLOBAL) ||
+                    (ELF_ST_TYPE(symtab[i].st_info) != STT_FUNC))
+                {
+                    continue;
+                }
+
+                length = rt_strlen((const char *)(strtab + symtab[i].st_name)) + 1;
+
+                /* Include the zeroed slot in rollback before allocating its
+                 * name. Cancellation may occur even before the copy starts. */
+                slot = &module->symtab[module->nsym++];
+                slot->addr =
+                    (void *)(module->mem_space + symtab[i].st_value - module->vstart_addr);
+                slot->name = rt_malloc(length);
+                if (slot->name == RT_NULL)
+                {
+                    LOG_E("Module: allocate symbol name failed.\n");
+                    return -RT_ENOMEM;
+                }
+                rt_memcpy((void *)slot->name, strtab + symtab[i].st_name, length);
+            }
         }
 
         /* get priority & stack size params*/
@@ -426,7 +446,7 @@ static rt_ubase_t dlmodule_common_block(Elf_Sym *symtab, rt_ubase_t nsym,
  *       5. Handle Relocation: It processes the relocation entries, resolving symbol addresses and relocating them as needed.
  *          This includes functions, sections (rodata, bss, data), and external symbols from the kernel symbol table.
  */
-rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module_ptr)
+rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule *module, void *module_ptr)
 {
     rt_ubase_t index, common_addr = 0;
     rt_ubase_t module_addr = 0, module_size = 0, common_align = 1;
@@ -492,7 +512,10 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
     }
 
     /* no text, data and bss on image */
-    if (module_size == 0) return RT_NULL;
+    if (module_size == 0)
+    {
+        return RT_NULL;
+    }
 
     module->vstart_addr = 0;
 

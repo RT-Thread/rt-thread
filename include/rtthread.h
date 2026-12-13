@@ -421,6 +421,9 @@ rt_err_t rt_susp_list_resume_all_irq(rt_list_t *susp_list,
 rt_err_t rt_thread_suspend_to_list(rt_thread_t thread, rt_list_t *susp_list, int ipc_flags, int suspend_flag);
 /* only for a suspended thread, and caller must hold the scheduler lock */
 rt_err_t rt_susp_list_enqueue(rt_list_t *susp_list, rt_thread_t thread, int ipc_flags);
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+void rt_ipc_handoff_thread_cleanup(rt_thread_t thread);
+#endif /* RT_USING_MAILBOX || RT_USING_MESSAGEQUEUE */
 
 /**
  * @addtogroup group_semaphore Semaphore
@@ -657,6 +660,15 @@ void rt_thread_defunct_init(void);
 void rt_thread_defunct_enqueue(rt_thread_t thread);
 rt_thread_t rt_thread_defunct_dequeue(void);
 void rt_defunct_execute(void);
+#ifdef RT_USING_MODULE
+/* Internal to the kernel: the window of an external delete. An external
+ * delete closes the thread and only then cleans it up and queues it, so the
+ * thread must be registered as being deleted before the close, and the
+ * registration must end in the same critical section that queues it. A caller
+ * that does not own the delete must leave the thread completely alone. */
+rt_bool_t rt_thread_defunct_delete_begin(rt_thread_t thread);
+void rt_thread_defunct_delete_end(rt_thread_t thread);
+#endif /* RT_USING_MODULE */
 
 /*
  * spinlock
