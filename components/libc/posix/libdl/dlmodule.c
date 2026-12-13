@@ -162,8 +162,11 @@ static void _dlmodule_exit(void)
         struct rt_object    *object = RT_NULL;
         struct rt_list_node *node = RT_NULL;
 
-        /* set stat to closing */
+        /* Exclude new dlopen references before suspending the module. */
+        struct rt_object_information *info = rt_object_get_information(RT_Object_Class_Module);
+        rt_base_t level = rt_spin_lock_irqsave(&info->spinlock);
         module->stat = RT_DLMODULE_STAT_CLOSING;
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
 
         /* suspend all threads in this module */
         for (node = module->object_list.next; node != &(module->object_list); node = node->next)
@@ -179,7 +182,16 @@ static void _dlmodule_exit(void)
                     (RT_SCHED_CTX(thread).stat & RT_THREAD_STAT_MASK) != RT_THREAD_INIT)
                 {
                     rt_timer_stop(&(thread->thread_timer));
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+                    /* A suspended module thread cannot finish a claimed
+                     * handoff while its module is being torn down. */
+                    if (rt_thread_suspend(thread) == RT_EOK)
+                    {
+                        rt_ipc_handoff_thread_cleanup(thread);
+                    }
+#else
                     rt_thread_suspend(thread);
+#endif
                 }
             }
         }
@@ -285,41 +297,80 @@ void dlmodule_destroy_subthread(struct rt_dlmodule *module, rt_thread_t thread)
 #endif
 }
 
-/**
- * @brief destroy dynamic module and cleanup all kernel objects inside it.
- *
- * @param module Pointer to the module to be destroyed.
- * @return rt_err_t  On success, it returns RT_EOK. Otherwise, it returns the error code.
- */
-rt_err_t dlmodule_destroy(struct rt_dlmodule* module)
+/* Tear a module down. run_cleanup selects whether the module's own
+ * destructor runs: a module whose module_init() never returned must not run
+ * it, because the destructor may touch state the initialization never set up.
+ * The caller must own the module and must have excluded every other user. */
+static rt_err_t _dlmodule_teardown(struct rt_dlmodule *module, rt_bool_t run_cleanup,
+                                   struct dlmodule_load_ctx *ctx)
 {
+    struct rt_object_information *info = rt_object_get_information(RT_Object_Class_Module);
+    rt_base_t level;
+    rt_err_t result = RT_EOK;
     int i;
+    struct rt_object *object = RT_NULL;
+    struct rt_list_node *node = RT_NULL;
 
-    RT_DEBUG_NOT_IN_INTERRUPT;
-
-    /* check parameter */
-    if (module == RT_NULL)
-        return -RT_ERROR;
-
-    /* can not destroy a running module */
-    if (module->stat == RT_DLMODULE_STAT_RUNNING)
-        return -RT_EBUSY;
-
-    /* do module cleanup */
-    if (module->cleanup_func)
+    /* Cleanup can run destructors which need to sleep while draining IPC. */
+    if (run_cleanup && module->cleanup_func)
     {
-        rt_enter_critical();
         module->cleanup_func(module);
-        rt_exit_critical();
     }
 
-    /* list_object(&(module->object_list));*/
-
-    /* cleanup for all kernel objects inside module*/
+    /* Tear the mailbox and message queue objects down first. Their storage
+     * lives in the module memory space, so an object whose handoff cannot be
+     * drained keeps the whole module alive: report the error and let the
+     * caller retry instead of freeing memory a handoff thread still uses.
+     * Objects already torn down are unlinked from object_list, so a retry
+     * only sees what is still pending. No thread is destroyed before this
+     * pass succeeded. */
+    for (node = module->object_list.next; node != &(module->object_list);)
     {
-        struct rt_object *object = RT_NULL;
-        struct rt_list_node *node = RT_NULL;
+        object = rt_list_entry(node, struct rt_object, list);
 
+        /* to next node */
+        node = node->next;
+
+        switch (object->type & ~RT_Object_Class_Static)
+        {
+#ifdef RT_USING_MAILBOX
+        case RT_Object_Class_MailBox:
+            if (object->type & RT_Object_Class_Static)
+            {
+                result = rt_mb_detach((rt_mailbox_t)object);
+            }
+            else
+            {
+                result = rt_mb_delete((rt_mailbox_t)object);
+            }
+            break;
+#endif
+#ifdef RT_USING_MESSAGEQUEUE
+        case RT_Object_Class_MessageQueue:
+            if (object->type & RT_Object_Class_Static)
+            {
+                result = rt_mq_detach((rt_mq_t)object);
+            }
+            else
+            {
+                result = rt_mq_delete((rt_mq_t)object);
+            }
+            break;
+#endif
+        default:
+            break;
+        }
+        if (result != RT_EOK)
+        {
+            level = rt_spin_lock_irqsave(&info->spinlock);
+            module->stat = RT_DLMODULE_STAT_CLOSED;
+            rt_spin_unlock_irqrestore(&info->spinlock, level);
+            return result;
+        }
+    }
+
+    /* cleanup for all remaining kernel objects inside module*/
+    {
         /* detach/delete all threads in this module */
         for (node = module->object_list.next; node != &(module->object_list); )
         {
@@ -353,16 +404,7 @@ rt_err_t dlmodule_destroy(struct rt_dlmodule* module)
                     rt_event_detach((rt_event_t)object);
                     break;
 #endif
-#ifdef RT_USING_MAILBOX
-                case RT_Object_Class_MailBox:
-                    rt_mb_detach((rt_mailbox_t)object);
-                    break;
-#endif
-#ifdef RT_USING_MESSAGEQUEUE
-                case RT_Object_Class_MessageQueue:
-                    rt_mq_detach((rt_mq_t)object);
-                    break;
-#endif
+                    /* mailboxes and message queues are torn down above */
 #ifdef RT_USING_MEMHEAP
                 case RT_Object_Class_MemHeap:
                     rt_memheap_detach((struct rt_memheap*)object);
@@ -403,18 +445,9 @@ rt_err_t dlmodule_destroy(struct rt_dlmodule* module)
                     rt_event_delete((rt_event_t)object);
                     break;
 #endif
-#ifdef RT_USING_MAILBOX
-                case RT_Object_Class_MailBox:
-                    rt_mb_delete((rt_mailbox_t)object);
-                    break;
-#endif
-#ifdef RT_USING_MESSAGEQUEUE
-                case RT_Object_Class_MessageQueue:
-                    rt_mq_delete((rt_mq_t)object);
-                    break;
-#endif
+                    /* mailboxes and message queues are torn down above */
 #ifdef RT_USING_MEMHEAP
-                /* no delete operation */
+                    /* no delete operation */
 #endif
 #ifdef RT_USING_MEMPOOL
                 case RT_Object_Class_MemPool:
@@ -436,7 +469,10 @@ rt_err_t dlmodule_destroy(struct rt_dlmodule* module)
     /* release module symbol table */
     for (i = 0; i < module->nsym; i ++)
     {
-        rt_free((void *)module->symtab[i].name);
+        if (module->symtab[i].name)
+        {
+            rt_free((void *)module->symtab[i].name);
+        }
     }
     if (module->symtab != RT_NULL)
     {
@@ -445,10 +481,106 @@ rt_err_t dlmodule_destroy(struct rt_dlmodule* module)
 
     /* destory module */
     rt_free(module->mem_space);
+    /* Retire the exclusive claim before the object can be reused. */
+    if (ctx)
+    {
+        level = rt_spin_lock_irqsave(&info->spinlock);
+        ctx->module = RT_NULL;
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
+    }
     /* delete module object */
     rt_object_delete((rt_object_t)module);
 
     return RT_EOK;
+}
+
+/**
+ * @brief destroy dynamic module and cleanup all kernel objects inside it.
+ *
+ * @param module Pointer to the module to be destroyed.
+ * @return rt_err_t  On success, it returns RT_EOK. Otherwise, it returns the error code.
+ *
+ * @note A mailbox or message queue whose handoff cannot be drained keeps the
+ *       module and its memory alive and the error is returned, so the caller
+ *       can retry. The module cleanup function is only run once.
+ */
+rt_err_t dlmodule_destroy(struct rt_dlmodule *module)
+{
+    struct rt_object_information *info;
+    rt_base_t level;
+    rt_bool_t cleanup;
+
+    RT_DEBUG_NOT_IN_INTERRUPT;
+
+    /* check parameter */
+    if (module == RT_NULL)
+    {
+        return -RT_ERROR;
+    }
+
+    info = rt_object_get_information(RT_Object_Class_Module);
+    level = rt_spin_lock_irqsave(&info->spinlock);
+    if (module->stat == RT_DLMODULE_STAT_LOADING ||
+        module->stat == RT_DLMODULE_STAT_RUNNING ||
+        module->stat == RT_DLMODULE_STAT_DESTROYING || module->nref > 1)
+    {
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
+        return -RT_EBUSY;
+    }
+
+    cleanup = module->stat != RT_DLMODULE_STAT_CLOSED;
+    module->stat = RT_DLMODULE_STAT_DESTROYING;
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    return _dlmodule_teardown(module, cleanup, RT_NULL);
+}
+
+/* The stopped loader's context stays linked until teardown succeeds.
+ * Consume a shared reference exactly once. For the last reference, record
+ * ownership of DESTROYING before sleeping so a successor can resume the
+ * IPC drain without running cleanup twice. */
+rt_err_t dlmodule_reclaim(struct dlmodule_load_ctx *ctx)
+{
+    struct rt_object_information *info = rt_object_get_information(RT_Object_Class_Module);
+    struct rt_dlmodule *module;
+    rt_bool_t cleanup = RT_FALSE;
+    rt_base_t level = rt_spin_lock_irqsave(&info->spinlock);
+
+    module = ctx->module;
+    if (!module)
+    {
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
+        return RT_EOK;
+    }
+
+    if (!ctx->reaped)
+    {
+        if (module->nref > 1)
+        {
+            module->nref--;
+            ctx->module = RT_NULL;
+            rt_spin_unlock_irqrestore(&info->spinlock, level);
+            return RT_EOK;
+        }
+        if (module->nref == 1 && !module->main_thread &&
+            module->stat != RT_DLMODULE_STAT_RUNNING &&
+            module->stat != RT_DLMODULE_STAT_DESTROYING &&
+            module->stat != RT_DLMODULE_STAT_LOADING)
+        {
+            module->nref = 0;
+            cleanup = module->stat != RT_DLMODULE_STAT_CLOSED;
+        }
+        else if (module->nref || module->stat != RT_DLMODULE_STAT_LOADING)
+        {
+            rt_spin_unlock_irqrestore(&info->spinlock, level);
+            return -RT_EBUSY;
+        }
+        ctx->reaped = RT_TRUE;
+    }
+    module->stat = RT_DLMODULE_STAT_DESTROYING;
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    return _dlmodule_teardown(module, cleanup, ctx);
 }
 
 /**
@@ -478,26 +610,111 @@ struct rt_dlmodule *rt_module_self(void)
     return dlmodule_self();
 }
 
+/* Claim the load: mark the module LOADING and hand it to the load context
+ * under the module object list lock. The canceller takes the same lock, so a
+ * load that was already cancelled never starts. */
+static rt_bool_t _dlmodule_load_claim(struct rt_object_information *info,
+                                      struct rt_dlmodule *module,
+                                      struct dlmodule_load_ctx *ctx)
+{
+    rt_base_t level;
+    rt_bool_t claimed = RT_TRUE;
+
+    level = rt_spin_lock_irqsave(&info->spinlock);
+    if (ctx && ctx->aborted)
+    {
+        claimed = RT_FALSE;
+    }
+    else
+    {
+        module->stat = RT_DLMODULE_STAT_LOADING;
+        if (ctx)
+        {
+            ctx->module = module;
+        }
+    }
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    return claimed;
+}
+
+/* Publish the first reference only after initialization returned. Cancelling
+ * takes the same lock, so a load that was cancelled while it was initializing
+ * can never publish: the module stays unpublished for the reclaimer. */
+static rt_bool_t _dlmodule_load_publish(struct rt_object_information *info,
+                                        struct rt_dlmodule *module,
+                                        struct dlmodule_load_ctx *ctx)
+{
+    rt_base_t level;
+    rt_bool_t published = RT_TRUE;
+
+    level = rt_spin_lock_irqsave(&info->spinlock);
+    if (ctx && ctx->aborted)
+    {
+        published = RT_FALSE;
+    }
+    else
+    {
+        module->nref = 1;
+        module->stat = RT_DLMODULE_STAT_INIT;
+    }
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    return published;
+}
+
+/* Take the module back from the load context before tearing it down here.
+ * RT_FALSE means a reclaimer already owns it and this flow must not touch it
+ * anymore. */
+static rt_bool_t _dlmodule_load_disown(struct rt_object_information *info,
+                                       struct rt_dlmodule *module,
+                                       struct dlmodule_load_ctx *ctx)
+{
+    rt_base_t level;
+    rt_bool_t mine = RT_TRUE;
+
+    if (!ctx)
+    {
+        return RT_TRUE;
+    }
+
+    level = rt_spin_lock_irqsave(&info->spinlock);
+    if (ctx->reaped)
+    {
+        mine = RT_FALSE;
+    }
+    else if (ctx->module == module)
+    {
+        ctx->module = RT_NULL;
+    }
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    return mine;
+}
+
 /**
- * @brief load an ELF module to memory.
+ * @brief load an ELF module to memory, cancellable through a load context.
  *
  * @param filename the path to the module to load.
+ * @param ctx the load context, or RT_NULL for a load that cannot be cancelled.
  * @return struct rt_dlmodule* On success, it returns a pointer to the module object. otherwise, RT_NULL is returned.
  *
- * @note the function is used to load an ELF (Executable and Linkable Format) module from a file, validate it,
- *       and initialize it as a dynamically loaded module. what it implements are as follows:
- *       1. Load and Validate ELF: It loads an ELF file, checks its validity, and identifies it as either a relocatable or shared object.
- *       2. Memory Allocation and Cleanup: Uses rt_malloc and rt_free to allocate and free memory for module data.
- *          Error handling ensures all resources are released if an error occurs.
- *       3. Symbol Resolution and Initialization: Sets up init function and cleanup function, and calls the module_init function if it is present.
- *       4. Cache Management: Optionally (when RT_USING_CACHE defined) flushes data and invalidates instruction caches to ensure the module is correctly loaded into memory.
+ * @note The load context ties the unpublished module to the dlopen()
+ *       reservation that owns it. When the loading thread is closed or
+ *       deleted, the canceller marks the context aborted under the module
+ *       object list lock, which is the lock the publish step takes as well.
+ *       A cancelled load therefore never publishes, and the module stays
+ *       owned by the reclaimer, which rolls it back from a sleepable context
+ *       once the cancelled flow has stopped.
  */
-struct rt_dlmodule* dlmodule_load(const char* filename)
+struct rt_dlmodule *dlmodule_load_ctx(const char *filename, struct dlmodule_load_ctx *ctx)
 {
 #ifdef RT_USING_POSIX_FS
     int fd = -1, length = 0;
 #endif
     rt_err_t ret = RT_EOK;
+    struct rt_object_information *info = rt_object_get_information(RT_Object_Class_Module);
+    rt_base_t level;
     rt_uint8_t *module_ptr = RT_NULL;
     struct rt_dlmodule *module = RT_NULL;
 
@@ -546,8 +763,18 @@ struct rt_dlmodule* dlmodule_load(const char* filename)
     module = dlmodule_create();
     if (!module) goto __exit;
 
-    /* set the name of module */
+    /* set the name of module. The object is already linked, but a caller
+     * can only match it once nref is published below, so the name is set
+     * outside the lock: dlmodule_extract_name() asserts, and asserting
+     * under a spinlock would deadlock on the console. */
     _dlmodule_set_name(module, filename);
+
+    /* Mark the load as claimed before anything can be reused, and hand the
+     * unpublished module to the load context in the same critical section. */
+    if (!_dlmodule_load_claim(info, module, ctx))
+    {
+        goto __exit;
+    }
 
     LOG_D("rt_module_load: %.*s", RT_NAME_MAX, module->parent.name);
 
@@ -570,9 +797,7 @@ struct rt_dlmodule* dlmodule_load(const char* filename)
 
     /* release module data */
     rt_free(module_ptr);
-
-    /* increase module reference count */
-    module->nref ++;
+    module_ptr = RT_NULL;
 
     /* deal with cache */
 #ifdef RT_USING_CACHE
@@ -583,23 +808,64 @@ struct rt_dlmodule* dlmodule_load(const char* filename)
     /* set module initialization and cleanup function */
     module->init_func = dlsym(module, "module_init");
     module->cleanup_func = dlsym(module, "module_cleanup");
-    module->stat = RT_DLMODULE_STAT_INIT;
     /* do module initialization */
     if (module->init_func)
     {
         module->init_func(module);
     }
 
+    /* Publish the first reference only after initialization returns. A load
+     * that was cancelled in the meantime must not publish. */
+    if (!_dlmodule_load_publish(info, module, ctx))
+    {
+        goto __cancelled;
+    }
+
     return module;
+
+__cancelled:
+    /* The reclaimer owns the module now and rolls it back once the cancelled
+     * flow has stopped. This flow must not touch the module anymore. */
+    return RT_NULL;
 
 __exit:
 #ifdef RT_USING_POSIX_FS
     if (fd >= 0) close(fd);
 #endif
     if (module_ptr) rt_free(module_ptr);
-    if (module) dlmodule_destroy(module);
+    if (module)
+    {
+        /* Give the module back to the load context first, so a reclaimer never
+         * touches a module this flow already tore down. */
+        if (_dlmodule_load_disown(info, module, ctx))
+        {
+            level = rt_spin_lock_irqsave(&info->spinlock);
+            module->stat = RT_DLMODULE_STAT_INIT;
+            rt_spin_unlock_irqrestore(&info->spinlock, level);
+            dlmodule_destroy(module);
+        }
+    }
 
     return RT_NULL;
+}
+
+/**
+ * @brief load an ELF module to memory.
+ *
+ * @param filename the path to the module to load.
+ * @return struct rt_dlmodule* On success, it returns a pointer to the module object. otherwise, RT_NULL is returned.
+ *
+ * @note the function is used to load an ELF (Executable and Linkable Format) module from a file, validate it,
+ *       and initialize it as a dynamically loaded module. what it implements are as follows:
+ *       1. Load and Validate ELF: It loads an ELF file, checks its validity, and identifies it as either a relocatable or shared object.
+ *       2. Memory Allocation and Cleanup: Uses rt_malloc and rt_free to allocate and free memory for module data.
+ *          Error handling ensures all resources are released if an error occurs.
+ *       3. Symbol Resolution and Initialization: Sets up init function and cleanup function, and calls the module_init function if it is present.
+ *       4. Cache Management: Optionally (when RT_USING_CACHE defined) flushes data and invalidates instruction caches to ensure the module is correctly loaded into memory.
+ */
+struct rt_dlmodule *dlmodule_load(const char *filename)
+{
+    return dlmodule_load_ctx(filename, RT_NULL);
 }
 
 /**

@@ -35,7 +35,13 @@ public:
 
     ~Mail()
     {
-        rt_mb_detach(&mID);
+        /* Stop users before destruction. An outstanding handoff pins the
+         * inline storage and must be drained in sleepable thread context. */
+        while (rt_mb_detach(&mID) != RT_EOK)
+        {
+            RT_ASSERT(rt_scheduler_is_available() && !rt_thread_is_idle_thread(rt_thread_self()));
+            rt_thread_mdelay(1);
+        }
     }
 
     /** Put a mail in the queue.

@@ -857,6 +857,18 @@ struct rt_user_context
 
 typedef void (*rt_thread_cleanup_t)(struct rt_thread *tid);
 
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+struct rt_thread_handoff
+{
+    rt_list_t node;
+    void *ipc;
+    rt_ubase_t value;
+    rt_ubase_t thread;
+    rt_uint8_t kind;
+    rt_uint8_t urgent;
+};
+#endif /* RT_USING_MAILBOX || RT_USING_MESSAGEQUEUE */
+
 /**
  * @brief Thread Control Block
  */
@@ -959,6 +971,15 @@ struct rt_thread
 
     struct rt_spinlock          spinlock;
     rt_ubase_t                  user_data;              /**< private user data beyond this thread */
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+    struct rt_thread_handoff handoff;
+#endif /* RT_USING_MAILBOX || RT_USING_MESSAGEQUEUE */
+#if defined(RT_USING_MODULE)
+    /* Set by rt_dlopen_thread_cleanup() under the libdl reservation lock. A
+     * closed thread may still run until its next reschedule and must not
+     * register a new dlopen() reservation. */
+    rt_uint8_t dlopen_closed;
+#endif /* RT_USING_MODULE */
 };
 typedef struct rt_thread *rt_thread_t;
 
@@ -998,6 +1019,9 @@ struct rt_ipc_object
     struct rt_object parent;                            /**< inherit from rt_object */
 
     rt_list_t suspend_thread;                 /**< threads pended on this resource */
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+    rt_atomic_t in_flight; /**< in-flight handoff reclaims referencing this object */
+#endif
 };
 
 /**
