@@ -967,14 +967,19 @@ static int af_unix_ioctl_put_int(void *argument, int value)
             fixed = rt_aspace_fault_try_fix(lwp->aspace, &msg);
 
             /*
+             * Resolving a copy-on-write fault may replace or split the varea,
+             * so look it up again before inspecting its flags.
+             *
              * A private file mapping keeps a writable varea attr while the
              * hardware mapping still points to the read-only shared page until
              * copy-on-write is resolved. If that resolution failed, a write
              * through the kernel alias would corrupt the shared page.
              */
-            if (fixed != MM_FAULT_FIXABLE_TRUE &&
-                (varea->flag & (MMF_MAP_PRIVATE | MMF_MAP_PRIVATE_DONT_SYNC)) &&
-                varea->mem_obj != lwp->aspace->private_object)
+            varea = rt_aspace_query(lwp->aspace, argument);
+            if (varea == RT_NULL ||
+                (fixed != MM_FAULT_FIXABLE_TRUE &&
+                 (varea->flag & (MMF_MAP_PRIVATE | MMF_MAP_PRIVATE_DONT_SYNC)) &&
+                 varea->mem_obj != lwp->aspace->private_object))
             {
                 return -1;
             }
