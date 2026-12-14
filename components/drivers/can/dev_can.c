@@ -284,12 +284,19 @@ rt_inline int _can_int_tx_priv(struct rt_can_device *can, const struct rt_can_ms
             continue;
         }
         tx_fifo->buffer[no].result = RT_CAN_SND_RESULT_WAIT;
+        rt_completion_init(&(tx_fifo->buffer[no].completion));
+        can->status.sndchange |= 1 << no;
         rt_hw_local_irq_enable(level);
 
-        can->status.sndchange |= 1<<no;
         if (can->ops->sendmsg(can, data, no) != RT_EOK)
         {
-            continue;
+            level = rt_hw_local_irq_disable();
+            tx_fifo->buffer[no].result = RT_CAN_SND_RESULT_OK;
+            can->status.sndchange &= ~(1 << no);
+            can->status.dropedsndpkg++;
+            rt_completion_done(&(tx_fifo->buffer[no].completion));
+            rt_hw_local_irq_enable(level);
+            break;
         }
 
         if (rt_completion_wait(&(tx_fifo->buffer[no].completion), RT_CANSND_MSG_TIMEOUT) != RT_EOK)
@@ -339,6 +346,7 @@ rt_inline int _can_int_tx_priv(struct rt_can_device *can, const struct rt_can_ms
 static rt_ssize_t _can_nonblocking_tx(struct rt_can_device *can, const struct rt_can_msg *pmsg, rt_size_t size)
 {
     rt_ssize_t sent_size = 0;
+    rt_ssize_t ret;
     rt_base_t level;
 
     if (can->ops->sendmsg_nonblocking == RT_NULL)
@@ -348,11 +356,20 @@ static rt_ssize_t _can_nonblocking_tx(struct rt_can_device *can, const struct rt
 
     while (sent_size < size)
     {
-        if (can->ops->sendmsg_nonblocking(can, pmsg) == RT_EOK)
+        ret = can->ops->sendmsg_nonblocking(can, pmsg);
+        if (ret == RT_EOK)
         {
             pmsg++;
             sent_size += sizeof(struct rt_can_msg);
             continue;
+        }
+
+        if (ret != -RT_EBUSY)
+        {
+            level = rt_hw_local_irq_disable();
+            can->status.dropedsndpkg += (size - sent_size) / sizeof(struct rt_can_msg);
+            rt_hw_local_irq_enable(level);
+            return (sent_size > 0) ? sent_size : ret;
         }
 
         level = rt_hw_local_irq_disable();
@@ -1128,6 +1145,7 @@ void rt_hw_can_isr(struct rt_can_device *can, int event)
                 struct rt_can_msg msg_to_send;
                 rt_base_t level;
                 rt_bool_t msg_was_present = RT_FALSE;
+                rt_ssize_t ret;
 
                 level = rt_hw_local_irq_disable();
                 if (rt_ringbuffer_data_len(&can->nb_tx_rb) >= sizeof(struct rt_can_msg))
@@ -1142,12 +1160,19 @@ void rt_hw_can_isr(struct rt_can_device *can, int event)
                     break;
                 }
 
-                if (can->ops->sendmsg_nonblocking(can, &msg_to_send) != RT_EOK)
+                ret = can->ops->sendmsg_nonblocking(can, &msg_to_send);
+                if (ret == -RT_EBUSY)
                 {
                     level = rt_hw_local_irq_disable();
                     rt_ringbuffer_put_force(&can->nb_tx_rb, (rt_uint8_t *)&msg_to_send, sizeof(struct rt_can_msg));
                     rt_hw_local_irq_enable(level);
                     break;
+                }
+                else if (ret != RT_EOK)
+                {
+                    level = rt_hw_local_irq_disable();
+                    can->status.dropedsndpkg++;
+                    rt_hw_local_irq_enable(level);
                 }
             }
         }
