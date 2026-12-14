@@ -235,10 +235,10 @@ static void virtio_rpmsg_rx_done(struct rt_virtqueue *vq)
                 rt_le32_to_cpu(msg->reserved));
 
         if (len < sizeof(*msg) || len > VIRTIO_RPMSG_MAX_BUF_SIZE ||
-                msg_len > len - sizeof(*msg))
+            msg_len > len - sizeof(*msg))
         {
             LOG_W("%s: drop invalid frame (used len: %u, msg len: %u)",
-                    rt_dm_dev_get_name(&vrpmsg->vdev->parent), len, msg_len);
+                  rt_dm_dev_get_name(&vrpmsg->vdev->parent), len, msg_len);
         }
         else
         {

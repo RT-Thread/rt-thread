@@ -53,7 +53,7 @@ static rt_err_t rpmsg_char_open(rt_device_t dev, rt_uint16_t oflag)
     rt_ubase_t level;
     rt_err_t err = RT_EOK;
     struct rpmsg_char_ctrl *rchc;
-    struct rpmsg_char *this_rch = raw_to_rpmsg_char(dev), *rch, *rch_next;
+    struct rpmsg_char *this_rch = raw_to_rpmsg_char(dev), *rch = RT_NULL, *rch_next = RT_NULL;
 
     rchc = this_rch->rchc;
 
@@ -143,7 +143,7 @@ static rt_err_t rpmsg_char_rx_callback(struct rt_rpmsg_device *rdev,
     if (len > RT_RPMSG_CHAR_MSG_SIZE_MAX)
     {
         LOG_W("%s: drop oversized message (len: %u > %u)",
-                rt_dm_dev_get_name(&rdev->parent), len, RT_RPMSG_CHAR_MSG_SIZE_MAX);
+              rt_dm_dev_get_name(&rdev->parent), len, RT_RPMSG_CHAR_MSG_SIZE_MAX);
 
         return -RT_EINVAL;
     }
