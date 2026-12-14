@@ -293,24 +293,6 @@
       ]
     },
     {
-      "RTT_BSP": "nuvoton",
-      "RTT_TOOL_CHAIN": "sourcery-arm",
-      "SUB_RTT_BSP": [
-        "nuvoton/numaker-pfm-m487",
-        "nuvoton/numaker-hmi-ma35d1",
-        "nuvoton/numaker-iot-m487",
-        "nuvoton/numaker-m032ki",
-        "nuvoton/numaker-iot-m467",
-        "nuvoton/numaker-m467hj",
-        "nuvoton/nk-n9h30",
-        "nuvoton/nk-rtu980",
-        "nuvoton/ma35-rtp",
-        "nuvoton/nk-980iot",
-        "nuvoton/numaker-iot-ma35d1",
-        "nuvoton/numaker-m2354"
-      ]
-    },
-    {
       "RTT_BSP": "gd32_n32_apm32",
       "RTT_TOOL_CHAIN": "sourcery-arm",
       "SUB_RTT_BSP": [
@@ -331,6 +313,7 @@
         "gd32/arm/gd32470z-lckfb",
         "gd32/arm/gd32h759i-start",
         "gd32/arm/gd32h759i-eval",
+        "gd32/arm/gd32h77d-ginopi",
         "gd32/arm/gd32e503v-eval",
         "gd32/arm/gd32527I-eval",
         "gd32/arm/gd32e230-lckfb",
@@ -438,6 +421,7 @@
       "RTT_BSP": "riscv64-unknown",
       "RTT_TOOL_CHAIN": "sourcery-riscv64-unknown-elf",
       "SUB_RTT_BSP": [
+        "artinchip/d213ecv-demo-v4-0",
         "bluetrum/ab32vg1-ab-prougen",
         "qemu-virt64-riscv",
         "ultrarisc/ur_dp1000_evb"
@@ -515,6 +499,13 @@
       "RTT_TOOL_CHAIN": "sourcery-i386-unknown-elf",
       "SUB_RTT_BSP": [
         "x86"
+      ]
+    },
+    {
+      "RTT_BSP": "rh850",
+      "RTT_TOOL_CHAIN": "sourcery-v850-elf",
+      "SUB_RTT_BSP": [
+        "renesas/rh850/qemu-rh850-u2c"
       ]
     },
     {

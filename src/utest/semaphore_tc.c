@@ -588,6 +588,43 @@ static void test_dynamic_semaphore_release_isr(void)
 
 #endif /* RT_USING_HEAP */
 
+static struct rt_thread max_timeout_thread;
+rt_align(RT_ALIGN_SIZE) static rt_uint8_t max_timeout_thread_stack[UTEST_THR_STACK_SIZE];
+static volatile rt_err_t max_timeout_result;
+
+static void max_timeout_entry(void *parameter)
+{
+    max_timeout_result = rt_sem_take(&static_semaphore, (rt_int32_t)(RT_TICK_MAX / 2));
+}
+
+static void test_static_semaphore_max_timeout(void)
+{
+    rt_tick_t period;
+
+    max_timeout_result = -RT_ERROR;
+    uassert_int_equal(rt_sem_init(&static_semaphore, "static_sem", 0, RT_IPC_FLAG_PRIO), RT_EOK);
+    uassert_int_equal(rt_thread_init(&max_timeout_thread,
+                                     "max_timeout",
+                                     max_timeout_entry,
+                                     RT_NULL,
+                                     max_timeout_thread_stack,
+                                     sizeof(max_timeout_thread_stack),
+                                     UTEST_THR_PRIORITY,
+                                     10),
+                      RT_EOK);
+    uassert_int_equal(rt_thread_startup(&max_timeout_thread), RT_EOK);
+
+    rt_thread_delay(2);
+    period = max_timeout_thread.thread_timer.init_tick;
+    uassert_int_equal(rt_sem_release(&static_semaphore), RT_EOK);
+    rt_thread_delay(2);
+    /* The idle thread reaps the static worker after it exits. */
+
+    uassert_true(period == RT_TICK_MAX / 2 - 1);
+    uassert_int_equal(max_timeout_result, RT_EOK);
+    uassert_int_equal(rt_sem_detach(&static_semaphore), RT_EOK);
+}
+
 static rt_err_t utest_tc_init(void)
 {
 #ifdef RT_USING_HEAP
@@ -615,6 +652,7 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_static_semaphore_trytake);
     UTEST_UNIT_RUN(test_static_semaphore_control);
     UTEST_UNIT_RUN(test_static_semaphore_release_isr);
+    UTEST_UNIT_RUN(test_static_semaphore_max_timeout);
 
 #ifdef RT_USING_HEAP
     UTEST_UNIT_RUN(test_dynamic_semaphore_create);

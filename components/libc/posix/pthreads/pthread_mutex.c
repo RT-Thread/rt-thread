@@ -14,6 +14,44 @@
 #define  MUTEXATTR_SHARED_MASK 0x0010
 #define  MUTEXATTR_TYPE_MASK   0x000f
 
+/* State of a statically initialized mutex (PTHREAD_MUTEX_INITIALIZER). */
+#define PTHREAD_MUTEX_UNINITIALIZED (-1)
+#define PTHREAD_MUTEX_INITIALIZING  (-2)
+
+#define PTHREAD_MUTEX_ATTR(mutex) \
+    ((volatile rt_atomic_t *)&((mutex)->attr))
+
+/*
+ * The lazy initialization state is published and consumed on different CPUs.
+ * Some hardware atomic backends (e.g. ARM LDREX/STREX) provide no ordering,
+ * so publish the initialized mutex with a release barrier and acquire it
+ * before the first use. Single-core builds need no barrier.
+ *
+ * Do not use rt_hw_dmb() here: it expands to nothing when RT_USING_CACHE is
+ * disabled (e.g. the dual-core K210 configuration), and the hardware atomic
+ * load/store helpers do not imply acquire/release ordering on RISC-V. The
+ * compiler atomic fence emits the architecture barrier regardless of the
+ * cache configuration.
+ */
+#if defined(RT_USING_SMP)
+#if defined(__GNUC__) || defined(__clang__)
+#define PTHREAD_MUTEX_PUBLISH_BARRIER() __atomic_thread_fence(__ATOMIC_RELEASE)
+#define PTHREAD_MUTEX_ACQUIRE_BARRIER() __atomic_thread_fence(__ATOMIC_ACQUIRE)
+#else
+#define PTHREAD_MUTEX_PUBLISH_BARRIER() rt_hw_dmb()
+#define PTHREAD_MUTEX_ACQUIRE_BARRIER() rt_hw_dmb()
+#endif
+#else
+#define PTHREAD_MUTEX_PUBLISH_BARRIER() \
+    do                                  \
+    {                                   \
+    } while (0)
+#define PTHREAD_MUTEX_ACQUIRE_BARRIER() \
+    do                                  \
+    {                                   \
+    } while (0)
+#endif
+
 const pthread_mutexattr_t pthread_default_mutexattr = PTHREAD_PROCESS_PRIVATE;
 
 /**
@@ -297,17 +335,14 @@ int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr)
 {
     rt_err_t result;
     char name[RT_NAME_MAX];
-    static rt_uint16_t pthread_mutex_number = 0;
+    static rt_atomic_t pthread_mutex_number = 0;
 
     if (!mutex)
         return EINVAL;
 
     /* build mutex name */
-    rt_snprintf(name, sizeof(name), "pmtx%02d", pthread_mutex_number ++);
-    if (attr == RT_NULL)
-        mutex->attr = pthread_default_mutexattr;
-    else
-        mutex->attr = *attr;
+    rt_snprintf(name, sizeof(name), "pmtx%02d",
+                (int)rt_atomic_add(&pthread_mutex_number, 1));
 
     /* init mutex lock */
     result = rt_mutex_init(&(mutex->lock), name, RT_IPC_FLAG_PRIO);
@@ -318,9 +353,67 @@ int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr)
     rt_object_detach(&(mutex->lock.parent.parent));
     mutex->lock.parent.parent.type = RT_Object_Class_Mutex;
 
+    /*
+     * Publish the attributes only after the underlying mutex is fully
+     * initialized, so that a concurrent lazy initialization cannot observe
+     * a half-initialized mutex. The barrier makes the mutex fields visible
+     * before the state is published on SMP systems.
+     */
+    PTHREAD_MUTEX_PUBLISH_BARRIER();
+    rt_atomic_store(PTHREAD_MUTEX_ATTR(mutex),
+                    (rt_atomic_t)((attr == RT_NULL) ? pthread_default_mutexattr : *attr));
+
     return 0;
 }
 RTM_EXPORT(pthread_mutex_init);
+
+/*
+ * Lazy initialization of a mutex declared with PTHREAD_MUTEX_INITIALIZER.
+ * When wait is RT_FALSE the caller is a trylock and must not block, so
+ * EBUSY is returned if another thread is still initializing the mutex.
+ */
+static int pthread_mutex_lazy_init(pthread_mutex_t *mutex, rt_bool_t wait)
+{
+    for (;;)
+    {
+        rt_atomic_t state = rt_atomic_load(PTHREAD_MUTEX_ATTR(mutex));
+
+        if (state != PTHREAD_MUTEX_UNINITIALIZED)
+        {
+            if (state != PTHREAD_MUTEX_INITIALIZING)
+            {
+                /* acquire the initialized mutex fields */
+                PTHREAD_MUTEX_ACQUIRE_BARRIER();
+                return 0;
+            }
+
+            if (!wait)
+            {
+                return EBUSY;
+            }
+
+            /* another thread is initializing this mutex, wait for it */
+            rt_thread_delay(1);
+            continue;
+        }
+
+        rt_atomic_t expected = PTHREAD_MUTEX_UNINITIALIZED;
+        if (rt_atomic_compare_exchange_strong(PTHREAD_MUTEX_ATTR(mutex),
+                                              &expected,
+                                              PTHREAD_MUTEX_INITIALIZING))
+        {
+            int result = pthread_mutex_init(mutex, RT_NULL);
+
+            if (result != 0)
+            {
+                rt_atomic_store(PTHREAD_MUTEX_ATTR(mutex), PTHREAD_MUTEX_UNINITIALIZED);
+            }
+
+            return result;
+        }
+        /* lost the race, re-check the state */
+    }
+}
 
 /**
  * @brief Destroys a mutex object.
@@ -399,10 +492,11 @@ int pthread_mutex_lock(pthread_mutex_t *mutex)
     if (!mutex)
         return EINVAL;
 
-    if (mutex->attr == -1)
+    /* lazy initialization for PTHREAD_MUTEX_INITIALIZER */
+    result = pthread_mutex_lazy_init(mutex, RT_TRUE);
+    if (result != 0)
     {
-        /* init mutex */
-        pthread_mutex_init(mutex, RT_NULL);
+        return EINVAL;
     }
 
     mtype = mutex->attr & MUTEXATTR_TYPE_MASK;
@@ -457,10 +551,11 @@ int pthread_mutex_unlock(pthread_mutex_t *mutex)
 
     if (!mutex)
         return EINVAL;
-    if (mutex->attr == -1)
+    /* lazy initialization for PTHREAD_MUTEX_INITIALIZER */
+    result = pthread_mutex_lazy_init(mutex, RT_TRUE);
+    if (result != 0)
     {
-        /* init mutex */
-        pthread_mutex_init(mutex, RT_NULL);
+        return EINVAL;
     }
 
     if (mutex->lock.owner != rt_thread_self())
@@ -517,10 +612,11 @@ int pthread_mutex_trylock(pthread_mutex_t *mutex)
 
     if (!mutex)
         return EINVAL;
-    if (mutex->attr == -1)
+    /* lazy initialization for PTHREAD_MUTEX_INITIALIZER */
+    result = pthread_mutex_lazy_init(mutex, RT_FALSE);
+    if (result != 0)
     {
-        /* init mutex */
-        pthread_mutex_init(mutex, RT_NULL);
+        return result;
     }
 
     mtype = mutex->attr & MUTEXATTR_TYPE_MASK;

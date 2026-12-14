@@ -886,6 +886,12 @@ This document is based on the RT-Thread mainline repository and categorizes the 
 | [ri5cy](rv32m1_vega/ri5cy) | ✅ | ✅ | - | - | - | - |
 | [rv32m1_sdk_riscv](rv32m1_vega/rv32m1_sdk_riscv) | ✅ | ✅ | - | - | - | - |
 
+#### ⚪ ArtInChip
+
+| BSP Name | GPIO | UART | ADC | I2C | SPI | WDT |
+|----------|------|------|-----|-----|-----|-----|
+| [d213ecv-demo-v4-0](artinchip/d213ecv-demo-v4-0) | - | ✅ | - | - | - | - |
+
 ---
 
 ### AVR Architecture Series
@@ -936,6 +942,16 @@ This document is based on the RT-Thread mainline repository and categorizes the 
 | BSP Name | GPIO | UART | ADC | I2C | SPI | WDT |
 |----------|------|------|-----|-----|-----|-----|
 | [tms320f28379d](ti/c28x/tms320f28379d) | ✅ | ✅ | ✅ | - | - | - |
+
+---
+
+### RH850 Architecture Series
+
+#### ⚪ Renesas RH850
+
+| BSP Name | UART |
+|----------|------|
+| [qemu-rh850-u2c](renesas/rh850/qemu-rh850-u2c) | ✅ |
 
 ---
 

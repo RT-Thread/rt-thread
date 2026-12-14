@@ -53,6 +53,11 @@ static rt_err_t at32_adc_enabled(struct rt_adc_device *device, rt_int8_t channel
 {
     struct mcx_adc *adc = (struct mcx_adc *)device->parent.user_data;
 
+    if (channel < 0 || (rt_size_t)channel >= sizeof(adc_chl2cmd))
+    {
+        return -RT_EINVAL;
+    }
+
     lpadc_conv_command_config_t cmd_cfg;
     LPADC_GetDefaultConvCommandConfig(&cmd_cfg);
 
@@ -84,6 +89,11 @@ static rt_err_t at32_get_adc_value(struct rt_adc_device *device, rt_int8_t chann
     struct mcx_adc *adc = (struct mcx_adc *)device->parent.user_data;
 
     lpadc_conv_result_t mLpadcResultConfigStruct;
+
+    if (channel < 0 || (rt_size_t)channel >= sizeof(adc_chl2cmd))
+    {
+        return -RT_EINVAL;
+    }
 
     LPADC_DoSoftwareTrigger(adc->adc_base, 1<<(adc_cmd2trig[adc_chl2cmd[channel]])); /* 1U is trigger0 mask. */
     while (!LPADC_GetConvResult(adc->adc_base, &mLpadcResultConfigStruct, 0))

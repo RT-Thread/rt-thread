@@ -186,10 +186,15 @@
 
 /**
  * hw serial control commands
+ *
+ * The 0x40-0x4f index range is reserved for hardware serial controls.
  */
-#define RT_HW_SERIAL_CTRL_GETC                    0x01    /* Tx irq get char */
-#define RT_HW_SERIAL_CTRL_PUTC                    0x02    /* Rx irq put char */
-#define RT_HW_SERIAL_CTRL_GET_DMA_PING_BUF        0x03    /* Get DMA ping-pong buffer */
+typedef enum rt_hw_serial_ctrl_cmd
+{
+    RT_HW_SERIAL_CTRL_GETC = RT_DEVICE_CTRL_BASE(Char) + 0x40, /* Tx irq get char */
+    RT_HW_SERIAL_CTRL_PUTC,                                    /* Rx irq put char */
+    RT_HW_SERIAL_CTRL_GET_DMA_PING_BUF,                        /* Get DMA ping-pong buffer */
+} rt_hw_serial_ctrl_cmd_t;
 
 /**
  * hw isr event
@@ -359,6 +364,11 @@ struct rt_serial_device
 
 #ifdef RT_USING_POSIX_STDIO
     rt_bool_t is_posix_mode;
+#endif
+
+#ifdef RT_USING_SMART
+    /* tty registered by rt_hw_serial_register_tty(), cleared on unregister */
+    struct rt_device *ttydev;
 #endif
 };
 

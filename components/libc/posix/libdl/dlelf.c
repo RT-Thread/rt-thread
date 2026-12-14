@@ -16,6 +16,34 @@
 #define DBG_LVL    DBG_INFO
 #include <rtdbg.h>          /* must after of DEBUG_ENABLE or some other options*/
 
+rt_err_t dlmodule_check_rel_target(struct rt_dlmodule *module, rt_ubase_t r_offset, rt_size_t width)
+{
+    rt_ubase_t offset;
+
+    if (!module || !module->mem_space || module->mem_size == 0)
+    {
+        LOG_E("Module: invalid module memory space");
+        return -RT_ERROR;
+    }
+
+    if (r_offset < module->vstart_addr)
+    {
+        LOG_E("Module: relocation offset 0x%lx underflows vstart_addr 0x%lx",
+              (unsigned long)r_offset, (unsigned long)module->vstart_addr);
+        return -RT_ERROR;
+    }
+
+    offset = r_offset - module->vstart_addr;
+    if (width == 0 || width > module->mem_size || offset > module->mem_size - width)
+    {
+        LOG_E("Module: relocation target out of bounds (offset: 0x%lx, width: %lu, mem_size: 0x%lx)",
+              (unsigned long)offset, (unsigned long)width, (unsigned long)module->mem_size);
+        return -RT_ERROR;
+    }
+
+    return RT_EOK;
+}
+
 /**
  * @brief Load a shared object file into memory.
  *
@@ -144,11 +172,11 @@ rt_err_t dlmodule_load_shared_object(struct rt_dlmodule* module, void *module_pt
     /* handle relocation section */
     for (index = 0; index < elf_module->e_shnum; index ++)
     {
-        rt_ubase_t i, nr_reloc;
+        rt_ubase_t i, nr_reloc, nr_sym;
+        rt_ubase_t symtab_shndx, strtab_shndx;
         Elf_Sym *symtab;
         Elf_Rel *rel;
         rt_uint8_t *strtab;
-        static rt_bool_t unsolved = RT_FALSE;
         #if (defined(__arm__) || defined(__i386__) || (__riscv_xlen == 32))
         if (!IS_REL(shdr[index]))
             continue;
@@ -157,24 +185,49 @@ rt_err_t dlmodule_load_shared_object(struct rt_dlmodule* module, void *module_pt
             continue;
         #endif
 
+        symtab_shndx = shdr[index].sh_link;
+        if (symtab_shndx >= elf_module->e_shnum)
+        {
+            LOG_E("Module: invalid relocation symtab section index %d", symtab_shndx);
+            return -RT_ERROR;
+        }
+
+        strtab_shndx = shdr[symtab_shndx].sh_link;
+        if (strtab_shndx >= elf_module->e_shnum)
+        {
+            LOG_E("Module: invalid relocation strtab section index %d", strtab_shndx);
+            return -RT_ERROR;
+        }
+
         /* get relocate item */
         rel = (Elf_Rel *)((rt_uint8_t *)module_ptr + shdr[index].sh_offset);
 
         /* locate .rel.plt and .rel.dyn section */
         symtab = (Elf_Sym *)((rt_uint8_t *)module_ptr +
-                               shdr[shdr[index].sh_link].sh_offset);
+                             shdr[symtab_shndx].sh_offset);
         strtab = (rt_uint8_t *)module_ptr +
-                 shdr[shdr[shdr[index].sh_link].sh_link].sh_offset;
+                 shdr[strtab_shndx].sh_offset;
         nr_reloc = (rt_ubase_t)(shdr[index].sh_size / sizeof(Elf_Rel));
+        nr_sym = (rt_ubase_t)(shdr[symtab_shndx].sh_size / sizeof(Elf_Sym));
 
         /* relocate every items */
         for (i = 0; i < nr_reloc; i ++)
         {
             #if (defined(__arm__) || defined(__i386__) || (__riscv_xlen == 32))
-            Elf_Sym *sym = &symtab[ELF32_R_SYM(rel->r_info)];
-            #elif (defined(__aarch64__) || defined(__x86_64__) || (__riscv_xlen == 64))
-            Elf_Sym *sym = &symtab[ELF64_R_SYM(rel->r_info)];
-            #endif
+            rt_ubase_t sym_index = ELF32_R_SYM(rel->r_info);
+#elif (defined(__aarch64__) || defined(__x86_64__) || (__riscv_xlen == 64))
+            rt_ubase_t sym_index = ELF64_R_SYM(rel->r_info);
+#endif
+            Elf_Sym *sym;
+
+            if (sym_index >= nr_sym)
+            {
+                LOG_E("Module: symbol index %lu out of symtab bounds (%lu)",
+                      (unsigned long)sym_index, (unsigned long)nr_sym);
+                return -RT_ERROR;
+            }
+            sym = &symtab[sym_index];
+
             LOG_D("relocate symbol %s shndx %d", strtab + sym->st_name, sym->st_shndx);
 
             if ((sym->st_shndx != SHT_NULL) ||(ELF_ST_BIND(sym->st_info) == STB_LOCAL))
@@ -182,33 +235,40 @@ rt_err_t dlmodule_load_shared_object(struct rt_dlmodule* module, void *module_pt
                 Elf_Addr addr;
 
                 addr = (Elf_Addr)(module->mem_space + sym->st_value - vstart_addr);
-                dlmodule_relocate(module, rel, addr);
+                if (dlmodule_relocate(module, rel, addr) != 0)
+                {
+                    LOG_E("Module: relocate failed");
+                    return -RT_ERROR;
+                }
             }
             else if (!linked)
             {
                 Elf_Addr addr;
 
-                LOG_D("relocate symbol: %s", strtab + sym->st_name);
                 /* need to resolve symbol in kernel symbol table */
                 addr = dlmodule_symbol_find((const char *)(strtab + sym->st_name));
                 if (addr == 0)
                 {
                     LOG_E("Module: can't find %s in kernel symbol table", strtab + sym->st_name);
-                    unsolved = RT_TRUE;
+                    return -RT_ERROR;
                 }
                 else
                 {
-                    dlmodule_relocate(module, rel, addr);
+                    if (dlmodule_relocate(module, rel, addr) != 0)
+                    {
+                        LOG_E("Module: relocate failed");
+                        return -RT_ERROR;
+                    }
                 }
             }
             rel ++;
         }
+    }
 
-        if (unsolved)
-        {
-            unsolved = RT_FALSE;
-            return -RT_ERROR;
-        }
+    if (elf_module->e_shstrndx >= elf_module->e_shnum)
+    {
+        LOG_E("Module: invalid e_shstrndx %d", elf_module->e_shstrndx);
+        return -RT_ERROR;
     }
 
     /* construct module symbol table */
@@ -228,6 +288,12 @@ rt_err_t dlmodule_load_shared_object(struct rt_dlmodule* module, void *module_pt
         int i, count = 0;
         Elf_Sym  *symtab = RT_NULL;
         rt_uint8_t *strtab = RT_NULL;
+
+        if (shdr[index].sh_link >= elf_module->e_shnum)
+        {
+            LOG_E("Module: invalid dynsym strtab section index %d", shdr[index].sh_link);
+            return -RT_ERROR;
+        }
 
         symtab = (Elf_Sym *)((rt_uint8_t *)module_ptr + shdr[index].sh_offset);
         strtab = (rt_uint8_t *)module_ptr + shdr[shdr[index].sh_link].sh_offset;
@@ -316,27 +382,105 @@ rt_err_t dlmodule_load_shared_object(struct rt_dlmodule* module, void *module_pt
  * @return offset of target in the common block, or the total size of the
  *         block when target is RT_NULL
  */
+static rt_bool_t _ubase_add_overflow(rt_ubase_t a, rt_ubase_t b, rt_ubase_t *out)
+{
+    if (b > ((rt_ubase_t)-1) - a)
+    {
+        return RT_TRUE;
+    }
+
+    *out = a + b;
+    return RT_FALSE;
+}
+
+static rt_bool_t _ubase_align_overflow(rt_ubase_t val, rt_ubase_t align, rt_ubase_t *out)
+{
+    if (align <= 1)
+    {
+        *out = val;
+        return RT_FALSE;
+    }
+
+    if ((align & (align - 1)) != 0 || (align - 1) > ((rt_ubase_t)-1) - val)
+    {
+        return RT_TRUE;
+    }
+
+    *out = RT_ALIGN(val, align);
+    return RT_FALSE;
+}
+
+static rt_bool_t _elf_range_valid(rt_ubase_t off, rt_ubase_t size, rt_size_t limit)
+{
+    if (limit == 0)
+    {
+        return RT_TRUE;
+    }
+
+    return (off <= limit && size <= limit - off) ? RT_TRUE : RT_FALSE;
+}
+
+static rt_bool_t _elf_strtab_valid(const rt_uint8_t *base,
+                                   rt_ubase_t offset,
+                                   rt_ubase_t size,
+                                   rt_size_t limit)
+{
+    if (!_elf_range_valid(offset, size, limit))
+    {
+        return RT_FALSE;
+    }
+
+    if (size > 0 && base[offset + size - 1] != '\0')
+    {
+        return RT_FALSE;
+    }
+
+    return RT_TRUE;
+}
+
 static rt_ubase_t dlmodule_common_block(Elf_Sym *symtab, rt_ubase_t nsym,
-                                        Elf_Sym *target)
+                                        Elf_Sym *target, rt_bool_t *overflow)
 {
     rt_ubase_t i, offset = 0;
 
+    if (overflow)
+    {
+        *overflow = RT_FALSE;
+    }
+
     for (i = 0; i < nsym; i++)
     {
+        rt_ubase_t align;
+
         if (symtab[i].st_shndx != SHN_COMMON)
         {
             continue;
         }
 
         /* st_value of a SHN_COMMON symbol holds its alignment requirement */
-        offset = RT_ALIGN(offset, symtab[i].st_value > 1 ? symtab[i].st_value : 1);
+        align = symtab[i].st_value > 1 ? symtab[i].st_value : 1;
+        if (_ubase_align_overflow(offset, align, &offset))
+        {
+            if (overflow)
+            {
+                *overflow = RT_TRUE;
+            }
+            return 0;
+        }
 
         if (target == &symtab[i])
         {
             return offset;
         }
 
-        offset += symtab[i].st_size;
+        if (_ubase_add_overflow(offset, symtab[i].st_size, &offset))
+        {
+            if (overflow)
+            {
+                *overflow = RT_TRUE;
+            }
+            return 0;
+        }
     }
 
     return offset;
@@ -359,12 +503,27 @@ static rt_ubase_t dlmodule_common_block(Elf_Sym *symtab, rt_ubase_t nsym,
  *       5. Handle Relocation: It processes the relocation entries, resolving symbol addresses and relocating them as needed.
  *          This includes functions, sections (rodata, bss, data), and external symbols from the kernel symbol table.
  */
-rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module_ptr)
+rt_err_t dlmodule_load_relocated_object_with_size(struct rt_dlmodule *module,
+                                                  void *module_ptr,
+                                                  rt_size_t module_len)
 {
     rt_ubase_t index, common_addr = 0;
     rt_ubase_t module_addr = 0, module_size = 0, common_align = 1;
     rt_ubase_t *section_load_addr = RT_NULL;
     rt_uint8_t *ptr, *strtab, *shstrab;
+
+    if (module_len > 0)
+    {
+        if (module_len < sizeof(Elf_Ehdr) ||
+            elf_module->e_shnum == 0 ||
+            !_elf_range_valid(elf_module->e_shoff,
+                              (rt_ubase_t)elf_module->e_shnum * sizeof(Elf_Shdr),
+                              module_len))
+        {
+            LOG_E("Module: invalid ELF section header table.\n");
+            return -RT_ERROR;
+        }
+    }
 
     /* get the ELF image size */
     for (index = 0; index < elf_module->e_shnum; index ++)
@@ -372,23 +531,42 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
         /* text */
         if (IS_PROG(shdr[index]) && IS_AX(shdr[index]))
         {
-            module_size += shdr[index].sh_size;
+            if (!_elf_range_valid(shdr[index].sh_offset, shdr[index].sh_size, module_len) ||
+                _ubase_add_overflow(module_size, shdr[index].sh_size, &module_size))
+            {
+                LOG_E("Module: text section size overflow or out of bounds.\n");
+                return -RT_ERROR;
+            }
             module_addr = shdr[index].sh_addr;
         }
         /* rodata */
         if (IS_PROG(shdr[index]) && IS_ALLOC(shdr[index]))
         {
-            module_size += shdr[index].sh_size;
+            if (!_elf_range_valid(shdr[index].sh_offset, shdr[index].sh_size, module_len) ||
+                _ubase_add_overflow(module_size, shdr[index].sh_size, &module_size))
+            {
+                LOG_E("Module: rodata section size overflow or out of bounds.\n");
+                return -RT_ERROR;
+            }
         }
         /* data */
         if (IS_PROG(shdr[index]) && IS_AW(shdr[index]))
         {
-            module_size += shdr[index].sh_size;
+            if (!_elf_range_valid(shdr[index].sh_offset, shdr[index].sh_size, module_len) ||
+                _ubase_add_overflow(module_size, shdr[index].sh_size, &module_size))
+            {
+                LOG_E("Module: data section size overflow or out of bounds.\n");
+                return -RT_ERROR;
+            }
         }
         /* bss */
         if (IS_NOPROG(shdr[index]) && IS_AW(shdr[index]))
         {
-            module_size += shdr[index].sh_size;
+            if (_ubase_add_overflow(module_size, shdr[index].sh_size, &module_size))
+            {
+                LOG_E("Module: bss section size overflow.\n");
+                return -RT_ERROR;
+            }
         }
     }
 
@@ -396,36 +574,64 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
     for (index = 0; index < elf_module->e_shnum; index++)
     {
         Elf_Sym *symtab;
-        rt_ubase_t i, nsym;
+        rt_ubase_t i, nsym, common_size, aligned_common;
+        rt_bool_t overflow = RT_FALSE;
 
         if (shdr[index].sh_type != SHT_SYMTAB)
         {
             continue;
         }
 
+        if (!_elf_range_valid(shdr[index].sh_offset, shdr[index].sh_size, module_len))
+        {
+            LOG_E("Module: symbol table out of bounds.\n");
+            return -RT_ERROR;
+        }
+
         symtab = (Elf_Sym *)((rt_uint8_t *)elf_module + shdr[index].sh_offset);
         nsym = (rt_ubase_t)(shdr[index].sh_size / sizeof(Elf_Sym));
         for (i = 0; i < nsym; i++)
         {
-            if ((symtab[i].st_shndx == SHN_COMMON) &&
-                (symtab[i].st_value > common_align))
+            if (symtab[i].st_shndx == SHN_COMMON)
             {
-                common_align = symtab[i].st_value;
+                if (symtab[i].st_value > 1 &&
+                    (symtab[i].st_value & (symtab[i].st_value - 1)) != 0)
+                {
+                    LOG_E("Module: invalid common symbol alignment.\n");
+                    return -RT_ERROR;
+                }
+                if (symtab[i].st_value > common_align)
+                {
+                    common_align = symtab[i].st_value;
+                }
             }
         }
-        module_size += RT_ALIGN(dlmodule_common_block(symtab, nsym, RT_NULL),
-                                sizeof(rt_ubase_t));
+        common_size = dlmodule_common_block(symtab, nsym, RT_NULL, &overflow);
+        if (overflow ||
+            _ubase_align_overflow(common_size, sizeof(rt_ubase_t), &aligned_common) ||
+            _ubase_add_overflow(module_size, aligned_common, &module_size))
+        {
+            LOG_E("Module: common block size overflow.\n");
+            return -RT_ERROR;
+        }
     }
 
     /* The actual base is known only after allocation. Reserve the worst-case
      * padding needed to align the common block after all sections are loaded. */
     if (common_align > 1)
     {
-        module_size += common_align - 1;
+        if (_ubase_add_overflow(module_size, common_align - 1, &module_size))
+        {
+            LOG_E("Module: common alignment padding overflow.\n");
+            return -RT_ERROR;
+        }
     }
 
     /* no text, data and bss on image */
-    if (module_size == 0) return RT_NULL;
+    if (module_size == 0)
+    {
+        return -RT_ERROR;
+    }
 
     module->vstart_addr = 0;
 
@@ -436,7 +642,12 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
         LOG_E("Module: allocate space failed.\n");
         return -RT_ERROR;
     }
-    module->mem_size = module_size;
+    if ((rt_ubase_t)(rt_uint32_t)module_size != module_size)
+    {
+        LOG_E("Module: image size exceeds 32-bit mem_size field.\n");
+        return -RT_ERROR;
+    }
+    module->mem_size = (rt_uint32_t)module_size;
 
     section_load_addr = rt_calloc(elf_module->e_shnum,
                                   sizeof(*section_load_addr));
@@ -506,7 +717,8 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
     /* handle relocation section */
     for (index = 0; index < elf_module->e_shnum; index ++)
     {
-        rt_ubase_t i, nr_reloc;
+        rt_ubase_t i, nr_reloc, nr_sym;
+        rt_ubase_t symtab_shndx, strtab_shndx;
         Elf_Sym *symtab;
         Elf_Rel *rel;
 
@@ -525,32 +737,90 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
             continue;
         }
 
+        if (!_elf_range_valid(shdr[index].sh_offset, shdr[index].sh_size, module_len))
+        {
+            LOG_E("Module: relocation section out of file bounds");
+            rt_free(section_load_addr);
+            return -RT_ERROR;
+        }
+
+        symtab_shndx = shdr[index].sh_link;
+        if (symtab_shndx >= elf_module->e_shnum ||
+            shdr[symtab_shndx].sh_type != SHT_SYMTAB ||
+            !_elf_range_valid(shdr[symtab_shndx].sh_offset,
+                              shdr[symtab_shndx].sh_size,
+                              module_len))
+        {
+            LOG_E("Module: invalid relocation symtab section index %d", symtab_shndx);
+            rt_free(section_load_addr);
+            return -RT_ERROR;
+        }
+
+        strtab_shndx = shdr[symtab_shndx].sh_link;
+        if (strtab_shndx >= elf_module->e_shnum ||
+            shdr[strtab_shndx].sh_type != SHT_STRTAB ||
+            !_elf_strtab_valid((const rt_uint8_t *)module_ptr,
+                               shdr[strtab_shndx].sh_offset,
+                               shdr[strtab_shndx].sh_size,
+                               module_len))
+        {
+            LOG_E("Module: invalid relocation strtab section index %d", strtab_shndx);
+            rt_free(section_load_addr);
+            return -RT_ERROR;
+        }
+
         /* get relocate item */
         rel = (Elf_Rel *)((rt_uint8_t *)module_ptr + shdr[index].sh_offset);
 
         /* locate .dynsym and .dynstr */
-        symtab   = (Elf_Sym *)((rt_uint8_t *)module_ptr +
-                                 shdr[shdr[index].sh_link].sh_offset);
-        strtab   = (rt_uint8_t *)module_ptr +
-                   shdr[shdr[shdr[index].sh_link].sh_link].sh_offset;
-        shstrab  = (rt_uint8_t *)module_ptr +
-                   shdr[elf_module->e_shstrndx].sh_offset;
-        nr_reloc = (rt_uint32_t)(shdr[index].sh_size / sizeof(Elf_Rel));
+        symtab = (Elf_Sym *)((rt_uint8_t *)module_ptr +
+                             shdr[symtab_shndx].sh_offset);
+        strtab = (rt_uint8_t *)module_ptr +
+                 shdr[strtab_shndx].sh_offset;
+        nr_reloc = (rt_ubase_t)(shdr[index].sh_size / sizeof(Elf_Rel));
+        nr_sym = (rt_ubase_t)(shdr[symtab_shndx].sh_size / sizeof(Elf_Sym));
 
         /* relocate every items */
         for (i = 0; i < nr_reloc; i ++)
         {
             #if (defined(__arm__) || defined(__i386__) || (__riscv_xlen == 32))
-            Elf_Sym *sym = &symtab[ELF32_R_SYM(rel->r_info)];
-            #elif (defined(__aarch64__) || defined(__x86_64__) || (__riscv_xlen == 64))
-            Elf_Sym *sym = &symtab[ELF64_R_SYM(rel->r_info)];
-            #endif
-            Elf_Rel target_rel = *rel;
+            rt_ubase_t sym_index = ELF32_R_SYM(rel->r_info);
+#elif (defined(__aarch64__) || defined(__x86_64__) || (__riscv_xlen == 64))
+            rt_ubase_t sym_index = ELF64_R_SYM(rel->r_info);
+#endif
+            Elf_Rel target_rel;
+            Elf_Sym *sym;
+
+            if (sym_index >= nr_sym)
+            {
+                LOG_E("Module: symbol index %lu out of symtab bounds (%lu)",
+                      (unsigned long)sym_index, (unsigned long)nr_sym);
+                rt_free(section_load_addr);
+                return -RT_ERROR;
+            }
+
+            sym = &symtab[sym_index];
+
+            if (rel->r_offset >= shdr[shdr[index].sh_info].sh_size)
+            {
+                LOG_E("Module: relocation offset out of section bounds");
+                rt_free(section_load_addr);
+                return -RT_ERROR;
+            }
+
+            target_rel = *rel;
 
             /* r_offset is relative to the section being relocated. Convert it
              * to the module-relative offset expected by the arch relocator. */
             target_rel.r_offset += section_load_addr[shdr[index].sh_info] -
                                    (rt_ubase_t)module->mem_space;
+
+            if (sym->st_name >= shdr[strtab_shndx].sh_size)
+            {
+                LOG_E("Module: symbol name offset out of strtab bounds");
+                rt_free(section_load_addr);
+                return -RT_ERROR;
+            }
 
             LOG_D("relocate symbol: %s", strtab + sym->st_name);
 
@@ -562,10 +832,7 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
                 {
                     /* SHN_COMMON is not a real section index. */
                     LOG_D("common symbol");
-                    addr = (Elf_Addr)(common_addr + dlmodule_common_block(
-                                                        symtab,
-                                                        (rt_ubase_t)(shdr[shdr[index].sh_link].sh_size / sizeof(Elf_Sym)),
-                                                        sym));
+                    addr = (Elf_Addr)(common_addr + dlmodule_common_block(symtab, nr_sym, sym, RT_NULL));
                 }
                 else if (((ELF_ST_TYPE(sym->st_info) == STT_SECTION) ||
                           (ELF_ST_TYPE(sym->st_info) == STT_OBJECT) ||
@@ -581,16 +848,26 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
 
                 if (addr != 0)
                 {
-                    dlmodule_relocate(module, &target_rel, addr);
+                    if (dlmodule_relocate(module, &target_rel, addr) != 0)
+                    {
+                        LOG_E("Module: relocate failed");
+                        rt_free(section_load_addr);
+                        return -RT_ERROR;
+                    }
                 }
             }
             else if (ELF_ST_TYPE(sym->st_info) == STT_FUNC)
             {
                 /* relocate function */
-                dlmodule_relocate(module, &target_rel,
-                                  (Elf_Addr)((rt_uint8_t *)
-                                                 module->mem_space -
-                                             module_addr + sym->st_value));
+                if (dlmodule_relocate(module, &target_rel,
+                                      (Elf_Addr)((rt_uint8_t *)
+                                                     module->mem_space -
+                                                 module_addr + sym->st_value)) != 0)
+                {
+                    LOG_E("Module: relocate failed");
+                    rt_free(section_load_addr);
+                    return -RT_ERROR;
+                }
             }
             else
             {
@@ -604,22 +881,48 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
                     addr = dlmodule_symbol_find((const char *)(strtab + sym->st_name));
                     if (addr != (Elf_Addr)RT_NULL)
                     {
-                        dlmodule_relocate(module, &target_rel, addr);
+                        if (dlmodule_relocate(module, &target_rel, addr) != 0)
+                        {
+                            LOG_E("Module: relocate failed");
+                            rt_free(section_load_addr);
+                            return -RT_ERROR;
+                        }
                         LOG_D("symbol addr 0x%x", addr);
                     }
                     else
+                    {
                         LOG_E("Module: can't find %s in kernel symbol table",
-                                   strtab + sym->st_name);
+                              strtab + sym->st_name);
+                        rt_free(section_load_addr);
+                        return -RT_ERROR;
+                    }
                 }
                 else
                 {
                     addr = (Elf_Addr)((rt_uint8_t *) module->mem_space - module_addr + sym->st_value);
-                    dlmodule_relocate(module, &target_rel, addr);
+                    if (dlmodule_relocate(module, &target_rel, addr) != 0)
+                    {
+                        LOG_E("Module: relocate failed");
+                        rt_free(section_load_addr);
+                        return -RT_ERROR;
+                    }
                 }
             }
 
             rel ++;
         }
+    }
+
+    if (elf_module->e_shstrndx >= elf_module->e_shnum ||
+        shdr[elf_module->e_shstrndx].sh_type != SHT_STRTAB ||
+        !_elf_strtab_valid((const rt_uint8_t *)module_ptr,
+                           shdr[elf_module->e_shstrndx].sh_offset,
+                           shdr[elf_module->e_shstrndx].sh_size,
+                           module_len))
+    {
+        LOG_E("Module: invalid e_shstrndx %d", elf_module->e_shstrndx);
+        rt_free(section_load_addr);
+        return -RT_ERROR;
     }
 
     /* construct the module symbol table from .symtab so that lookups such as
@@ -628,6 +931,7 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
     for (index = 0; index < elf_module->e_shnum; index++)
     {
         if ((shdr[index].sh_type == SHT_SYMTAB) &&
+            (shdr[index].sh_name < shdr[elf_module->e_shstrndx].sh_size) &&
             (rt_strcmp((const char *)(shstrab + shdr[index].sh_name), ELF_SYMTAB) == 0))
         {
             break;
@@ -638,9 +942,23 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
     {
         Elf_Sym *symtab;
         rt_ubase_t i, count = 0;
+        rt_ubase_t strtab_shndx = shdr[index].sh_link;
+
+        if (strtab_shndx >= elf_module->e_shnum ||
+            shdr[strtab_shndx].sh_type != SHT_STRTAB ||
+            !_elf_range_valid(shdr[index].sh_offset, shdr[index].sh_size, module_len) ||
+            !_elf_strtab_valid((const rt_uint8_t *)module_ptr,
+                               shdr[strtab_shndx].sh_offset,
+                               shdr[strtab_shndx].sh_size,
+                               module_len))
+        {
+            LOG_E("Module: invalid symtab strtab section index %d", strtab_shndx);
+            rt_free(section_load_addr);
+            return -RT_ERROR;
+        }
 
         symtab = (Elf_Sym *)((rt_uint8_t *)module_ptr + shdr[index].sh_offset);
-        strtab = (rt_uint8_t *)module_ptr + shdr[shdr[index].sh_link].sh_offset;
+        strtab = (rt_uint8_t *)module_ptr + shdr[strtab_shndx].sh_offset;
 
         for (i = 0; i < shdr[index].sh_size / sizeof(Elf_Sym); i++)
         {
@@ -650,8 +968,21 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
                 (symtab[i].st_shndx < elf_module->e_shnum) &&
                 (section_load_addr[symtab[i].st_shndx] != 0))
             {
+                if (symtab[i].st_name >= shdr[strtab_shndx].sh_size)
+                {
+                    LOG_E("Module: exported symbol name offset out of strtab bounds");
+                    rt_free(section_load_addr);
+                    return -RT_ERROR;
+                }
                 count++;
             }
+        }
+
+        if (count > 0xFFFFU)
+        {
+            LOG_E("Module: exported symbol count exceeds 16-bit nsym limit");
+            rt_free(section_load_addr);
+            return -RT_ERROR;
         }
 
         module->nsym = 0;
@@ -702,4 +1033,9 @@ rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule* module, void *module
 
     rt_free(section_load_addr);
     return RT_EOK;
+}
+
+rt_err_t dlmodule_load_relocated_object(struct rt_dlmodule *module, void *module_ptr)
+{
+    return dlmodule_load_relocated_object_with_size(module, module_ptr, 0);
 }

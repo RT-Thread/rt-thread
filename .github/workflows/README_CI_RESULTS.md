@@ -26,10 +26,10 @@ Each main CI workflow includes a `post-ci-status` job that:
 - `format_check.yml`
 - `utest_auto_run.yml`
 
-### 2. Workflow Run Trigger (After Merge) / 工作流运行触发器（合并后）
+### 2. Workflow Run Trigger (Disabled) / 工作流运行触发器（已停用）
 
-The `ci_results_comment.yml` workflow:
-`ci_results_comment.yml` 工作流：
+The standalone [`ci_results_comment.yml`](../disabled-workflows/ci_results_comment.yml) is stored outside `.github/workflows/` while its trigger is disabled. The behavior below applies only after the workflow is restored.
+独立的 [`ci_results_comment.yml`](../disabled-workflows/ci_results_comment.yml) 在触发器停用期间保存在 `.github/workflows/` 之外。以下行为仅在恢复该工作流后生效。
 
 - ⏰ Triggers when CI workflows complete / 在 CI 工作流完成时触发
 - 📊 Provides comprehensive summary of all workflows / 提供所有工作流的全面摘要
@@ -114,9 +114,9 @@ workflows:
   - "utest_auto_run"
 ```
 
-To add more workflows to monitor, edit the `.github/workflows/ci_results_comment.yml` file and add workflow names to the `workflows` list.
+If the standalone workflow is restored, add other workflow names to the `workflows` list in its `workflow_run` trigger.
 
-要监控更多工作流，请编辑 `.github/workflows/ci_results_comment.yml` 文件并将工作流名称添加到 `workflows` 列表中。
+若恢复此独立工作流，可将其他工作流的名称添加到 `workflow_run` 触发器的 `workflows` 列表中。
 
 ## Troubleshooting / 故障排除
 
