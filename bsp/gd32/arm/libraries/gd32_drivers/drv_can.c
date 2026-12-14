@@ -1101,6 +1101,11 @@ static rt_ssize_t _can_sendmsg(struct rt_can_device *can, const void *buf, rt_ui
     rt_uint32_t can_x = ((struct gd32_can_device *)can->parent.user_data)->can_x;
     struct rt_can_msg *pmsg = (struct rt_can_msg *)buf;
 
+    if (pmsg == RT_NULL || pmsg->len > sizeof(transmit_message.tx_data))
+    {
+        return -RT_EINVAL;
+    }
+
     switch (box_num)
     {
     case CAN_MAILBOX0:
@@ -1325,6 +1330,11 @@ rt_ssize_t _can_sendmsg_nonblocking(struct rt_can_device *can, const void *buf)
     rt_uint32_t can_x = ((struct gd32_can_device *)can->parent.user_data)->can_x;
     struct rt_can_msg *pmsg = (struct rt_can_msg *)buf;
 
+    if (pmsg == RT_NULL || pmsg->len > sizeof(transmit_message.tx_data))
+    {
+        return -RT_EINVAL;
+    }
+
     if(_can_get_freebox(can_x) == 0)
     {
         return -RT_EBUSY;
@@ -1353,7 +1363,7 @@ rt_ssize_t _can_sendmsg_nonblocking(struct rt_can_device *can, const void *buf)
     transmit_message.tx_dlen = pmsg->len;
     if(can_message_transmit(can_x, &transmit_message) == CAN_NOMAILBOX)
     {
-        return -RT_ERROR;
+        return -RT_EBUSY;
     }
 
     return RT_EOK;

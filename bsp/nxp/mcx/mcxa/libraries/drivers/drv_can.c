@@ -1034,7 +1034,12 @@ static rt_ssize_t _can_sendmsg_nonblocking(struct rt_can_device *can_dev, const 
         ret = FLEXCAN_TransferSendNonBlocking(can->base, &can->handle, &txXfer);
     }
 
-    return (ret == kStatus_Success) ? RT_EOK : -RT_ERROR;
+    if (ret == kStatus_Success)
+    {
+        return RT_EOK;
+    }
+
+    return (ret == kStatus_FLEXCAN_TxBusy) ? -RT_EBUSY : -RT_ERROR;
 }
 
 static struct rt_can_ops imxrt_can_ops = {

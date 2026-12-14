@@ -996,6 +996,10 @@ static rt_ssize_t _can_sendmsg(struct rt_can_device *can, const void *buf, rt_ui
     rt_memcpy(&stc_tx_frame.au8Data, pmsg->data, msg_len);
 
     ll_ret = CAN_FillTxFrame(p_can_dev->instance, CAN_TX_BUF_PTB, &stc_tx_frame);
+    if (ll_ret == LL_ERR_BUSY || ll_ret == LL_ERR_BUF_FULL)
+    {
+        return -RT_EBUSY;
+    }
     if (ll_ret != LL_OK)
     {
         return -RT_ERROR;
