@@ -64,6 +64,55 @@ rt_inline rt_bool_t alarm_is_due(rt_uint32_t now, rt_uint32_t alarm,
     return (diff >= 0) && (diff < (rt_int32_t)(24 * 3600 - period));
 }
 
+/*
+ * Return true when the pending trigger was passed within the last period and
+ * the scan arrived after the configured sub-field.  This detects a delayed
+ * scan of the pending trigger without mistaking a future reschedule for one.
+ */
+rt_inline rt_bool_t alarm_is_late(rt_uint32_t now, rt_uint32_t alarm,
+                                  rt_uint32_t period)
+{
+    rt_int32_t diff = (rt_int32_t)now - (rt_int32_t)alarm;
+
+    return (diff > 0) && (diff < (rt_int32_t)period);
+}
+
+static void alarm_advance_minute(struct rt_alarm *alarm, const struct tm *now)
+{
+    alarm->wktime.tm_hour = now->tm_hour;
+    alarm->wktime.tm_min = now->tm_min;
+
+    if (now->tm_sec >= alarm->wktime.tm_sec)
+    {
+        alarm->wktime.tm_min = alarm->wktime.tm_min + 1;
+        if (alarm->wktime.tm_min > 59)
+        {
+            alarm->wktime.tm_min = 0;
+            alarm->wktime.tm_hour = alarm->wktime.tm_hour + 1;
+            if (alarm->wktime.tm_hour > 23)
+            {
+                alarm->wktime.tm_hour = 0;
+            }
+        }
+    }
+}
+
+static void alarm_advance_hour(struct rt_alarm *alarm, const struct tm *now)
+{
+    alarm->wktime.tm_hour = now->tm_hour;
+
+    if ((now->tm_min > alarm->wktime.tm_min) ||
+        ((now->tm_min == alarm->wktime.tm_min) &&
+         (now->tm_sec >= alarm->wktime.tm_sec)))
+    {
+        alarm->wktime.tm_hour = alarm->wktime.tm_hour + 1;
+        if (alarm->wktime.tm_hour > 23)
+        {
+            alarm->wktime.tm_hour = 0;
+        }
+    }
+}
+
 static rt_err_t alarm_set(struct rt_alarm *alarm)
 {
     rt_device_t device;
@@ -170,22 +219,18 @@ static void alarm_wakeup(struct rt_alarm *alarm, struct tm *now)
              * and require the stored trigger to be due, so a reschedule caused
              * by another alarm cannot fire this alarm early.  Advancing the
              * next trigger from the current time also lets a scan that missed
-             * the exact second recover on the following period. */
+             * the exact second recover on the following period.  When a late
+             * scan misses the configured second, advance wktime so a trigger
+             * that wraps past midnight is not left in the past. */
             if ((now->tm_sec == alarm->wktime.tm_sec) &&
                 alarm_is_due(sec_now, sec_alarm, 60))
             {
-                alarm->wktime.tm_hour = now->tm_hour;
-                alarm->wktime.tm_min = now->tm_min + 1;
-                if (alarm->wktime.tm_min > 59)
-                {
-                    alarm->wktime.tm_min = 0;
-                    alarm->wktime.tm_hour = alarm->wktime.tm_hour + 1;
-                    if (alarm->wktime.tm_hour > 23)
-                    {
-                        alarm->wktime.tm_hour = 0;
-                    }
-                }
+                alarm_advance_minute(alarm, now);
                 wakeup = RT_TRUE;
+            }
+            else if (alarm_is_late(sec_now, sec_alarm, 60))
+            {
+                alarm_advance_minute(alarm, now);
             }
         }
         break;
@@ -198,12 +243,12 @@ static void alarm_wakeup(struct rt_alarm *alarm, struct tm *now)
                 (now->tm_sec == alarm->wktime.tm_sec) &&
                 alarm_is_due(sec_now, sec_alarm, 3600))
             {
-                alarm->wktime.tm_hour = now->tm_hour + 1;
-                if (alarm->wktime.tm_hour > 23)
-                {
-                    alarm->wktime.tm_hour = 0;
-                }
+                alarm_advance_hour(alarm, now);
                 wakeup = RT_TRUE;
+            }
+            else if (alarm_is_late(sec_now, sec_alarm, 3600))
+            {
+                alarm_advance_hour(alarm, now);
             }
         }
         break;
