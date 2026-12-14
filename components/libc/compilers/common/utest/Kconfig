@@ -5,4 +5,9 @@ config RT_UTEST_LIBC_TIME
     default n
     depends on RT_USING_POSIX_CLOCK
 
+config RT_UTEST_LIBC_PTHREAD_MUTEX
+    bool "Pthread static mutex initialization test"
+    default n
+    depends on RT_USING_PTHREADS
+
 endmenu
