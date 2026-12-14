@@ -694,64 +694,63 @@ static rt_err_t gicv3_irq_get_state(struct rt_pic *pic, int hwirq, int type, rt_
     return err;
 }
 
-rt_inline rt_size_t gicv3_non_lpi_irq_nr(const struct gicv3 *gic)
+static int gicv3_hwirq_to_index(const struct gicv3 *gic, int hwirq)
 {
-    rt_size_t non_lpi_nr = gic->espi_nr;
+    rt_size_t spi_ppi_nr = 0;
+    int irq_index = -1;
 
     if (gic->line_nr > GIC_SGI_NR)
     {
-        non_lpi_nr += gic->line_nr - GIC_SGI_NR;
+        spi_ppi_nr = gic->line_nr - GIC_SGI_NR;
     }
 
-    if (non_lpi_nr > gic->parent.irq_nr)
+    switch (gicv3_hwirq_type(hwirq))
     {
-        non_lpi_nr = gic->parent.irq_nr;
+    case PPI_TYPE:
+    case SPI_TYPE:
+        if (hwirq >= GIC_SGI_NR && (rt_size_t)hwirq < gic->line_nr)
+        {
+            irq_index = hwirq - GIC_SGI_NR;
+        }
+        break;
+
+    case ESPI_TYPE:
+        if (gic->espi_nr > 0 && (rt_size_t)(hwirq - GIC_ESPI_BASE_INTID) < gic->espi_nr)
+        {
+            irq_index = (int)spi_ppi_nr + (hwirq - GIC_ESPI_BASE_INTID);
+        }
+        break;
+
+    case LPI_TYPE:
+#ifdef RT_PIC_ARM_GIC_V3_ITS
+        if (gic->lpi_nr > 0 && hwirq >= 8192 && (rt_size_t)(hwirq - 8192) < gic->lpi_nr)
+        {
+            irq_index = (int)(spi_ppi_nr + gic->espi_nr) + (hwirq - 8192);
+        }
+#endif
+        break;
+
+    default:
+        break;
     }
 
-    return non_lpi_nr;
+    if (irq_index < 0 || (rt_size_t)irq_index >= gic->parent.irq_nr)
+    {
+        return -1;
+    }
+
+    return irq_index;
 }
 
 static int gicv3_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
 {
     struct rt_pic_irq *pirq;
-    int irq, hwirq_type, irq_index;
-    rt_size_t non_lpi_nr = gicv3_non_lpi_irq_nr(&_gic);
+    int irq, irq_index;
 
-    hwirq_type = gicv3_hwirq_type(hwirq);
-    if (hwirq_type == SGI_TYPE || hwirq_type == UNKNOW_TYPE)
+    irq_index = gicv3_hwirq_to_index(&_gic, hwirq);
+    if (irq_index < 0)
     {
         return -1;
-    }
-
-    if (hwirq_type != LPI_TYPE)
-    {
-        if (hwirq < GIC_SGI_NR)
-        {
-            return -1;
-        }
-
-        irq_index = hwirq - GIC_SGI_NR;
-        if ((rt_size_t)irq_index >= non_lpi_nr)
-        {
-            return -1;
-        }
-    }
-    else
-    {
-#ifdef RT_PIC_ARM_GIC_V3_ITS
-        if (_gic.lpi_nr == 0 || hwirq < 8192 || (rt_size_t)(hwirq - 8192) >= _gic.lpi_nr)
-        {
-            return -1;
-        }
-
-        irq_index = (int)non_lpi_nr + (hwirq - 8192);
-        if (irq_index < 0 || (rt_size_t)irq_index >= pic->irq_nr)
-        {
-            return -1;
-        }
-#else
-        return -1;
-#endif
     }
 
     pirq = rt_pic_find_irq(pic, irq_index);
@@ -882,15 +881,11 @@ static rt_bool_t gicv3_handler(void *data)
         }
         else
         {
-            int irq_index;
+            int irq_index = gicv3_hwirq_to_index(gic, hwirq);
 
-            if (hwirq < 8192)
+            if (irq_index < 0)
             {
-                irq_index = hwirq - GIC_SGI_NR;
-            }
-            else
-            {
-                irq_index = (int)gicv3_non_lpi_irq_nr(gic) + (hwirq - 8192);
+                return RT_FALSE;
             }
 
             pirq = rt_pic_find_irq(&gic->parent, irq_index);
