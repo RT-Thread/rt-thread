@@ -462,6 +462,8 @@ Because the RT_USING_HELLO macro has been defined in rtconfig.h, the source file
 
 The above simply enumerates the configuration options for adding your own modules to the Kconfig file. Users can also refer to @ref page_env, which also explains how to modify and add configuration options. They can also view the Kconfig documentation in your own Baidu to implement other more complex configuration options.
 
+See @subpage md_4_tool_scons_libcpu_kconfig_arm_split "how RT-Thread organizes ARM-specific Kconfig options" (in Chinese).
+
 ## Add Library
 
 If you want to add an extra library to your project, you need to pay attention to the naming of the binary library by different toolchains. For example, the GCC toolchain, which recognizes library names such as `libabc.a`, specifies `abc` instead of `libabc` when specifying a library. So you need to pay special attention to the SConscript file when linking additional libraries. In addition, when specifying additional libraries, it is also a good idea to specify the corresponding library search path. Here is an example:

@@ -1,12 +1,12 @@
-# libcpu Kconfig 的 ARM 配置拆分说明
+@page md_4_tool_scons_libcpu_kconfig_arm_split libcpu Kconfig 的 ARM 配置拆分说明
 
-## 目的与范围
+# 目的与范围
 
 `libcpu/Kconfig` 原来同时包含 CPU 公共能力、跨架构内存管理、ARM 配置、其他架构配置及子配置文件入口。本次将 ARM 专属配置集中到 `libcpu/arm/Kconfig`，便于按架构维护。
 
 本次只搬迁 ARM 配置，保留配置符号、类型、提示文字、默认值、依赖、选择关系和原有条件，不拆分其他架构，不新增菜单，不修改 BSP 配置。
 
-## 文件职责
+# 文件职责
 
 | 文件 | 职责 |
 | --- | --- |
@@ -17,7 +17,7 @@
 
 新增文件沿用仓库已有的 `Kconfig` 大小写命名。
 
-## 搬迁内容
+# 搬迁内容
 
 - ARM 架构及内核标识：`ARCH_ARM`、所有 `ARCH_ARM_CORTEX_*`、`ARCH_ARM_ARM9`、`ARCH_ARM_ARM11` 和 `ARCH_ARMV8`。
 - ARM 专属能力：`ARCH_ARM_BOOTWITH_FLUSH_CACHE`、`ARCH_ARM_MMU`、`ARCH_ARM_MPU` 和 `ARCH_ARM_SECURE_MODE`。
@@ -26,7 +26,7 @@
 
 ARM 条目在新文件内保留原先的相对顺序。
 
-## 引用与依赖处理
+# 引用与依赖处理
 
 `libcpu/Kconfig` 在原 `ARCH_ARM_BOOTWITH_FLUSH_CACHE` 定义的位置无条件引入 ARM 子文件：
 
@@ -50,7 +50,7 @@ rsource "arm/Kconfig"
 
 原文件中两处 `ARCH_ARM_CORTEX_R` 定义一起原样搬迁，不在此次合并；公共配置中重复的 `ARCH_CPU_STACK_GROWS_UPWARD` 也保持原样。
 
-## 验证结果
+# 验证结果
 
 使用 Kconfiglib 14.1.0，基于以下 BSP 工作区已有的 `.config`，比较搬迁前后的解析结果：
 
@@ -72,7 +72,7 @@ rsource "arm/Kconfig"
 
 验证仅加载配置及在内存中调整选项，没有写入 BSP 的 `.config` 或 `rtconfig.h`，没有进行固件编译或运行验证。
 
-## 后续验证方式
+# 后续验证方式
 
 在已安装 Kconfiglib 的 Python 环境中，从待验证 BSP 的目录运行以下命令，可以检查配置解析及主要架构符号；该命令不写回配置文件：
 
