@@ -939,9 +939,6 @@ static int af_unix_ioctl_put_int(void *argument, int value)
             return -1;
         }
 
-        varea = rt_aspace_query(lwp->aspace, argument);
-        offset = (rt_size_t)argument & ARCH_PAGE_MASK;
-
         /*
          * lwp_put_to_user() copies a whole page, updates it and writes the
          * page back. A word writeback would therefore discard concurrent
@@ -949,7 +946,15 @@ static int af_unix_ioctl_put_int(void *argument, int value)
          * writable and the word does not cross a page boundary, write through
          * the kernel alias of the user frame instead, after resolving a
          * pending copy-on-write.
+         *
+         * Keep the address-space lock across the varea lookups, permission
+         * checks, address translation and the final copy so a concurrent
+         * munmap() cannot free the mapping while it is being written.
          */
+        WR_LOCK(lwp->aspace);
+        varea = rt_aspace_query(lwp->aspace, argument);
+        offset = (rt_size_t)argument & ARCH_PAGE_MASK;
+
         if (varea != RT_NULL &&
             !((rt_size_t)argument & (sizeof(value) - 1)) &&
             offset + sizeof(value) <= ARCH_PAGE_SIZE &&
@@ -977,24 +982,29 @@ static int af_unix_ioctl_put_int(void *argument, int value)
              */
             varea = rt_aspace_query(lwp->aspace, argument);
             if (varea == RT_NULL ||
+                !rt_hw_mmu_attr_test_perm(varea->attr,
+                                          RT_HW_MMU_PROT_WRITE | RT_HW_MMU_PROT_USER) ||
                 (fixed != MM_FAULT_FIXABLE_TRUE &&
                  (varea->flag & (MMF_MAP_PRIVATE | MMF_MAP_PRIVATE_DONT_SYNC)) &&
                  varea->mem_obj != lwp->aspace->private_object))
             {
+                WR_UNLOCK(lwp->aspace);
                 return -1;
             }
 
-            pa = lwp_v2p(lwp, argument);
+            pa = _lwp_v2p(lwp, argument);
             if (pa != ARCH_MAP_FAILED)
             {
                 kaddr = rt_kmem_p2v(pa);
                 if (kaddr != RT_NULL)
                 {
                     rt_memcpy(kaddr, &value, sizeof(value));
+                    WR_UNLOCK(lwp->aspace);
                     return 0;
                 }
             }
         }
+        WR_UNLOCK(lwp->aspace);
 
         return lwp_put_to_user(argument, &value, sizeof(value)) == sizeof(value) ? 0 : -1;
     }
