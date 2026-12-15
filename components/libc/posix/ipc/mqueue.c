@@ -73,6 +73,114 @@ static void mqueue_release(struct dfs_file *file_ref)
 #endif
 }
 
+#ifdef RT_USING_DFS_V2
+struct mqueue_wait_guard
+{
+    rt_list_t list;
+    rt_thread_t thread;
+    struct dfs_file *file_ref;
+    rt_thread_cleanup_t prev_cleanup;
+};
+
+static rt_list_t _mqueue_wait_list = RT_LIST_OBJECT_INIT(_mqueue_wait_list);
+static struct rt_spinlock _mqueue_wait_lock = RT_SPINLOCK_INIT;
+
+static void mqueue_wait_cleanup(struct rt_thread *tid)
+{
+    rt_list_t *node;
+    rt_list_t *next;
+    struct dfs_file *file_ref = RT_NULL;
+    rt_thread_cleanup_t prev_cleanup = RT_NULL;
+    rt_base_t level;
+
+    level = rt_spin_lock_irqsave(&_mqueue_wait_lock);
+    rt_list_for_each_safe(node, next, &_mqueue_wait_list)
+    {
+        struct mqueue_wait_guard *guard = rt_list_entry(node, struct mqueue_wait_guard, list);
+        if (guard->thread == tid)
+        {
+            file_ref = guard->file_ref;
+            guard->file_ref = RT_NULL;
+            prev_cleanup = guard->prev_cleanup;
+            rt_list_remove(&guard->list);
+            if (tid->cleanup == mqueue_wait_cleanup)
+            {
+                tid->cleanup = prev_cleanup;
+            }
+            break;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_mqueue_wait_lock, level);
+
+    mqueue_release(file_ref);
+
+    if (prev_cleanup != RT_NULL)
+    {
+        prev_cleanup(tid);
+    }
+}
+
+static void mqueue_wait_begin(struct mqueue_wait_guard *guard, struct dfs_file *file_ref)
+{
+    rt_thread_t self = rt_thread_self();
+    rt_base_t level;
+
+    rt_list_init(&guard->list);
+    guard->thread = self;
+    guard->file_ref = file_ref;
+    guard->prev_cleanup = RT_NULL;
+
+    if (self == RT_NULL || file_ref == RT_NULL)
+    {
+        return;
+    }
+
+    level = rt_spin_lock_irqsave(&_mqueue_wait_lock);
+    guard->prev_cleanup = self->cleanup;
+    rt_list_insert_after(&_mqueue_wait_list, &guard->list);
+    self->cleanup = mqueue_wait_cleanup;
+    rt_spin_unlock_irqrestore(&_mqueue_wait_lock, level);
+}
+
+static void mqueue_wait_end(struct mqueue_wait_guard *guard)
+{
+    rt_thread_t self = rt_thread_self();
+    struct dfs_file *file_ref = RT_NULL;
+    rt_base_t level;
+
+    level = rt_spin_lock_irqsave(&_mqueue_wait_lock);
+    file_ref = guard->file_ref;
+    guard->file_ref = RT_NULL;
+    if (!rt_list_isempty(&guard->list))
+    {
+        rt_list_remove(&guard->list);
+    }
+    if (self != RT_NULL && self->cleanup == mqueue_wait_cleanup)
+    {
+        self->cleanup = guard->prev_cleanup;
+    }
+    rt_spin_unlock_irqrestore(&_mqueue_wait_lock, level);
+
+    mqueue_release(file_ref);
+}
+#else
+struct mqueue_wait_guard
+{
+    struct dfs_file *file_ref;
+};
+
+static void mqueue_wait_begin(struct mqueue_wait_guard *guard, struct dfs_file *file_ref)
+{
+    guard->file_ref = file_ref;
+}
+
+static void mqueue_wait_end(struct mqueue_wait_guard *guard)
+{
+    mqueue_release(guard->file_ref);
+    guard->file_ref = RT_NULL;
+}
+#endif
+
 /**
  * @brief   Sets the attributes of a message queue.
  * @param   id Identifier of the message queue.
@@ -371,8 +479,12 @@ ssize_t mq_receive(mqd_t id, char *msg_ptr, size_t msg_len, unsigned *msg_prio)
         return -1;
     }
 
-    result = rt_mq_recv_prio(mq, msg_ptr, msg_len, (rt_int32_t *)msg_prio, RT_WAITING_FOREVER, RT_UNINTERRUPTIBLE);
-    mqueue_release(file_ref);
+    {
+        struct mqueue_wait_guard wait_guard;
+        mqueue_wait_begin(&wait_guard, file_ref);
+        result = rt_mq_recv_prio(mq, msg_ptr, msg_len, (rt_int32_t *)msg_prio, RT_WAITING_FOREVER, RT_UNINTERRUPTIBLE);
+        mqueue_wait_end(&wait_guard);
+    }
     if (result >= 0)
         return result;
 
@@ -419,8 +531,12 @@ int mq_send(mqd_t id, const char *msg_ptr, size_t msg_len, unsigned msg_prio)
         rt_set_errno(error);
         return -1;
     }
-    result = rt_mq_send_wait_prio(mq, (void *)msg_ptr, msg_len, msg_prio, RT_WAITING_FOREVER, RT_UNINTERRUPTIBLE);
-    mqueue_release(file_ref);
+    {
+        struct mqueue_wait_guard wait_guard;
+        mqueue_wait_begin(&wait_guard, file_ref);
+        result = rt_mq_send_wait_prio(mq, (void *)msg_ptr, msg_len, msg_prio, RT_WAITING_FOREVER, RT_UNINTERRUPTIBLE);
+        mqueue_wait_end(&wait_guard);
+    }
     if (result == RT_EOK)
         return 0;
 
@@ -490,8 +606,12 @@ ssize_t mq_timedreceive(mqd_t                  id,
     else
         tick = RT_WAITING_FOREVER;
 
-    result = rt_mq_recv_prio(mq, msg_ptr, msg_len, (rt_int32_t *)msg_prio, tick, RT_UNINTERRUPTIBLE);
-    mqueue_release(file_ref);
+    {
+        struct mqueue_wait_guard wait_guard;
+        mqueue_wait_begin(&wait_guard, file_ref);
+        result = rt_mq_recv_prio(mq, msg_ptr, msg_len, (rt_int32_t *)msg_prio, tick, RT_UNINTERRUPTIBLE);
+        mqueue_wait_end(&wait_guard);
+    }
 
     if (result >= 0)
         return result;
@@ -551,8 +671,12 @@ int mq_timedsend(mqd_t                  id,
     else
         tick = RT_WAITING_FOREVER;
 
-    result = rt_mq_send_wait_prio(mq, (void *)msg_ptr, msg_len, msg_prio, tick, RT_UNINTERRUPTIBLE);
-    mqueue_release(file_ref);
+    {
+        struct mqueue_wait_guard wait_guard;
+        mqueue_wait_begin(&wait_guard, file_ref);
+        result = rt_mq_send_wait_prio(mq, (void *)msg_ptr, msg_len, msg_prio, tick, RT_UNINTERRUPTIBLE);
+        mqueue_wait_end(&wait_guard);
+    }
     if (result == RT_EOK)
         return 0;
 
