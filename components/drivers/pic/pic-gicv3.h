@@ -365,6 +365,7 @@ struct gicv3
     int irq_nr;
     rt_uint32_t gicd_typer;
     rt_size_t line_nr;
+    rt_size_t eppi_nr;
     rt_size_t espi_nr;
     rt_size_t lpi_nr;
     rt_ubase_t flags;

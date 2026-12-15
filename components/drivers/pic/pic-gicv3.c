@@ -284,8 +284,52 @@ _get_max_irq:
         _gic.lpi_nr = 1UL << GICD_TYPER_ID_BITS(_gic.gicd_typer);
     }
 
-    /* SGI + PPI + SPI + eSPI (+ LPIs when ITS is enabled) */
-    _gic.irq_nr = _gic.line_nr + _gic.espi_nr;
+    /* Detect implemented Extended PPIs across redistributors */
+    _gic.eppi_nr = 0;
+    for (int r = 0; r < _gic.redist_regions_nr; ++r)
+    {
+        void *rbase = _gic.redist_regions[r].base;
+        rt_uint64_t gicr_typer;
+
+        if (!rbase)
+        {
+            continue;
+        }
+
+        do {
+            rt_size_t typer_nr_ppis;
+
+            gicr_typer = HWREG64(rbase + GICR_TYPER);
+            typer_nr_ppis = GICR_TYPER_NR_PPIS(gicr_typer);
+
+            if (typer_nr_ppis > 16)
+            {
+                rt_size_t eppi_cnt = typer_nr_ppis - 16;
+
+                if (eppi_cnt > _gic.eppi_nr)
+                {
+                    _gic.eppi_nr = eppi_cnt;
+                }
+            }
+
+            if (_gic.redist_stride)
+            {
+                rbase += _gic.redist_stride;
+            }
+            else
+            {
+                rbase += GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE;
+
+                if (gicr_typer & GICR_TYPER_VLPIS)
+                {
+                    rbase += GICR_VLPI_BASE_SIZE + GICR_RESERVED_SIZE;
+                }
+            }
+        } while (!(gicr_typer & GICR_TYPER_LAST));
+    }
+
+    /* SGI + PPI + SPI + ePPI + eSPI (+ LPIs when ITS is enabled) */
+    _gic.irq_nr = _gic.line_nr + _gic.eppi_nr + _gic.espi_nr;
 #ifdef RT_PIC_ARM_GIC_V3_ITS
     /* ITS will allocate  the same number of lpi PIRQs */
     _gic.lpi_nr = rt_min_t(rt_size_t, RT_PIC_ARM_GIC_V3_ITS_IRQ_MAX, _gic.lpi_nr);
@@ -477,6 +521,18 @@ static void gicv3_irq_unmask(struct rt_pic_irq *pirq)
     int hwirq = pirq->hwirq;
 
     gicv3_hwirq_poke(hwirq, GICD_ISENABLER);
+}
+
+static void gicv3_complete_hwirq(int hwirq)
+{
+    write_gicreg(ICC_EOIR1_SYS, hwirq);
+    rt_hw_isb();
+
+    if (_gicv3_eoi_mode_ns && hwirq < 8192 && !_gicv3_arm64_2941627_erratum)
+    {
+        write_gicreg(ICC_DIR_SYS, hwirq);
+        rt_hw_isb();
+    }
 }
 
 static void gicv3_irq_eoi(struct rt_pic_irq *pirq)
@@ -714,10 +770,17 @@ static int gicv3_hwirq_to_index(const struct gicv3 *gic, int hwirq)
         }
         break;
 
+    case EPPI_TYPE:
+        if (gic->eppi_nr > 0 && (rt_size_t)(hwirq - GIC_EPPI_BASE_INTID) < gic->eppi_nr)
+        {
+            irq_index = (int)spi_ppi_nr + (hwirq - GIC_EPPI_BASE_INTID);
+        }
+        break;
+
     case ESPI_TYPE:
         if (gic->espi_nr > 0 && (rt_size_t)(hwirq - GIC_ESPI_BASE_INTID) < gic->espi_nr)
         {
-            irq_index = (int)spi_ppi_nr + (hwirq - GIC_ESPI_BASE_INTID);
+            irq_index = (int)(spi_ppi_nr + gic->eppi_nr) + (hwirq - GIC_ESPI_BASE_INTID);
         }
         break;
 
@@ -725,7 +788,7 @@ static int gicv3_hwirq_to_index(const struct gicv3 *gic, int hwirq)
 #ifdef RT_PIC_ARM_GIC_V3_ITS
         if (gic->lpi_nr > 0 && hwirq >= 8192 && (rt_size_t)(hwirq - 8192) < gic->lpi_nr)
         {
-            irq_index = (int)(spi_ppi_nr + gic->espi_nr) + (hwirq - 8192);
+            irq_index = (int)(spi_ppi_nr + gic->eppi_nr + gic->espi_nr) + (hwirq - 8192);
         }
 #endif
         break;
@@ -763,6 +826,7 @@ static int gicv3_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
         switch (gicv3_hwirq_type(hwirq))
         {
         case PPI_TYPE:
+        case EPPI_TYPE:
             gic_fill_ppi_affinity(pirq->affinity);
             break;
         case SPI_TYPE:
@@ -885,10 +949,16 @@ static rt_bool_t gicv3_handler(void *data)
 
             if (irq_index < 0)
             {
+                gicv3_complete_hwirq(hwirq);
                 return RT_FALSE;
             }
 
             pirq = rt_pic_find_irq(&gic->parent, irq_index);
+            if (!pirq)
+            {
+                gicv3_complete_hwirq(hwirq);
+                return RT_FALSE;
+            }
         }
 
         gicv3_irq_ack(pirq);
