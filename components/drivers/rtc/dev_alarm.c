@@ -68,11 +68,18 @@ rt_inline rt_bool_t alarm_is_due(rt_uint32_t now, rt_uint32_t alarm,
  * Return true when the pending trigger was passed within the last period and
  * the scan arrived after the configured sub-field.  This detects a delayed
  * scan of the pending trigger without mistaking a future reschedule for one.
+ * A trigger that just passed across midnight has a negative day-second
+ * difference, so normalize it before comparing with the alarm period.
  */
 rt_inline rt_bool_t alarm_is_late(rt_uint32_t now, rt_uint32_t alarm,
                                   rt_uint32_t period)
 {
     rt_int32_t diff = (rt_int32_t)now - (rt_int32_t)alarm;
+
+    if (diff < 0)
+    {
+        diff += 24 * 3600;
+    }
 
     return (diff > 0) && (diff < (rt_int32_t)period);
 }

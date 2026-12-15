@@ -341,6 +341,138 @@ _restore:
     set_timestamp(restore_timestamp);
 }
 
+static void rtc_minute_alarm_last_second_late_scan_cross_midnight_test(void)
+{
+    rt_err_t result;
+    rt_alarm_t alarm = RT_NULL;
+    struct rt_alarm_setup setup;
+    time_t original_timestamp = (time_t)0;
+    time_t start_timestamp, pre_midnight_timestamp, midnight_timestamp, fire_timestamp;
+    time_t restore_timestamp;
+    rt_tick_t start_tick = 0;
+    rt_tick_t timeout;
+
+    rtc_alarm_tc_count = 0;
+    rtc_alarm_tc_timestamp = 0;
+    while (rt_sem_take(&rtc_alarm_tc_sem, 0) == RT_EOK)
+    {
+    }
+
+    result = get_timestamp(&original_timestamp);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        return;
+    }
+    start_tick = rt_tick_get();
+
+    start_timestamp = rtc_alarm_tc_make_timestamp(15, 23, 57, 50);
+    pre_midnight_timestamp = rtc_alarm_tc_make_timestamp(15, 23, 59, 0);
+    midnight_timestamp = rtc_alarm_tc_make_timestamp(16, 0, 0, 0);
+    fire_timestamp = rtc_alarm_tc_make_timestamp(16, 0, 0, 59);
+
+    result = set_timestamp(start_timestamp);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        goto _restore;
+    }
+
+    rt_memset(&setup, 0, sizeof(setup));
+    setup.flag = RT_ALARM_MINUTE;
+    setup.wktime.tm_sec = 59;
+
+    alarm = rt_alarm_create(rtc_alarm_tc_callback, &setup);
+    uassert_not_null(alarm);
+    if (alarm == RT_NULL)
+    {
+        goto _restore;
+    }
+
+    result = rt_alarm_start(alarm);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        goto _cleanup;
+    }
+
+    uassert_int_equal(alarm->wktime.tm_hour, 23);
+    uassert_int_equal(alarm->wktime.tm_min, 58);
+    uassert_int_equal(alarm->wktime.tm_sec, 59);
+
+    /* The late scan at 23:59:00 moves the pending trigger to 23:59:59. */
+    result = set_timestamp(pre_midnight_timestamp);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        goto _cleanup;
+    }
+    rt_alarm_update(RT_NULL, 0);
+
+    if (!rtc_alarm_tc_wait_wktime(alarm, 23, 59, 59, 1000))
+    {
+        uassert_true(RT_FALSE);
+        goto _cleanup;
+    }
+
+    /* The first scan of the pending 23:59:59 trigger arrives at 00:00:00. */
+    result = set_timestamp(midnight_timestamp);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        goto _cleanup;
+    }
+    rt_alarm_update(RT_NULL, 0);
+
+    if (!rtc_alarm_tc_wait_wktime(alarm, 0, 0, 59, 1000))
+    {
+        uassert_true(RT_FALSE);
+        goto _cleanup;
+    }
+
+    /* The rescheduled 00:00:59 trigger must fire on the next scan. */
+    rtc_alarm_tc_count = 0;
+    rtc_alarm_tc_timestamp = 0;
+    result = set_timestamp(fire_timestamp);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        goto _cleanup;
+    }
+    rt_alarm_update(RT_NULL, 0);
+
+    timeout = rt_tick_from_millisecond(2000);
+    if (timeout == 0)
+    {
+        timeout = 1;
+    }
+    result = rt_sem_take(&rtc_alarm_tc_sem, timeout);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        goto _cleanup;
+    }
+
+    uassert_int_equal((int)rtc_alarm_tc_count, 1);
+    uassert_int_equal(alarm->wktime.tm_hour, 0);
+    uassert_int_equal(alarm->wktime.tm_min, 1);
+    uassert_int_equal(alarm->wktime.tm_sec, 59);
+
+_cleanup:
+    if (alarm != RT_NULL)
+    {
+        rt_alarm_stop(alarm);
+        rt_alarm_delete(alarm);
+    }
+_restore:
+    restore_timestamp = original_timestamp;
+    if (start_tick != 0)
+    {
+        restore_timestamp += (time_t)(rt_tick_get_delta(start_tick) / RT_TICK_PER_SECOND);
+    }
+    set_timestamp(restore_timestamp);
+}
+
 static rt_err_t utest_tc_init(void)
 {
     rt_err_t result;
@@ -427,6 +559,7 @@ static void testcase(void)
 {
     UTEST_UNIT_RUN(rtc_oneshot_alarm_test);
     UTEST_UNIT_RUN(rtc_minute_alarm_late_scan_cross_midnight_test);
+    UTEST_UNIT_RUN(rtc_minute_alarm_last_second_late_scan_cross_midnight_test);
 }
 
 UTEST_TC_EXPORT(testcase,
