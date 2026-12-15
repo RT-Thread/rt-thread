@@ -92,7 +92,7 @@ static void pthread_mutex_lazy_init_test(void)
         rt_sem_init(&start[i], "pmstart", 0, RT_IPC_FLAG_FIFO);
         start_count++;
         threads[i] = rt_thread_create("pmwork", worker, (void *)(rt_ubase_t)i,
-                                      4096, 19, 10);
+                                      4096, RT_THREAD_PRIORITY_MAX / 2, 10);
         uassert_not_null(threads[i]);
         if (threads[i] == RT_NULL)
         {
