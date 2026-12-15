@@ -29,10 +29,12 @@ struct mem_desc platform_mem_desc[] = {
 
 const rt_uint32_t platform_mem_desc_size = sizeof(platform_mem_desc) / sizeof(platform_mem_desc[0]);
 
+#ifdef RT_USING_IDLE_HOOK
 void idle_wfi(void)
 {
     asm volatile("wfi");
 }
+#endif
 
 void rt_hw_board_init(void)
 {
@@ -46,7 +48,11 @@ void rt_hw_board_init(void)
     rt_hw_interrupt_init();
 
     rt_components_board_init();
+#if defined(RT_USING_CONSOLE) && defined(RT_USING_DEVICE)
     rt_console_set_device(RT_CONSOLE_DEVICE_NAME);
+#endif
 
+#ifdef RT_USING_IDLE_HOOK
     rt_thread_idle_sethook(idle_wfi);
+#endif
 }

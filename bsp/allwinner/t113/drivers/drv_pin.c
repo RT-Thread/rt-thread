@@ -15,8 +15,31 @@
 #include <rtdevice.h>
 #include <hal_gpio.h>
 
+#define T113_PIN_MAX 256
+
+static rt_uint32_t pin_od[T113_PIN_MAX / 32];
+
+#define PIN_OD_MASK(pin) (1U << ((pin) % 32))
+#define PIN_OD_SET(pin)  (pin_od[(pin) / 32] |= PIN_OD_MASK(pin))
+#define PIN_OD_CLR(pin)  (pin_od[(pin) / 32] &= ~PIN_OD_MASK(pin))
+#define PIN_OD_TEST(pin) (pin_od[(pin) / 32] & PIN_OD_MASK(pin))
+
 static void t113_pin_mode(struct rt_device *device, rt_base_t pin, rt_uint8_t mode)
 {
+    if (pin < 0 || pin >= T113_PIN_MAX)
+    {
+        return;
+    }
+
+    if (mode == PIN_MODE_OUTPUT_OD)
+    {
+        PIN_OD_SET(pin);
+    }
+    else
+    {
+        PIN_OD_CLR(pin);
+    }
+
     switch (mode)
     {
     case PIN_MODE_OUTPUT:
@@ -36,7 +59,8 @@ static void t113_pin_mode(struct rt_device *device, rt_base_t pin, rt_uint8_t mo
         hal_gpio_set_direction(pin, GPIO_DIRECTION_INPUT);
         break;
     case PIN_MODE_OUTPUT_OD:
-        hal_gpio_set_direction(pin, GPIO_DIRECTION_OUTPUT);
+        hal_gpio_set_pull(pin, GPIO_PULL_DOWN_DISABLED);
+        hal_gpio_set_direction(pin, GPIO_DIRECTION_INPUT);
         break;
     default:
         break;
@@ -45,6 +69,20 @@ static void t113_pin_mode(struct rt_device *device, rt_base_t pin, rt_uint8_t mo
 
 static void t113_pin_write(struct rt_device *device, rt_base_t pin, rt_uint8_t value)
 {
+    if (pin >= 0 && pin < T113_PIN_MAX && PIN_OD_TEST(pin))
+    {
+        if (value)
+        {
+            hal_gpio_set_direction(pin, GPIO_DIRECTION_INPUT);
+        }
+        else
+        {
+            hal_gpio_set_data(pin, GPIO_DATA_LOW);
+            hal_gpio_set_direction(pin, GPIO_DIRECTION_OUTPUT);
+        }
+        return;
+    }
+
     hal_gpio_set_data(pin, value ? GPIO_DATA_HIGH : GPIO_DATA_LOW);
 }
 
