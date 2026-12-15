@@ -20,6 +20,6 @@ devices.soft_i2c:
 # ------ peripheral CI ------
 peripheral.ethernet_sr8201f:
     kconfig:
-      - BSP_USING_ETH=y
-      - PHY_USING_SR8201F=y
-      - RT_USING_DEVICE_OPS=y
+      - CONFIG_BSP_USING_ETH=y
+      - CONFIG_PHY_USING_SR8201F=y
+      - CONFIG_RT_USING_DEVICE_OPS=y

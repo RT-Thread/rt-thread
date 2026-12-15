@@ -48,7 +48,6 @@ menu "Onboard Peripheral Drivers"
         select BSP_USING_SOFT_I2C1
         select PKG_USING_PCF8574
         select RT_USING_LWIP
-        select PHY_USING_LAN8720A
         default n
         if BSP_USING_ETH
             choice
