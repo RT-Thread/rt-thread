@@ -296,7 +296,8 @@ _get_max_irq:
             continue;
         }
 
-        do {
+        do
+        {
             rt_size_t typer_nr_ppis;
 
             gicr_typer = HWREG64(rbase + GICR_TYPER);
