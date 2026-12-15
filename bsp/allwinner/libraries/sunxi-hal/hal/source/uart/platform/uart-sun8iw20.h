@@ -120,6 +120,9 @@
 #elif defined(BOARD_allwinnerd1s)
 #define UART0_TX        GPIOE(2)
 #define UART0_RX        GPIOE(3)
+#elif defined(BOARD_allwinnert113)
+#define UART0_TX GPIOF(2)
+#define UART0_RX GPIOF(4)
 #endif
 #define UART1_TX        GPIOB(10)
 #define UART1_RX        GPIOB(11)

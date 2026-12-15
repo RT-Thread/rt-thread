@@ -81,6 +81,7 @@
         "apollo2",
         "asm9260t",
         "allwinner_tina",
+        "allwinner/t113",
         "ft32/ft32f072xb-starter",
         "ft32/ft32f407xe-starter",
         "mini2440",
