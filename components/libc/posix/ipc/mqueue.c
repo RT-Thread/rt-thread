@@ -147,6 +147,14 @@ static void mqueue_wait_end(struct mqueue_wait_guard *guard)
     rt_thread_t self = rt_thread_self();
     struct dfs_file *file_ref = RT_NULL;
     rt_base_t level;
+    rt_err_t lock_ret;
+
+    /*
+     * Keep the exit cleanup armed while waiting on fdlock so that deleting
+     * this thread while blocked on fdlock still returns file_ref. Once fdlock
+     * is acquired here, dfs_file_put_ref() re-enters it without blocking.
+     */
+    lock_ret = dfs_file_lock();
 
     level = rt_spin_lock_irqsave(&_mqueue_wait_lock);
     file_ref = guard->file_ref;
@@ -162,6 +170,10 @@ static void mqueue_wait_end(struct mqueue_wait_guard *guard)
     rt_spin_unlock_irqrestore(&_mqueue_wait_lock, level);
 
     mqueue_release(file_ref);
+    if (lock_ret == RT_EOK)
+    {
+        dfs_file_unlock();
+    }
 }
 #else
 struct mqueue_wait_guard
