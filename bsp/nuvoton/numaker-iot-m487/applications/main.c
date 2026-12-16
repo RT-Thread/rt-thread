@@ -1,39 +1,37 @@
-/**************************************************************************//**
-*
-* @copyright (C) 2019 Nuvoton Technology Corp. All rights reserved.
-*
-* SPDX-License-Identifier: Apache-2.0
-*
-* Change Logs:
-* Date            Author       Notes
-* 2020-1-16       Wayne        First version
-*
-******************************************************************************/
+/*
+ * @copyright (C) 2026 Nuvoton Technology Corp. All rights reserved.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
-#include <rtconfig.h>
+#include <rtthread.h>
 #include <rtdevice.h>
-#include <drv_gpio.h>
 
-/* defined the LEDR pin: PH0 */
-#define LEDR   NU_GET_PININDEX(NU_PH, 0)
+#define LEDR      "PH.0"
 
-int main(int argc, char **argv)
+int main(void)
 {
 #if defined(RT_USING_PIN)
+    /* Get LED pin and set to output mode */
+    rt_base_t pin_ledr = rt_pin_get(LEDR);
 
-    int counter = 0;
-
-    /* set LEDR1 pin mode to output */
-    rt_pin_mode(LEDR, PIN_MODE_OUTPUT);
-
-    while (counter++ < 10)
+    if (pin_ledr >= 0)
     {
-        rt_pin_write(LEDR, PIN_HIGH);
-        rt_thread_mdelay(500);
-        rt_pin_write(LEDR, PIN_LOW);
-        rt_thread_mdelay(500);
-    }
+        /* set pin mode to output */
+        rt_pin_mode(pin_ledr, PIN_MODE_OUTPUT);
 
+        while (1)
+        {
+            /* Toggle LED every 500ms */
+            rt_pin_write(pin_ledr, PIN_HIGH);
+            rt_thread_mdelay(500);
+
+            /* Toggle LED every 500ms */
+            rt_pin_write(pin_ledr, PIN_LOW);
+            rt_thread_mdelay(500);
+        }
+    }
 #endif
+
     return 0;
 }

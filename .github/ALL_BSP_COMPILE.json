@@ -584,6 +584,22 @@
       "SUB_RTT_BSP": [
         "rdk/s100"
       ]
+    },
+    {
+      "RTT_BSP": "nuvoton",
+      "RTT_TOOL_CHAIN": "sourcery-arm",
+      "SUB_RTT_BSP": [
+        "nuvoton/numaker-m2354",
+        "nuvoton/numaker-m2l31ki",
+        "nuvoton/numaker-m3334ki",
+        "nuvoton/numaker-m3351kj",
+        "nuvoton/numaker-iot-m467",
+        "nuvoton/numaker-m467hj",
+        "nuvoton/numaker-iot-m487",
+        "nuvoton/numaker-pfm-m487",
+        "nuvoton/numaker-m5531",
+        "nuvoton/numaker-x-m55m1"
+      ]
     }
   ]
 }

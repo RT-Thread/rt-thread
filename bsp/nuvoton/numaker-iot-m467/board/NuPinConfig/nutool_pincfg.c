@@ -245,14 +245,8 @@ void nutool_pincfg_deinit_emac0(void)
 
 void nutool_pincfg_init_epwm0(void)
 {
-#if defined(BOARD_USING_LCD_ILI9341) && defined(NU_PKG_USING_ILI9341_SPI)
-    /* NuTFT LED Pin is PB.5 */
-    SYS->GPB_MFP1 &= ~(SYS_GPB_MFP1_PB5MFP_Msk | SYS_GPB_MFP1_PB4MFP_Msk);
-    SYS->GPB_MFP1 |= (SYS_GPB_MFP1_PB4MFP_EPWM0_CH1);
-#else
     SYS->GPB_MFP1 &= ~(SYS_GPB_MFP1_PB5MFP_Msk | SYS_GPB_MFP1_PB4MFP_Msk);
     SYS->GPB_MFP1 |= (SYS_GPB_MFP1_PB5MFP_EPWM0_CH0 | SYS_GPB_MFP1_PB4MFP_EPWM0_CH1);
-#endif
     SYS->GPD_MFP3 &= ~(SYS_GPD_MFP3_PD14MFP_Msk);
     SYS->GPD_MFP3 |= (SYS_GPD_MFP3_PD14MFP_EPWM0_CH4);
     SYS->GPH_MFP2 &= ~(SYS_GPH_MFP2_PH11MFP_Msk);
@@ -263,11 +257,7 @@ void nutool_pincfg_init_epwm0(void)
 
 void nutool_pincfg_deinit_epwm0(void)
 {
-#if defined(BOARD_USING_LCD_ILI9341) && defined(NU_PKG_USING_ILI9341_SPI)
-    SYS->GPB_MFP1 &= ~(SYS_GPB_MFP1_PB4MFP_Msk);
-#else
     SYS->GPB_MFP1 &= ~(SYS_GPB_MFP1_PB5MFP_Msk | SYS_GPB_MFP1_PB4MFP_Msk);
-#endif
     SYS->GPD_MFP3 &= ~(SYS_GPD_MFP3_PD14MFP_Msk);
     SYS->GPH_MFP2 &= ~(SYS_GPH_MFP2_PH11MFP_Msk);
 
@@ -861,9 +851,7 @@ void nutool_pincfg_init(void)
     nutool_pincfg_init_spi3();
     //nutool_pincfg_init_spim();
     nutool_pincfg_init_uart0();
-#if !(defined(BOARD_USING_LCD_ILI9341) && defined(NU_PKG_USING_ILI9341_SPI))
     nutool_pincfg_init_uart1();
-#endif
     nutool_pincfg_init_uart2();
     nutool_pincfg_init_uart4();
     nutool_pincfg_init_uart5();
@@ -903,9 +891,7 @@ void nutool_pincfg_deinit(void)
     nutool_pincfg_deinit_spi3();
     //nutool_pincfg_deinit_spim();
     nutool_pincfg_deinit_uart0();
-#if !(defined(BOARD_USING_LCD_ILI9341) && defined(NU_PKG_USING_ILI9341_SPI))
     nutool_pincfg_deinit_uart1();
-#endif
     nutool_pincfg_deinit_uart2();
     nutool_pincfg_deinit_uart4();
     nutool_pincfg_deinit_uart5();
