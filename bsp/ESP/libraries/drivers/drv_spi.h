@@ -16,7 +16,8 @@
 #include <board.h>
 #include "driver/spi_common.h" /*bsp/ESP32_C3/packages/ESP-IDF-latest/components/driver/include/driver/spi_common.h*/
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
 /* esp32 spi dirver class */
@@ -24,7 +25,7 @@ struct esp32_spi
 {
     char *bus_name;
     struct rt_spi_bus *spi_bus;
-    spi_bus_config_t* esp32_spi_bus_cfg;
+    spi_bus_config_t *esp32_spi_bus_cfg;
 };
 
 rt_err_t rt_hw_spi_device_attach(const char *bus_name, const char *device_name, rt_base_t cs_pin);

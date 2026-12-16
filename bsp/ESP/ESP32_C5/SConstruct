@@ -1,0 +1,57 @@
+import os
+import sys
+from pathlib import Path
+
+if os.getenv('RTT_ROOT'):
+    RTT_ROOT = os.getenv('RTT_ROOT')
+else:
+    RTT_ROOT = os.path.join(os.getcwd(), '..', '..', '..')
+
+sys.path = sys.path + [os.path.join(RTT_ROOT, 'tools')]
+import rtconfig
+from building import *
+
+TARGET = 'rtthread.' + rtconfig.TARGET_EXT
+SDK_ROOT = os.path.abspath('./')
+
+if os.path.exists(os.path.join(SDK_ROOT, 'libraries', 'drivers')):
+    libraries_path_prefix = os.path.join(SDK_ROOT, 'libraries')
+else:
+    libraries_path_prefix = os.path.join(os.path.dirname(SDK_ROOT), 'libraries')
+
+SDK_LIB = libraries_path_prefix
+Export('SDK_LIB')
+DefaultEnvironment(tools=[])
+env = Environment(tools = ['mingw'],
+    AS   = rtconfig.AS, ASFLAGS = rtconfig.AFLAGS,
+    CC   = rtconfig.CC, CFLAGS = rtconfig.CFLAGS,
+    CXX  = rtconfig.CXX, CXXFLAGS = rtconfig.CXXFLAGS,
+    AR   = rtconfig.AR, ARFLAGS = '-rc',
+    LINK = rtconfig.LINK, LINKFLAGS = rtconfig.LFLAGS)
+env.PrependENVPath('PATH', rtconfig.EXEC_PATH)
+env['ASCOM'] = env['ASPPCOM']
+
+Export('RTT_ROOT')
+Export('rtconfig')
+
+objs = PrepareBuilding(env, RTT_ROOT, remove_components = ['libc'])
+
+objs.extend(SConscript(os.path.join(SDK_LIB, 'drivers', 'SConscript'),
+                       variant_dir='build/libraries/drivers', duplicate=0))
+DoBuilding(TARGET, objs)
+
+if not GetOption('buildlib'):
+    env.Depends(TARGET, rtconfig.ld_files)
+    tools_path = Path(os.getenv('IDF_TOOLS_PATH', '~/.espressif')).expanduser()
+    interpreter = 'Scripts/python.exe' if os.name == 'nt' else 'bin/python'
+    venv = os.getenv('IDF_PYTHON_ENV_PATH')
+    if venv:
+        python = Path(venv).expanduser() / interpreter
+    else:
+        candidates = sorted((tools_path / 'python_env').glob('idf6.1_py*_env/' + interpreter))
+        python = candidates[0] if candidates else sys.executable
+    env['IDF_PYTHON'] = str(python)
+    env.Command('rtthread.bin', TARGET,
+                '"$IDF_PYTHON" -m esptool --chip esp32c5 elf2image '
+                '--flash_mode dio --flash_size 4MB --flash_freq 40m '
+                '--elf-sha256-offset 176 --max-rev-full 0 -o $TARGET $SOURCE')

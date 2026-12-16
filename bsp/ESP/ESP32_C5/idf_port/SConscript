@@ -1,0 +1,131 @@
+import os
+from SCons.Errors import UserError
+from building import *
+from idf_port import esp_idf_sources as idf
+
+src = Split("""
+    src/rt_thread_balance_stub.c
+    src/rt_atomic_cas_stub.c
+    src/riscv_timer_stub.c
+    src/freertos_compat.c
+    src/rt_heap_init.c
+    src/rt_libc_init.c
+    src/interrupt.c
+    src/task_tls.c
+    src/x509_crt_bundle.S
+    src/port.c
+    src/port_common.c
+""")
+
+CPPPATH = Split(
+    """
+    include
+    include/freertos
+""")
+# The legacy RISC-V port has no riscv_timer.h; RT_USING_CLOCK_TIME's
+# cputimer.c still includes it, so expose the unified port's header.
+CPPPATH.append(os.path.join(Dir('#').abspath, '..', '..', '..',
+                            'libcpu', 'risc-v', 'common', 'include'))
+
+group = DefineGroup('idf_port', src, depend = [''], CPPPATH = CPPPATH)
+
+if not GetDepend('PKG_USING_ESP_IDF'):
+    Return('group')
+
+components = os.path.join(rtconfig.BSP_ROOT, rtconfig.idf_path, 'components')
+build_dir = Dir('#build/packages/ESP-IDF-latest/components')
+VariantDir(build_dir, components, duplicate=0)
+
+source_groups = [idf.CORE_SOURCES]
+includes = list(idf.CORE_INCLUDES)
+version = LocalOptions(os.path.join(components, 'esp_common/include/esp_idf_version.h'))
+idf_version = '{ESP_IDF_VERSION_MAJOR}.{ESP_IDF_VERSION_MINOR}.{ESP_IDF_VERSION_PATCH}'.format_map(version)
+defines = [
+    r'IDF_VER=\"v%s\"' % idf_version, r'PROJECT_VER=\"999\"', '_GNU_SOURCE', 'MULTI_HEAP_FREERTOS',
+    'ESP_PLATFORM=1', 'IDF_TARGET=esp32c5', 'SOC_MMU_PAGE_SIZE=0x10000',
+    '_POSIX_READER_WRITER_LOCKS', r'PROJECT_NAME=\"rtthread\"',
+    r'MBEDTLS_CONFIG_FILE=\"mbedtls/esp_config.h\"',
+    r'TF_PSA_CRYPTO_USER_CONFIG_FILE=\"mbedtls/esp_config.h\"',
+    'ESPRESSIF_USE', 'CONFIG_CRYPTO_MBEDTLS', 'UNITY_INCLUDE_CONFIG_H', '__ets__',
+    'CONFIG_FREERTOS_TLSP_DELETION_CALLBACKS=1',
+]
+scripts = ['esp_rom/esp32c5/ld/esp32c5.rom.libc.ld',
+           'heap/port/esp32c5/ld/esp32c5.rom.heap.ld']
+archives = []
+ble = GetDepend('BSP_USING_BLE')
+radio = ble or GetDepend('BSP_USING_WIFI')
+
+if GetDepend('BSP_USING_ADC'):
+    source_groups.append(idf.ADC_SOURCES)
+    includes += idf.ADC_INCLUDES
+if GetDepend('BSP_USING_HW_I2C'):
+    source_groups.append(idf.I2C_MASTER_SOURCES)
+    includes += idf.I2C_MASTER_INCLUDES
+else:
+    source_groups.append(idf.I2C_LEGACY_SOURCES)
+    includes += idf.I2C_LEGACY_INCLUDES
+if radio:
+    includes += idf.FREERTOS_CONFIG_INCLUDES
+
+if radio:
+    source_groups.append(idf.RADIO_SOURCES)
+    includes += idf.RADIO_INCLUDES
+    Env.Append(CFLAGS=' -include freertos_compat.h')
+    defines += Split("""
+        ESP_SUPPLICANT IEEE8021X_EAPOL EAP_PEER_METHOD EAP_MSCHAPv2 EAP_TTLS EAP_TLS
+        EAP_PEAP USE_WPA2_TASK USE_WPS_TASK CONFIG_WPS CONFIG_ECC CONFIG_IEEE80211W
+        CONFIG_SHA256 CONFIG_NO_RADIUS CONFIG_OWE_STA CONFIG_WPA3_SAE ESP32_WORKAROUND
+    """)
+    # The default C5 revision uses the ECO2 radio ROM tables.
+    scripts += ['esp_rom/esp32c5/ld/esp32c5.rom.' + name + '.ld'
+                for name in ('net80211', 'pp', 'phy', 'coexist')]
+    archives = ['esp_phy/lib/esp32c5/libbtbb.a', 'esp_coex/lib/esp32c5/libcoexist.a']
+    archives += ['esp_wifi/lib/esp32c5/lib' + name + '.a'
+                 for name in Split('espnow net80211 pp smartconfig wapi core mesh')]
+    archives.append('esp_phy/lib/esp32c5/libphy.a')
+if ble:
+    # Wi-Fi alone links RT-Thread's lwIP. NimBLE uses the ESP-IDF network port.
+    source_groups.append(idf.BLE_SOURCES)
+    includes += idf.BLE_INCLUDES
+    defines += ['ESP_LWIP_COMPONENT_BUILD', 'ESP_NETIF_COMPONENT_BUILD']
+    archives.append('bt/controller/lib_esp32c5/esp32c5-bt-lib/libble_app.a')
+
+src = []
+for sources in source_groups:
+    for directory, names in sources.items():
+        component_dir = build_dir.Dir(directory)
+        if names == '*.c':
+            files = component_dir.glob(names)
+            if not files:
+                raise UserError('Missing ESP-IDF sources in %s. Run pkgs --update.' % directory)
+            src += files
+        else:
+            src += [component_dir.File(name) for name in names.split()]
+def prioritize_freertos_headers():
+    # The SDK shims use #include_next to reach the BSP config and FreeRTOS wrapper.
+    paths = [os.path.join(components, 'rtthread/scons/include')]
+    for name in ('idf_port', 'FreeRTOS'):
+        for project in Projects:
+            if project['name'] == name:
+                paths += [os.path.join(project['path'], p) for p in project['CPPPATH']]
+    Env.PrependUnique(CPPPATH=paths, delete_existing=True)
+
+RegisterPreBuildingAction(prioritize_freertos_headers)
+scripts.append('riscv/ld/rom.api.ld')
+scripts = [os.path.join(components, p) for p in scripts]
+archives = [os.path.join(components, p) for p in archives]
+Env.Depends('#rtthread.elf', scripts + archives)
+link_flags = ['-Wl,-T,' + script for script in scripts]
+link_flags += ['-Wl,--wrap=' + name for name in (
+    'rt_hw_stack_init', 'pvTaskGetThreadLocalStoragePointer',
+    'vTaskSetThreadLocalStoragePointer', 'vTaskSetThreadLocalStoragePointerAndDelCallback')]
+if ble:
+    link_flags.append('-Wl,--defsym=__BSP_RTT_HEAPSIZE__=45056')
+if archives:
+    link_flags += ['-Wl,--whole-archive'] + archives + ['-Wl,--no-whole-archive']
+Env['ESP_IDF_LINKFLAGS'] = link_flags
+Env.Append(LINKFLAGS=' $ESP_IDF_LINKFLAGS')
+
+group += DefineGroup('esp-idf', src, depend=['PKG_USING_ESP_IDF'],
+                     CPPPATH=[os.path.join(components, p) for p in includes], CPPDEFINES=defines)
+Return('group')

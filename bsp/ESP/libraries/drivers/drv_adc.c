@@ -148,6 +148,14 @@ static rt_err_t _adc_enabled(struct rt_adc_device *device, rt_int8_t channel, rt
 #else
     struct esp_adc *_adc = rt_container_of(device, struct esp_adc, adc_device);
 
+#ifdef SOC_ESP32_C5
+    /* the C5 has a single ADC unit with 6 channels (CH0..CH5) */
+    if (channel < 0 || channel >= SOC_ADC_MAX_CHANNEL_NUM)
+    {
+        return -RT_EINVAL;
+    }
+#endif
+
     if (enabled)
     {
         //-------------ADC Init---------------//
@@ -246,6 +254,13 @@ static rt_err_t _adc_get_value(struct rt_adc_device *device, rt_int8_t channel, 
 #else
     rt_uint32_t adc_raw = 0;
     struct esp_adc *_adc = rt_container_of(device, struct esp_adc, adc_device);
+
+#ifdef SOC_ESP32_C5
+    if (channel < 0 || channel >= SOC_ADC_MAX_CHANNEL_NUM)
+    {
+        return -RT_EINVAL;
+    }
+#endif
     ESP_ERROR_CHECK(adc_oneshot_read(_adc->handle, channel, &adc_raw));
 
     if (_adc->do_calibration1)
