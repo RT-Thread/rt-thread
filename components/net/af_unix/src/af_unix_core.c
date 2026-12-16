@@ -924,6 +924,52 @@ static int af_unix_ioctl_get_int(void *argument, int *value)
     return 0;
 }
 
+/*
+ * Check that every page covering [addr, addr + size) is mapped with user
+ * write permission.  Caller must hold the address-space lock.
+ */
+static rt_bool_t af_unix_user_range_writable(struct rt_lwp *lwp,
+                                             void *addr, rt_size_t size)
+{
+    rt_size_t start = (rt_size_t)addr;
+    rt_size_t end = start + size;
+    rt_size_t next_page;
+
+    if (end < start || start < (rt_size_t)USER_VADDR_START ||
+        end > (rt_size_t)USER_VADDR_TOP)
+    {
+        return RT_FALSE;
+    }
+
+    while (start < end)
+    {
+        rt_varea_t varea;
+        rt_size_t varea_end;
+
+        varea = rt_aspace_query(lwp->aspace, (void *)start);
+        if (varea == RT_NULL ||
+            !rt_hw_mmu_attr_test_perm(varea->attr,
+                                      RT_HW_MMU_PROT_WRITE | RT_HW_MMU_PROT_USER))
+        {
+            return RT_FALSE;
+        }
+
+        next_page = (start & ~(rt_size_t)ARCH_PAGE_MASK) + ARCH_PAGE_SIZE;
+        varea_end = (rt_size_t)varea->start + varea->size;
+        if (varea_end < next_page)
+        {
+            next_page = varea_end;
+        }
+        if (next_page <= start)
+        {
+            return RT_FALSE;
+        }
+        start = next_page < end ? next_page : end;
+    }
+
+    return RT_TRUE;
+}
+
 /* Write an int ioctl argument, translating it to user space if needed. */
 static int af_unix_ioctl_put_int(void *argument, int value)
 {
@@ -933,6 +979,7 @@ static int af_unix_ioctl_put_int(void *argument, int value)
         struct rt_lwp *lwp = lwp_self();
         rt_varea_t varea;
         rt_size_t offset;
+        int result;
 
         if (!lwp_user_accessable(argument, sizeof(value)))
         {
@@ -952,14 +999,18 @@ static int af_unix_ioctl_put_int(void *argument, int value)
          * munmap() cannot free the mapping while it is being written.
          */
         WR_LOCK(lwp->aspace);
+        if (!af_unix_user_range_writable(lwp, argument, sizeof(value)))
+        {
+            WR_UNLOCK(lwp->aspace);
+            return -1;
+        }
+
         varea = rt_aspace_query(lwp->aspace, argument);
         offset = (rt_size_t)argument & ARCH_PAGE_MASK;
 
         if (varea != RT_NULL &&
             !((rt_size_t)argument & (sizeof(value) - 1)) &&
-            offset + sizeof(value) <= ARCH_PAGE_SIZE &&
-            rt_hw_mmu_attr_test_perm(varea->attr,
-                                     RT_HW_MMU_PROT_WRITE | RT_HW_MMU_PROT_USER))
+            offset + sizeof(value) <= ARCH_PAGE_SIZE)
         {
             struct rt_aspace_fault_msg msg;
             void *pa, *kaddr;
@@ -1004,9 +1055,11 @@ static int af_unix_ioctl_put_int(void *argument, int value)
                 }
             }
         }
+
+        result = lwp_put_to_user(argument, &value, sizeof(value)) == sizeof(value) ? 0 : -1;
         WR_UNLOCK(lwp->aspace);
 
-        return lwp_put_to_user(argument, &value, sizeof(value)) == sizeof(value) ? 0 : -1;
+        return result;
     }
 #endif
 
