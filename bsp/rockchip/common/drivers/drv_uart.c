@@ -558,6 +558,10 @@ void rt_hw_usart_init(void)
             clk_enable_by_id(dev->pclkGateID);
             clk_enable_by_id(dev->sclkGateID);
 
+            /* A core-only restart can leave the console RX interrupt enabled.
+             * Keep it masked until the serial layer has allocated its FIFOs. */
+            HAL_UART_DisableIrq(dev->pReg, UART_IER_RDI | UART_IER_THRI);
+
             if (!is_console)
                 HAL_UART_Reset(dev->pReg);
 

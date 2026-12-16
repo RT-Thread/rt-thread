@@ -732,6 +732,7 @@ static rt_ssize_t mcan_sendmsg(struct rt_can_device *device, const void *buf, rt
     struct rt_can_msg *tx_msg;
     /* LL submission result distinguishes a full FIFO from invalid parameters. */
     int32_t ll_result;
+    int32_t ll_ret;
 
     RT_ASSERT(device);
     driver = (hc32_mcan_driver_t *)device->parent.user_data;

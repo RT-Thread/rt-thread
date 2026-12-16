@@ -529,6 +529,16 @@
       ]
     },
     {
+      "RTT_BSP": "qemu-arm",
+      "RTT_TOOL_CHAIN": "sourcery-arm",
+      "ATTACHCONFIG_RTT_BSP": [
+        "qemu-arm"
+      ],
+      "SUB_RTT_BSP": [
+        "qemu-arm"
+      ]
+    },
+    {
       "RTT_BSP": "xuantie",
       "RTT_TOOL_CHAIN": "sourcery-Xuantie-900-gcc-elf-newlib",
       "SUB_RTT_BSP": [

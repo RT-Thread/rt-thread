@@ -841,6 +841,7 @@ void lwp_free(struct rt_lwp* lwp)
  * @note This function performs the following operations:
  *       - Updates process resource usage statistics (system and user time)
  *       - Removes thread from process sibling list
+ *       - Invalidates its signal dispatch cache entries
  *       - Handles futex robust list cleanup
  *       - Releases thread ID (TID)
  *       - Deletes the thread
@@ -855,6 +856,12 @@ void _thread_exit(rt_lwp_t lwp, rt_thread_t thread)
     lwp->rt_rusage.ru_utime.tv_sec += thread->user_time / RT_TICK_PER_SECOND;
     lwp->rt_rusage.ru_utime.tv_usec += thread->user_time % RT_TICK_PER_SECOND * (1000000 / RT_TICK_PER_SECOND);
     rt_list_remove(&thread->sibling);
+    /*
+     * Drop the dispatch cache entries in the same critical section that
+     * unlinks the thread, otherwise a signal arriving before the reaper runs
+     * lwp_cleanup() could still select this exiting thread.
+     */
+    lwp_signal_thread_exit(lwp, thread);
     LWP_UNLOCK(lwp);
     lwp_futex_exit_robust_list(thread);
 

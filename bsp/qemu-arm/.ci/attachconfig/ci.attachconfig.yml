@@ -1,0 +1,9 @@
+# ------ QEMU ARM machine CI ------
+machine.mps2_an505:
+    kconfig:
+      - "# CONFIG_BSP_QEMU_MPS3_AN547 is not set"
+      - CONFIG_BSP_QEMU_MPS2_AN505=y
+machine.mps3_an547_m85:
+    kconfig:
+      - "# CONFIG_BSP_QEMU_MPS3_AN547 is not set"
+      - CONFIG_BSP_QEMU_MPS3_AN547_M85=y

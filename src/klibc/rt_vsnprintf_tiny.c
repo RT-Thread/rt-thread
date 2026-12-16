@@ -331,13 +331,24 @@ int rt_vsnprintf(char *buf, size_t size, const char *fmt, va_list args)
     int precision = 0;          /* min. # of digits for integers and max for a string */
 
     str = buf;
-    end = buf + size;
 
-    /* Make sure end is always >= buf */
-    if (end < buf)
+    /* rt_vsprintf() passes (size_t)-1 for an unbounded destination.  Do not
+     * add it to buf: pointer arithmetic would overflow and the compiler is
+     * allowed to remove the wrap-around check below. */
+    if (size == (size_t)-1)
     {
         end = ((char *)-1);
-        size = end - buf;
+    }
+    else
+    {
+        end = buf + size;
+
+        /* Make sure end is always >= buf */
+        if (end < buf)
+        {
+            end = ((char *)-1);
+            size = end - buf;
+        }
     }
 
     for (; *fmt; ++fmt)
