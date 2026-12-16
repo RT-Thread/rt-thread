@@ -288,10 +288,12 @@ _get_max_irq:
     _gic.eppi_nr = 0;
     for (int r = 0; r < _gic.redist_regions_nr; ++r)
     {
-        void *rbase = _gic.redist_regions[r].base;
+        rt_uint8_t *rbase = (rt_uint8_t *)_gic.redist_regions[r].base;
+        rt_size_t rsize = _gic.redist_regions[r].size;
+        rt_size_t offset = 0;
         rt_uint64_t gicr_typer;
 
-        if (!rbase)
+        if (!rbase || rsize < GICR_TYPER + sizeof(rt_uint64_t))
         {
             continue;
         }
@@ -299,8 +301,14 @@ _get_max_irq:
         do
         {
             rt_size_t typer_nr_ppis;
+            rt_size_t step;
 
-            gicr_typer = HWREG64(rbase + GICR_TYPER);
+            if (offset > rsize - (GICR_TYPER + sizeof(rt_uint64_t)))
+            {
+                break;
+            }
+
+            gicr_typer = HWREG64(rbase + offset + GICR_TYPER);
             typer_nr_ppis = GICR_TYPER_NR_PPIS(gicr_typer);
 
             if (typer_nr_ppis > 16)
@@ -315,17 +323,24 @@ _get_max_irq:
 
             if (_gic.redist_stride)
             {
-                rbase += _gic.redist_stride;
+                step = _gic.redist_stride;
             }
             else
             {
-                rbase += GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE;
+                step = GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE;
 
                 if (gicr_typer & GICR_TYPER_VLPIS)
                 {
-                    rbase += GICR_VLPI_BASE_SIZE + GICR_RESERVED_SIZE;
+                    step += GICR_VLPI_BASE_SIZE + GICR_RESERVED_SIZE;
                 }
             }
+
+            if (step == 0 || step > rsize - offset)
+            {
+                break;
+            }
+
+            offset += step;
         } while (!(gicr_typer & GICR_TYPER_LAST));
     }
 
@@ -393,18 +408,31 @@ static void gicv3_redist_init(void)
 
     for (int i = 0; i < _gic.redist_regions_nr; ++i)
     {
+        rt_size_t rsize = _gic.redist_regions[i].size;
+        rt_size_t offset = 0;
+
         base = _gic.redist_regions[i].base;
+        if (!base || rsize < GICR_TYPER + sizeof(rt_uint64_t))
+        {
+            continue;
+        }
 
         do {
-            gicr_typer = HWREG64(base + GICR_TYPER);
+            rt_size_t step;
+
+            if (offset > rsize - (GICR_TYPER + sizeof(rt_uint64_t)))
+            {
+                break;
+            }
+
+            gicr_typer = HWREG64((rt_uint8_t *)base + offset + GICR_TYPER);
 
             if ((gicr_typer >> 32) == affinity)
             {
-                rt_size_t ppi_nr = _gic.percpu_ppi_nr[cpu_id];
                 rt_size_t typer_nr_ppis = GICR_TYPER_NR_PPIS(gicr_typer);
 
-                _gic.percpu_ppi_nr[cpu_id] = rt_min(typer_nr_ppis, ppi_nr);
-                _gic.redist_percpu_base[cpu_id] = base;
+                _gic.percpu_ppi_nr[cpu_id] = typer_nr_ppis;
+                _gic.redist_percpu_base[cpu_id] = (rt_uint8_t *)base + offset;
 
                 find_ok = RT_TRUE;
                 break;
@@ -412,17 +440,24 @@ static void gicv3_redist_init(void)
 
             if (_gic.redist_stride)
             {
-                base += _gic.redist_stride;
+                step = _gic.redist_stride;
             }
             else
             {
-                base += GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE;
+                step = GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE;
 
                 if (gicr_typer & GICR_TYPER_VLPIS)
                 {
-                    base += GICR_VLPI_BASE_SIZE + GICR_RESERVED_SIZE;
+                    step += GICR_VLPI_BASE_SIZE + GICR_RESERVED_SIZE;
                 }
             }
+
+            if (step == 0 || step > rsize - offset)
+            {
+                break;
+            }
+
+            offset += step;
         } while (!(gicr_typer & GICR_TYPER_LAST));
 
         if (find_ok)
@@ -943,6 +978,11 @@ static rt_bool_t gicv3_handler(void *data)
             rt_hw_rmb();
 
             pirq = rt_pic_find_ipi(&gic->parent, hwirq);
+            if (!pirq || pirq->pic != &gic->parent || pirq->hwirq != hwirq)
+            {
+                gicv3_complete_hwirq(hwirq);
+                return RT_FALSE;
+            }
         }
         else
         {
@@ -955,7 +995,7 @@ static rt_bool_t gicv3_handler(void *data)
             }
 
             pirq = rt_pic_find_irq(&gic->parent, irq_index);
-            if (!pirq)
+            if (!pirq || pirq->pic != &gic->parent || pirq->hwirq != hwirq)
             {
                 gicv3_complete_hwirq(hwirq);
                 return RT_FALSE;
