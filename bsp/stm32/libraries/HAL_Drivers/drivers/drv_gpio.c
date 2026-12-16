@@ -434,6 +434,9 @@ static rt_err_t stm32_pin_irq_enable(struct rt_device *device, rt_base_t pin,
             GPIO_InitStruct.Pull = GPIO_NOPULL;
             GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
             break;
+        default:
+            rt_hw_interrupt_enable(level);
+            return -RT_ENOSYS;
         }
         HAL_GPIO_Init(PIN_STPORT(pin), &GPIO_InitStruct);
 
@@ -456,7 +459,7 @@ static rt_err_t stm32_pin_irq_enable(struct rt_device *device, rt_base_t pin,
         HAL_GPIO_DeInit(PIN_STPORT(pin), PIN_STPIN(pin));
 
         pin_irq_enable_mask &= ~irqmap->pinbit;
-#if defined(SOC_SERIES_STM32F0) || defined(SOC_SERIES_STM32G0)
+#if defined(SOC_SERIES_STM32F0) || defined(SOC_SERIES_STM32L0) || defined(SOC_SERIES_STM32G0)
         if ((irqmap->pinbit >= GPIO_PIN_0) && (irqmap->pinbit <= GPIO_PIN_1))
         {
             if (!(pin_irq_enable_mask & (GPIO_PIN_0 | GPIO_PIN_1)))
@@ -483,6 +486,8 @@ static rt_err_t stm32_pin_irq_enable(struct rt_device *device, rt_base_t pin,
         {
             HAL_NVIC_DisableIRQ(irqmap->irqno);
         }
+#elif defined(SOC_SERIES_STM32MP1) || defined(SOC_SERIES_STM32L5) || defined(SOC_SERIES_STM32U5) || defined(SOC_SERIES_STM32H5) || defined(SOC_SERIES_STM32H7RS) || defined(SOC_SERIES_STM32N6)
+        HAL_NVIC_DisableIRQ(irqmap->irqno);
 #else
         if ((irqmap->pinbit >= GPIO_PIN_5) && (irqmap->pinbit <= GPIO_PIN_9))
         {
@@ -525,6 +530,10 @@ static const struct rt_pin_ops _stm32_pin_ops = {
 
 rt_inline void pin_irq_hdr(int irqno)
 {
+    if (irqno < 0 || irqno >= (int)ITEM_NUM(pin_irq_hdr_tab))
+    {
+        return;
+    }
     if (pin_irq_hdr_tab[irqno].hdr)
     {
         pin_irq_hdr_tab[irqno].hdr(pin_irq_hdr_tab[irqno].args);
