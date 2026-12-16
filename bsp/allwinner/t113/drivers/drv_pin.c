@@ -24,9 +24,14 @@ static rt_uint32_t pin_od[T113_PIN_MAX / 32];
 #define PIN_OD_CLR(pin)  (pin_od[(pin) / 32] &= ~PIN_OD_MASK(pin))
 #define PIN_OD_TEST(pin) (pin_od[(pin) / 32] & PIN_OD_MASK(pin))
 
+static rt_bool_t t113_pin_valid(rt_base_t pin)
+{
+    return pin >= 0 && pin < T113_PIN_MAX;
+}
+
 static void t113_pin_mode(struct rt_device *device, rt_base_t pin, rt_uint8_t mode)
 {
-    if (pin < 0 || pin >= T113_PIN_MAX)
+    if (!t113_pin_valid(pin))
     {
         return;
     }
@@ -69,7 +74,12 @@ static void t113_pin_mode(struct rt_device *device, rt_base_t pin, rt_uint8_t mo
 
 static void t113_pin_write(struct rt_device *device, rt_base_t pin, rt_uint8_t value)
 {
-    if (pin >= 0 && pin < T113_PIN_MAX && PIN_OD_TEST(pin))
+    if (!t113_pin_valid(pin))
+    {
+        return;
+    }
+
+    if (PIN_OD_TEST(pin))
     {
         if (value)
         {
@@ -89,6 +99,11 @@ static void t113_pin_write(struct rt_device *device, rt_base_t pin, rt_uint8_t v
 static rt_ssize_t t113_pin_read(struct rt_device *device, rt_base_t pin)
 {
     gpio_data_t value = GPIO_DATA_LOW;
+
+    if (!t113_pin_valid(pin))
+    {
+        return -RT_EINVAL;
+    }
 
     hal_gpio_get_data(pin, &value);
 

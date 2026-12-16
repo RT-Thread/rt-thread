@@ -75,7 +75,14 @@ static void rt_hw_uart_isr(int irqno, void *param)
 static rt_err_t uart_configure(struct rt_serial_device *serial, struct serial_configure *cfg)
 {
     /* baud rate and frame format are left as set by the boot loader */
-    return cfg->baud_rate == BAUD_RATE_115200 ? RT_EOK : -RT_ENOSYS;
+    if (cfg->baud_rate != BAUD_RATE_115200 || cfg->data_bits != DATA_BITS_8 ||
+        cfg->stop_bits != STOP_BITS_1 || cfg->parity != PARITY_NONE ||
+        cfg->flowcontrol != RT_SERIAL_FLOWCONTROL_NONE)
+    {
+        return -RT_ENOSYS;
+    }
+
+    return RT_EOK;
 }
 
 static rt_err_t uart_control(struct rt_serial_device *serial, int cmd, void *arg)
