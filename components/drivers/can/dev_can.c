@@ -808,9 +808,14 @@ static rt_err_t rt_can_control(struct rt_device *dev,
                 {
                     can->hdr[pitem->hdr_bank].connected = 0;
                     can->hdr[pitem->hdr_bank].msgs = 0;
-                    if (!rt_list_isempty(&can->hdr[pitem->hdr_bank].list))
+                    while (!rt_list_isempty(&can->hdr[pitem->hdr_bank].list))
                     {
-                        rt_list_remove(can->hdr[pitem->hdr_bank].list.next);
+                        struct rt_can_msg_list *listmsg;
+
+                        listmsg = rt_list_entry(can->hdr[pitem->hdr_bank].list.next,
+                                                struct rt_can_msg_list, hdrlist);
+                        rt_list_remove(&listmsg->hdrlist);
+                        listmsg->owner = RT_NULL;
                     }
                     rt_hw_local_irq_enable(level);
                     rt_memset(&can->hdr[pitem->hdr_bank].filter, 0,
@@ -1000,7 +1005,10 @@ void rt_hw_can_isr(struct rt_can_device *can, int event)
 
         no = event >> 8;
         ch = can->ops->recvmsg(can, &tmpmsg, no);
-        if (ch == -1) break;
+        if (ch < 0)
+        {
+            break;
+        }
 
         /* disable interrupt */
         level = rt_hw_local_irq_disable();

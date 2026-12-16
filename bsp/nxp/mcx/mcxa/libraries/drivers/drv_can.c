@@ -48,6 +48,8 @@ struct imxrt_can
     rt_bool_t fd_enabled;
 #endif
     rt_uint32_t filter_mask;
+    flexcan_rx_mb_config_t rx_mb_cfg[RX_MB_COUNT];
+    rt_uint32_t rx_mb_mask[RX_MB_COUNT];
 };
 
 static void _can_dump_err(struct imxrt_can *can, const char *stage)
@@ -378,40 +380,28 @@ static void _can_setup_mode(flexcan_config_t *config, const struct can_configure
     case RT_CAN_MODE_LOOPBACK:
         config->enableLoopBack = true;
         config->disableSelfReception = false;
-        config->enableIndividMask = false;
         break;
     case RT_CAN_MODE_LOOPBACKANLISTEN:
         config->enableLoopBack = true;
         config->enableListenOnlyMode = true;
         config->disableSelfReception = false;
-        config->enableIndividMask = false;
         break;
     default:
         break;
     }
 }
 
-static void _can_start_rx(struct imxrt_can *can)
+static void _can_rearm_rx(struct imxrt_can *can)
 {
-    flexcan_rx_mb_config_t mbConfig;
     flexcan_mb_transfer_t rxXfer;
     rt_uint8_t i, mailbox;
-
-    mbConfig.format = kFLEXCAN_FrameFormatStandard;
-    mbConfig.type = kFLEXCAN_FrameTypeData;
-    mbConfig.id = FLEXCAN_ID_STD(0);
-
-    FLEXCAN_SetRxMbGlobalMask(can->base, 0U);
 
     for (i = 0; i < RX_MB_COUNT; i++)
     {
         mailbox = RX_MB_IDX + i;
-        FLEXCAN_SetRxIndividualMask(can->base, mailbox, 0U);
-
 #ifdef RT_CAN_USING_CANFD
         if (can->fd_enabled)
         {
-            FLEXCAN_SetFDRxMbConfig(can->base, mailbox, &mbConfig, true);
             rxXfer.framefd = &can->framefd[i];
             rxXfer.frame = RT_NULL;
             rxXfer.mbIdx = mailbox;
@@ -420,7 +410,6 @@ static void _can_start_rx(struct imxrt_can *can)
         else
 #endif
         {
-            FLEXCAN_SetRxMbConfig(can->base, mailbox, &mbConfig, true);
             rxXfer.frame = &can->frame[i];
 #ifdef RT_CAN_USING_CANFD
             rxXfer.framefd = RT_NULL;
@@ -429,6 +418,164 @@ static void _can_start_rx(struct imxrt_can *can)
             FLEXCAN_TransferReceiveNonBlocking(can->base, &can->handle, &rxXfer);
         }
     }
+}
+
+#ifdef RT_CAN_USING_HDR
+static rt_bool_t _can_restore_filters(struct rt_can_device *can_dev, struct imxrt_can *can)
+{
+    rt_uint8_t i, max_hdr;
+    rt_bool_t has_hdr = RT_FALSE;
+
+    if (can_dev->hdr == RT_NULL)
+    {
+        return RT_FALSE;
+    }
+
+    max_hdr = (can_dev->config.maxhdr < RX_MB_COUNT) ? (rt_uint8_t)can_dev->config.maxhdr : (rt_uint8_t)RX_MB_COUNT;
+    for (i = 0; i < max_hdr; i++)
+    {
+        if (can_dev->hdr[i].connected)
+        {
+            has_hdr = RT_TRUE;
+            break;
+        }
+    }
+
+    if (!has_hdr)
+    {
+        return RT_FALSE;
+    }
+
+    can->filter_mask = 0;
+    for (i = 0; i < RX_MB_COUNT; i++)
+    {
+        rt_uint8_t mailbox = RX_MB_IDX + i;
+
+        if (i < max_hdr && can_dev->hdr[i].connected)
+        {
+            struct rt_can_filter_item *item = &can_dev->hdr[i].filter;
+            flexcan_rx_mb_config_t mbConfig;
+            rt_uint32_t mask;
+
+            if (item->ide)
+            {
+                mbConfig.format = kFLEXCAN_FrameFormatExtend;
+                mbConfig.id = FLEXCAN_ID_EXT(item->id);
+                mask = FLEXCAN_RX_MB_EXT_MASK(item->mask, 0, 0);
+            }
+            else
+            {
+                mbConfig.format = kFLEXCAN_FrameFormatStandard;
+                mbConfig.id = FLEXCAN_ID_STD(item->id);
+                mask = FLEXCAN_RX_MB_STD_MASK(item->mask, 0, 0);
+            }
+
+            mbConfig.type = item->rtr ? kFLEXCAN_FrameTypeRemote : kFLEXCAN_FrameTypeData;
+            FLEXCAN_SetRxIndividualMask(can->base, mailbox, mask);
+#ifdef RT_CAN_USING_CANFD
+            if (can->fd_enabled)
+            {
+                FLEXCAN_SetFDRxMbConfig(can->base, mailbox, &mbConfig, true);
+            }
+            else
+#endif
+            {
+                FLEXCAN_SetRxMbConfig(can->base, mailbox, &mbConfig, true);
+            }
+            can->rx_mb_cfg[i] = mbConfig;
+            can->rx_mb_mask[i] = mask;
+            can->filter_mask |= (1U << i);
+        }
+        else
+        {
+#ifdef RT_CAN_USING_CANFD
+            if (can->fd_enabled)
+            {
+                FLEXCAN_SetFDRxMbConfig(can->base, mailbox, RT_NULL, false);
+            }
+            else
+#endif
+            {
+                FLEXCAN_SetRxMbConfig(can->base, mailbox, RT_NULL, false);
+            }
+        }
+    }
+
+    return RT_TRUE;
+}
+#endif
+
+static void _can_start_rx(struct imxrt_can *can)
+{
+    flexcan_rx_mb_config_t mbConfig;
+    rt_uint8_t i, mailbox;
+
+#ifdef RT_CAN_USING_HDR
+    if (!_can_restore_filters(&can->can_dev, can))
+#endif
+    {
+        mbConfig.format = kFLEXCAN_FrameFormatStandard;
+        mbConfig.type = kFLEXCAN_FrameTypeData;
+        mbConfig.id = FLEXCAN_ID_STD(0);
+
+        FLEXCAN_SetRxMbGlobalMask(can->base, 0U);
+
+        for (i = 0; i < RX_MB_COUNT; i++)
+        {
+            mailbox = RX_MB_IDX + i;
+            FLEXCAN_SetRxIndividualMask(can->base, mailbox, 0U);
+
+#ifdef RT_CAN_USING_CANFD
+            if (can->fd_enabled)
+            {
+                FLEXCAN_SetFDRxMbConfig(can->base, mailbox, &mbConfig, true);
+            }
+            else
+#endif
+            {
+                FLEXCAN_SetRxMbConfig(can->base, mailbox, &mbConfig, true);
+            }
+        }
+    }
+
+    _can_rearm_rx(can);
+}
+
+static rt_bool_t _can_loopback_frame_matches(const struct imxrt_can *can, const struct rt_can_msg *msg)
+{
+    rt_uint32_t tx_id;
+    rt_uint32_t mb_id;
+    rt_uint32_t mask;
+    flexcan_frame_format_t tx_fmt;
+    flexcan_frame_type_t tx_type;
+
+    if (can->filter_mask == 0U)
+    {
+        return RT_TRUE;
+    }
+
+    if (!(can->filter_mask & 1U))
+    {
+        return RT_FALSE;
+    }
+
+    tx_fmt = (msg->ide == RT_CAN_EXTID) ? kFLEXCAN_FrameFormatExtend : kFLEXCAN_FrameFormatStandard;
+    tx_type = (msg->rtr == RT_CAN_RTR) ? kFLEXCAN_FrameTypeRemote : kFLEXCAN_FrameTypeData;
+    mask = can->rx_mb_mask[0];
+
+    if (((mask & (1UL << 30)) != 0U) && (tx_fmt != can->rx_mb_cfg[0].format))
+    {
+        return RT_FALSE;
+    }
+    if (((mask & (1UL << 31)) != 0U) && (tx_type != can->rx_mb_cfg[0].type))
+    {
+        return RT_FALSE;
+    }
+
+    tx_id = (msg->ide == RT_CAN_EXTID) ? FLEXCAN_ID_EXT(msg->id) : FLEXCAN_ID_STD(msg->id);
+    mb_id = can->rx_mb_cfg[0].id;
+
+    return ((tx_id & mask & 0x1FFFFFFFUL) == (mb_id & mask & 0x1FFFFFFFUL)) ? RT_TRUE : RT_FALSE;
 }
 
 static void _can_enable_controller_irq(struct imxrt_can *can)
@@ -469,6 +616,10 @@ static void flexcan_callback(CAN_Type *base, flexcan_handle_t *handle, status_t 
     switch (status)
     {
     case kStatus_FLEXCAN_RxIdle:
+        if (result < RX_MB_IDX || result >= RX_MB_IDX + RX_MB_COUNT)
+        {
+            break;
+        }
         mb_idx = (rt_uint8_t)result;
         rt_hw_can_isr(&can->can_dev, RT_CAN_EVENT_RX_IND | mb_idx << 8);
 
@@ -524,7 +675,7 @@ static rt_err_t _can_config(struct rt_can_device *can_dev, struct can_configure 
     FLEXCAN_GetDefaultConfig(&config);
     config.baudRate = cfg->baud_rate;
     config.maxMbNum = 8;
-    config.enableIndividMask = false;
+    config.enableIndividMask = true;
     config.enableSupervisorMode = false;
     config.disableSelfReception = !_can_is_loopback(cfg);
     _can_setup_mode(&config, cfg);
@@ -586,7 +737,12 @@ static rt_err_t _can_config(struct rt_can_device *can_dev, struct can_configure 
     FLEXCAN_TransferCreateHandle(can->base, &can->handle, flexcan_callback, can);
     if (_can_is_loopback(cfg))
     {
-        _can_setup_loopback_mb(can);
+#ifdef RT_CAN_USING_HDR
+        if (!_can_restore_filters(can_dev, can))
+#endif
+        {
+            _can_setup_loopback_mb(can);
+        }
     }
     else
     {
@@ -605,7 +761,8 @@ static rt_err_t _can_control(struct rt_can_device *can_dev, int cmd, void *arg)
     flexcan_rx_mb_config_t mbConfig;
     struct rt_can_filter_config *cfg;
     struct rt_can_filter_item *item;
-    rt_uint8_t i, count, index;
+    rt_uint32_t count, idx, pending_mask;
+    rt_uint8_t i, index;
 
     RT_ASSERT(can_dev != RT_NULL);
 
@@ -631,16 +788,102 @@ static rt_err_t _can_control(struct rt_can_device *can_dev, int cmd, void *arg)
         break;
     case RT_CAN_CMD_SET_FILTER:
         cfg = (struct rt_can_filter_config *)arg;
-        item = cfg->items;
-        count = cfg->count;
-
-        if (can->filter_mask == 0xffffffff)
+        if (cfg == RT_NULL || (cfg->count > 0U && cfg->items == RT_NULL))
         {
-            rt_kprintf("%s filter is full!\n", can->name);
-            res = -RT_ERROR;
+            res = -RT_EINVAL;
             break;
         }
-        else if (can->filter_mask == 0)
+
+        count = cfg->count;
+        if (count == 0U)
+        {
+            break;
+        }
+
+        if (!cfg->actived)
+        {
+            for (idx = 0; idx < count; idx++)
+            {
+                item = &cfg->items[idx];
+                if (item->hdr_bank < 0 || item->hdr_bank >= RX_MB_COUNT)
+                {
+                    res = -RT_EINVAL;
+                    break;
+                }
+            }
+
+            if (res != RT_EOK)
+            {
+                break;
+            }
+
+            for (idx = 0; idx < count; idx++)
+            {
+                index = (rt_uint8_t)cfg->items[idx].hdr_bank;
+#ifdef RT_CAN_USING_CANFD
+                if (can->fd_enabled)
+                {
+                    FLEXCAN_SetFDRxMbConfig(can->base, index + 1, RT_NULL, false);
+                }
+                else
+#endif
+                {
+                    FLEXCAN_SetRxMbConfig(can->base, index + 1, RT_NULL, false);
+                }
+                can->filter_mask &= ~(1U << index);
+            }
+            break;
+        }
+
+        pending_mask = can->filter_mask;
+        for (idx = 0; idx < count; idx++)
+        {
+            item = &cfg->items[idx];
+            if (item->hdr_bank == -1)
+            {
+                rt_bool_t found = RT_FALSE;
+
+                for (i = 0; i < RX_MB_COUNT; i++)
+                {
+                    if (!(pending_mask & (1U << i)))
+                    {
+                        pending_mask |= (1U << i);
+                        found = RT_TRUE;
+                        break;
+                    }
+                }
+
+                if (!found)
+                {
+                    res = -RT_EFULL;
+                    break;
+                }
+            }
+            else
+            {
+                if (item->hdr_bank < 0 || item->hdr_bank >= RX_MB_COUNT)
+                {
+                    res = -RT_EINVAL;
+                    break;
+                }
+
+                if (pending_mask & (1U << (rt_uint32_t)item->hdr_bank))
+                {
+                    res = -RT_ERROR;
+                    rt_kprintf("%s hdr%d filter already set!\n", can->name, item->hdr_bank);
+                    break;
+                }
+
+                pending_mask |= (1U << (rt_uint32_t)item->hdr_bank);
+            }
+        }
+
+        if (res != RT_EOK)
+        {
+            break;
+        }
+
+        if (can->filter_mask == 0)
         {
             for (i = 0; i < RX_MB_COUNT; i++)
             {
@@ -657,8 +900,9 @@ static rt_err_t _can_control(struct rt_can_device *can_dev, int cmd, void *arg)
             }
         }
 
-        while (count)
+        for (idx = 0; idx < count; idx++)
         {
+            item = &cfg->items[idx];
             if (item->ide)
             {
                 mbConfig.format = kFLEXCAN_FrameFormatExtend;
@@ -676,24 +920,20 @@ static rt_err_t _can_control(struct rt_can_device *can_dev, int cmd, void *arg)
 
             if (item->hdr_bank == -1)
             {
-                for (i = 0; i < 32; i++)
+                index = 0;
+                for (i = 0; i < RX_MB_COUNT; i++)
                 {
-                    if (!(can->filter_mask & (1 << i)))
+                    if (!(can->filter_mask & (1U << i)))
                     {
                         index = i;
                         break;
                     }
                 }
+                item->hdr_bank = index;
             }
             else
             {
-                if (can->filter_mask & (1 << item->hdr_bank))
-                {
-                    res = -RT_ERROR;
-                    rt_kprintf("%s hdr%d filter already set!\n", can->name, item->hdr_bank);
-                    break;
-                }
-                index = item->hdr_bank;
+                index = (rt_uint8_t)item->hdr_bank;
             }
 
             FLEXCAN_SetRxIndividualMask(can->base, index + 1, mask);
@@ -707,10 +947,9 @@ static rt_err_t _can_control(struct rt_can_device *can_dev, int cmd, void *arg)
             {
                 FLEXCAN_SetRxMbConfig(can->base, index + 1, &mbConfig, true);
             }
-            can->filter_mask |= 1 << index;
-
-            item++;
-            count--;
+            can->rx_mb_cfg[index] = mbConfig;
+            can->rx_mb_mask[index] = mask;
+            can->filter_mask |= (1U << index);
         }
         break;
 
@@ -849,7 +1088,7 @@ static rt_ssize_t _can_sendmsg(struct rt_can_device *can_dev, const void *buf, r
     {
         _can_abort_rx(can);
     }
-    else
+    else if (can->filter_mask == 0U)
     {
         _can_setup_loopback_mb(can);
     }
@@ -872,16 +1111,21 @@ static rt_ssize_t _can_sendmsg(struct rt_can_device *can_dev, const void *buf, r
             ret = _can_wait_mb_tx_done(can, hw_mb);
         }
 
-        if (ret == kStatus_Success && _can_is_loopback(&can_dev->config))
+        if (ret == kStatus_Success && _can_is_loopback(&can_dev->config) &&
+            _can_loopback_frame_matches(can, msg))
         {
-            ret = _can_wait_mb_rx_done(can->base, RX_MB_IDX);
-            if (ret == kStatus_Success)
+            status_t rx_ret = _can_wait_mb_rx_done(can->base, RX_MB_IDX);
+            if (rx_ret == kStatus_Success)
             {
                 ret = FLEXCAN_ReadFDRxMb(can->base, RX_MB_IDX, &can->framefd[0]);
                 if (ret == kStatus_Success)
                 {
                     _can_loopback_post_rx(can);
                 }
+            }
+            else
+            {
+                ret = rx_ret;
             }
         }
     }
@@ -903,16 +1147,21 @@ static rt_ssize_t _can_sendmsg(struct rt_can_device *can_dev, const void *buf, r
             ret = _can_wait_mb_tx_done(can, hw_mb);
         }
 
-        if (ret == kStatus_Success && _can_is_loopback(&can_dev->config))
+        if (ret == kStatus_Success && _can_is_loopback(&can_dev->config) &&
+            _can_loopback_frame_matches(can, msg))
         {
-            ret = _can_wait_mb_rx_done(can->base, RX_MB_IDX);
-            if (ret == kStatus_Success)
+            status_t rx_ret = _can_wait_mb_rx_done(can->base, RX_MB_IDX);
+            if (rx_ret == kStatus_Success)
             {
                 ret = FLEXCAN_ReadRxMb(can->base, RX_MB_IDX, &can->frame[0]);
                 if (ret == kStatus_Success)
                 {
                     _can_loopback_post_rx(can);
                 }
+            }
+            else
+            {
+                ret = rx_ret;
             }
         }
     }
@@ -921,7 +1170,7 @@ static rt_ssize_t _can_sendmsg(struct rt_can_device *can_dev, const void *buf, r
     {
         if (!_can_is_loopback(&can_dev->config))
         {
-            _can_start_rx(can);
+            _can_rearm_rx(can);
         }
 
         rt_hw_can_isr(&can->can_dev, RT_CAN_EVENT_TX_DONE | boxno << 8);
@@ -946,7 +1195,12 @@ static rt_ssize_t _can_recvmsg(struct rt_can_device *can_dev, void *buf, rt_uint
 
     can = (struct imxrt_can *)can_dev->parent.user_data;
     pmsg = (struct rt_can_msg *)buf;
-    index = (boxno >= RX_MB_IDX) ? (boxno - RX_MB_IDX) : 0;
+    if (boxno < RX_MB_IDX || boxno >= RX_MB_IDX + RX_MB_COUNT)
+    {
+        return -RT_EINVAL;
+    }
+
+    index = boxno - RX_MB_IDX;
 
 #ifdef RT_CAN_USING_CANFD
     if (can->fd_enabled && can->framefd[index].edl)
