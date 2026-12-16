@@ -68,17 +68,15 @@ static const stm32_fdcan_timing_t st_FDCAN_DataTiming[] =
  * @param  dlc  DLC code (0~15)
  * @return      Actual length in bytes (0~64)
  */
-static const uint32_t fdcan_dlc_table[16] =
-{
-    FDCAN_DLC_BYTES_0,  FDCAN_DLC_BYTES_1,  FDCAN_DLC_BYTES_2,  FDCAN_DLC_BYTES_3,
-    FDCAN_DLC_BYTES_4,  FDCAN_DLC_BYTES_5,  FDCAN_DLC_BYTES_6,  FDCAN_DLC_BYTES_7,
-    FDCAN_DLC_BYTES_8,  FDCAN_DLC_BYTES_12, FDCAN_DLC_BYTES_16, FDCAN_DLC_BYTES_20,
+static const uint32_t fdcan_dlc_table[16] = {
+    FDCAN_DLC_BYTES_0, FDCAN_DLC_BYTES_1, FDCAN_DLC_BYTES_2, FDCAN_DLC_BYTES_3,
+    FDCAN_DLC_BYTES_4, FDCAN_DLC_BYTES_5, FDCAN_DLC_BYTES_6, FDCAN_DLC_BYTES_7,
+    FDCAN_DLC_BYTES_8, FDCAN_DLC_BYTES_12, FDCAN_DLC_BYTES_16, FDCAN_DLC_BYTES_20,
     FDCAN_DLC_BYTES_24, FDCAN_DLC_BYTES_32, FDCAN_DLC_BYTES_48, FDCAN_DLC_BYTES_64
 };
 
-static const uint8_t fdcan_len_table[16] =
-{
-    0,  1,  2,  3,  4,  5,  6,  7,
+static const uint8_t fdcan_len_table[16] = {
+    0, 1, 2, 3, 4, 5, 6, 7,
     8, 12, 16, 20, 24, 32, 48, 64
 };
 
@@ -112,14 +110,35 @@ static uint8_t dlc_to_length(uint32_t dlc)
  */
 static uint32_t length_to_dlc(uint8_t len)
 {
-    uint8_t idx = (len <= 8)  ? len :
-                  (len <= 12) ? 9 :
-                  (len <= 16) ? 10 :
-                  (len <= 20) ? 11 :
-                  (len <= 24) ? 12 :
-                  (len <= 32) ? 13 :
-                  (len <= 48) ? 14 : 15;
-    return fdcan_dlc_table[idx];
+    if (len <= 8)
+    {
+        return fdcan_dlc_table[len];
+    }
+    if (len <= 12)
+    {
+        return fdcan_dlc_table[9];
+    }
+    if (len <= 16)
+    {
+        return fdcan_dlc_table[10];
+    }
+    if (len <= 20)
+    {
+        return fdcan_dlc_table[11];
+    }
+    if (len <= 24)
+    {
+        return fdcan_dlc_table[12];
+    }
+    if (len <= 32)
+    {
+        return fdcan_dlc_table[13];
+    }
+    if (len <= 48)
+    {
+        return fdcan_dlc_table[14];
+    }
+    return fdcan_dlc_table[15];
 }
 
 /**
