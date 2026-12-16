@@ -1479,19 +1479,7 @@ static void _can_tx_isr(struct rt_can_device *can)
     /* Snapshot all mailbox terminal bits before SDK clearing can affect its peers. */
     rt_uint32_t tx_status = CAN_TSTAT(can_x);
 
-    if (tx_status & CAN_TSTAT_MTF0)
-    {
-        rt_hw_can_isr(can, (tx_status & CAN_TSTAT_MTFNERR0) ? (RT_CAN_EVENT_TX_DONE | 0 << 8) : (RT_CAN_EVENT_TX_FAIL | 0 << 8));
-    }
-    if (tx_status & CAN_TSTAT_MTF1)
-    {
-        rt_hw_can_isr(can, (tx_status & CAN_TSTAT_MTFNERR1) ? (RT_CAN_EVENT_TX_DONE | 1 << 8) : (RT_CAN_EVENT_TX_FAIL | 1 << 8));
-    }
-    if (tx_status & CAN_TSTAT_MTF2)
-    {
-        rt_hw_can_isr(can, (tx_status & CAN_TSTAT_MTFNERR2) ? (RT_CAN_EVENT_TX_DONE | 2 << 8) : (RT_CAN_EVENT_TX_FAIL | 2 << 8));
-    }
-
+    /* Clear the captured flags before reporting completion can release the TX slots. */
     if (tx_status & CAN_TSTAT_MTF0)
     {
         can_interrupt_flag_clear(can_x, CAN_INT_FLAG_MTF0);
@@ -1503,6 +1491,19 @@ static void _can_tx_isr(struct rt_can_device *can)
     if (tx_status & CAN_TSTAT_MTF2)
     {
         can_interrupt_flag_clear(can_x, CAN_INT_FLAG_MTF2);
+    }
+
+    if (tx_status & CAN_TSTAT_MTF0)
+    {
+        rt_hw_can_isr(can, (tx_status & CAN_TSTAT_MTFNERR0) ? (RT_CAN_EVENT_TX_DONE | 0 << 8) : (RT_CAN_EVENT_TX_FAIL | 0 << 8));
+    }
+    if (tx_status & CAN_TSTAT_MTF1)
+    {
+        rt_hw_can_isr(can, (tx_status & CAN_TSTAT_MTFNERR1) ? (RT_CAN_EVENT_TX_DONE | 1 << 8) : (RT_CAN_EVENT_TX_FAIL | 1 << 8));
+    }
+    if (tx_status & CAN_TSTAT_MTF2)
+    {
+        rt_hw_can_isr(can, (tx_status & CAN_TSTAT_MTFNERR2) ? (RT_CAN_EVENT_TX_DONE | 2 << 8) : (RT_CAN_EVENT_TX_FAIL | 2 << 8));
     }
 #endif
 }

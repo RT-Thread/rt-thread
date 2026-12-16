@@ -941,8 +941,11 @@ static void _can_tx_rx_isr(struct rt_can_device *can)
 
         if (result == 0U)
         {
+            /* Clear the old TX flag before making MB0 available again. */
+            FLEXCANDRV_ClearMsgObjFlag(&(hcan->CanHandle), result);
             hcan->mbState[result] = StateIdle;
             rt_hw_can_isr(can, RT_CAN_EVENT_TX_DONE | (result << 8));
+            continue;
         }
         else if (result >= TX_MB_COUNT && result < TOTAL_MB_COUNT)
         {

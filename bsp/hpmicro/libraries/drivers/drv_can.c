@@ -326,6 +326,13 @@ static void hpm_can_isr(int vector, hpm_can_t *hpm_can)
     /* Read interrupt flags from hardware */
     uint8_t tx_rx_flags = can_get_tx_rx_flags(hpm_can->can_base);
     uint8_t error_flags = can_get_error_interrupt_flags(hpm_can->can_base);
+    const uint8_t tx_flags = tx_rx_flags & (CAN_EVENT_TX_PRIMARY_BUF | CAN_EVENT_TX_SECONDARY_BUF);
+
+    /* Clear old TX flags before reporting completion can release the TX slot. */
+    if (tx_flags != 0U)
+    {
+        can_clear_tx_rx_flags(hpm_can->can_base, tx_flags);
+    }
 
     /* Handle high-priority message transmission completion */
     if ((tx_rx_flags & CAN_EVENT_TX_PRIMARY_BUF) != 0U)
@@ -379,8 +386,8 @@ static void hpm_can_isr(int vector, hpm_can_t *hpm_can)
         can_update_error_status(hpm_can);
     }
 
-    /* Clear processed interrupt flags */
-    can_clear_tx_rx_flags(hpm_can->can_base, tx_rx_flags);
+    /* Do not clear TX flags again: a new frame may have completed. */
+    can_clear_tx_rx_flags(hpm_can->can_base, tx_rx_flags & (uint8_t)~tx_flags);
     can_clear_error_interrupt_flags(hpm_can->can_base, error_flags);
 }
 
