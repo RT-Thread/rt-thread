@@ -12,10 +12,11 @@ permissions: {}
 
 jobs:
   issue-claim:
+    # Let the Python handler validate /claim's position and token boundary.
     if: >-
       github.event.issue.pull_request == null &&
       github.event.comment.user.type != 'Bot' &&
-      (github.event.comment.body == '/claim' ||
+      (contains(github.event.comment.body, '/claim') ||
       github.event.comment.body == '/unclaim')
     runs-on: ubuntu-22.04
     timeout-minutes: 5

@@ -144,19 +144,43 @@ class ClientTests(unittest.TestCase):
 
 
 class CommandParsingTests(unittest.TestCase):
-    def test_accepts_only_standalone_commands(self):
-        self.assertEqual(issue_claim.parse_command("/claim"), "claim")
-        self.assertEqual(issue_claim.parse_command("/UNCLAIM"), "unclaim")
+    def test_accepts_claim_at_start_of_comment(self):
         for body in (
-            " /claim",
-            "/claim\n",
-            "/claim me",
+            "/claim",
+            "/claim I can investigate this.",
+            "/claim\nI can investigate this.",
+            "   /claim  ",
+            "/claim\tI can investigate this.\n",
+            " \r\n /CLAIM\r\nI can investigate this.",
+            "/claim\u3000I can investigate this.",
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(issue_claim.parse_command(body), "claim")
+
+    def test_unclaim_still_requires_a_standalone_command(self):
+        self.assertEqual(issue_claim.parse_command("/unclaim"), "unclaim")
+        self.assertEqual(issue_claim.parse_command("/UNCLAIM"), "unclaim")
+        self.assertIsNone(issue_claim.parse_command("/unclaim with a reason"))
+        self.assertIsNone(issue_claim.parse_command(" /unclaim"))
+
+    def test_ignores_prose_code_quotes_and_other_commands(self):
+        for body in (
+            "Thanks for reporting this.",
             "please /claim",
-            "/claim\nthanks",
+            "I can help.\n/claim",
+            "> /claim",
             "`/claim`",
+            "```text\n/claim\n```",
+            "\n    /claim in an indented code block",
+            "\t/claim",
+            "/claiming",
+            "/claim-next",
+            "/claim: explanation",
+            "/assign /claim",
             "",
         ):
-            self.assertIsNone(issue_claim.parse_command(body))
+            with self.subTest(body=body):
+                self.assertIsNone(issue_claim.parse_command(body))
 
     def test_filters_pull_requests_bots_and_other_actions(self):
         pull_request = make_event()
@@ -290,6 +314,32 @@ class HandlerTests(unittest.TestCase):
         comment = [call for call in client.calls if call[0] == "create_comment"][-1]
         self.assertIn("<!-- rt-thread-issue-claim:100 -->", comment[3])
         self.assertNotIn("state:claimed", comment[3])
+
+    def test_claim_with_explanation_assigns_comment_author(self):
+        client = FakeClient(
+            [make_issue(), make_issue(), make_issue(assignees=("alice",))]
+        )
+        event = make_event(" /claim I can investigate this.\n")
+
+        self.assertEqual(issue_claim.handle_event(event, client), "claimed")
+        self.assertIn(
+            ("add_assignees", "RT-Thread/rt-thread", 42, ("alice",)),
+            client.calls,
+        )
+
+    def test_claim_with_explanation_still_rejects_closed_or_assigned_issues(self):
+        for issue, expected in (
+            (make_issue(state="closed"), "closed"),
+            (make_issue(assignees=("bob",)), "assigned"),
+        ):
+            with self.subTest(expected=expected):
+                client = FakeClient([issue])
+                event = make_event("/claim I can investigate this.")
+
+                self.assertEqual(issue_claim.handle_event(event, client), expected)
+                self.assertFalse(
+                    any(call[0] == "add_assignees" for call in client.calls)
+                )
 
     def test_unassignable_user_is_tracked_by_comment_and_label(self):
         client = FakeClient(
