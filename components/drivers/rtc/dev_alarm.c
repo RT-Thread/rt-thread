@@ -48,6 +48,24 @@ rt_inline rt_uint32_t alarm_mkdaysec(struct tm *time)
 }
 
 /*
+ * Return elapsed seconds from the pending trigger to now.  A trigger from the
+ * previous day has a negative day-second difference after midnight, so
+ * normalize differences older than half a day; a same-day future trigger is
+ * at most two periods away and must stay negative.
+ */
+rt_inline rt_int32_t alarm_elapsed_sec(rt_uint32_t now, rt_uint32_t alarm)
+{
+    rt_int32_t diff = (rt_int32_t)now - (rt_int32_t)alarm;
+
+    if (diff < -(12 * 3600))
+    {
+        diff += 24 * 3600;
+    }
+
+    return diff;
+}
+
+/*
  * Return true when the pending trigger is due.  Minute and hour alarms keep
  * their next trigger at most one period away, so a trigger in [0, 24h) is
  * either due or produced by a wrap around midnight.  Treat only the last
@@ -59,26 +77,26 @@ rt_inline rt_uint32_t alarm_mkdaysec(struct tm *time)
 rt_inline rt_bool_t alarm_is_due(rt_uint32_t now, rt_uint32_t alarm,
                                  rt_uint32_t period)
 {
-    rt_int32_t diff = (rt_int32_t)now - (rt_int32_t)alarm;
+    rt_int32_t diff = alarm_elapsed_sec(now, alarm);
 
     return (diff >= 0) && (diff < (rt_int32_t)(24 * 3600 - period));
 }
 
 /*
- * Return true when the pending trigger was passed within the last period and
- * the scan arrived after the configured sub-field.  This detects a delayed
- * scan of the pending trigger without mistaking a future reschedule for one.
- * A trigger that just passed across midnight has a negative day-second
- * difference, so normalize it before comparing with the alarm period.
+ * Return true when the pending trigger is overdue and the scan arrived after
+ * the configured sub-field.  This detects a delayed scan of the pending
+ * trigger without mistaking a future reschedule for one.  A previous-day
+ * trigger whose scan crossed midnight may be a full period late or more, so
+ * any previous-day difference is treated as overdue.
  */
 rt_inline rt_bool_t alarm_is_late(rt_uint32_t now, rt_uint32_t alarm,
                                   rt_uint32_t period)
 {
     rt_int32_t diff = (rt_int32_t)now - (rt_int32_t)alarm;
 
-    if (diff < 0)
+    if (diff < -(12 * 3600))
     {
-        diff += 24 * 3600;
+        return RT_TRUE;
     }
 
     return (diff > 0) && (diff < (rt_int32_t)period);
