@@ -43,10 +43,6 @@ static int stm32_ospi_init(struct rt_ospi_device *device, struct rt_ospi_configu
 
     struct rt_spi_configuration *cfg = &ospi_cfg->parent;
     struct stm32_ospi_bus *ospi_bus = device->parent.bus->parent.user_data;
-    rt_memset(&ospi_bus->OSPI_Handler, 0, sizeof(ospi_bus->OSPI_Handler));
-
-    OSPI_HandleTypeDef OSPI_Handler_config = OSPI_BUS_CONFIG;
-    ospi_bus->OSPI_Handler = OSPI_Handler_config;
 
     if (cfg->max_hz == 0)
     {
@@ -74,6 +70,11 @@ static int stm32_ospi_init(struct rt_ospi_device *device, struct rt_ospi_configu
         LOG_E("OSPI init failed, OSPI frequency(%d) is out of range.", cfg->max_hz);
         return -RT_ERROR;
     }
+
+    rt_memset(&ospi_bus->OSPI_Handler, 0, sizeof(ospi_bus->OSPI_Handler));
+
+    OSPI_HandleTypeDef OSPI_Handler_config = OSPI_BUS_CONFIG;
+    ospi_bus->OSPI_Handler = OSPI_Handler_config;
 
     ospi_bus->OSPI_Handler.Init.ClockPrescaler = prescaler;
 
@@ -391,6 +392,12 @@ static rt_ssize_t ospixfer(struct rt_spi_device *device, struct rt_spi_message *
 
     /* TX and RX buffer exists at the same time is invalid */
     if ((sndb != RT_NULL) && (rcvb != RT_NULL))
+    {
+        return -RT_EINVAL;
+    }
+
+    /* STM32L4 OSPI supports at most 31 dummy cycles */
+    if (ospi_message->dummy_cycles > 31)
     {
         return -RT_EINVAL;
     }

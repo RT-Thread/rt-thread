@@ -345,7 +345,8 @@ static bool read_basic_table(sfud_flash *flash, sfdp_para_header *basic_header)
             sfdp->eraser[j].size = 1L << table[28 + 2 * i];
             sfdp->eraser[j].cmd = table[28 + 2 * i + 1];
 #ifdef SFUD_USING_OSPI
-            sfdp->eraser[j].cmd_4b = sfdp->eraser[j].cmd;
+            /* 0xFF: invalid until a valid 4-byte erase command is read from 4BAIT */
+            sfdp->eraser[j].cmd_4b = 0xFF;
             sfdp->eraser[j].type_index = i;
 #endif
             SFUD_DEBUG("Flash device supports %ldKB block erase. Command is 0x%02X.", sfdp->eraser[j].size / 1024,

@@ -347,7 +347,7 @@ static sfud_err ospi_write_read(const struct __sfud_spi *spi, uint32_t addr, sfu
     /* Ensure correct OSPI message chaining by setting next pointer to NULL, preventing unintended data transmission issues.*/
     message.parent.next = RT_NULL;
     rt_ssize_t ret = rt_ospi_transfer_message(ospi_dev, &message);
-    if ((send_size && (ret != message.parent.length)) || (read_size && (ret != message.parent.length)) || (ret < 0))
+    if ((ret <= 0) || (send_size && (ret != message.parent.length)) || (read_size && (ret != message.parent.length)))
     {
         result = SFUD_ERR_TIMEOUT;
     }

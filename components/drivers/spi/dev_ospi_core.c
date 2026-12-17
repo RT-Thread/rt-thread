@@ -16,13 +16,18 @@ extern rt_err_t spi_bus_register(struct rt_spi_bus *bus,
 
 rt_err_t rt_ospi_configure(struct rt_ospi_device *device, struct rt_ospi_configuration *cfg)
 {
+    struct rt_ospi_configuration old_config;
+    rt_err_t result;
+
     RT_ASSERT(device != RT_NULL);
     RT_ASSERT(cfg != RT_NULL);
+
+    old_config = device->config;
 
     /* reset the CS pin */
     if (device->parent.cs_pin != PIN_NONE)
     {
-        rt_err_t result = rt_mutex_take(&(device->parent.bus->lock), RT_WAITING_FOREVER);
+        result = rt_mutex_take(&(device->parent.bus->lock), RT_WAITING_FOREVER);
         if (result == RT_EOK)
         {
             if (cfg->parent.mode & RT_SPI_CS_HIGH)
@@ -54,7 +59,13 @@ rt_err_t rt_ospi_configure(struct rt_ospi_device *device, struct rt_ospi_configu
     device->config.medium_size = cfg->medium_size;
     device->config.dtr_mode = cfg->dtr_mode;
 
-    return rt_spi_bus_configure(&device->parent);
+    result = rt_spi_bus_configure(&device->parent);
+    if ((result != RT_EOK) && (result != -RT_EBUSY))
+    {
+        device->config = old_config;
+    }
+
+    return result;
 }
 
 rt_err_t rt_ospi_bus_register(struct rt_spi_bus *bus, const char *name, const struct rt_spi_ops *ops)
