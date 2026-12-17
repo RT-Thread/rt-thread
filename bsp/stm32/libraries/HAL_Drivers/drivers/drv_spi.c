@@ -561,6 +561,18 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
         }
         else if (message->recv_buf)
         {
+            /*
+             * In 2-line master mode, HAL_SPI_Receive_DMA() delegates to
+             * HAL_SPI_TransmitReceive_DMA() to clock dummy bytes, which
+             * requires an active TX DMA channel as well.
+             */
+            if (use_rx_dma &&
+                spi_handle->Init.Mode == SPI_MODE_MASTER &&
+                spi_handle->Init.Direction == SPI_DIRECTION_2LINES &&
+                (!use_tx_dma || spi_handle->hdmatx == RT_NULL))
+            {
+                use_rx_dma = RT_FALSE;
+            }
             use_tx_dma = RT_FALSE;
         }
         else
@@ -583,8 +595,24 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
             const rt_size_t aligned_len = send_length;
             const rt_bool_t rx_need_bounce = !RT_IS_ALIGN((rt_ubase_t)recv_buf, align_size);
 #endif
+            const rt_bool_t tx_need_bounce = (send_buf && use_tx_dma &&
+                                              !RT_IS_ALIGN((rt_ubase_t)send_buf, align_size));
+            const rt_bool_t rx_use_bounce = (recv_buf && use_rx_dma && rx_need_bounce);
+#if defined(SOC_SERIES_STM32H7) && defined(SPI6)
+            /*
+             * SPI6 on STM32H7 uses BDMA, which can only access D3 SRAM4.
+             * Avoid bouncing through the default heap (typically AXI/D2 SRAM)
+             * and fall back to interrupt/polling instead.
+             */
+            if (spi_handle->Instance == SPI6 && (tx_need_bounce || rx_use_bounce))
+            {
+                use_tx_dma = RT_FALSE;
+                use_rx_dma = RT_FALSE;
+                dma_eligible = RT_FALSE;
+            }
+#endif
             /* Prepare DMA buffers only if the corresponding DMA will be used */
-            if (send_buf && use_tx_dma && !RT_IS_ALIGN((rt_ubase_t)send_buf, align_size))
+            if (dma_eligible && tx_need_bounce)
             {
                 aligned_send_buf = rt_malloc_align(aligned_len, align_size);
                 if (aligned_send_buf == RT_NULL)
@@ -600,7 +628,7 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
 #endif
             }
 
-            if (recv_buf && use_rx_dma && rx_need_bounce)
+            if (dma_eligible && rx_use_bounce)
             {
                 aligned_recv_buf = rt_malloc_align(aligned_len, align_size);
                 if (aligned_recv_buf == RT_NULL)
