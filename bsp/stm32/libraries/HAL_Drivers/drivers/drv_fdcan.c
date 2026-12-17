@@ -447,7 +447,11 @@ static int _inline_can_sendmsg(struct rt_can_device *can, const void *buf, rt_ui
     pmsg = (struct rt_can_msg *) buf;
 
     /* Check the parameters */
-    tmp_u32DataLen = length_to_dlc( pmsg->len);
+    if (pmsg->len >= sizeof(fdcan_dlc_table) / sizeof(fdcan_dlc_table[0]))
+    {
+        return -RT_EINVAL;
+    }
+    tmp_u32DataLen = length_to_dlc(pmsg->len);
 
     if(pmsg->ide == RT_CAN_EXTID)
     {
