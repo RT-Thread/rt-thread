@@ -924,6 +924,7 @@ static int af_unix_ioctl_get_int(void *argument, int *value)
     return 0;
 }
 
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
 /*
  * Check that every page covering [addr, addr + size) is mapped with user
  * write permission.  Caller must hold the address-space lock.
@@ -969,6 +970,7 @@ static rt_bool_t af_unix_user_range_writable(struct rt_lwp *lwp,
 
     return RT_TRUE;
 }
+#endif /* defined(RT_USING_LWP) && defined(ARCH_MM_MMU) */
 
 /* Write an int ioctl argument, translating it to user space if needed. */
 static int af_unix_ioctl_put_int(void *argument, int value)
