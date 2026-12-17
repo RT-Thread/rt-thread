@@ -38,49 +38,62 @@ static rt_err_t wdt_control(rt_watchdog_t *wdt, int cmd, void *arg)
     {
         /* feed the watchdog */
     case RT_DEVICE_CTRL_WDT_KEEPALIVE:
-        if(HAL_IWDG_Refresh(&stm32_wdt.hiwdg) != HAL_OK)
+        if (HAL_IWDG_Refresh(&stm32_wdt.hiwdg) != HAL_OK)
         {
             LOG_E("watch dog keepalive fail.");
+            return -RT_ERROR;
         }
         break;
         /* set watchdog timeout */
     case RT_DEVICE_CTRL_WDT_SET_TIMEOUT:
-#if defined(LSI_VALUE)
-        if(LSI_VALUE)
+        if (arg == RT_NULL)
         {
-            stm32_wdt.hiwdg.Init.Reload = (*((rt_uint32_t*)arg)) * LSI_VALUE / 256 ;
-        }
-        else
-        {
-            LOG_E("Please define the value of LSI_VALUE!");
-        }
-        if(stm32_wdt.hiwdg.Init.Reload > 0xFFF)
-        {
-            LOG_E("wdg set timeout parameter too large, please less than %ds",0xFFF * 256 / LSI_VALUE);
             return -RT_EINVAL;
         }
-#else
-  #error "Please define the value of LSI_VALUE!"
-#endif
-        if(stm32_wdt.is_start)
-        {
-            if (HAL_IWDG_Init(&stm32_wdt.hiwdg) != HAL_OK)
-            {
-                LOG_E("wdg set timeout failed.");
-                return -RT_ERROR;
-            }
-        }
-        break;
-    case RT_DEVICE_CTRL_WDT_GET_TIMEOUT:
 #if defined(LSI_VALUE)
-        if(LSI_VALUE)
+        if (LSI_VALUE == 0)
         {
-            (*((rt_uint32_t*)arg)) = stm32_wdt.hiwdg.Init.Reload * 256 / LSI_VALUE;
+            LOG_E("Please define the value of LSI_VALUE!");
+            return -RT_EINVAL;
         }
         else
         {
-            LOG_E("Please define the value of LSI_VALUE!");
+            rt_uint32_t prev_reload = stm32_wdt.hiwdg.Init.Reload;
+            rt_uint64_t reload = ((rt_uint64_t)(*((rt_uint32_t *)arg)) * (rt_uint64_t)LSI_VALUE) / 256ULL;
+
+            if (reload > 0xFFFU)
+            {
+                LOG_E("wdg set timeout parameter too large, please less than %ds", 0xFFF * 256 / LSI_VALUE);
+                return -RT_EINVAL;
+            }
+
+            stm32_wdt.hiwdg.Init.Reload = (rt_uint32_t)reload;
+            if (stm32_wdt.is_start)
+            {
+                if (HAL_IWDG_Init(&stm32_wdt.hiwdg) != HAL_OK)
+                {
+                    stm32_wdt.hiwdg.Init.Reload = prev_reload;
+                    LOG_E("wdg set timeout failed.");
+                    return -RT_ERROR;
+                }
+            }
         }
+#else
+#error "Please define the value of LSI_VALUE!"
+#endif
+        break;
+    case RT_DEVICE_CTRL_WDT_GET_TIMEOUT:
+        if (arg == RT_NULL)
+        {
+            return -RT_EINVAL;
+        }
+#if defined(LSI_VALUE)
+        if (LSI_VALUE == 0)
+        {
+            LOG_E("Please define the value of LSI_VALUE!");
+            return -RT_EINVAL;
+        }
+        (*((rt_uint32_t *)arg)) = stm32_wdt.hiwdg.Init.Reload * 256 / LSI_VALUE;
 #else
   #error "Please define the value of LSI_VALUE!"
 #endif
