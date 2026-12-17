@@ -412,7 +412,7 @@ static rt_err_t gicv3_redist_init(void)
         rt_size_t offset = 0;
 
         base = _gic.redist_regions[i].base;
-        if (!base || rsize < GICR_TYPER + sizeof(rt_uint64_t))
+        if (!base || rsize < GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE)
         {
             continue;
         }
@@ -420,7 +420,7 @@ static rt_err_t gicv3_redist_init(void)
         do {
             rt_size_t step;
 
-            if (offset > rsize - (GICR_TYPER + sizeof(rt_uint64_t)))
+            if (offset > rsize - (GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE))
             {
                 break;
             }
