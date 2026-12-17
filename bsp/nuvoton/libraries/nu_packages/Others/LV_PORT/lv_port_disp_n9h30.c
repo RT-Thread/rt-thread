@@ -10,30 +10,30 @@
 #include <lvgl.h>
 #include "mmu.h"
 
-#define LOG_TAG             "lvgl.disp"
+#define LOG_TAG "lvgl.disp"
 #define DBG_ENABLE
-#define DBG_SECTION_NAME   LOG_TAG
-#define DBG_LEVEL DBG_ERROR
+#define DBG_SECTION_NAME LOG_TAG
+#define DBG_LEVEL        DBG_ERROR
 #define DBG_COLOR
 #include <rtdbg.h>
 
 #if !defined(NU_PKG_LVGL_RENDERING_LAYER)
-    #define NU_PKG_LVGL_RENDERING_LAYER "lcd"
+#define NU_PKG_LVGL_RENDERING_LAYER "lcd"
 #endif
 
 #if !defined(NU_PKG_LVGL_RENDERING_FULL_REFRESH)
-    #define NU_PKG_LVGL_RENDERING_FULL_REFRESH  0
+#define NU_PKG_LVGL_RENDERING_FULL_REFRESH 0
 #endif
 
 #ifndef UNCACHEABLE
-    #define UNCACHEABLE    (0x80000000)
+#define UNCACHEABLE (0x80000000)
 #endif
 
 static uint32_t u32FirstFlush = 0;
-static struct rt_device_graphic_info info = {0};
+static struct rt_device_graphic_info info = { 0 };
 static void *buf3_next = RT_NULL;
 
-#if defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR==8)
+#if defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR == 8)
 
 #include "lv_gpu_n9h30_2dge.h"
 
@@ -52,9 +52,13 @@ static void lv_port_disp_full_refresh(lv_disp_drv_t *disp_drv, const lv_area_t *
         {
             /* vsync-none: Use triple screen-sized buffers. */
             if (pdb->buf1 == color_p)
+            {
                 pdb->buf1 = buf3_next;
+            }
             else
+            {
                 pdb->buf2 = buf3_next;
+            }
 
             pdb->buf_act = buf3_next;
             buf3_next = color_p;
@@ -81,21 +85,21 @@ static void lv_port_disp_partial(lv_disp_drv_t *disp_drv, const lv_area_t *area,
     int32_t area_w = lv_area_get_width(area);
     int32_t area_h = lv_area_get_height(area);
 
-    lv_draw_sw_blend_dsc_t blend_flush = {0};
-    lv_draw_ctx_t draw_flush = {0};
-    lv_area_t flush_area = {0, 0, info.width - 1, info.height - 1 };
+    lv_draw_sw_blend_dsc_t blend_flush = { 0 };
+    lv_draw_ctx_t draw_flush = { 0 };
+    lv_area_t flush_area = { 0, 0, info.width - 1, info.height - 1 };
 
     //rt_kprintf("[nu_flush %d %08x] %dx%d %d %d\n", lv_area_get_size(area), color_p, area_w, area_h, area->x1, area->y1 );
 
     blend_flush.blend_area = area;
-    blend_flush.src_buf    = color_p;
-    blend_flush.mask_buf   = NULL;
-    blend_flush.opa        = LV_OPA_MAX;
+    blend_flush.src_buf = color_p;
+    blend_flush.mask_buf = NULL;
+    blend_flush.opa = LV_OPA_MAX;
     blend_flush.blend_mode = LV_BLEND_MODE_NORMAL;
 
-    draw_flush.buf         = info.framebuffer;
-    draw_flush.clip_area   = &flush_area;
-    draw_flush.buf_area    = &flush_area;
+    draw_flush.buf = info.framebuffer;
+    draw_flush.clip_area = &flush_area;
+    draw_flush.buf_area = &flush_area;
 
     lv_draw_n9h30_2dge_blend(&draw_flush, (const lv_draw_sw_blend_dsc_t *)&blend_flush);
 
@@ -161,7 +165,7 @@ RT_WEAK void lv_port_disp_init(void)
     disp_drv.hor_res = info.width;
     disp_drv.ver_res = info.height;
 
-#if defined(NU_PKG_LVGL_RENDERING_FULL_REFRESH) && (NU_PKG_LVGL_RENDERING_FULL_REFRESH==1)
+#if defined(NU_PKG_LVGL_RENDERING_FULL_REFRESH) && (NU_PKG_LVGL_RENDERING_FULL_REFRESH == 1)
     disp_drv.full_refresh = 1;
     disp_drv.flush_cb = lv_port_disp_full_refresh;
     buf1 = (void *)((uint32_t)info.framebuffer & (~UNCACHEABLE));
@@ -189,7 +193,7 @@ RT_WEAK void lv_port_disp_init(void)
 
     /* Register user_data */
     disp_drv.user_data = lcd_device;
-#if (LV_GPU_USE_N9H30_2DGE==1)
+#if (LV_GPU_USE_N9H30_2DGE == 1)
     disp_drv.draw_ctx_init = lv_draw_n9h30_2dge_ctx_init;
     disp_drv.draw_ctx_deinit = lv_draw_n9h30_2dge_ctx_init;
     disp_drv.draw_ctx_size = sizeof(lv_draw_n9h30_2dge_ctx_t);
@@ -209,7 +213,7 @@ RT_WEAK void lv_port_disp_init(void)
     }
 }
 
-#elif defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR==9)
+#elif defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR == 9)
 
 static void lv_port_disp_full_refresh(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
@@ -234,7 +238,6 @@ static void lv_port_disp_full_refresh(lv_display_t *disp, const lv_area_t *area,
     lv_display_flush_ready(disp);
 }
 
-
 static volatile int32_t s_i32GDMAIdx = -1;
 
 static bool _isConstrained(uint32_t px_size, const lv_area_t *area)
@@ -246,10 +249,14 @@ static bool _isConstrained(uint32_t px_size, const lv_area_t *area)
 
         /* Check Hardware constraint: The stride must be a word-alignment. */
         bool bAlignedWord = ((dst_stride & 0x3) == 0) &&
-                            (((area->x1 * px_size) & 0x3) == 0) ? true : false;
+                                    (((area->x1 * px_size) & 0x3) == 0)
+                                ? true
+                                : false;
 
         if (!bAlignedWord)
+        {
             goto exit_isConstrained;
+        }
     }
 
     return false;
@@ -281,50 +288,52 @@ static void lv_port_disp_partial(lv_display_t *disp, const lv_area_t *area, uint
 #endif
 #if LV_USE_DRAW_2DGE
         if (!_isConstrained(px_size, area))
-        {
-            int32_t dest_w = lv_area_get_width(area);
-            int32_t dest_h = lv_area_get_height(area);
-            int32_t dest_stride = info.width * px_size;
+    {
+        int32_t dest_w = lv_area_get_width(area);
+        int32_t dest_h = lv_area_get_height(area);
+        int32_t dest_stride = info.width * px_size;
 
-            ge2dInit(px_size * 8, info.width, info.height, (void *)info.framebuffer);
+        ge2dInit(px_size * 8, info.width, info.height, (void *)info.framebuffer);
 
-            ge2dBitblt_SetAlphaMode(0, 0, 0);
-            ge2dBitblt_SetDrawMode(0, 0, 0);
+        ge2dBitblt_SetAlphaMode(0, 0, 0);
+        ge2dBitblt_SetDrawMode(0, 0, 0);
 
-            const uint8_t *dest_start_buf = info.framebuffer + (area->y1 * dest_stride);
+        const uint8_t *dest_start_buf = info.framebuffer + (area->y1 * dest_stride);
 
-            /* Clean. then invalidate cache line of dest buffer to memory */
-            mmu_clean_invalidated_dcache((uint32_t)dest_start_buf, dest_stride * dest_h);
+        /* Clean. then invalidate cache line of dest buffer to memory */
+        mmu_clean_invalidated_dcache((uint32_t)dest_start_buf, dest_stride * dest_h);
 
-            /* Flush cache line of src buffer to memory */
-            mmu_clean_dcache((uint32_t)px_map, dest_w * dest_h * px_size);
+        /* Flush cache line of src buffer to memory */
+        mmu_clean_dcache((uint32_t)px_map, dest_w * dest_h * px_size);
 
-            ge2dSpriteBlt_Screen(area->x1, area->y1, dest_w, dest_h, (void *)px_map);
-        }
-        else
+        ge2dSpriteBlt_Screen(area->x1, area->y1, dest_w, dest_h, (void *)px_map);
+    }
+    else
 #endif
-        {
-            int32_t x, y;
-            int32_t w = lv_area_get_width(area);
-            int32_t h = lv_area_get_height(area);
+    {
+        int32_t x, y;
+        int32_t w = lv_area_get_width(area);
+        int32_t h = lv_area_get_height(area);
 
-#if (LV_COLOR_DEPTH==16)
-            uint16_t *pDisp = (uint16_t *)info.framebuffer + (LV_HOR_RES_MAX * area->y1 + area->x1);
-            uint16_t *pSrc = (uint16_t *)px_map;
-#elif (LV_COLOR_DEPTH==32)
-            uint32_t *pDisp = (uint32_t *)info.framebuffer + (LV_HOR_RES_MAX * area->y1 + area->x1);
-            uint32_t *pSrc = (uint32_t *)px_map;
+#if (LV_COLOR_DEPTH == 16)
+        uint16_t *pDisp = (uint16_t *)info.framebuffer + (LV_HOR_RES_MAX * area->y1 + area->x1);
+        uint16_t *pSrc = (uint16_t *)px_map;
+#elif (LV_COLOR_DEPTH == 32)
+        uint32_t *pDisp = (uint32_t *)info.framebuffer + (LV_HOR_RES_MAX * area->y1 + area->x1);
+        uint32_t *pSrc = (uint32_t *)px_map;
 #endif
 
-            for (y = 0; y < h; y++)
+        for (y = 0; y < h; y++)
+        {
+            for (x = 0; x < w; x++)
             {
-                for (x = 0; x < w; x++)
-                    pDisp[x] = pSrc[x];
-
-                pDisp += LV_HOR_RES_MAX;
-                pSrc += w;
+                pDisp[x] = pSrc[x];
             }
+
+            pDisp += LV_HOR_RES_MAX;
+            pSrc += w;
         }
+    }
 
     if (!u32FirstFlush)
     {
@@ -385,18 +394,18 @@ RT_WEAK void lv_port_disp_init(void)
     disp = lv_display_create(info.width, info.height);
     RT_ASSERT(disp != NULL);
 
-#if defined(NU_PKG_LVGL_RENDERING_FULL_REFRESH) && (NU_PKG_LVGL_RENDERING_FULL_REFRESH==1)
+#if defined(NU_PKG_LVGL_RENDERING_FULL_REFRESH) && (NU_PKG_LVGL_RENDERING_FULL_REFRESH == 1)
     lv_color_format_t cf = lv_display_get_color_format(disp);
 
-    lv_display_set_flush_cb(disp, lv_port_disp_full_refresh); /*Set a flush callback to draw to the display*/
+    lv_display_set_flush_cb(disp, lv_port_disp_full_refresh);                         /*Set a flush callback to draw to the display*/
     lv_display_set_buffers(disp, buf1, buf2, u32FBSize, LV_DISPLAY_RENDER_MODE_FULL); /*Set an initialized buffer*/
 
     LOG_I("Use two screen-size buffer, buf1: 0x%08x, buf2: 0x%08x: 0x%08x", buf1, buf2);
 #else
     buf3_next = (void *)(buf2 + u32FBSize);
 
-    lv_display_set_flush_cb(disp, lv_port_disp_partial);               /*Set a flush callback to draw to the display*/
-    lv_display_set_flush_wait_cb(disp, lv_port_disp_flush_wait);       /*Set a flush wait callback*/
+    lv_display_set_flush_cb(disp, lv_port_disp_partial);                                      /*Set a flush callback to draw to the display*/
+    lv_display_set_flush_wait_cb(disp, lv_port_disp_flush_wait);                              /*Set a flush wait callback*/
     lv_display_set_buffers(disp, buf2, buf3_next, u32FBSize, LV_DISPLAY_RENDER_MODE_PARTIAL); /*Set an initialized buffer*/
 
     LOG_I("Use two screen-size shadow buffer, 0x%08x, 0x%08x.", buf2, buf3_next);

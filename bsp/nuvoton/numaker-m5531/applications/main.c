@@ -10,19 +10,19 @@
 
 #if defined(RT_USING_PIN)
 /* defined the LEDR pin: PH.4 */
-#define LEDR   "PH.4"
+#define LEDR "PH.4"
 
 /* defined the LEDY pin: PD.6 */
-#define LEDY   "PD.6"
+#define LEDY "PD.6"
 
 /* defined the LEDG pin: PD.5 */
-#define LEDG   "PD.5"
+#define LEDG "PD.5"
 
 /* defined the BTN0 pin: PI.11 */
-#define BTN0   "PI.11"
+#define BTN0 "PI.11"
 
 /* defined the BTN1 pin: PH.1 */
-#define BTN1   "PH.1"
+#define BTN1 "PH.1"
 
 static rt_base_t pin_ledr;
 static rt_base_t pin_btn0;

@@ -14,38 +14,38 @@
 #include "drv_log.h"
 
 #if defined(RT_USING_CACHE)
-    #define SDH_ALIGN_LEN   32
+#define SDH_ALIGN_LEN 32
 #else
-    #define SDH_ALIGN_LEN   4
+#define SDH_ALIGN_LEN 4
 #endif
 
 #if !defined(SDH_BLOCK_SIZE)
-    #define SDH_BLOCK_SIZE   512UL
+#define SDH_BLOCK_SIZE 512UL
 #endif
 
-#define SDH_BUFF_SIZE   SDH_BLOCK_SIZE
+#define SDH_BUFF_SIZE SDH_BLOCK_SIZE
 
 #define SDH_SetClock SDH_Set_clock
 
-#define DEFINE_NU_SDH(_idx, _cachebuf)  \
-    {                                   \
-        .m_module = {                   \
-            .name = "sdh" #_idx,       \
-            .base = SDH##_idx,          \
-            .eIRQn = SDH##_idx##_IRQn,  \
-            .RstId = SDH##_idx##_RST,   \
-            .ModId = SDH##_idx##_MODULE,\
-        },                              \
+#define DEFINE_NU_SDH(_idx, _cachebuf)         \
+    {                                          \
+        .m_module = {                          \
+            .name = "sdh" #_idx,               \
+            .base = SDH##_idx,                 \
+            .eIRQn = SDH##_idx##_IRQn,         \
+            .RstId = SDH##_idx##_RST,          \
+            .ModId = SDH##_idx##_MODULE,       \
+        },                                     \
         .cachebuf = (rt_uint8_t *)(_cachebuf), \
     }
 
-#define DEFINE_SDH_IRQ_HANDLER(_idx) \
-void SDH##_idx##_IRQHandler(void)    \
-{                                    \
-    rt_interrupt_enter();            \
-    nu_sdh_isr(&nu_sdh_arr[SDH##_idx##_IDX]); \
-    rt_interrupt_leave();            \
-}
+#define DEFINE_SDH_IRQ_HANDLER(_idx)              \
+    void SDH##_idx##_IRQHandler(void)             \
+    {                                             \
+        rt_interrupt_enter();                     \
+        nu_sdh_isr(&nu_sdh_arr[SDH##_idx##_IDX]); \
+        rt_interrupt_leave();                     \
+    }
 
 /* Types / Structures ---------------------------------------------------------*/
 enum
@@ -63,14 +63,14 @@ enum
 /* Types / Structures ---------------------------------------------------------*/
 struct nu_sdh
 {
-    struct rt_mmcsd_host  *host;
+    struct rt_mmcsd_host *host;
     const struct nu_module m_module;
 
-    rt_uint8_t         *cachebuf;
-    rt_uint32_t         u32CmdResp0;
-    rt_uint32_t         u32CmdResp1;
-    rt_uint32_t         u32CurClk;
-    rt_tick_t        LastNotice;
+    rt_uint8_t *cachebuf;
+    rt_uint32_t u32CmdResp0;
+    rt_uint32_t u32CmdResp1;
+    rt_uint32_t u32CurClk;
+    rt_tick_t LastNotice;
 };
 typedef struct nu_sdh *nu_sdh_t;
 
@@ -80,14 +80,13 @@ static int SDH_GetBusStatus(SDH_T *sdh, rt_uint32_t mask);
 
 /* Static Variables ----------------------------------------------------------*/
 #if defined(BSP_USING_SDH0)
-    rt_align(SDH_ALIGN_LEN) static rt_uint32_t g_au32CacheBuf_SDH0[SDH_BUFF_SIZE / 4];
+rt_align(SDH_ALIGN_LEN) static rt_uint32_t g_au32CacheBuf_SDH0[SDH_BUFF_SIZE / 4];
 #endif
 #if defined(BSP_USING_SDH1)
-    rt_align(SDH_ALIGN_LEN) static rt_uint32_t g_au32CacheBuf_SDH1[SDH_BUFF_SIZE / 4];
+rt_align(SDH_ALIGN_LEN) static rt_uint32_t g_au32CacheBuf_SDH1[SDH_BUFF_SIZE / 4];
 #endif
 
-static struct nu_sdh nu_sdh_arr [] =
-{
+static struct nu_sdh nu_sdh_arr[] = {
 #if defined(BSP_USING_SDH0)
     DEFINE_NU_SDH(0, g_au32CacheBuf_SDH0),
 #endif
@@ -117,7 +116,6 @@ static int SDH_SetBusWidth(SDH_T *sdh, rt_uint32_t bw)
 exit_SDH_SetBusWidth:
 
     return -1;
-
 }
 
 static int SDH_GetBusStatus(SDH_T *sdh, rt_uint32_t mask)
@@ -130,12 +128,17 @@ static int SDH_GetBusStatus(SDH_T *sdh, rt_uint32_t mask)
         int clk_tout = 0x10000;
         sdh->CTL |= SDH_CTL_CLK8OEN_Msk;
         while ((sdh->CTL & SDH_CTL_CLK8OEN_Msk) && (clk_tout-- > 0))
-        { }
+        {
+        }
         if (clk_tout < 0)
+        {
             return -RT_ETIMEOUT;
+        }
 
         if (SDH_GET_INT_FLAG(sdh, check_mask))
+        {
             return RT_EOK;
+        }
     }
     return -RT_ETIMEOUT;
 }
@@ -145,16 +148,18 @@ static int SDH_GetCD(SDH_T *sdh)
     int i32CD = 0;
     if ((sdh->GCTL & SDH_GCTL_SDEN_Msk) == SDH_GCTL_SDEN_Msk)
     {
-        if ((sdh->INTEN & SDH_INTEN_CDSRC_Msk) == SDH_INTEN_CDSRC_Msk)     /* Card detect pin from GPIO */
+        if ((sdh->INTEN & SDH_INTEN_CDSRC_Msk) == SDH_INTEN_CDSRC_Msk) /* Card detect pin from GPIO */
         {
             i32CD = (sdh->INTSTS & SDH_INTSTS_CDSTS_Msk) ? 0 : 1;
         }
-        else   /* Card detect pin from DAT3 mode */
+        else /* Card detect pin from DAT3 mode */
         {
             __IO rt_uint32_t i;
 
             sdh->CTL |= SDH_CTL_CLKKEEP_Msk;
-            for (i = 0ul; i < 5000ul; i++) { }
+            for (i = 0ul; i < 5000ul; i++)
+            {
+            }
 
             i32CD = ((sdh->INTSTS & SDH_INTSTS_CDSTS_Msk) == SDH_INTSTS_CDSTS_Msk) ? 1 : 0;
             sdh->CTL &= ~SDH_CTL_CLKKEEP_Msk;
@@ -163,7 +168,7 @@ static int SDH_GetCD(SDH_T *sdh)
     return i32CD;
 }
 
-#define NU_SDH_POLL_TIMEOUT    (0x100000UL)
+#define NU_SDH_POLL_TIMEOUT (0x100000UL)
 
 static void SDH_Enable(SDH_T *sdh)
 {
@@ -172,19 +177,25 @@ static void SDH_Enable(SDH_T *sdh)
     /* Reset sdh and its DMA engine at first. */
     sdh->DMACTL |= SDH_DMACTL_DMARST_Msk | SDH_DMACTL_DMAEN_Msk;
     timeout = NU_SDH_POLL_TIMEOUT;
-    while (((sdh->DMACTL & SDH_DMACTL_DMARST_Msk) == SDH_DMACTL_DMARST_Msk) && (timeout-- > 0U)) { }
+    while (((sdh->DMACTL & SDH_DMACTL_DMARST_Msk) == SDH_DMACTL_DMARST_Msk) && (timeout-- > 0U))
+    {
+    }
     sdh->DMACTL = SDH_DMACTL_DMAEN_Msk;
     sdh->DMAINTSTS = SDH_DMAINTSTS_ABORTIF_Msk | SDH_DMAINTSTS_WEOTIF_Msk;
 
     sdh->GCTL = SDH_GCTL_GCTLRST_Msk;
     timeout = NU_SDH_POLL_TIMEOUT;
-    while (((sdh->GCTL & SDH_GCTL_GCTLRST_Msk) == SDH_GCTL_GCTLRST_Msk) && (timeout-- > 0U)) { }
+    while (((sdh->GCTL & SDH_GCTL_GCTLRST_Msk) == SDH_GCTL_GCTLRST_Msk) && (timeout-- > 0U))
+    {
+    }
     sdh->GINTSTS = SDH_GINTSTS_DTAIF_Msk;
     sdh->GCTL = SDH_GCTL_SDEN_Msk;
 
     sdh->CTL |= SDH_CTL_CTLRST_Msk;
     timeout = NU_SDH_POLL_TIMEOUT;
-    while (((sdh->CTL & SDH_CTL_CTLRST_Msk) == SDH_CTL_CTLRST_Msk) && (timeout-- > 0U)) { }
+    while (((sdh->CTL & SDH_CTL_CTLRST_Msk) == SDH_CTL_CTLRST_Msk) && (timeout-- > 0U))
+    {
+    }
 
     SDH_CLR_INT_FLAG(sdh, 0xFFFFFFFFUL);
 
@@ -348,7 +359,9 @@ static int nu_sdh_sendcmd(struct rt_mmcsd_host *host, struct rt_mmcsd_cmd *cmd, 
 
     sdh->DMACTL |= SDH_DMACTL_DMARST_Msk | SDH_DMACTL_DMAEN_Msk;
     timeout = NU_SDH_POLL_TIMEOUT;
-    while (((sdh->DMACTL & SDH_DMACTL_DMARST_Msk) == SDH_DMACTL_DMARST_Msk) && (timeout-- > 0U)) { }
+    while (((sdh->DMACTL & SDH_DMACTL_DMARST_Msk) == SDH_DMACTL_DMARST_Msk) && (timeout-- > 0U))
+    {
+    }
 
     sdh->DMACTL = SDH_DMACTL_DMAEN_Msk;
     sdh->DMAINTSTS = SDH_DMAINTSTS_ABORTIF_Msk | SDH_DMAINTSTS_WEOTIF_Msk;
@@ -385,12 +398,14 @@ static int nu_sdh_sendcmd(struct rt_mmcsd_host *host, struct rt_mmcsd_cmd *cmd, 
     }
 
     SDH_CLR_INT_FLAG(sdh, SDH_INTSTS_RTOIF_Msk);
-    sdh->TOUT   = tout;
+    sdh->TOUT = tout;
     sdh->CMDARG = cmd->arg;
-    sdh->CTL    = ctl;
+    sdh->CTL = ctl;
 
     timeout = NU_SDH_POLL_TIMEOUT;
-    while (((sdh->CTL & SDH_CTL_COEN_Msk) == SDH_CTL_COEN_Msk) && (timeout-- > 0U)) { }
+    while (((sdh->CTL & SDH_CTL_COEN_Msk) == SDH_CTL_COEN_Msk) && (timeout-- > 0U))
+    {
+    }
     if (timeout == 0U)
     {
         ret = -RT_ETIMEOUT;
@@ -459,7 +474,7 @@ static void nu_sdh_request(struct rt_mmcsd_host *host, struct rt_mmcsd_req *req)
     NuSdh = (nu_sdh_t)host->private_data;
     sdh = (SDH_T *)NuSdh->m_module.base;
 
-    if (!SDH_GetCD(sdh))   // card is not present
+    if (!SDH_GetCD(sdh)) // card is not present
     {
         LOG_E("Card is not present");
         req->cmd->err = -RT_EIO;
@@ -480,7 +495,7 @@ static void nu_sdh_request(struct rt_mmcsd_host *host, struct rt_mmcsd_req *req)
               cmd->cmd_code,
               cmd->arg,
               resp_type(cmd),
-              data ? (data->flags & DATA_DIR_WRITE ?  'w' : 'r') : '-',
+              data ? (data->flags & DATA_DIR_WRITE ? 'w' : 'r') : '-',
               data ? data->buf : 0,
               data ? data->blks : 0,
               data ? data->blksize : 0,
@@ -490,14 +505,16 @@ static void nu_sdh_request(struct rt_mmcsd_host *host, struct rt_mmcsd_req *req)
         {
             rt_uint32_t size;
             rt_int32_t IsNonaligned = 0;
-            rt_uint32_t  *org_data_buf = data->buf;
+            rt_uint32_t *org_data_buf = data->buf;
 
             size = data->blksize * data->blks;
 
             RT_ASSERT(org_data_buf);
 
             IsNonaligned = ((((rt_uint32_t)data->buf & (SDH_ALIGN_LEN - 1)) != 0) ||
-                            ((size & (SDH_ALIGN_LEN - 1)) != 0)) ? 1 : 0;
+                            ((size & (SDH_ALIGN_LEN - 1)) != 0))
+                               ? 1
+                               : 0;
             if (IsNonaligned)
             {
                 if (size > SDH_BUFF_SIZE)
@@ -551,7 +568,9 @@ static void nu_sdh_request(struct rt_mmcsd_host *host, struct rt_mmcsd_req *req)
         }
 
         if (resp_type(cmd) != RESP_NONE)
+        {
             LOG_HEX("cmd->resp", 16, (void *)&cmd->resp[0], 16);
+        }
     }
 
     if (req->stop != RT_NULL)
@@ -561,8 +580,9 @@ static void nu_sdh_request(struct rt_mmcsd_host *host, struct rt_mmcsd_req *req)
         stop->err = nu_sdh_sendcmd(host, stop, RT_NULL);
 
         if (resp_type(stop) != RESP_NONE)
+        {
             LOG_HEX("stop->resp", 16, (void *)&stop->resp[0], 16);
-
+        }
     }
 
 exit_nu_sdh_request:
@@ -602,10 +622,14 @@ static void nu_sdh_iocfg(struct rt_mmcsd_host *host, struct rt_mmcsd_io_cfg *io_
 
     /* Clock */
     if (clk > host->freq_max)
+    {
         clk = host->freq_max;
+    }
 
     if (clk < host->freq_min)
+    {
         clk = host->freq_min;
+    }
 
     LOG_D("[%s] ExceptedFreq: %d kHz", NuSdh->m_module.name, clk / 1000);
     if (NuSdh->u32CurClk != (clk / 1000))
@@ -643,18 +667,17 @@ static void nu_sdh_iocfg(struct rt_mmcsd_host *host, struct rt_mmcsd_io_cfg *io_
     switch ((io_cfg->bus_width))
     {
     case MMCSD_BUS_WIDTH_1:
-        SDH_SetBusWidth(sdh,  1);
+        SDH_SetBusWidth(sdh, 1);
         break;
 
     case MMCSD_BUS_WIDTH_4:
-        SDH_SetBusWidth(sdh,  4);
+        SDH_SetBusWidth(sdh, 4);
         break;
 
     case MMCSD_BUS_WIDTH_8:
     default:
         break;
     }
-
 }
 
 /**
@@ -667,7 +690,7 @@ static rt_int32_t nu_sdh_card_detect(struct rt_mmcsd_host *host)
     nu_sdh_t NuSdh;
     RT_ASSERT(host);
 
-    NuSdh   = (nu_sdh_t)host->private_data;
+    NuSdh = (nu_sdh_t)host->private_data;
     SDH_T *sdh = (SDH_T *)NuSdh->m_module.base;
 
     LOG_D("try to detect device");
@@ -687,9 +710,13 @@ static void nu_sdh_isr(nu_sdh_t NuSdh)
 
         /* ready to change */
         if (cur_tick >= NuSdh->LastNotice)
+        {
             diff_tick = (cur_tick - NuSdh->LastNotice);
+        }
         else
-            diff_tick = ((rt_tick_t) -1) - NuSdh->LastNotice + cur_tick;
+        {
+            diff_tick = ((rt_tick_t)-1) - NuSdh->LastNotice + cur_tick;
+        }
 
         if (!NuSdh->LastNotice || (diff_tick > (RT_TICK_PER_SECOND / 5))) // Debounce 200ms
         {
@@ -705,11 +732,11 @@ static void nu_sdh_isr(nu_sdh_t NuSdh)
 }
 
 #if defined(BSP_USING_SDH0)
-    DEFINE_SDH_IRQ_HANDLER(0)
+DEFINE_SDH_IRQ_HANDLER(0)
 #endif
 
 #if defined(BSP_USING_SDH1)
-    DEFINE_SDH_IRQ_HANDLER(1)
+DEFINE_SDH_IRQ_HANDLER(1)
 #endif
 
 /**
@@ -735,8 +762,7 @@ void nu_sdh_irq_update(struct rt_mmcsd_host *host, rt_int32_t enable)
     }
 }
 
-static const struct rt_mmcsd_host_ops ops =
-{
+static const struct rt_mmcsd_host_ops ops = {
     nu_sdh_request,
     nu_sdh_iocfg,
     nu_sdh_card_detect,
@@ -756,7 +782,7 @@ void nu_sdh_host_init(nu_sdh_t sdh)
     /* set host default attributes */
     host->ops = &ops;
     host->freq_min = 300 * 1000;
-    host->freq_max = 48  * 1000 * 1000;
+    host->freq_max = 48 * 1000 * 1000;
     host->valid_ocr = VDD_26_27 | VDD_27_28 | VDD_28_29 | VDD_29_30 | VDD_30_31 | VDD_31_32 | VDD_32_33 | VDD_33_34;
 
     host->flags = MMCSD_BUSWIDTH_4 | MMCSD_MUTBLKWRITE | MMCSD_SUP_HIGHSPEED;
@@ -804,7 +830,7 @@ void nu_sd_attach(void)
     for (i = (SDH_START + 1); i < SDH_CNT; i++)
     {
         if (nu_sdh_arr[i].host &&
-                (SDH_GetCD((SDH_T *)nu_sdh_arr[i].m_module.base) || nu_sdh_arr[i].host->card))
+            (SDH_GetCD((SDH_T *)nu_sdh_arr[i].m_module.base) || nu_sdh_arr[i].host->card))
         {
             mmcsd_change(nu_sdh_arr[i].host);
         }

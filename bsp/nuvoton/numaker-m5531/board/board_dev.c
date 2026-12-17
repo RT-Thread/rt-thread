@@ -12,7 +12,7 @@
 #include "qspinor.h"
 
 #if !defined(FAL_USING_NOR_FLASH_DEV_NAME)
-#define FAL_USING_NOR_FLASH_DEV_NAME    "norflash0"
+#define FAL_USING_NOR_FLASH_DEV_NAME "norflash0"
 #endif
 
 static int rt_hw_spiflash_init(void)
@@ -61,19 +61,17 @@ static void tp_switch_to_digital(rt_base_t pin)
     GPIO_ENABLE_DIGITAL_PATH(port, NU_GET_PIN_MASK(NU_GET_PINS(pin)));
 }
 
-static S_TOUCH_SW s_adc_tp =
-{
-    .adc_name    = "eadc0",
+static S_TOUCH_SW s_adc_tp = {
+    .adc_name = "eadc0",
     .i32ADCChnYU = 6,
     .i32ADCChnXR = 9,
-    .pin =
-    {
+    .pin = {
         NU_GET_PININDEX(NU_PB, 7), /* XL */
         NU_GET_PININDEX(NU_PB, 6), /* YU */
         NU_GET_PININDEX(NU_PB, 9), /* XR */
         NU_GET_PININDEX(NU_PB, 8), /* YD */
     },
-    .switch_to_analog  = tp_switch_to_analog,
+    .switch_to_analog = tp_switch_to_analog,
     .switch_to_digital = tp_switch_to_digital,
 };
 

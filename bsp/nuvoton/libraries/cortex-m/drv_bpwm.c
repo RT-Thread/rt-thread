@@ -13,15 +13,15 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define MAKE_BPWM_NAME(x)         #x
-#define MAKE_BPWM_INSTANCE(x) \
-    { \
-        .m_module = { \
+#define MAKE_BPWM_NAME(x) #x
+#define MAKE_BPWM_INSTANCE(x)                \
+    {                                        \
+        .m_module = {                        \
             .name = MAKE_BPWM_NAME(bpwm##x), \
-            .base = BPWM##x, \
-            .RstId = BPWM##x##_RST, \
-            .ModId = BPWM##x##_MODULE, \
-        }, \
+            .base = BPWM##x,                 \
+            .RstId = BPWM##x##_RST,          \
+            .ModId = BPWM##x##_MODULE,       \
+        },                                   \
     },
 
 /* Types / Structures ---------------------------------------------------------*/
@@ -41,7 +41,7 @@ struct nu_bpwm
 {
     struct rt_device_pwm dev;
     const struct nu_module m_module;
-    rt_int32_t  pwm_period_time;
+    rt_int32_t pwm_period_time;
 };
 typedef struct nu_bpwm *nu_bpwm_t;
 
@@ -49,19 +49,17 @@ typedef struct nu_bpwm *nu_bpwm_t;
 static rt_err_t nu_bpwm_control(struct rt_device_pwm *device, int cmd, void *arg);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct rt_pwm_ops nu_bpwm_ops =
-{
+static struct rt_pwm_ops nu_bpwm_ops = {
     .control = nu_bpwm_control
 };
 
-static struct nu_bpwm nu_bpwm_arr [] =
-{
+static struct nu_bpwm nu_bpwm_arr[] = {
 #if defined(BSP_USING_BPWM0)
     MAKE_BPWM_INSTANCE(0)
 #endif
 
 #if defined(BSP_USING_BPWM1)
-    MAKE_BPWM_INSTANCE(1)
+        MAKE_BPWM_INSTANCE(1)
 #endif
 }; /* bpwm nu_bpwm */
 
@@ -162,7 +160,9 @@ static rt_err_t nu_bpwm_control(struct rt_device_pwm *device, int cmd, void *arg
     RT_ASSERT(configuration);
 
     if ((rt_uint32_t)configuration->channel >= BPWM_CHANNEL_NUM)
+    {
         return -RT_EINVAL;
+    }
 
     switch (cmd)
     {

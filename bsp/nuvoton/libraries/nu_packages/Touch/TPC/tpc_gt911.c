@@ -22,37 +22,203 @@
 static struct rt_i2c_client gt911_client;
 
 /* hardware section */
-static rt_uint8_t GT911_CFG_TBL[] =
-{
-    0x6b, 0x00, 0x04, 0x58, 0x02, 0x05, 0x0d, 0x00, 0x01, 0x0f,
-    0x28, 0x0f, 0x50, 0x32, 0x03, 0x05, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8a, 0x2a, 0x0c,
-    0x45, 0x47, 0x0c, 0x08, 0x00, 0x00, 0x00, 0x40, 0x03, 0x2c,
-    0x00, 0x01, 0x00, 0x00, 0x00, 0x03, 0x64, 0x32, 0x00, 0x00,
-    0x00, 0x28, 0x64, 0x94, 0xd5, 0x02, 0x07, 0x00, 0x00, 0x04,
-    0x95, 0x2c, 0x00, 0x8b, 0x34, 0x00, 0x82, 0x3f, 0x00, 0x7d,
-    0x4c, 0x00, 0x7a, 0x5b, 0x00, 0x7a, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x18, 0x16, 0x14, 0x12, 0x10, 0x0e, 0x0c, 0x0a,
-    0x08, 0x06, 0x04, 0x02, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x16, 0x18, 0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x21,
-    0x22, 0x24, 0x13, 0x12, 0x10, 0x0f, 0x0a, 0x08, 0x06, 0x04,
-    0x02, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x79, 0x01,
+static rt_uint8_t GT911_CFG_TBL[] = {
+    0x6b,
+    0x00,
+    0x04,
+    0x58,
+    0x02,
+    0x05,
+    0x0d,
+    0x00,
+    0x01,
+    0x0f,
+    0x28,
+    0x0f,
+    0x50,
+    0x32,
+    0x03,
+    0x05,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x8a,
+    0x2a,
+    0x0c,
+    0x45,
+    0x47,
+    0x0c,
+    0x08,
+    0x00,
+    0x00,
+    0x00,
+    0x40,
+    0x03,
+    0x2c,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x03,
+    0x64,
+    0x32,
+    0x00,
+    0x00,
+    0x00,
+    0x28,
+    0x64,
+    0x94,
+    0xd5,
+    0x02,
+    0x07,
+    0x00,
+    0x00,
+    0x04,
+    0x95,
+    0x2c,
+    0x00,
+    0x8b,
+    0x34,
+    0x00,
+    0x82,
+    0x3f,
+    0x00,
+    0x7d,
+    0x4c,
+    0x00,
+    0x7a,
+    0x5b,
+    0x00,
+    0x7a,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x18,
+    0x16,
+    0x14,
+    0x12,
+    0x10,
+    0x0e,
+    0x0c,
+    0x0a,
+    0x08,
+    0x06,
+    0x04,
+    0x02,
+    0xff,
+    0xff,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x16,
+    0x18,
+    0x1c,
+    0x1d,
+    0x1e,
+    0x1f,
+    0x20,
+    0x21,
+    0x22,
+    0x24,
+    0x13,
+    0x12,
+    0x10,
+    0x0f,
+    0x0a,
+    0x08,
+    0x06,
+    0x04,
+    0x02,
+    0x00,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    0xff,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x79,
+    0x01,
 };
 static void gt911_touch_up(void *buf, rt_int8_t id);
 static rt_err_t gt911_write_reg(struct rt_i2c_client *dev, rt_uint8_t *data, rt_uint8_t len)
 {
     struct rt_i2c_msg msgs;
 
-    msgs.addr  = dev->client_addr;
+    msgs.addr = dev->client_addr;
     msgs.flags = RT_I2C_WR;
-    msgs.buf   = data;
-    msgs.len   = len;
+    msgs.buf = data;
+    msgs.len = len;
 
     if (rt_i2c_transfer(dev->bus, &msgs, 1) == 1)
     {
@@ -68,15 +234,15 @@ static rt_err_t gt911_read_regs(struct rt_i2c_client *dev, rt_uint8_t *reg, rt_u
 {
     struct rt_i2c_msg msgs[2];
 
-    msgs[0].addr  = dev->client_addr;
+    msgs[0].addr = dev->client_addr;
     msgs[0].flags = RT_I2C_WR;
-    msgs[0].buf   = reg;
-    msgs[0].len   = GT911_REGITER_LEN;
+    msgs[0].buf = reg;
+    msgs[0].len = GT911_REGITER_LEN;
 
-    msgs[1].addr  = dev->client_addr;
+    msgs[1].addr = dev->client_addr;
     msgs[1].flags = RT_I2C_RD;
-    msgs[1].buf   = data;
-    msgs[1].len   = len;
+    msgs[1].buf = data;
+    msgs[1].len = len;
 
     if (rt_i2c_transfer(dev->bus, msgs, 2) == 2)
     {
@@ -166,7 +332,7 @@ static void gt911_touch_up(void *buf, rt_int8_t id)
     read_data[id].y_coordinate = pre_y[id];
     read_data[id].track_id = id;
 
-    pre_x[id] = -1;  /* last point is none */
+    pre_x[id] = -1; /* last point is none */
     pre_y[id] = -1;
     pre_w[id] = -1;
 }
@@ -178,7 +344,6 @@ static void gt911_touch_down(void *buf, rt_int8_t id, rt_int16_t x, rt_int16_t y
     if (s_tp_dowm[id] == 1)
     {
         read_data[id].event = RT_TOUCH_EVENT_MOVE;
-
     }
     else
     {
@@ -206,7 +371,7 @@ static rt_size_t gt911_read_point(struct rt_touch_device *touch, void *buf, rt_s
     rt_uint8_t touch_num = 0;
     rt_uint8_t write_buf[3];
     rt_uint8_t cmd[2];
-    rt_uint8_t read_buf[8 * GT911_MAX_TOUCH] = {0};
+    rt_uint8_t read_buf[8 * GT911_MAX_TOUCH] = { 0 };
     rt_uint8_t i;
     rt_int8_t read_id = 0;
     rt_int16_t input_x = 0;
@@ -224,19 +389,19 @@ static rt_size_t gt911_read_point(struct rt_touch_device *touch, void *buf, rt_s
         goto exit_;
     }
 
-    if (point_status == 0)             /* no data */
+    if (point_status == 0) /* no data */
     {
         read_num = 0;
         goto exit_;
     }
 
-    if ((point_status & 0x80) == 0)    /* data is not ready */
+    if ((point_status & 0x80) == 0) /* data is not ready */
     {
         read_num = 0;
         goto exit_;
     }
 
-    touch_num = point_status & 0x0f;  /* get point num */
+    touch_num = point_status & 0x0f; /* get point num */
 
     if (touch_num > GT911_MAX_TOUCH) /* point num is not correct */
     {
@@ -255,21 +420,22 @@ static rt_size_t gt911_read_point(struct rt_touch_device *touch, void *buf, rt_s
         goto exit_;
     }
 
-    if (pre_touch > touch_num)                                       /* point up */
+    if (pre_touch > touch_num) /* point up */
     {
         for (i = 0; i < GT911_MAX_TOUCH; i++)
         {
             rt_uint8_t j;
 
-            for (j = 0; j < touch_num; j++)                          /* this time touch num */
+            for (j = 0; j < touch_num; j++) /* this time touch num */
             {
                 read_id = read_buf[j * 8] & 0x0F;
 
-                if (pre_id[i] == read_id)                   /* this id is not free */
+                if (pre_id[i] == read_id) /* this id is not free */
+                {
                     break;
-
+                }
             }
-            if ((j == touch_num) && (pre_id[i] != -1))           /* free this node */
+            if ((j == touch_num) && (pre_id[i] != -1)) /* free this node */
             {
                 gt911_touch_up(buf, pre_id[i]);
                 pre_id[i] = -1;
@@ -277,7 +443,7 @@ static rt_size_t gt911_read_point(struct rt_touch_device *touch, void *buf, rt_s
         }
     }
 
-    if (touch_num > 0)                                                 /* point down */
+    if (touch_num > 0) /* point down */
     {
         rt_uint8_t off_set;
 
@@ -414,8 +580,7 @@ static rt_err_t gt911_control(struct rt_touch_device *touch, int cmd, void *arg)
     return RT_EOK;
 }
 
-static struct rt_touch_ops gt911_touch_ops =
-{
+static struct rt_touch_ops gt911_touch_ops = {
     .touch_readpoint = gt911_read_point,
     .touch_control = gt911_control,
 };
@@ -468,9 +633,9 @@ int rt_hw_gt911_init(const char *name, struct rt_touch_config *cfg)
     gt911_client.client_addr = GT911_ADDRESS_HIGH;
     gt911_soft_reset(&gt911_client);
 
-    rt_memset(&pre_x[0], 0xff,  GT911_MAX_TOUCH * sizeof(rt_int16_t));
-    rt_memset(&pre_y[0], 0xff,  GT911_MAX_TOUCH * sizeof(rt_int16_t));
-    rt_memset(&pre_w[0], 0xff,  GT911_MAX_TOUCH * sizeof(rt_int16_t));
+    rt_memset(&pre_x[0], 0xff, GT911_MAX_TOUCH * sizeof(rt_int16_t));
+    rt_memset(&pre_y[0], 0xff, GT911_MAX_TOUCH * sizeof(rt_int16_t));
+    rt_memset(&pre_w[0], 0xff, GT911_MAX_TOUCH * sizeof(rt_int16_t));
     rt_memset(&s_tp_dowm[0], 0, GT911_MAX_TOUCH * sizeof(rt_int8_t));
     rt_memset(&pre_id[0], 0xff, GT911_MAX_TOUCH * sizeof(rt_uint8_t));
 

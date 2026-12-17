@@ -13,9 +13,9 @@
 
 #include <rtdevice.h>
 
-#define ST_REGITER_LEN           1
-#define ST_MAX_TOUCH             5
-#define ST1663I_ADDRESS       0x55
+#define ST_REGITER_LEN  1
+#define ST_MAX_TOUCH    5
+#define ST1663I_ADDRESS 0x55
 
 #pragma anon_unions
 
@@ -27,10 +27,10 @@ typedef struct
         uint8_t m_u8XY0_H;
         struct
         {
-            uint8_t u8Y0_H: 3;
-            uint8_t : 1;
-            uint8_t u8X0_H: 3;
-            uint8_t u8Valid: 1;
+            uint8_t u8Y0_H  : 3;
+            uint8_t         : 1;
+            uint8_t u8X0_H  : 3;
+            uint8_t u8Valid : 1;
         };
     };
 
@@ -45,7 +45,6 @@ typedef struct
 
 } S_ST_TP;
 
-
 #pragma pack(push)
 #pragma pack(4)
 
@@ -56,8 +55,8 @@ typedef struct
         uint8_t m_u8TouchInfo;
         struct
         {
-            uint8_t u8Fingers: 4;
-            uint8_t : 4;
+            uint8_t u8Fingers : 4;
+            uint8_t           : 4;
         };
     };
 

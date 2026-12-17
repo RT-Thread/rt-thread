@@ -13,18 +13,17 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define TPWM_CHANNEL_NUM        1
+#define TPWM_CHANNEL_NUM     1
 #define NU_TPWM_DEVICE(tpwm) (nu_tpwm_t)(tpwm)
 #define DEFINE_NU_TPWM(_idx)            \
     {                                   \
         .m_module = {                   \
-            .name = "tpwm" #_idx,      \
+            .name = "tpwm" #_idx,       \
             .base = TIMER##_idx,        \
             .RstId = TMR##_idx##_RST,   \
             .ModId = TMR##_idx##_MODULE \
         }                               \
     }
-
 
 /* Types / Structures ---------------------------------------------------------*/
 enum
@@ -53,10 +52,10 @@ enum
 
 struct nu_tpwm
 {
-    struct rt_device_pwm  tpwm_dev;
+    struct rt_device_pwm tpwm_dev;
     const struct nu_module m_module;
-    rt_uint32_t           channel_mask;
-} ;
+    rt_uint32_t channel_mask;
+};
 
 typedef struct nu_tpwm *nu_tpwm_t;
 
@@ -67,8 +66,7 @@ static rt_err_t nu_tpwm_get(struct rt_device_pwm *tpwm_dev, struct rt_pwm_config
 static rt_err_t nu_tpwm_control(struct rt_device_pwm *tpwm_dev, int cmd, void *arg);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_tpwm nu_tpwm_arr [] =
-{
+static struct nu_tpwm nu_tpwm_arr[] = {
 #if defined(BSP_USING_TPWM0)
     DEFINE_NU_TPWM(0),
 #endif
@@ -89,8 +87,7 @@ static struct nu_tpwm nu_tpwm_arr [] =
 #endif
 };
 
-static struct rt_pwm_ops nu_tpwm_ops =
-{
+static struct rt_pwm_ops nu_tpwm_ops = {
     nu_tpwm_control
 };
 
@@ -178,7 +175,9 @@ static rt_err_t nu_tpwm_control(struct rt_device_pwm *tpwm_dev, int cmd, void *a
     RT_ASSERT(psNuTPWM->m_module.base != RT_NULL);
 
     if ((rt_uint32_t)tpwm_config->channel >= TPWM_CHANNEL_NUM)
+    {
         return -RT_EINVAL;
+    }
 
     switch (cmd)
     {

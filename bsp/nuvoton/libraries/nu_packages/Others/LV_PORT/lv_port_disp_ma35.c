@@ -10,26 +10,26 @@
 #include <lvgl.h>
 #include "drv_common.h"
 
-#define LOG_TAG             "lvgl.disp"
+#define LOG_TAG "lvgl.disp"
 #define DBG_ENABLE
-#define DBG_SECTION_NAME   LOG_TAG
-#define DBG_LEVEL DBG_ERROR
+#define DBG_SECTION_NAME LOG_TAG
+#define DBG_LEVEL        DBG_ERROR
 #define DBG_COLOR
 #include <rtdbg.h>
 
 #if !defined(NU_PKG_LVGL_RENDERING_LAYER)
-    #define NU_PKG_LVGL_RENDERING_LAYER "lcd"
+#define NU_PKG_LVGL_RENDERING_LAYER "lcd"
 #endif
 
 #if !defined(NU_PKG_LVGL_RENDERING_FULL_REFRESH)
-    #define NU_PKG_LVGL_RENDERING_FULL_REFRESH  0
+#define NU_PKG_LVGL_RENDERING_FULL_REFRESH 0
 #endif
 
 static uint32_t u32FirstFlush = 0;
-static struct rt_device_graphic_info info = {0};
+static struct rt_device_graphic_info info = { 0 };
 static void *buf3_next = RT_NULL;
 
-#if defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR==8)
+#if defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR == 8)
 
 static void lv_port_disp_full_refresh(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv_color_t *color_p)
 {
@@ -46,9 +46,13 @@ static void lv_port_disp_full_refresh(lv_disp_drv_t *disp_drv, const lv_area_t *
         {
             /* vsync-none: Use triple screen-sized buffers. */
             if (pdb->buf1 == color_p)
+            {
                 pdb->buf1 = buf3_next;
+            }
             else
+            {
                 pdb->buf2 = buf3_next;
+            }
 
             pdb->buf_act = buf3_next;
             buf3_next = color_p;
@@ -70,7 +74,6 @@ static void lv_port_disp_full_refresh(lv_disp_drv_t *disp_drv, const lv_area_t *
         int nu_disp_overlay_set_colkey(uint32_t u32ColKey);
         nu_disp_overlay_set_colkey(NU_OVERLAY_COLOR_KEY);
 #endif
-
     }
 
     lv_disp_flush_ready(disp_drv);
@@ -165,7 +168,7 @@ RT_WEAK void lv_port_disp_init(void)
     disp_drv.hor_res = info.width;
     disp_drv.ver_res = info.height;
 
-#if defined(NU_PKG_LVGL_RENDERING_FULL_REFRESH) && (NU_PKG_LVGL_RENDERING_FULL_REFRESH==1)
+#if defined(NU_PKG_LVGL_RENDERING_FULL_REFRESH) && (NU_PKG_LVGL_RENDERING_FULL_REFRESH == 1)
     disp_drv.full_refresh = 1;
     disp_drv.flush_cb = lv_port_disp_full_refresh;
     buf1 = (void *)((uint32_t)info.framebuffer & (~UNCACHEABLE));
@@ -208,7 +211,7 @@ RT_WEAK void lv_port_disp_init(void)
     }
 }
 
-#elif defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR==9)
+#elif defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR == 9)
 
 static void lv_port_disp_full_refresh(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
@@ -245,12 +248,12 @@ static void lv_port_disp_partial(lv_display_t *disp, const lv_area_t *area, uint
     int32_t w = lv_area_get_width(area);
     int32_t h = lv_area_get_height(area);
 
-#if (LV_COLOR_DEPTH==16)
-        uint16_t *pDisp = (uint16_t *)info.framebuffer + (LV_HOR_RES_MAX * area->y1 + area->x1);
-        uint16_t *pSrc = (uint16_t *)px_map;
-#elif (LV_COLOR_DEPTH==32)
-        uint32_t *pDisp = (uint32_t *)info.framebuffer + (LV_HOR_RES_MAX * area->y1 + area->x1);
-        uint32_t *pSrc = (uint32_t *)px_map;
+#if (LV_COLOR_DEPTH == 16)
+    uint16_t *pDisp = (uint16_t *)info.framebuffer + (LV_HOR_RES_MAX * area->y1 + area->x1);
+    uint16_t *pSrc = (uint16_t *)px_map;
+#elif (LV_COLOR_DEPTH == 32)
+    uint32_t *pDisp = (uint32_t *)info.framebuffer + (LV_HOR_RES_MAX * area->y1 + area->x1);
+    uint32_t *pSrc = (uint32_t *)px_map;
 #endif
 
     for (y = 0; y < h; y++)
@@ -311,17 +314,17 @@ RT_WEAK void lv_port_disp_init(void)
     disp = lv_display_create(info.width, info.height);
     RT_ASSERT(disp != NULL);
 
-#if defined(NU_PKG_LVGL_RENDERING_FULL_REFRESH) && (NU_PKG_LVGL_RENDERING_FULL_REFRESH==1)
+#if defined(NU_PKG_LVGL_RENDERING_FULL_REFRESH) && (NU_PKG_LVGL_RENDERING_FULL_REFRESH == 1)
     lv_color_format_t cf = lv_display_get_color_format(disp);
 
-    lv_display_set_flush_cb(disp, lv_port_disp_full_refresh); /*Set a flush callback to draw to the display*/
+    lv_display_set_flush_cb(disp, lv_port_disp_full_refresh);                         /*Set a flush callback to draw to the display*/
     lv_display_set_buffers(disp, buf1, buf2, u32FBSize, LV_DISPLAY_RENDER_MODE_FULL); /*Set an initialized buffer*/
 
     LOG_I("Use two screen-size buffer, buf1: 0x%08x, buf2: 0x%08x: 0x%08x", buf1, buf2);
 #else
     buf3_next = (void *)(buf2 + u32FBSize);
 
-    lv_display_set_flush_cb(disp, lv_port_disp_partial);               /*Set a flush callback to draw to the display*/
+    lv_display_set_flush_cb(disp, lv_port_disp_partial);                                      /*Set a flush callback to draw to the display*/
     lv_display_set_buffers(disp, buf2, buf3_next, u32FBSize, LV_DISPLAY_RENDER_MODE_PARTIAL); /*Set an initialized buffer*/
 
     LOG_I("Use two screen-size shadow buffer, 0x%08x, 0x%08x.", buf2, buf3_next);

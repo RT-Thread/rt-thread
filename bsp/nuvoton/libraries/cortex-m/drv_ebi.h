@@ -55,8 +55,8 @@ rt_err_t nu_ebi_init(rt_uint32_t u32Bank, rt_uint32_t u32DataWidth, rt_uint32_t 
  * @return     RT_EOK/RT_ERROR     Bank is used or not
  */
 rt_err_t nu_ebi_apply_timing(rt_uint32_t u32Bank,
-                            int acc_ns,
-                            int wr_idle_ns, int wr_ahd_ns,
-                            int rd_ahd_ns, int rd_idle_ns);
+                             int acc_ns,
+                             int wr_idle_ns, int wr_ahd_ns,
+                             int rd_ahd_ns, int rd_idle_ns);
 
 #endif // __DRV_EBI_H___

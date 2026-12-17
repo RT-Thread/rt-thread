@@ -14,36 +14,36 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define MAKE_LLSI_NAME(x)         #x
-#define MAKE_PDMA_LLSI_TX(x)      PDMA_LLSI##x##_TX
-#define MAKE_PDMA_ELLSI_TX(x)     PDMA_ELLSI##x##_TX
+#define MAKE_LLSI_NAME(x)     #x
+#define MAKE_PDMA_LLSI_TX(x)  PDMA_LLSI##x##_TX
+#define MAKE_PDMA_ELLSI_TX(x) PDMA_ELLSI##x##_TX
 
 #if defined(BSP_USING_PDMA_LLSI_TX)
-    #define MAKE_LLSI_PDMA_TX_REQ(t)    .pdma_perp_tx = t
+#define MAKE_LLSI_PDMA_TX_REQ(t) .pdma_perp_tx = t
 #else
-    #define MAKE_LLSI_PDMA_TX_REQ(t)
+#define MAKE_LLSI_PDMA_TX_REQ(t)
 #endif
-#define MAKE_LLSI_INSTANCE(x, t) \
-    { \
-        .m_module = { \
-            .name  = MAKE_LLSI_NAME(llsi##x), \
-            .base  = LLSI##x, \
-            .RstId = LLSI##x##_RST, \
-            .eIRQn = LLSI##x##_IRQn, \
-            .ModId = LLSI##x##_MODULE, \
-        }, \
-        MAKE_LLSI_PDMA_TX_REQ(t)  \
+#define MAKE_LLSI_INSTANCE(x, t)             \
+    {                                        \
+        .m_module = {                        \
+            .name = MAKE_LLSI_NAME(llsi##x), \
+            .base = LLSI##x,                 \
+            .RstId = LLSI##x##_RST,          \
+            .eIRQn = LLSI##x##_IRQn,         \
+            .ModId = LLSI##x##_MODULE,       \
+        },                                   \
+        MAKE_LLSI_PDMA_TX_REQ(t)             \
     },
-#define MAKE_ELLSI_INSTANCE(x, t) \
-    { \
-        .m_module = { \
-            .name  = MAKE_LLSI_NAME(ellsi##x), \
-            .base  = (LLSI_T*)ELLSI##x, \
-            .RstId = ELLSI##x##_RST, \
-            .eIRQn = ELLSI##x##_IRQn, \
-            .ModId = ELLSI##x##_MODULE, \
-        }, \
-        MAKE_LLSI_PDMA_TX_REQ(t)  \
+#define MAKE_ELLSI_INSTANCE(x, t)             \
+    {                                         \
+        .m_module = {                         \
+            .name = MAKE_LLSI_NAME(ellsi##x), \
+            .base = (LLSI_T *)ELLSI##x,       \
+            .RstId = ELLSI##x##_RST,          \
+            .eIRQn = ELLSI##x##_IRQn,         \
+            .ModId = ELLSI##x##_MODULE,       \
+        },                                    \
+        MAKE_LLSI_PDMA_TX_REQ(t)              \
     },
 
 /* Types / Structures ---------------------------------------------------------*/
@@ -120,46 +120,44 @@ static rt_err_t llsi_register(struct rt_device *device, const char *name, void *
 /* Static Variables ----------------------------------------------------------*/
 static const S_LLSI_CONFIG_T s_sLlsiConfig = NU_LLSI_CONFIG_DEFAULT;
 
-static struct nu_llsi nu_llsi_arr [] =
-{
+static struct nu_llsi nu_llsi_arr[] = {
 #if defined(BSP_USING_LLSI0)
     MAKE_LLSI_INSTANCE(0, MAKE_PDMA_LLSI_TX(0))
 #endif
 #if defined(BSP_USING_LLSI1)
-    MAKE_LLSI_INSTANCE(1, MAKE_PDMA_LLSI_TX(1))
+        MAKE_LLSI_INSTANCE(1, MAKE_PDMA_LLSI_TX(1))
 #endif
 #if defined(BSP_USING_LLSI2)
-    MAKE_LLSI_INSTANCE(2, MAKE_PDMA_LLSI_TX(2))
+            MAKE_LLSI_INSTANCE(2, MAKE_PDMA_LLSI_TX(2))
 #endif
 #if defined(BSP_USING_LLSI3)
-    MAKE_LLSI_INSTANCE(3, MAKE_PDMA_LLSI_TX(3))
+                MAKE_LLSI_INSTANCE(3, MAKE_PDMA_LLSI_TX(3))
 #endif
 #if defined(BSP_USING_LLSI4)
-    MAKE_LLSI_INSTANCE(4, MAKE_PDMA_LLSI_TX(4))
+                    MAKE_LLSI_INSTANCE(4, MAKE_PDMA_LLSI_TX(4))
 #endif
 #if defined(BSP_USING_LLSI5)
-    MAKE_LLSI_INSTANCE(5, MAKE_PDMA_LLSI_TX(5))
+                        MAKE_LLSI_INSTANCE(5, MAKE_PDMA_LLSI_TX(5))
 #endif
 #if defined(BSP_USING_LLSI6)
-    MAKE_LLSI_INSTANCE(6, MAKE_PDMA_LLSI_TX(6))
+                            MAKE_LLSI_INSTANCE(6, MAKE_PDMA_LLSI_TX(6))
 #endif
 #if defined(BSP_USING_LLSI7)
-    MAKE_LLSI_INSTANCE(7, MAKE_PDMA_LLSI_TX(7))
+                                MAKE_LLSI_INSTANCE(7, MAKE_PDMA_LLSI_TX(7))
 #endif
 #if defined(BSP_USING_LLSI8)
-    MAKE_LLSI_INSTANCE(8, MAKE_PDMA_LLSI_TX(8))
+                                    MAKE_LLSI_INSTANCE(8, MAKE_PDMA_LLSI_TX(8))
 #endif
 #if defined(BSP_USING_LLSI9)
-    MAKE_LLSI_INSTANCE(9, MAKE_PDMA_LLSI_TX(9))
+                                        MAKE_LLSI_INSTANCE(9, MAKE_PDMA_LLSI_TX(9))
 #endif
 #if defined(BSP_USING_ELLSI0)
-    MAKE_ELLSI_INSTANCE(0, MAKE_PDMA_ELLSI_TX(0))
+                                            MAKE_ELLSI_INSTANCE(0, MAKE_PDMA_ELLSI_TX(0))
 #endif
 };
 
 #if defined(RT_USING_DEVICE_OPS)
-static struct rt_device_ops llsi_ops =
-{
+static struct rt_device_ops llsi_ops = {
     .init = llsi_init,
     .open = llsi_open,
     .close = llsi_close,
@@ -178,52 +176,52 @@ static void nu_llsi_isr(nu_llsi_t llsi)
     u32IntSts = LLSI_GetIntFlag(base, 0xFFFFFFFFUL);
     LLSI_ClearIntFlag(base, u32IntSts);
 }
-#define MAKE_LLSI_ISR(x) \
-    void LLSI##x##_IRQHandler(void) \
-    { \
-       rt_interrupt_enter(); \
-       nu_llsi_isr(&nu_llsi_arr[LLSI##x##_IDX]); \
-       rt_interrupt_leave(); \
+#define MAKE_LLSI_ISR(x)                          \
+    void LLSI##x##_IRQHandler(void)               \
+    {                                             \
+        rt_interrupt_enter();                     \
+        nu_llsi_isr(&nu_llsi_arr[LLSI##x##_IDX]); \
+        rt_interrupt_leave();                     \
     }
-#define MAKE_ELLSI_ISR(x) \
-    void ELLSI##x##_IRQHandler(void) \
-    { \
-       rt_interrupt_enter(); \
-       nu_llsi_isr(&nu_llsi_arr[ELLSI##x##_IDX]); \
-       rt_interrupt_leave(); \
+#define MAKE_ELLSI_ISR(x)                          \
+    void ELLSI##x##_IRQHandler(void)               \
+    {                                              \
+        rt_interrupt_enter();                      \
+        nu_llsi_isr(&nu_llsi_arr[ELLSI##x##_IDX]); \
+        rt_interrupt_leave();                      \
     }
 #if defined(BSP_USING_LLSI0)
-    MAKE_LLSI_ISR(0);
+MAKE_LLSI_ISR(0);
 #endif
 #if defined(BSP_USING_LLSI1)
-    MAKE_LLSI_ISR(1);
+MAKE_LLSI_ISR(1);
 #endif
 #if defined(BSP_USING_LLSI2)
-    MAKE_LLSI_ISR(2);
+MAKE_LLSI_ISR(2);
 #endif
 #if defined(BSP_USING_LLSI3)
-    MAKE_LLSI_ISR(3);
+MAKE_LLSI_ISR(3);
 #endif
 #if defined(BSP_USING_LLSI4)
-    MAKE_LLSI_ISR(4);
+MAKE_LLSI_ISR(4);
 #endif
 #if defined(BSP_USING_LLSI5)
-    MAKE_LLSI_ISR(5);
+MAKE_LLSI_ISR(5);
 #endif
 #if defined(BSP_USING_LLSI6)
-    MAKE_LLSI_ISR(6);
+MAKE_LLSI_ISR(6);
 #endif
 #if defined(BSP_USING_LLSI7)
-    MAKE_LLSI_ISR(7);
+MAKE_LLSI_ISR(7);
 #endif
 #if defined(BSP_USING_LLSI8)
-    MAKE_LLSI_ISR(8);
+MAKE_LLSI_ISR(8);
 #endif
 #if defined(BSP_USING_LLSI9)
-    MAKE_LLSI_ISR(9);
+MAKE_LLSI_ISR(9);
 #endif
 #if defined(BSP_USING_ELLSI0)
-    MAKE_ELLSI_ISR(0);
+MAKE_ELLSI_ISR(0);
 #endif
 
 /* common device interface */
@@ -347,9 +345,9 @@ static rt_ssize_t llsi_write(rt_device_t dev, rt_off_t pos, const void *buffer, 
         ret = nu_pdma_transfer(psNuLlsi->pdma_chanid_tx,
                                32,
                                (rt_uint32_t)buffer,
-                               (rt_uint32_t)&((LLSI_T *)psNuLlsi->m_module.base)->DATA,
+                               (rt_uint32_t) & ((LLSI_T *)psNuLlsi->m_module.base)->DATA,
                                RT_ALIGN(size, 4) / 4,
-                               0);  // wait-forever
+                               0); // wait-forever
         if (ret != RT_EOK)
         {
             return 0;
@@ -389,21 +387,21 @@ static rt_err_t llsi_register(struct rt_device *device, const char *name, void *
 {
     RT_ASSERT(device);
 
-    device->type        = RT_Device_Class_Miscellaneous;
+    device->type = RT_Device_Class_Miscellaneous;
     device->rx_indicate = RT_NULL;
     device->tx_complete = RT_NULL;
 #if defined(RT_USING_DEVICE_OPS)
-    device->ops         = &llsi_ops;
+    device->ops = &llsi_ops;
 #else
-    device->init        = llsi_init;
-    device->open        = llsi_open;
-    device->close       = llsi_close;
-    device->read        = llsi_read;
-    device->write       = llsi_write;
-    device->control     = llsi_control;
+    device->init = llsi_init;
+    device->open = llsi_open;
+    device->close = llsi_close;
+    device->read = llsi_read;
+    device->write = llsi_write;
+    device->control = llsi_control;
 #endif
 
-    device->user_data   = user_data;
+    device->user_data = user_data;
 
     return rt_device_register(device, name, RT_DEVICE_FLAG_WRONLY);
 }

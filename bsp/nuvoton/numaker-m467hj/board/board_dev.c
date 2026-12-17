@@ -16,7 +16,7 @@
 #include "qspinor.h"
 
 #if !defined(FAL_USING_NOR_FLASH_DEV_NAME)
-#define FAL_USING_NOR_FLASH_DEV_NAME    "norflash0"
+#define FAL_USING_NOR_FLASH_DEV_NAME "norflash0"
 #endif
 
 static int rt_hw_spiflash_init(void)
@@ -44,8 +44,7 @@ INIT_COMPONENT_EXPORT(rt_hw_spiflash_init);
 
 #if defined(BOARD_USING_NAU8822) && defined(NU_PKG_USING_NAU8822)
 #include <acodec_nau8822.h>
-static S_NU_NAU8822_CONFIG s_codec_config =
-{
+static S_NU_NAU8822_CONFIG s_codec_config = {
     .i2c_bus_name = "i2c2",
     .i2s_bus_name = "sound0",
     .pin_phonejack_en = NU_GET_PININDEX(NU_PD, 3),
@@ -93,11 +92,11 @@ INIT_COMPONENT_EXPORT(rt_hw_ssd1963_port);
 #include "drv_ebi.h"
 #include "lcd_fsa506.h"
 
-#define EBI_8080_ACCESS_NS   43
-#define EBI_8080_WR_IDLE_NS  35
-#define EBI_8080_WR_AHD_NS   13
-#define EBI_8080_RD_AHD_NS   13
-#define EBI_8080_RD_IDLE_NS  0
+#define EBI_8080_ACCESS_NS  43
+#define EBI_8080_WR_IDLE_NS 35
+#define EBI_8080_WR_AHD_NS  13
+#define EBI_8080_RD_AHD_NS  13
+#define EBI_8080_RD_IDLE_NS 0
 
 static int rt_hw_fsa506_port(void)
 {
@@ -167,11 +166,10 @@ INIT_ENV_EXPORT(rt_hw_st1663i_port);
 #define SENSOR0_RST_PIN    NU_GET_PININDEX(NU_PG, 11)
 #define SENSOR0_PD_PIN     NU_GET_PININDEX(NU_PD, 12)
 
-static ccap_sensor_io s_io_sensor0 =
-{
-    .RstPin          = SENSOR0_RST_PIN,
-    .PwrDwnPin       = SENSOR0_PD_PIN,
-    .I2cName         = "i2c0"
+static ccap_sensor_io s_io_sensor0 = {
+    .RstPin = SENSOR0_RST_PIN,
+    .PwrDwnPin = SENSOR0_PD_PIN,
+    .I2cName = "i2c0"
 };
 
 static int rt_hw_sensor0_port(void)

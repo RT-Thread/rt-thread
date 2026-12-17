@@ -22,7 +22,7 @@
  *      DEFINES
  *********************/
 
-#define DRAW_UNIT_ID_GDMA     254
+#define DRAW_UNIT_ID_GDMA 254
 
 /**********************
  *      TYPEDEFS
@@ -50,7 +50,7 @@ static int32_t _gdma_dispatch(lv_draw_unit_t *draw_unit, lv_layer_t *layer);
 static int32_t _gdma_delete(lv_draw_unit_t *draw_unit);
 
 #if LV_USE_OS
-    static void _gdma_render_thread_cb(void *ptr);
+static void _gdma_render_thread_cb(void *ptr);
 #endif
 
 static void _gdma_execute_drawing(lv_draw_task_t *t);
@@ -86,12 +86,12 @@ void lv_draw_gdma_init(void)
     draw_gdma_unit->base_unit.name = "GDMA";
 
 #if LV_USE_OS
-//    void gdmaInterruptInit(void);
-//    gdmaInterruptInit();
+    //    void gdmaInterruptInit(void);
+    //    gdmaInterruptInit();
     lv_draw_sw_thread_dsc_t *thread_dsc = &draw_gdma_unit->thread_dsc;
 
     thread_dsc->idx = 0;
-    thread_dsc->draw_unit = (void *) draw_gdma_unit;
+    thread_dsc->draw_unit = (void *)draw_gdma_unit;
     lv_thread_init(&thread_dsc->thread, "gdma_draw", LV_DRAW_THREAD_PRIO, _gdma_render_thread_cb, LV_DRAW_THREAD_STACK_SIZE, thread_dsc);
 #endif
 }
@@ -158,7 +158,9 @@ static bool _gdma_draw_img_supported(const lv_draw_image_dsc_t *draw_dsc)
 
     /* Recolor and transformation are not supported at the same time. */
     if (is_tiled || has_recolor || has_transform || draw_dsc->rotation)
+    {
         return false;
+    }
 
     return true;
 }
@@ -167,11 +169,15 @@ static bool _gdma_buf_aligned(const void *buf, uint32_t stride)
 {
     /* Test for pointer alignment */
     if ((uintptr_t)buf % 4)
+    {
         return false;
+    }
 
     /* Test for invalid stride (no stride alignment required) */
     if (stride % 4)
+    {
         return false;
+    }
 
     return true;
 }
@@ -180,7 +186,7 @@ static int32_t _gdma_evaluate(lv_draw_unit_t *u, lv_draw_task_t *task)
 {
     LV_UNUSED(u);
 
-    const lv_draw_dsc_base_t *draw_dsc_base = (lv_draw_dsc_base_t *) task->draw_dsc;
+    const lv_draw_dsc_base_t *draw_dsc_base = (lv_draw_dsc_base_t *)task->draw_dsc;
 
     uint8_t px_size = lv_color_format_get_size(draw_dsc_base->layer->color_format);
 
@@ -188,7 +194,9 @@ static int32_t _gdma_evaluate(lv_draw_unit_t *u, lv_draw_task_t *task)
 
     /* Check capacity. */
     if (!_gdma_dest_cf_supported(draw_dsc_base->layer->color_format))
+    {
         goto _gdma_evaluate_not_ok;
+    }
 
     lv_area_copy(&blend_area, &draw_dsc_base->layer->buf_area);
 
@@ -196,25 +204,31 @@ static int32_t _gdma_evaluate(lv_draw_unit_t *u, lv_draw_task_t *task)
     {
     case LV_DRAW_TASK_TYPE_FILL:
     {
-        const lv_draw_fill_dsc_t *draw_dsc = (lv_draw_fill_dsc_t *) task->draw_dsc;
+        const lv_draw_fill_dsc_t *draw_dsc = (lv_draw_fill_dsc_t *)task->draw_dsc;
 
         if (!((draw_dsc->radius == 0) && (draw_dsc->grad.dir == LV_GRAD_DIR_NONE) && (draw_dsc->opa >= LV_OPA_MAX)))
+        {
             goto _gdma_evaluate_not_ok;
+        }
     }
     break;
 
     case LV_DRAW_TASK_TYPE_IMAGE:
     {
-        lv_draw_image_dsc_t *draw_dsc = (lv_draw_image_dsc_t *) task->draw_dsc;
+        lv_draw_image_dsc_t *draw_dsc = (lv_draw_image_dsc_t *)task->draw_dsc;
         const lv_image_dsc_t *img_dsc = draw_dsc->src;
 
         if (!_gdma_src_cf_supported(img_dsc->header.cf) ||
-                !_gdma_buf_aligned(img_dsc->data, img_dsc->header.stride) ||
-                (img_dsc->header.cf != draw_dsc_base->layer->color_format))
+            !_gdma_buf_aligned(img_dsc->data, img_dsc->header.stride) ||
+            (img_dsc->header.cf != draw_dsc_base->layer->color_format))
+        {
             goto _gdma_evaluate_not_ok;
+        }
 
         if (!_gdma_draw_img_supported(draw_dsc))
+        {
             goto _gdma_evaluate_not_ok;
+        }
     }
     break;
 
@@ -239,7 +253,7 @@ _gdma_evaluate_not_ok:
 
 static int32_t _gdma_dispatch(lv_draw_unit_t *draw_unit, lv_layer_t *layer)
 {
-    lv_draw_gdma_unit_t *draw_gdma_unit = (lv_draw_gdma_unit_t *) draw_unit;
+    lv_draw_gdma_unit_t *draw_gdma_unit = (lv_draw_gdma_unit_t *)draw_unit;
 
     /* Return immediately if it's busy with draw task. */
 #if LV_USE_OS
@@ -247,22 +261,30 @@ static int32_t _gdma_dispatch(lv_draw_unit_t *draw_unit, lv_layer_t *layer)
 
     /* Return immediately if it's busy with draw task. */
     if (thread_dsc->task_act)
+    {
         return 0;
+    }
 #else
     /* Return immediately if it's busy with draw task. */
     if (draw_gdma_unit->task_act)
+    {
         return 0;
+    }
 #endif
 
     /* Try to get an ready to draw. */
     lv_draw_task_t *t = lv_draw_get_next_available_task(layer, NULL, DRAW_UNIT_ID_GDMA);
 
     if (t == NULL || t->preferred_draw_unit_id != DRAW_UNIT_ID_GDMA)
+    {
         return LV_DRAW_UNIT_IDLE;
+    }
 
     void *buf = lv_draw_layer_alloc_buf(layer);
     if (buf == NULL)
+    {
         return LV_DRAW_UNIT_IDLE;
+    }
 
     t->state = LV_DRAW_TASK_STATE_IN_PROGRESS;
     t->draw_unit = draw_unit;
@@ -272,7 +294,9 @@ static int32_t _gdma_dispatch(lv_draw_unit_t *draw_unit, lv_layer_t *layer)
 
     /* Let the render thread work. */
     if (thread_dsc->inited)
+    {
         lv_thread_sync_signal(&thread_dsc->sync);
+    }
 #else
     _gdma_execute_drawing(t);
 
@@ -289,13 +313,15 @@ static int32_t _gdma_dispatch(lv_draw_unit_t *draw_unit, lv_layer_t *layer)
 static int32_t _gdma_delete(lv_draw_unit_t *draw_unit)
 {
 #if LV_USE_OS
-    lv_draw_gdma_unit_t *draw_gdma_unit = (lv_draw_gdma_unit_t *) draw_unit;
+    lv_draw_gdma_unit_t *draw_gdma_unit = (lv_draw_gdma_unit_t *)draw_unit;
     lv_draw_sw_thread_dsc_t *thread_dsc = &draw_gdma_unit->thread_dsc;
     LV_LOG_INFO("Cancel GDMA draw thread.");
     thread_dsc->exit_status = true;
 
     if (thread_dsc->inited)
+    {
         lv_thread_sync_signal(&thread_dsc->sync);
+    }
 
     return lv_thread_delete(&thread_dsc->thread);
 #else
@@ -343,7 +369,9 @@ static void _gdma_render_thread_cb(void *ptr)
         while (thread_dsc->task_act == NULL)
         {
             if (thread_dsc->exit_status)
+            {
                 break;
+            }
 
             lv_thread_sync_wait(&thread_dsc->sync);
         }

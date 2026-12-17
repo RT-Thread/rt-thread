@@ -16,7 +16,7 @@
 #include "qspinor.h"
 
 #if !defined(FAL_USING_NOR_FLASH_DEV_NAME)
-#define FAL_USING_NOR_FLASH_DEV_NAME    "norflash0"
+#define FAL_USING_NOR_FLASH_DEV_NAME "norflash0"
 #endif
 
 static int rt_hw_spiflash_init(void)

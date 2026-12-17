@@ -12,16 +12,15 @@
 #include <lcd_ssd1963.h>
 
 #if defined(NU_PKG_SSD1963_WITH_OFFSCREEN_FRAMEBUFFER)
-    #if !defined(NU_PKG_SSD1963_LINE_BUFFER_NUMBER)
-        #define NU_PKG_SSD1963_LINE_BUFFER_NUMBER   YSIZE_PHYS
-    #endif
+#if !defined(NU_PKG_SSD1963_LINE_BUFFER_NUMBER)
+#define NU_PKG_SSD1963_LINE_BUFFER_NUMBER YSIZE_PHYS
+#endif
 #endif
 
-#define ssd1963_delay_ms(ms)    rt_thread_mdelay(ms)
+#define ssd1963_delay_ms(ms) rt_thread_mdelay(ms)
 static void ssd1963_fillscreen(rt_uint16_t color);
 
-static struct rt_device_graphic_info g_SSD1963Info =
-{
+static struct rt_device_graphic_info g_SSD1963Info = {
     .bits_per_pixel = 16,
     .pixel_format = RTGRAPHIC_PIXEL_FORMAT_RGB565,
     .framebuffer = RT_NULL,
@@ -49,43 +48,43 @@ static rt_err_t ssd1963_lcd_init(rt_device_t dev)
 {
     /* Hardware reset */
     SET_RST;
-    ssd1963_delay_ms(5);     // Delay 5ms
+    ssd1963_delay_ms(5); // Delay 5ms
 
     CLR_RST;
-    ssd1963_delay_ms(20);    // Delay 20ms
+    ssd1963_delay_ms(20); // Delay 20ms
 
     SET_RST;
-    ssd1963_delay_ms(40);    // Delay 40ms
+    ssd1963_delay_ms(40); // Delay 40ms
 
     /* Initial control registers */
-    ssd1963_send_cmd(0x01);    //Software reset
+    ssd1963_send_cmd(0x01); //Software reset
     ssd1963_delay_ms(10);
 
-    ssd1963_send_cmd(0xe0);    //Start PLL. Before the start, the system was operated with the crystal oscillator or clock input.
-    ssd1963_send_cmd_parameter(0x01);   //0: Disable PLL, 1:Enable PLL.
+    ssd1963_send_cmd(0xe0);           //Start PLL. Before the start, the system was operated with the crystal oscillator or clock input.
+    ssd1963_send_cmd_parameter(0x01); //0: Disable PLL, 1:Enable PLL.
 
     ssd1963_delay_ms(50);
 
     ssd1963_send_cmd(0xe0);
-    ssd1963_send_cmd_parameter(0x03);   //0: Disable PLL, 1:Enable PLL. 3:Enable+LOCK PLL
+    ssd1963_send_cmd_parameter(0x03); //0: Disable PLL, 1:Enable PLL. 3:Enable+LOCK PLL
     ssd1963_delay_ms(5);
 
-    ssd1963_send_cmd(0xb0);    //SET LCD MODE  SET TFT MODE
-    ssd1963_send_cmd_parameter(0x20);   //SET 24Bit, Disable TFT FRC & dithering, DCLK in falling edge, LLINE Active low, LFRAME Active low
-    ssd1963_send_cmd_parameter(0x00);   //SET TFT mode
-    ssd1963_send_cmd_parameter(0x01);   //SET horizontal size=480-1 HightByte
-    ssd1963_send_cmd_parameter(0xdf);   //SET horizontal size=480-1 LowByte
-    ssd1963_send_cmd_parameter(0x01);   //SET vertical size=272-1 HightByte
-    ssd1963_send_cmd_parameter(0x0f);   //SET vertical size=272-1 LowByte
-    ssd1963_send_cmd_parameter(0x00);   //SET even/odd line RGB seq.=RGB
+    ssd1963_send_cmd(0xb0);           //SET LCD MODE  SET TFT MODE
+    ssd1963_send_cmd_parameter(0x20); //SET 24Bit, Disable TFT FRC & dithering, DCLK in falling edge, LLINE Active low, LFRAME Active low
+    ssd1963_send_cmd_parameter(0x00); //SET TFT mode
+    ssd1963_send_cmd_parameter(0x01); //SET horizontal size=480-1 HightByte
+    ssd1963_send_cmd_parameter(0xdf); //SET horizontal size=480-1 LowByte
+    ssd1963_send_cmd_parameter(0x01); //SET vertical size=272-1 HightByte
+    ssd1963_send_cmd_parameter(0x0f); //SET vertical size=272-1 LowByte
+    ssd1963_send_cmd_parameter(0x00); //SET even/odd line RGB seq.=RGB
 
-    ssd1963_send_cmd(0xf0);    //SET pixel data I/F format=16bit(565 format)
+    ssd1963_send_cmd(0xf0); //SET pixel data I/F format=16bit(565 format)
     ssd1963_send_cmd_parameter(0x03);
 
     //ssd1963_send_cmd(0xf0);    //SET pixel data I/F format=8bit (666 format)
     //ssd1963_send_cmd_parameter(0x00);
 
-    ssd1963_send_cmd(0x36);    // SET read from frame buffer to the display is RGB
+    ssd1963_send_cmd(0x36); // SET read from frame buffer to the display is RGB
     ssd1963_send_cmd_parameter(0x00);
 
     ssd1963_send_cmd(0xe2);
@@ -93,31 +92,31 @@ static rt_err_t ssd1963_lcd_init(rt_device_t dev)
     ssd1963_send_cmd_parameter(0x02);
     ssd1963_send_cmd_parameter(0x54);
 
-    ssd1963_send_cmd(0xe6);    //SET pixel clock frequency
+    ssd1963_send_cmd(0xe6); //SET pixel clock frequency
     ssd1963_send_cmd_parameter(0x01);
     ssd1963_send_cmd_parameter(0x99);
     ssd1963_send_cmd_parameter(0x9a);
 
-    ssd1963_send_cmd(0xb4);    //SET HBP,
-    ssd1963_send_cmd_parameter(0x02);   //SET HSYNC Tatol = 525
+    ssd1963_send_cmd(0xb4);           //SET HBP,
+    ssd1963_send_cmd_parameter(0x02); //SET HSYNC Tatol = 525
     ssd1963_send_cmd_parameter(0x0d);
-    ssd1963_send_cmd_parameter(0x00);   //SET HBP = 20
+    ssd1963_send_cmd_parameter(0x00); //SET HBP = 20
     ssd1963_send_cmd_parameter(0x14);
-    ssd1963_send_cmd_parameter(0x05);    //SET VBP 5
-    ssd1963_send_cmd_parameter(0x00);    //SET Hsync pulse start position
+    ssd1963_send_cmd_parameter(0x05); //SET VBP 5
+    ssd1963_send_cmd_parameter(0x00); //SET Hsync pulse start position
     ssd1963_send_cmd_parameter(0x00);
-    ssd1963_send_cmd_parameter(0x00);    //SET Hsync pulse subpixel start position
+    ssd1963_send_cmd_parameter(0x00); //SET Hsync pulse subpixel start position
 
-    ssd1963_send_cmd(0xb6);     //SET VBP,
-    ssd1963_send_cmd_parameter(0x01);    //SET Vsync total 292
+    ssd1963_send_cmd(0xb6);           //SET VBP,
+    ssd1963_send_cmd_parameter(0x01); //SET Vsync total 292
     ssd1963_send_cmd_parameter(0x24);
-    ssd1963_send_cmd_parameter(0x00);    //SET VBP = 10
+    ssd1963_send_cmd_parameter(0x00); //SET VBP = 10
     ssd1963_send_cmd_parameter(0x0a);
-    ssd1963_send_cmd_parameter(0x05);    //SET Vsync pulse 5
-    ssd1963_send_cmd_parameter(0x00);    //SET Vsync pulse start position
+    ssd1963_send_cmd_parameter(0x05); //SET Vsync pulse 5
+    ssd1963_send_cmd_parameter(0x00); //SET Vsync pulse start position
     ssd1963_send_cmd_parameter(0x00);
 
-    ssd1963_send_cmd(0x29);    //SET display on
+    ssd1963_send_cmd(0x29); //SET display on
     ssd1963_delay_ms(5);
 
     ssd1963_fillscreen(0);
@@ -171,7 +170,9 @@ static void ssd1963_fillscreen(rt_uint16_t color)
     ssd1963_send_cmd(0x2c);
 
     for (int i = 0; i < (XSIZE_PHYS * YSIZE_PHYS); i++)
+    {
         ssd1963_send_pixel_data(color);
+    }
 #endif
 }
 
@@ -190,7 +191,9 @@ static void ssd1963_lcd_draw_hline(const char *pixel, int x1, int x2, int y)
     ssd1963_send_cmd(0x2c);
 
     for (; x1 < x2; x1++)
+    {
         ssd1963_send_pixel_data(*(uint16_t *)pixel);
+    }
 }
 
 static void ssd1963_lcd_draw_vline(const char *pixel, int x, int y1, int y2)
@@ -200,7 +203,9 @@ static void ssd1963_lcd_draw_vline(const char *pixel, int x, int y1, int y2)
     ssd1963_send_cmd(0x2c);
 
     for (; y1 < y2; y1++)
+    {
         ssd1963_send_pixel_data(*(uint16_t *)pixel);
+    }
 }
 
 static void ssd1963_lcd_blit_line(const char *pixels, int x, int y, rt_size_t size)
@@ -212,7 +217,9 @@ static void ssd1963_lcd_blit_line(const char *pixels, int x, int y, rt_size_t si
     ssd1963_send_cmd(0x2c);
 
     while (size--)
+    {
         ssd1963_send_pixel_data(*ptr++);
+    }
 }
 
 static rt_err_t ssd1963_lcd_open(rt_device_t dev, rt_uint16_t oflag)
@@ -233,7 +240,7 @@ static rt_err_t ssd1963_lcd_control(rt_device_t dev, int cmd, void *args)
     {
         struct rt_device_graphic_info *info;
 
-        info = (struct rt_device_graphic_info *) args;
+        info = (struct rt_device_graphic_info *)args;
         RT_ASSERT(info != RT_NULL);
         rt_memcpy(args, (void *)&g_SSD1963Info, sizeof(struct rt_device_graphic_info));
     }
@@ -243,7 +250,7 @@ static rt_err_t ssd1963_lcd_control(rt_device_t dev, int cmd, void *args)
     {
 #if defined(NU_PKG_SSD1963_WITH_OFFSCREEN_FRAMEBUFFER)
         struct rt_device_rect_info *psRectInfo = (struct rt_device_rect_info *)args;
-        rt_uint16_t *pixels  = (rt_uint16_t *)g_SSD1963Info.framebuffer;
+        rt_uint16_t *pixels = (rt_uint16_t *)g_SSD1963Info.framebuffer;
         RT_ASSERT(args);
 
         ssd1963_fillrect(pixels, psRectInfo);
@@ -260,8 +267,7 @@ static rt_err_t ssd1963_lcd_control(rt_device_t dev, int cmd, void *args)
 }
 
 static struct rt_device lcd_device;
-static struct rt_device_graphic_ops ssd1963_ops =
-{
+static struct rt_device_graphic_ops ssd1963_ops = {
     ssd1963_lcd_set_pixel,
     ssd1963_lcd_get_pixel,
     ssd1963_lcd_draw_hline,
@@ -346,7 +352,9 @@ static void lcd_test(int argc, char *argv[])
     ssd1963_lcd_draw_vline((const char *)&color, x, y, y + 20);
 
     for (i = 0; i < LINE_LEN; i++)
+    {
         pixels[i] = 20 + i * 5;
+    }
 
     x = y = 50;
     rt_kprintf("lcd blit line, start: x: %d, y: %d\n", x, y);

@@ -13,8 +13,8 @@
 #include "bmg160.h"
 
 #define DBG_ENABLE
-#define DBG_LEVEL DBG_LOG
-#define DBG_SECTION_NAME  "sensor.bmx055"
+#define DBG_LEVEL        DBG_LOG
+#define DBG_SECTION_NAME "sensor.bmx055"
 #define DBG_COLOR
 #include <rtdbg.h>
 
@@ -37,8 +37,7 @@ struct bmx055
 
     /* structure used to read gyro xyz and interrupt status*/
     struct bmg160_data_t gyro_xyzi;
-
-} ;
+};
 typedef struct bmx055 *bmx055_t;
 
 struct bmx055_param_pair
@@ -48,56 +47,51 @@ struct bmx055_param_pair
 };
 typedef struct bmx055_param_pair *bmx055_param_pair_t;
 
-static const struct bmx055_param_pair accel_ranges[] =
-{
-    {2000, BMA2x2_RANGE_2G},
-    {4000, BMA2x2_RANGE_4G},
-    {8000, BMA2x2_RANGE_8G},
-    {16000, BMA2x2_RANGE_16G},
+static const struct bmx055_param_pair accel_ranges[] = {
+    { 2000, BMA2x2_RANGE_2G },
+    { 4000, BMA2x2_RANGE_4G },
+    { 8000, BMA2x2_RANGE_8G },
+    { 16000, BMA2x2_RANGE_16G },
 };
 
-static const struct bmx055_param_pair gyro_ranges[] =
-{
-    {125, BMG160_RANGE_125},
-    {250, BMG160_RANGE_250},
-    {500, BMG160_RANGE_500},
-    {1000, BMG160_RANGE_1000},
-    {2000, BMG160_RANGE_2000},
+static const struct bmx055_param_pair gyro_ranges[] = {
+    { 125, BMG160_RANGE_125 },
+    { 250, BMG160_RANGE_250 },
+    { 500, BMG160_RANGE_500 },
+    { 1000, BMG160_RANGE_1000 },
+    { 2000, BMG160_RANGE_2000 },
 };
 
-static const struct bmx055_param_pair accel_odr[] =
-{
-    {8, BMA2x2_BW_7_81HZ},
-    {16, BMA2x2_BW_15_63HZ},
-    {32, BMA2x2_BW_31_25HZ},
-    {63, BMA2x2_BW_62_50HZ},
-    {125, BMA2x2_BW_125HZ},
-    {250, BMA2x2_BW_250HZ},
-    {500, BMA2x2_BW_500HZ},
-    {1000, BMA2x2_BW_1000HZ},
+static const struct bmx055_param_pair accel_odr[] = {
+    { 8, BMA2x2_BW_7_81HZ },
+    { 16, BMA2x2_BW_15_63HZ },
+    { 32, BMA2x2_BW_31_25HZ },
+    { 63, BMA2x2_BW_62_50HZ },
+    { 125, BMA2x2_BW_125HZ },
+    { 250, BMA2x2_BW_250HZ },
+    { 500, BMA2x2_BW_500HZ },
+    { 1000, BMA2x2_BW_1000HZ },
 };
 
-static const struct bmx055_param_pair gyro_odr[] =
-{
-    {12, BMG160_BW_12_HZ},
-    {23, BMG160_BW_23_HZ},
-    {32, BMG160_BW_32_HZ},
-    {47, BMG160_BW_47_HZ},
-    {64, BMG160_BW_64_HZ},
-    {116, BMG160_BW_116_HZ},
-    {230, BMG160_BW_230_HZ},
-    {500, BMG160_BW_500_HZ},
+static const struct bmx055_param_pair gyro_odr[] = {
+    { 12, BMG160_BW_12_HZ },
+    { 23, BMG160_BW_23_HZ },
+    { 32, BMG160_BW_32_HZ },
+    { 47, BMG160_BW_47_HZ },
+    { 64, BMG160_BW_64_HZ },
+    { 116, BMG160_BW_116_HZ },
+    { 230, BMG160_BW_230_HZ },
+    { 500, BMG160_BW_500_HZ },
 };
 
-static const struct bmx055_param_pair mag_odr[] =
-{
-    {2, BMM050_DR_02HZ},
-    {6, BMM050_DR_06HZ},
-    {8, BMM050_DR_08HZ},
-    {15, BMM050_DR_15HZ},
-    {20, BMM050_DR_20HZ},
-    {25, BMM050_DR_25HZ},
-    {30, BMM050_DR_30HZ},
+static const struct bmx055_param_pair mag_odr[] = {
+    { 2, BMM050_DR_02HZ },
+    { 6, BMM050_DR_06HZ },
+    { 8, BMM050_DR_08HZ },
+    { 15, BMM050_DR_15HZ },
+    { 20, BMM050_DR_20HZ },
+    { 25, BMM050_DR_25HZ },
+    { 30, BMM050_DR_30HZ },
 };
 
 static struct bmx055 g_sbmx055;
@@ -109,15 +103,15 @@ static int8_t bmx055_i2c_write_reg(uint8_t dev_id, uint8_t reg_addr, uint8_t *re
 {
     struct rt_i2c_msg msgs[2];
 
-    msgs[0].addr  = dev_id;                          /* Slave address */
-    msgs[0].flags = RT_I2C_WR;                       /* Write flag */
-    msgs[0].buf   = (rt_uint8_t *)&reg_addr;         /* Slave register address */
-    msgs[0].len   = 1;                               /* Number of bytes sent */
+    msgs[0].addr = dev_id;                 /* Slave address */
+    msgs[0].flags = RT_I2C_WR;             /* Write flag */
+    msgs[0].buf = (rt_uint8_t *)&reg_addr; /* Slave register address */
+    msgs[0].len = 1;                       /* Number of bytes sent */
 
-    msgs[1].addr  = dev_id;                          /* Slave address */
-    msgs[1].flags = RT_I2C_WR | RT_I2C_NO_START;     /* Read flag without NO_START */
-    msgs[1].buf   = (rt_uint8_t *)reg_data;          /* Read data pointer */
-    msgs[1].len   = len;                             /* Number of bytes read */
+    msgs[1].addr = dev_id;                       /* Slave address */
+    msgs[1].flags = RT_I2C_WR | RT_I2C_NO_START; /* Read flag without NO_START */
+    msgs[1].buf = (rt_uint8_t *)reg_data;        /* Read data pointer */
+    msgs[1].len = len;                           /* Number of bytes read */
 
     if (rt_i2c_transfer(i2c_bus_dev, &msgs[0], 2) != 2)
     {
@@ -131,16 +125,15 @@ static int8_t bmx055_i2c_read_reg(uint8_t dev_id, uint8_t reg_addr, uint8_t *reg
 {
     struct rt_i2c_msg msgs[3];
 
-    msgs[0].addr  = dev_id;                           /* Slave address */
-    msgs[0].flags = RT_I2C_WR;                        /* Write flag */
-    msgs[0].buf   = (rt_uint8_t *)&reg_addr;          /* Slave register address */
-    msgs[0].len   = 1;                                /* Number of bytes sent */
+    msgs[0].addr = dev_id;                 /* Slave address */
+    msgs[0].flags = RT_I2C_WR;             /* Write flag */
+    msgs[0].buf = (rt_uint8_t *)&reg_addr; /* Slave register address */
+    msgs[0].len = 1;                       /* Number of bytes sent */
 
-
-    msgs[1].addr  = dev_id;                           /* Slave address */
-    msgs[1].flags = RT_I2C_RD ;                       /* Read flag */
-    msgs[1].buf   = (rt_uint8_t *)&reg_data[0];       /* Read data pointer */
-    msgs[1].len   = len;
+    msgs[1].addr = dev_id;                    /* Slave address */
+    msgs[1].flags = RT_I2C_RD;                /* Read flag */
+    msgs[1].buf = (rt_uint8_t *)&reg_data[0]; /* Read data pointer */
+    msgs[1].len = len;
 
     if (rt_i2c_transfer(i2c_bus_dev, &msgs[0], 2) != 2)
     {
@@ -176,7 +169,7 @@ static int8_t bmx055_init_mag(struct bmm050_t *mag)
 static int8_t bmx055_init_accel(struct bma2x2_t *accel)
 {
     int8_t com_rslt = 0;
-    uint8_t bandwidth = 0x08;   // bandwidth of 7.81Hz
+    uint8_t bandwidth = 0x08; // bandwidth of 7.81Hz
 
     accel->dev_addr = BMA2x2_I2C_ADDR1;
     accel->bus_write = bmx055_i2c_write_reg;
@@ -213,7 +206,7 @@ static double get_mg_value(int32_t i32AccelVal)
     switch (g_u8Range_accel)
     {
     case BMA2x2_RANGE_2G:
-        return (double)i32AccelVal * 0.98;   //res: 0.98,
+        return (double)i32AccelVal * 0.98; //res: 0.98,
     case BMA2x2_RANGE_4G:
         return (double)i32AccelVal * 1.95;
     case BMA2x2_RANGE_8G:
@@ -292,7 +285,9 @@ static int find_param_index(const int eng_val, const struct bmx055_param_pair *p
     while (i < size)
     {
         if (eng_val <= pairs[i].val)
+        {
             return i;
+        }
         i++;
     }
     return i - 1;
@@ -316,7 +311,6 @@ static rt_err_t bmx055_getid(rt_sensor_t sensor, rt_uint8_t *pu8)
     }
     return -RT_EINVAL;
 }
-
 
 static rt_err_t bmx055_set_power(rt_sensor_t sensor, rt_uint8_t power_mode)
 {
@@ -345,8 +339,9 @@ static rt_err_t bmx055_set_power(rt_sensor_t sensor, rt_uint8_t power_mode)
         }
 
         if (bma2x2_set_power_mode(power_ctr) != 0)
+        {
             goto exit_bmx055_set_power;
-
+        }
     }
     break;
 
@@ -367,8 +362,9 @@ static rt_err_t bmx055_set_power(rt_sensor_t sensor, rt_uint8_t power_mode)
         }
 
         if (bmg160_set_power_mode(power_ctr) != 0)
+        {
             goto exit_bmx055_set_power;
-
+        }
     }
     break;
 
@@ -388,7 +384,9 @@ static rt_err_t bmx055_set_power(rt_sensor_t sensor, rt_uint8_t power_mode)
             return -RT_EINVAL;
         }
         if (bmm050_set_power_mode(power_ctr) != 0)
+        {
             goto exit_bmx055_set_power;
+        }
     }
     break;
 
@@ -411,9 +409,13 @@ static rt_err_t bmx055_set_range(rt_sensor_t sensor, rt_uint16_t range)
     {
         idx = find_param_index(range, accel_ranges, sizeof(accel_ranges));
         if (bma2x2_set_range(accel_ranges[idx].reg) != 0)
+        {
             goto exit_bmx055_set_range;
+        }
         else if (bma2x2_get_range(&g_u8Range_accel) != 0)
+        {
             goto exit_bmx055_set_range;
+        }
     }
     break;
 
@@ -421,9 +423,13 @@ static rt_err_t bmx055_set_range(rt_sensor_t sensor, rt_uint16_t range)
     {
         idx = find_param_index(range, gyro_ranges, sizeof(gyro_ranges));
         if (bmg160_set_range_reg(gyro_ranges[idx].reg) != 0)
+        {
             goto exit_bmx055_set_range;
+        }
         else if (bmg160_get_range_reg(&g_u8Range_gyro) != 0)
+        {
             goto exit_bmx055_set_range;
+        }
     }
     break;
 
@@ -445,7 +451,9 @@ static rt_err_t bmx055_set_odr(rt_sensor_t sensor, rt_uint16_t odr_hz)
     {
         idx = find_param_index(odr_hz, accel_odr, sizeof(accel_odr));
         if (bma2x2_set_bw(accel_odr[idx].reg) != 0)
+        {
             goto exit_bmx055_set_power;
+        }
     }
     break;
 
@@ -453,7 +461,9 @@ static rt_err_t bmx055_set_odr(rt_sensor_t sensor, rt_uint16_t odr_hz)
     {
         idx = find_param_index(odr_hz, gyro_odr, sizeof(gyro_odr));
         if (bmg160_set_bw(gyro_odr[idx].reg) != 0)
+        {
             goto exit_bmx055_set_power;
+        }
     }
     break;
 
@@ -461,7 +471,9 @@ static rt_err_t bmx055_set_odr(rt_sensor_t sensor, rt_uint16_t odr_hz)
     {
         idx = find_param_index(odr_hz, mag_odr, sizeof(mag_odr));
         if (bmm050_set_data_rate(mag_odr[idx].reg) != 0)
+        {
             goto exit_bmx055_set_power;
+        }
     }
     break;
 
@@ -496,13 +508,11 @@ static rt_err_t bmx055_control(rt_sensor_t sensor, int cmd, void *args)
 
     case RT_SENSOR_CTRL_SET_ODR:
         return bmx055_set_odr(sensor, ((rt_uint32_t)args & 0xff));
-
     }
     return -RT_EINVAL;
 }
 
-static struct rt_sensor_ops sensor_ops =
-{
+static struct rt_sensor_ops sensor_ops = {
     bmx055_fetch_data,
     bmx055_control
 };
@@ -514,16 +524,18 @@ static int rt_hw_bmx055_accel_init(const char *name, struct rt_sensor_config *cf
 
     sensor = rt_calloc(1, sizeof(struct rt_sensor_device));
     if (sensor == RT_NULL)
+    {
         return -(RT_ENOMEM);
+    }
 
-    sensor->info.type            = RT_SENSOR_TYPE_ACCE;
-    sensor->info.vendor          = RT_SENSOR_VENDOR_BOSCH;
-    sensor->info.name            = "bmx055_acce";
-    sensor->info.unit            = RT_SENSOR_UNIT_MG;
-    sensor->info.intf_type       = RT_SENSOR_INTF_I2C;
+    sensor->info.type = RT_SENSOR_TYPE_ACCE;
+    sensor->info.vendor = RT_SENSOR_VENDOR_BOSCH;
+    sensor->info.name = "bmx055_acce";
+    sensor->info.unit = RT_SENSOR_UNIT_MG;
+    sensor->info.intf_type = RT_SENSOR_INTF_I2C;
     sensor->info.scale.range_max = 16000;
     sensor->info.scale.range_min = 2000;
-    sensor->info.acquire_min     = 100;
+    sensor->info.acquire_min = 100;
 
     rt_memcpy(&sensor->config, cfg, sizeof(struct rt_sensor_config));
     sensor->ops = &sensor_ops;
@@ -545,16 +557,18 @@ static int rt_hw_bmx055_gyro_init(const char *name, struct rt_sensor_config *cfg
 
     sensor = rt_calloc(1, sizeof(struct rt_sensor_device));
     if (sensor == RT_NULL)
+    {
         return -(RT_ENOMEM);
+    }
 
-    sensor->info.type            = RT_SENSOR_TYPE_GYRO;
-    sensor->info.vendor          = RT_SENSOR_VENDOR_BOSCH;
-    sensor->info.name            = "bmx055_gyro";
-    sensor->info.unit            = RT_SENSOR_UNIT_MDPS;
-    sensor->info.intf_type       = RT_SENSOR_INTF_I2C;
+    sensor->info.type = RT_SENSOR_TYPE_GYRO;
+    sensor->info.vendor = RT_SENSOR_VENDOR_BOSCH;
+    sensor->info.name = "bmx055_gyro";
+    sensor->info.unit = RT_SENSOR_UNIT_MDPS;
+    sensor->info.intf_type = RT_SENSOR_INTF_I2C;
     sensor->info.scale.range_max = 2000;
     sensor->info.scale.range_min = 125;
-    sensor->info.acquire_min     = 100;
+    sensor->info.acquire_min = 100;
 
     rt_memcpy(&sensor->config, cfg, sizeof(struct rt_sensor_config));
     sensor->ops = &sensor_ops;
@@ -576,16 +590,18 @@ static int rt_hw_bmx055_mag_init(const char *name, struct rt_sensor_config *cfg)
 
     sensor = rt_calloc(1, sizeof(struct rt_sensor_device));
     if (sensor == RT_NULL)
+    {
         return -(RT_ENOMEM);
+    }
 
-    sensor->info.type            = RT_SENSOR_TYPE_MAG;
-    sensor->info.vendor          = RT_SENSOR_VENDOR_BOSCH;
-    sensor->info.name            = "bmx055_mag";
-    sensor->info.unit            = RT_SENSOR_UNIT_MGAUSS;
-    sensor->info.intf_type       = RT_SENSOR_INTF_I2C;
+    sensor->info.type = RT_SENSOR_TYPE_MAG;
+    sensor->info.vendor = RT_SENSOR_VENDOR_BOSCH;
+    sensor->info.name = "bmx055_mag";
+    sensor->info.unit = RT_SENSOR_UNIT_MGAUSS;
+    sensor->info.intf_type = RT_SENSOR_INTF_I2C;
     sensor->info.scale.range_max = 25000; // 1uT = 10*mGauss, X/Y: 1300uT=13000mGauss, Z: 2500uT=25000mG
     sensor->info.scale.range_min = 0;
-    sensor->info.acquire_min     = 100;
+    sensor->info.acquire_min = 100;
 
     rt_memcpy(&sensor->config, cfg, sizeof(struct rt_sensor_config));
     sensor->ops = &sensor_ops;
@@ -603,7 +619,7 @@ static int rt_hw_bmx055_mag_init(const char *name, struct rt_sensor_config *cfg)
 int rt_hw_bmx055_init(const char *name, struct rt_sensor_config *cfg)
 {
     struct rt_sensor_intf *intf;
-    rt_err_t  ret = -RT_ERROR;
+    rt_err_t ret = -RT_ERROR;
 
     RT_ASSERT(name != NULL);
     RT_ASSERT(cfg != NULL);

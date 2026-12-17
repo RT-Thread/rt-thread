@@ -9,29 +9,29 @@
 #include "rtconfig.h"
 
 #ifndef BSP_LCD_BPP
-    #define BSP_LCD_BPP                 16
+#define BSP_LCD_BPP 16
 #endif
 #ifndef BSP_LCD_WIDTH
-    #define BSP_LCD_WIDTH               320
+#define BSP_LCD_WIDTH 320
 #endif
 #ifndef BSP_LCD_HEIGHT
-    #define BSP_LCD_HEIGHT              240
+#define BSP_LCD_HEIGHT 240
 #endif
 
-#define LV_COLOR_DEPTH                  BSP_LCD_BPP
-#define LV_HOR_RES_MAX                  BSP_LCD_WIDTH
-#define LV_VER_RES_MAX                  BSP_LCD_HEIGHT
+#define LV_COLOR_DEPTH BSP_LCD_BPP
+#define LV_HOR_RES_MAX BSP_LCD_WIDTH
+#define LV_VER_RES_MAX BSP_LCD_HEIGHT
 
-#define LV_FONT_MONTSERRAT_12           1
-#define LV_FONT_MONTSERRAT_16           1
+#define LV_FONT_MONTSERRAT_12 1
+#define LV_FONT_MONTSERRAT_16 1
 
-#define CONFIG_LV_MEM_SIZE              (64 * 1024)
-#define CONFIG_LV_CACHE_DEF_SIZE        (64 * 1024)
+#define CONFIG_LV_MEM_SIZE       (64 * 1024)
+#define CONFIG_LV_CACHE_DEF_SIZE (64 * 1024)
 
 /* Minimal LVGL widget profile */
-#define LV_USE_SYSMON                   0
-#define LV_USE_PERF_MONITOR             0
-#define LV_USE_LOG                      0
+#define LV_USE_SYSMON       0
+#define LV_USE_PERF_MONITOR 0
+#define LV_USE_LOG          0
 
 #define LV_USE_THEME_DEFAULT            1
 #define LV_WIDGETS_HAS_DEFAULT_VALUE    0

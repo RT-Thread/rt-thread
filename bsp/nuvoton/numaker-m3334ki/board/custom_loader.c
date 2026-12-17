@@ -12,7 +12,7 @@
 #include "NuMicro.h"
 
 #ifndef __CUSTOM_LOADER_INFO_ATTRIBUTE
-    #define __CUSTOM_LOADER_INFO_ATTRIBUTE  __attribute__((used, section("CLINFO")))
+#define __CUSTOM_LOADER_INFO_ATTRIBUTE __attribute__((used, section("CLINFO")))
 #endif
 
 /* Use an unsigned integer number as version number. */
@@ -28,11 +28,10 @@ typedef struct
     rt_uint32_t magic_num2;
 } custom_loader_info_t;
 
-static const custom_loader_info_t s_cl_info __CUSTOM_LOADER_INFO_ATTRIBUTE =
-{
+static const custom_loader_info_t s_cl_info __CUSTOM_LOADER_INFO_ATTRIBUTE = {
     .magic_num1 = DEF_MAGIC_NUM,
-    .fw_ver     = DEF_FW_VER_NUM,
-    .reserved   = sizeof(custom_loader_info_t),
+    .fw_ver = DEF_FW_VER_NUM,
+    .reserved = sizeof(custom_loader_info_t),
     .magic_num2 = ~DEF_MAGIC_NUM,
 };
 

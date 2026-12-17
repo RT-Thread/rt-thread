@@ -17,55 +17,53 @@
 #if defined(RT_SERIAL_USING_DMA)
 
 #if defined(BSP_USING_UUART0_TX_DMA)
-    #define UUART0_DMA_TX_INIT    .pdma_perp_tx = PDMA_USCI0_TX,
+#define UUART0_DMA_TX_INIT .pdma_perp_tx = PDMA_USCI0_TX,
 #else
-    #define UUART0_DMA_TX_INIT    .pdma_perp_tx = NU_PDMA_UNUSED,
+#define UUART0_DMA_TX_INIT .pdma_perp_tx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_UUART0_RX_DMA)
-#define UUART0_DMA_RX_INIT    .pdma_perp_rx = PDMA_USCI0_RX, \
-                              .rx_write_offset = 0,
+#define UUART0_DMA_RX_INIT .pdma_perp_rx = PDMA_USCI0_RX, \
+                           .rx_write_offset = 0,
 #else
-#define UUART0_DMA_RX_INIT    .pdma_perp_rx = NU_PDMA_UNUSED,
+#define UUART0_DMA_RX_INIT .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_UUART1_TX_DMA)
-    #define UUART1_DMA_TX_INIT    .pdma_perp_tx = PDMA_USCI1_TX,
+#define UUART1_DMA_TX_INIT .pdma_perp_tx = PDMA_USCI1_TX,
 #else
-    #define UUART1_DMA_TX_INIT    .pdma_perp_tx = NU_PDMA_UNUSED,
+#define UUART1_DMA_TX_INIT .pdma_perp_tx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_UUART1_RX_DMA)
-#define UUART1_DMA_RX_INIT    .pdma_perp_rx = PDMA_USCI1_RX, \
-                              .rx_write_offset = 0,
+#define UUART1_DMA_RX_INIT .pdma_perp_rx = PDMA_USCI1_RX, \
+                           .rx_write_offset = 0,
 #else
-#define UUART1_DMA_RX_INIT    .pdma_perp_rx = NU_PDMA_UNUSED,
+#define UUART1_DMA_RX_INIT .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #endif
 
 #define DEFINE_NU_UUART(_idx, _rst, _irqn, _tx_init, _rx_init) \
-    {                                                           \
-        .m_module = {                                           \
+    {                                                          \
+        .m_module = {                                          \
             .name = "uuart" #_idx,                             \
-            .base = UUART##_idx,                                \
-            .RstId = _rst,                                      \
-            .eIRQn = _irqn,                                     \
-        },                                                      \
-        _tx_init                                                \
-        _rx_init                                                \
+            .base = UUART##_idx,                               \
+            .RstId = _rst,                                     \
+            .eIRQn = _irqn,                                    \
+        },                                                     \
+        _tx_init _rx_init                                      \
     }
 
-#define DEFINE_UUART_IRQ_HANDLER(_idx)   \
-void USCI##_idx##_IRQHandler(void)       \
-{                                        \
-    rt_interrupt_enter();                \
-                                         \
-    nu_uuart_isr(&nu_uuart_arr[UUART##_idx##_IDX]); \
-                                         \
-    rt_interrupt_leave();                \
-}
-
+#define DEFINE_UUART_IRQ_HANDLER(_idx)                  \
+    void USCI##_idx##_IRQHandler(void)                  \
+    {                                                   \
+        rt_interrupt_enter();                           \
+                                                        \
+        nu_uuart_isr(&nu_uuart_arr[UUART##_idx##_IDX]); \
+                                                        \
+        rt_interrupt_leave();                           \
+    }
 
 /* Types / Structures ---------------------------------------------------------*/
 enum
@@ -107,14 +105,13 @@ static int nu_uuart_send(struct rt_serial_device *serial, char c);
 static int nu_uuart_receive(struct rt_serial_device *serial);
 static void nu_uuart_isr(nu_uuart_t serial);
 #if defined(RT_SERIAL_USING_DMA)
-    static rt_ssize_t nu_uuart_dma_transmit(struct rt_serial_device *serial, rt_uint8_t *buf, rt_size_t size, int direction);
-    static void nu_pdma_uuart_rx_cb(void *pvOwner, rt_uint32_t u32Events);
-    static void nu_pdma_uuart_tx_cb(void *pvOwner, rt_uint32_t u32Events);
+static rt_ssize_t nu_uuart_dma_transmit(struct rt_serial_device *serial, rt_uint8_t *buf, rt_size_t size, int direction);
+static void nu_pdma_uuart_rx_cb(void *pvOwner, rt_uint32_t u32Events);
+static void nu_pdma_uuart_tx_cb(void *pvOwner, rt_uint32_t u32Events);
 #endif
 
 /* Static Variables ----------------------------------------------------------*/
-static const struct rt_uart_ops nu_uuart_ops =
-{
+static const struct rt_uart_ops nu_uuart_ops = {
     .configure = nu_uuart_configure,
     .control = nu_uuart_control,
     .putc = nu_uuart_send,
@@ -127,10 +124,9 @@ static const struct rt_uart_ops nu_uuart_ops =
 };
 
 static const struct serial_configure nu_uuart_default_config =
-        RT_SERIAL_CONFIG_DEFAULT;
+    RT_SERIAL_CONFIG_DEFAULT;
 
-static struct nu_uuart nu_uuart_arr [] =
-{
+static struct nu_uuart nu_uuart_arr[] = {
 #if defined(BSP_USING_UUART0)
     DEFINE_NU_UUART(0, USCI0_RST, USCI0_IRQn,
 #if defined(RT_SERIAL_USING_DMA)
@@ -139,7 +135,7 @@ static struct nu_uuart nu_uuart_arr [] =
 #else
                     ,
 #endif
-                   ),
+                    ),
 #endif
 
 #if defined(BSP_USING_UUART1)
@@ -150,17 +146,17 @@ static struct nu_uuart nu_uuart_arr [] =
 #else
                     ,
 #endif
-                   ),
+                    ),
 #endif
 }; /* uuart nu_uuart */
 
 /* Functions Implementation --------------------------------------------------*/
 #if defined(BSP_USING_UUART0)
-    DEFINE_UUART_IRQ_HANDLER(0)
+DEFINE_UUART_IRQ_HANDLER(0)
 #endif
 
 #if defined(BSP_USING_UUART1)
-    DEFINE_UUART_IRQ_HANDLER(1)
+DEFINE_UUART_IRQ_HANDLER(1)
 #endif
 
 /**
@@ -279,7 +275,9 @@ static rt_err_t nu_uuart_configure(struct rt_serial_device *serial, struct seria
 exit_nu_uuart_configure:
 
     if (ret != RT_EOK)
+    {
         UUART_Close(uuart_base);
+    }
 
     return ret;
 }
@@ -314,7 +312,7 @@ static rt_err_t nu_pdma_uuart_rx_config(struct rt_serial_device *serial, rt_uint
                                   (rt_uint32_t)&uuart_base->RXDAT,
                                   (rt_uint32_t)pu8Buf,
                                   i32TriggerLen,
-                                  1000);  //Idle-timeout, 1ms
+                                  1000); //Idle-timeout, 1ms
         if (result != RT_EOK)
         {
             goto exit_nu_pdma_uuart_rx_config;
@@ -466,7 +464,7 @@ static rt_ssize_t nu_uuart_dma_transmit(struct rt_serial_device *serial, rt_uint
                                   (rt_uint32_t)buf,
                                   (rt_uint32_t)&uuart_base->TXDAT,
                                   size,
-                                  0);  // wait-forever
+                                  0); // wait-forever
         if (result == RT_EOK)
         {
             // Start DMA TX transfer
@@ -526,7 +524,9 @@ static int nu_hw_uuart_dma_allocate(nu_uuart_t psNuUUart)
 
     LOG_I("%s DMA channels: TX=%d, RX=%d", psNuUUart->m_module.name, psNuUUart->pdma_chanid_tx, psNuUUart->pdma_chanid_rx);
     if (psNuUUart->pdma_rx_desc != RT_NULL)
+    {
         LOG_I("%s DMA RX DESC@%p", psNuUUart->m_module.name, psNuUUart->pdma_rx_desc);
+    }
 
     return RT_EOK;
 }
@@ -558,7 +558,9 @@ static rt_err_t nu_uuart_control(struct rt_serial_device *serial, int cmd, void 
             /* Disable Receive Line interrupt & Stop DMA RX transfer. */
 #if defined(RT_SERIAL_USING_DMA)
             if (psNuUUart->pdma_chanid_rx >= 0)
+            {
                 nu_pdma_channel_terminate(psNuUUart->pdma_chanid_rx);
+            }
             UUART_PDMA_DISABLE(uuart_base, UUART_PDMACTL_RXPDMAEN_Msk);
             UUART_DisableInt(uuart_base, UUART_RLS_INT_MASK);
 #endif
@@ -578,7 +580,7 @@ static rt_err_t nu_uuart_control(struct rt_serial_device *serial, int cmd, void 
             struct rt_serial_rx_fifo *rx_fifo = (struct rt_serial_rx_fifo *)serial->serial_rx;
             psNuUUart->rxdma_trigger_len = serial->config.bufsz;
             psNuUUart->rx_write_offset = 0;
-            result = nu_pdma_uuart_rx_config(serial, &rx_fifo->buffer[0], psNuUUart->rxdma_trigger_len);  // Config & trigger
+            result = nu_pdma_uuart_rx_config(serial, &rx_fifo->buffer[0], psNuUUart->rxdma_trigger_len); // Config & trigger
         }
         else if (ctrl_arg == RT_DEVICE_FLAG_DMA_TX) /* Configure DMA-TX */
         {
@@ -595,9 +597,13 @@ static rt_err_t nu_uuart_control(struct rt_serial_device *serial, int cmd, void 
         UUART_PDMA_DISABLE(uuart_base, UUART_PDMACTL_TXPDMAEN_Msk | UUART_PDMACTL_RXPDMAEN_Msk | UUART_PDMACTL_PDMAEN_Msk);
 
         if (psNuUUart->pdma_chanid_tx >= 0)
+        {
             nu_pdma_channel_terminate(psNuUUart->pdma_chanid_tx);
+        }
         if (psNuUUart->pdma_chanid_rx >= 0)
+        {
             nu_pdma_channel_terminate(psNuUUart->pdma_chanid_rx);
+        }
 #endif
 
         /* Reset this module */
@@ -611,7 +617,6 @@ static rt_err_t nu_uuart_control(struct rt_serial_device *serial, int cmd, void 
     default:
         result = -RT_EINVAL;
         break;
-
     }
     return result;
 }
@@ -666,7 +671,7 @@ static int rt_hw_uuart_init(void)
     {
         flag = RT_DEVICE_FLAG_RDWR | RT_DEVICE_FLAG_INT_RX;
 
-        nu_uuart_arr[i].dev.ops    = &nu_uuart_ops;
+        nu_uuart_arr[i].dev.ops = &nu_uuart_ops;
         nu_uuart_arr[i].dev.config = nu_uuart_default_config;
 #if defined(RT_SERIAL_USING_DMA)
         nu_uuart_arr[i].dma_flag = 0;

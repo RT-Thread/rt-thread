@@ -18,60 +18,60 @@
 #define YSIZE_PHYS 480
 
 #if defined(NU_PKG_LT7381_WITH_OFFSCREEN_FRAMEBUFFER)
-    #if !defined(NU_PKG_LT7381_LINE_BUFFER_NUMBER)
-        #define NU_PKG_LT7381_LINE_BUFFER_NUMBER   YSIZE_PHYS
-    #endif
+#if !defined(NU_PKG_LT7381_LINE_BUFFER_NUMBER)
+#define NU_PKG_LT7381_LINE_BUFFER_NUMBER YSIZE_PHYS
+#endif
 #endif
 
-#define LCD_VBPD        20
-#define LCD_VFPD        12
-#define LCD_VSPW        3
-#define LCD_HBPD        140
-#define LCD_HFPD        160
-#define LCD_HSPW        20
+#define LCD_VBPD 20
+#define LCD_VFPD 12
+#define LCD_VSPW 3
+#define LCD_HBPD 140
+#define LCD_HFPD 160
+#define LCD_HSPW 20
 
-#define LT_BIT0        (1<<0)
-#define LT_BIT1        (1<<1)
-#define LT_BIT2        (1<<2)
-#define LT_BIT3        (1<<3)
-#define LT_BIT4        (1<<4)
-#define LT_BIT5        (1<<5)
-#define LT_BIT6        (1<<6)
-#define LT_BIT7        (1<<7)
+#define LT_BIT0 (1 << 0)
+#define LT_BIT1 (1 << 1)
+#define LT_BIT2 (1 << 2)
+#define LT_BIT3 (1 << 3)
+#define LT_BIT4 (1 << 4)
+#define LT_BIT5 (1 << 5)
+#define LT_BIT6 (1 << 6)
+#define LT_BIT7 (1 << 7)
 
 #define PIXEL_CLOCK ((LCD_HBPD + LCD_HFPD + LCD_HSPW + XSIZE_PHYS) * \
-                    (LCD_VBPD + LCD_VFPD + LCD_VSPW + YSIZE_PHYS) * 60)
+                     (LCD_VBPD + LCD_VFPD + LCD_VSPW + YSIZE_PHYS) * 60)
 
-#define PIXEL_CLOCK_MZ (PIXEL_CLOCK/1000000)
+#define PIXEL_CLOCK_MZ (PIXEL_CLOCK / 1000000)
 
-#if ((((PIXEL_CLOCK) % 1000000)/100000) > 5)
-    #define DIVIDER   (PIXEL_CLOCK_MZ+1)
+#if ((((PIXEL_CLOCK) % 1000000) / 100000) > 5)
+#define DIVIDER (PIXEL_CLOCK_MZ + 1)
 #else
-    #define DIVIDER   (PIXEL_CLOCK_MZ)
+#define DIVIDER (PIXEL_CLOCK_MZ)
 #endif
 
-#define SCLK   DIVIDER
-#define MCLK   (5*DIVIDER)
-#define CCLK   (5*DIVIDER)
+#define SCLK DIVIDER
+#define MCLK (5 * DIVIDER)
+#define CCLK (5 * DIVIDER)
 
-#if (SCLK>65)
-    #undef SCLK
-    #define SCLK   65
+#if (SCLK > 65)
+#undef SCLK
+#define SCLK 65
 #endif
 
-#if (MCLK>100)
-    #undef MCLK
-    #define MCLK   100
+#if (MCLK > 100)
+#undef MCLK
+#define MCLK 100
 #endif
 
-#if (CCLK>100)
-    #undef CCLK
-    #define CCLK   100
+#if (CCLK > 100)
+#undef CCLK
+#define CCLK 100
 #endif
 
 #define SDRAM_ITV ((64000000 / 8192) / (1000 / MCLK) - 2)
 
-#define XI_IN    XI_12M
+#define XI_IN XI_12M
 typedef enum
 {
     XI_4M,
@@ -95,12 +95,11 @@ typedef struct
     uint16_t lpllN_sclk;
 } lt7381_pll_t;
 
-#define lt7381_delay_ms(ms)    rt_thread_mdelay(ms)
+#define lt7381_delay_ms(ms) rt_thread_mdelay(ms)
 
 static void lt7381_fillscreen(rt_uint16_t color);
 
-static struct rt_device_graphic_info g_LT7381Info =
-{
+static struct rt_device_graphic_info g_LT7381Info = {
     .bits_per_pixel = 16,
     .pixel_format = RTGRAPHIC_PIXEL_FORMAT_RGB565,
     .framebuffer = RT_NULL,
@@ -109,13 +108,12 @@ static struct rt_device_graphic_info g_LT7381Info =
     .height = YSIZE_PHYS
 };
 
-static const lt7381_pll_t s_PllSettings[XI_CNT] =
-{
-    {3, 3, 3, 2, 2, 2, (2 * MCLK), (2 * CCLK), (2 * SCLK) }, // XI_4M
-    {3, 3, 3, 5, 5, 5, (4 * MCLK), (4 * CCLK), (4 * SCLK) }, // XI_5M
-    {3, 3, 3, 2, 2, 2, (1 * MCLK), (1 * CCLK), (1 * SCLK) }, // XI_8M
-    {3, 3, 3, 5, 5, 5, (2 * MCLK), (2 * CCLK), (2 * SCLK) }, // XI_10M
-    {3, 3, 3, 3, 3, 3, (1 * MCLK), (1 * CCLK), (1 * SCLK) }  // XI_12M
+static const lt7381_pll_t s_PllSettings[XI_CNT] = {
+    { 3, 3, 3, 2, 2, 2, (2 * MCLK), (2 * CCLK), (2 * SCLK) }, // XI_4M
+    { 3, 3, 3, 5, 5, 5, (4 * MCLK), (4 * CCLK), (4 * SCLK) }, // XI_5M
+    { 3, 3, 3, 2, 2, 2, (1 * MCLK), (1 * CCLK), (1 * SCLK) }, // XI_8M
+    { 3, 3, 3, 5, 5, 5, (2 * MCLK), (2 * CCLK), (2 * SCLK) }, // XI_10M
+    { 3, 3, 3, 3, 3, 3, (1 * MCLK), (1 * CCLK), (1 * SCLK) }  // XI_12M
 };
 static struct rt_mutex s_mutex;
 
@@ -161,7 +159,9 @@ static int lt7381_wait_ready(void)
         }
 
         if ((i % 5) == 0)
+        {
             lt7381_hw_reset();
+        }
 
         i++;
     }
@@ -176,7 +176,9 @@ static int lt7381_wait_ready(void)
     };
 
     if (i == 0)
+    {
         return -1;
+    }
 
     return 0;
 }
@@ -232,7 +234,7 @@ static int lt7381_initial_sdram(void)
 {
     int i32Timeout = 1000;
     lt7381_write_reg(0xe0, 0x20);
-    lt7381_write_reg(0xe1, 0x03);  //CAS:2=0x02，CAS:3=0x03
+    lt7381_write_reg(0xe1, 0x03); //CAS:2=0x02，CAS:3=0x03
 
     lt7381_write_reg(0xe2, SDRAM_ITV);
     lt7381_write_reg(0xe3, SDRAM_ITV >> 8);
@@ -244,13 +246,14 @@ static int lt7381_initial_sdram(void)
     {
         lt7381_delay_ms(1);
         i32Timeout--;
-    }
-    while ((i32Timeout > 0) && ((LT7381_READ_STATUS() & LT_BIT2) == 0x00));
+    } while ((i32Timeout > 0) && ((LT7381_READ_STATUS() & LT_BIT2) == 0x00));
 
     lt7381_delay_ms(1);
 
     if (i32Timeout == 0)
+    {
         return -1;
+    }
 
     return 0;
 }
@@ -407,8 +410,8 @@ static void lt7381_initial_panel(void)
     lt7381_write_reg(0x1C, (LCD_VBPD - 1));
     lt7381_write_reg(0x1D, (LCD_VBPD - 1) >> 8);
 
-    lt7381_write_reg(0x1E, LCD_VFPD  - 1);
-    lt7381_write_reg(0x1F, LCD_VSPW  - 1);
+    lt7381_write_reg(0x1E, LCD_VFPD - 1);
+    lt7381_write_reg(0x1F, LCD_VSPW - 1);
 
     //**[5Eh]**//
     /*
@@ -557,12 +560,16 @@ static rt_err_t lt7381_lcd_init(rt_device_t dev)
     lt7381_delay_ms(100);
 
     if (lt7381_wait_ready() < 0)
+    {
         goto exit_lt7381_lcd_init;
+    }
 
     lt7381_initial_pll();
 
     if (lt7381_initial_sdram() < 0)
+    {
         goto exit_lt7381_lcd_init;
+    }
 
     lt7381_initial_panel();
 
@@ -625,7 +632,9 @@ static void lt7381_fillscreen(rt_uint16_t color)
     lt7381_set_page(0, (YSIZE_PHYS - 1));
 
     for (int i = 0; i < (XSIZE_PHYS * YSIZE_PHYS); i++)
+    {
         lt7381_send_pixel_data(color);
+    }
 #endif
 }
 
@@ -679,7 +688,7 @@ static rt_err_t lt7381_lcd_control(rt_device_t dev, int cmd, void *args)
     {
         struct rt_device_graphic_info *info;
 
-        info = (struct rt_device_graphic_info *) args;
+        info = (struct rt_device_graphic_info *)args;
         RT_ASSERT(info != RT_NULL);
         rt_memcpy(args, (void *)&g_LT7381Info, sizeof(struct rt_device_graphic_info));
     }
@@ -691,7 +700,7 @@ static rt_err_t lt7381_lcd_control(rt_device_t dev, int cmd, void *args)
 
 #if defined(NU_PKG_LT7381_WITH_OFFSCREEN_FRAMEBUFFER)
         struct rt_device_rect_info *psRectInfo = (struct rt_device_rect_info *)args;
-        rt_uint16_t *pixels  = (rt_uint16_t *)g_LT7381Info.framebuffer;
+        rt_uint16_t *pixels = (rt_uint16_t *)g_LT7381Info.framebuffer;
         RT_ASSERT(args);
 
         lt7381_fillrect(pixels, psRectInfo);
@@ -710,7 +719,7 @@ static rt_err_t lt7381_lcd_control(rt_device_t dev, int cmd, void *args)
 
 #if defined(NU_PKG_LT7381_WITH_OFFSCREEN_FRAMEBUFFER)
         struct rt_device_rect_info *psRectInfo = (struct rt_device_rect_info *)args;
-        rt_uint16_t *pixels  = (rt_uint16_t *)psRectInfo->framebuffer;
+        rt_uint16_t *pixels = (rt_uint16_t *)psRectInfo->framebuffer;
         RT_ASSERT(args);
 
         lt7381_fillrect(pixels, psRectInfo);
@@ -731,8 +740,7 @@ static rt_err_t lt7381_lcd_control(rt_device_t dev, int cmd, void *args)
 }
 
 static struct rt_device lcd_device;
-static struct rt_device_graphic_ops lt7381_ops =
-{
+static struct rt_device_graphic_ops lt7381_ops = {
     lt7381_lcd_set_pixel,
     lt7381_lcd_get_pixel,
     lt7381_lcd_draw_hline,
@@ -818,7 +826,9 @@ static void lcd_test(int argc, char *argv[])
     lt7381_lcd_draw_vline((const char *)&color, x, y, y + 20);
 
     for (i = 0; i < LINE_LEN; i++)
+    {
         pixels[i] = 20 + i * 5;
+    }
 
     x = y = 50;
     rt_kprintf("lcd blit line, start: x: %d, y: %d\n", x, y);

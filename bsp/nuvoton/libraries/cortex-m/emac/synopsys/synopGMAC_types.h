@@ -12,7 +12,7 @@
 #define __TYPES__H
 
 //typedef unsigned char uint8_t;
-typedef unsigned long long  u64;
+typedef unsigned long long u64;
 typedef unsigned int u32;
 typedef unsigned short u16;
 typedef unsigned char u8;
@@ -30,4 +30,4 @@ enum synopGMAC_boolean
 //typedef u32 dma_addr_t;
 typedef u32 *dma_addr_t;
 
-#endif  /*__TYPES__H*/
+#endif /*__TYPES__H*/

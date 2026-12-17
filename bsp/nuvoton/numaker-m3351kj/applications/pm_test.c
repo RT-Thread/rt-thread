@@ -14,8 +14,8 @@
 
 #if defined(RT_USING_PIN) && defined(BOARD_USING_NUTFT_BUTTON)
 
-#define BTN0   "PB.0"
-#define BTN1   "PB.1"
+#define BTN0 "PB.0"
+#define BTN1 "PB.1"
 
 static volatile rt_uint32_t s_btn_press_count = 0;
 
@@ -63,7 +63,7 @@ static int pm_test_pin(void)
 
     return RT_EOK;
 }
-MSH_CMD_EXPORT(pm_test_pin, enable PM wake-up buttons on PB.0/PB.1);
+MSH_CMD_EXPORT(pm_test_pin, enable PM wake - up buttons on PB0 and PB1);
 #endif /* defined(RT_USING_PIN) && defined(BOARD_USING_NUTFT_BUTTON) */
 
 void pm_sleep_before(rt_uint8_t mode)
@@ -147,19 +147,20 @@ static int pm_cko_init(void)
 
     return RT_EOK;
 }
-MSH_CMD_EXPORT(pm_cko_init, enable CLKO HCLK/4 output on PC.13);
+MSH_CMD_EXPORT(pm_cko_init, enable CLKO HCLK / 4 output on PC.13);
 
 #if defined(RT_USING_ALARM)
 
-#define ENCODE_TM(tm, year, mon, mday, hour, min, sec)      \
-do {                                                        \
-    (tm).tm_year = (year) - 1900;                           \
-    (tm).tm_mon  = (mon) - 1;                               \
-    (tm).tm_mday = (mday);                                  \
-    (tm).tm_hour = (hour);                                  \
-    (tm).tm_min  = (min);                                   \
-    (tm).tm_sec  = (sec);                                   \
-} while (0)
+#define ENCODE_TM(tm, year, mon, mday, hour, min, sec) \
+    do                                                 \
+    {                                                  \
+        (tm).tm_year = (year) - 1900;                  \
+        (tm).tm_mon = (mon) - 1;                       \
+        (tm).tm_mday = (mday);                         \
+        (tm).tm_hour = (hour);                         \
+        (tm).tm_min = (min);                           \
+        (tm).tm_sec = (sec);                           \
+    } while (0)
 
 static struct rt_semaphore s_alarm_sem;
 static rt_bool_t s_alarm_sem_inited = RT_FALSE;

@@ -47,7 +47,9 @@ void lv_draw_gdma_fill(lv_draw_task_t *t)
     lv_draw_fill_dsc_t *dsc = t->draw_dsc;
 
     if (dsc->opa <= (lv_opa_t)LV_OPA_MIN)
+    {
         return;
+    }
 
     lv_draw_gdma_unit_t *u = (lv_draw_gdma_unit_t *)t->draw_unit;
     lv_layer_t *layer = t->target_layer;
@@ -64,8 +66,9 @@ void lv_draw_gdma_fill(lv_draw_task_t *t)
 
     lv_area_t blend_area;
     if (!lv_area_intersect(&blend_area, &rel_coords, &rel_clip_area))
+    {
         return; /*Fully clipped, nothing to do*/
-
+    }
 
     {
         const lv_area_t *dest_area = &blend_area;
@@ -104,11 +107,10 @@ void lv_draw_gdma_fill(lv_draw_task_t *t)
             dma350_ch_set_ytype(dev, DMA350_CH_YTYPE_FILL);
             dma350_ch_set_fill_value(dev, fill_color);
 
-            void gdmaWaitForCompletion(struct dma350_ch_dev_t *dev, enum dma350_lib_exec_type_t exec_type);
+            void gdmaWaitForCompletion(struct dma350_ch_dev_t * dev, enum dma350_lib_exec_type_t exec_type);
             gdmaWaitForCompletion(dev, exec_type);
         }
     }
-
 }
 
 #endif /*LV_USE_DRAW_GDMA*/

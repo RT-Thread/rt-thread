@@ -19,29 +19,29 @@
 
 #include "tpc_ili.h"
 
-#define ILI_MAX_TOUCH         5
-#define ILI_ADDRESS           0x41
+#define ILI_MAX_TOUCH 5
+#define ILI_ADDRESS   0x41
 
-#define BL_V1_8                     0x108
-#define BL_V1_7                     0x107
-#define BL_V1_6                     0x106
+#define BL_V1_8 0x108
+#define BL_V1_7 0x107
+#define BL_V1_6 0x106
 
-#define ILITEK_TP_CMD_GET_TP_RES            0x20
-#define ILITEK_TP_CMD_GET_SCRN_RES      0x21
-#define ILITEK_TP_CMD_SET_IC_SLEEP      0x30
-#define ILITEK_TP_CMD_SET_IC_WAKE           0x31
-#define ILITEK_TP_CMD_GET_FW_VER            0x40
-#define ILITEK_TP_CMD_GET_PRL_VER           0x42
-#define ILITEK_TP_CMD_GET_MCU_VER           0x61
-#define ILITEK_TP_CMD_GET_IC_MODE           0xC0
-#define ILITEK_TP_CMD_RESET                 0x60
+#define ILITEK_TP_CMD_GET_TP_RES   0x20
+#define ILITEK_TP_CMD_GET_SCRN_RES 0x21
+#define ILITEK_TP_CMD_SET_IC_SLEEP 0x30
+#define ILITEK_TP_CMD_SET_IC_WAKE  0x31
+#define ILITEK_TP_CMD_GET_FW_VER   0x40
+#define ILITEK_TP_CMD_GET_PRL_VER  0x42
+#define ILITEK_TP_CMD_GET_MCU_VER  0x61
+#define ILITEK_TP_CMD_GET_IC_MODE  0xC0
+#define ILITEK_TP_CMD_RESET        0x60
 
-#define REPORT_COUNT_ADDRESS                  61
+#define REPORT_COUNT_ADDRESS 61
 
 struct ili_protocol_info
 {
-    rt_uint16_t     ver;
-    rt_uint8_t      ver_major;
+    rt_uint16_t ver;
+    rt_uint8_t ver_major;
 };
 
 struct ili_ts_data
@@ -49,20 +49,20 @@ struct ili_ts_data
     struct rt_touch_device touch_device;
     struct rt_i2c_client *client;
 
-    rt_base_t       reset_pin;
-    rt_base_t       irq_pin;
+    rt_base_t reset_pin;
+    rt_base_t irq_pin;
 
-    struct ili_protocol_info    ptl;
-    rt_uint8_t      product_id[30];
-    rt_uint16_t     mcu_ver;
-    rt_uint8_t      ic_mode;
-    rt_uint8_t      firmware_ver[8];
+    struct ili_protocol_info ptl;
+    rt_uint8_t product_id[30];
+    rt_uint16_t mcu_ver;
+    rt_uint8_t ic_mode;
+    rt_uint8_t firmware_ver[8];
 
-    rt_int32_t      screen_max_x;
-    rt_int32_t      screen_max_y;
-    rt_int32_t      screen_min_x;
-    rt_int32_t      screen_min_y;
-    rt_int32_t      max_tp;
+    rt_int32_t screen_max_x;
+    rt_int32_t screen_max_y;
+    rt_int32_t screen_min_x;
+    rt_int32_t screen_min_y;
+    rt_int32_t max_tp;
 };
 typedef struct ili_ts_data *ili_ts_data_t;
 
@@ -73,8 +73,7 @@ static rt_err_t ili_i2c_write_and_read(struct rt_i2c_client *psI2cClient,
                                        rt_uint8_t *cmd, int write_len, int delay,
                                        rt_uint8_t *data, int read_len)
 {
-    struct rt_i2c_msg msgs[] =
-    {
+    struct rt_i2c_msg msgs[] = {
         {
             .addr = psI2cClient->client_addr,
             .flags = RT_I2C_WR,
@@ -92,23 +91,31 @@ static rt_err_t ili_i2c_write_and_read(struct rt_i2c_client *psI2cClient,
     if (delay == 0 && write_len > 0 && read_len > 0)
     {
         if (rt_i2c_transfer(psI2cClient->bus, msgs, 2) != 2)
+        {
             goto exit_ili_i2c_write_and_read;
+        }
     }
     else
     {
         if (write_len > 0)
         {
             if (rt_i2c_transfer(psI2cClient->bus, msgs, 1) != 1)
+            {
                 goto exit_ili_i2c_write_and_read;
+            }
         }
 
         if (delay > 0)
+        {
             rt_thread_mdelay(delay);
+        }
 
         if (read_len > 0)
         {
             if (rt_i2c_transfer(psI2cClient->bus, msgs + 1, 1) != 1)
+            {
                 goto exit_ili_i2c_write_and_read;
+            }
         }
     }
 
@@ -120,7 +127,7 @@ exit_ili_i2c_write_and_read:
 }
 
 static int ili_get_ptl_ver(ili_ts_data_t psIliTs,
-                           rt_uint16_t  cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
+                           rt_uint16_t cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
 {
     rt_int32_t error;
     rt_uint8_t buf[64];
@@ -128,7 +135,9 @@ static int ili_get_ptl_ver(ili_ts_data_t psIliTs,
     buf[0] = cmd;
     error = ili_i2c_write_and_read(psIliTs->client, buf, 1, 5, outbuf, 3);
     if (error)
+    {
         return error;
+    }
 
     LOG_HEX("ptl_ver", 16, &outbuf[0], 3);
 
@@ -139,7 +148,7 @@ static int ili_get_ptl_ver(ili_ts_data_t psIliTs,
 }
 
 static int ili_get_mcu_ver(ili_ts_data_t psIliTs,
-                           rt_uint16_t  cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
+                           rt_uint16_t cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
 {
     rt_int32_t error;
     rt_uint8_t buf[64];
@@ -147,7 +156,9 @@ static int ili_get_mcu_ver(ili_ts_data_t psIliTs,
     buf[0] = cmd;
     error = ili_i2c_write_and_read(psIliTs->client, buf, 1, 5, outbuf, 32);
     if (error)
+    {
         return error;
+    }
 
     LOG_HEX("mcu_ver", 16, &outbuf[0], 32);
 
@@ -159,7 +170,7 @@ static int ili_get_mcu_ver(ili_ts_data_t psIliTs,
 }
 
 static int ili_get_fw_ver(ili_ts_data_t psIliTs,
-                          rt_uint16_t  cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
+                          rt_uint16_t cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
 {
     rt_int32_t error;
     rt_uint8_t buf[64];
@@ -167,7 +178,9 @@ static int ili_get_fw_ver(ili_ts_data_t psIliTs,
     buf[0] = cmd;
     error = ili_i2c_write_and_read(psIliTs->client, buf, 1, 5, outbuf, 8);
     if (error)
+    {
         return error;
+    }
 
     LOG_HEX("fw_ver", 16, &outbuf[0], 8);
 
@@ -177,7 +190,7 @@ static int ili_get_fw_ver(ili_ts_data_t psIliTs,
 }
 
 static int ili_get_scrn_res(ili_ts_data_t psIliTs,
-                            rt_uint16_t  cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
+                            rt_uint16_t cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
 {
     rt_int32_t error;
     rt_uint8_t buf[64];
@@ -185,7 +198,9 @@ static int ili_get_scrn_res(ili_ts_data_t psIliTs,
     buf[0] = cmd;
     error = ili_i2c_write_and_read(psIliTs->client, buf, 1, 5, outbuf, 8);
     if (error)
+    {
         return error;
+    }
 
     LOG_HEX("scrn_res", 16, &outbuf[0], 8);
 
@@ -198,7 +213,7 @@ static int ili_get_scrn_res(ili_ts_data_t psIliTs,
 }
 
 static int ili_get_tp_res(ili_ts_data_t psIliTs,
-                          rt_uint16_t  cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
+                          rt_uint16_t cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
 {
     rt_int32_t error;
     rt_uint8_t buf[64];
@@ -206,14 +221,20 @@ static int ili_get_tp_res(ili_ts_data_t psIliTs,
     buf[0] = cmd;
     error = ili_i2c_write_and_read(psIliTs->client, buf, 1, 5, outbuf, 15);
     if (error)
+    {
         return error;
+    }
 
     LOG_HEX("tp_res", 16, &outbuf[0], 15);
 
     if (psIliTs->mcu_ver == 0x2511)
+    {
         psIliTs->max_tp = outbuf[6];
+    }
     else
+    {
         psIliTs->max_tp = outbuf[8];
+    }
 
     if (psIliTs->max_tp > ILI_MAX_TOUCH)
     {
@@ -232,7 +253,9 @@ static int ili_get_ic_mode(ili_ts_data_t psIliTs,
     buf[0] = cmd;
     error = ili_i2c_write_and_read(psIliTs->client, buf, 1, 5, outbuf, 2);
     if (error)
+    {
         return error;
+    }
 
     LOG_HEX("ic_mode", 16, &outbuf[0], 2);
 
@@ -241,7 +264,7 @@ static int ili_get_ic_mode(ili_ts_data_t psIliTs,
 }
 
 static int ili_send_soft_reset(ili_ts_data_t psIliTs,
-                               rt_uint16_t  cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
+                               rt_uint16_t cmd, rt_uint8_t *inbuf, rt_uint8_t *outbuf)
 {
     rt_int32_t error;
     rt_uint8_t buf[64];
@@ -249,7 +272,9 @@ static int ili_send_soft_reset(ili_ts_data_t psIliTs,
     buf[0] = cmd;
     error = ili_i2c_write_and_read(psIliTs->client, buf, 1, 0, RT_NULL, 0);
     if (error)
+    {
         return error;
+    }
 
     return 0;
 }
@@ -272,7 +297,9 @@ static void ili_tpc_reset(ili_ts_data_t psIliTs, int delay_ms)
         rt_err_t error;
         error = ili_send_soft_reset(psIliTs, ILITEK_TP_CMD_RESET, RT_NULL, RT_NULL);
         if (error)
+        {
             return;
+        }
     }
     rt_thread_mdelay(delay_ms);
 }
@@ -284,27 +311,39 @@ static rt_err_t ili_get_info(ili_ts_data_t psIliTs, struct rt_touch_info *info)
 
     error = ili_get_ptl_ver(psIliTs, ILITEK_TP_CMD_GET_PRL_VER, RT_NULL, outbuf);
     if (error)
+    {
         goto exit_ili_get_info;
+    }
 
     error = ili_get_mcu_ver(psIliTs, ILITEK_TP_CMD_GET_MCU_VER, RT_NULL, outbuf);
     if (error)
+    {
         goto exit_ili_get_info;
+    }
 
     error = ili_get_fw_ver(psIliTs, ILITEK_TP_CMD_GET_FW_VER, NULL, outbuf);
     if (error)
+    {
         goto exit_ili_get_info;
+    }
 
     error = ili_get_scrn_res(psIliTs, ILITEK_TP_CMD_GET_SCRN_RES, NULL, outbuf);
     if (error)
+    {
         goto exit_ili_get_info;
+    }
 
     error = ili_get_tp_res(psIliTs, ILITEK_TP_CMD_GET_TP_RES, NULL, outbuf);
     if (error)
+    {
         goto exit_ili_get_info;
+    }
 
     error = ili_get_ic_mode(psIliTs, ILITEK_TP_CMD_GET_IC_MODE, NULL, outbuf);
     if (error)
+    {
         goto exit_ili_get_info;
+    }
 
     LOG_I("touch device probed");
 
@@ -366,7 +405,7 @@ static void ili_touch_up(void *buf, int8_t id)
     read_data[id].y_coordinate = pre_y[id];
     read_data[id].track_id = id;
 
-    pre_x[id] = -1;  /* last point is none */
+    pre_x[id] = -1; /* last point is none */
     pre_y[id] = -1;
     pre_w[id] = -1;
 }
@@ -400,16 +439,16 @@ static int8_t pre_id[ILI_MAX_TOUCH];
 static rt_uint8_t pre_touch = 0;
 static rt_ssize_t ili_read_point(struct rt_touch_device *touch, void *buf, rt_size_t read_num)
 {
-#define DIV_ROUND_UP(n,d) (((n) + (d) - 1) / (d))
-#define PKT_MAX_POINT 10
+#define DIV_ROUND_UP(n, d) (((n) + (d) - 1) / (d))
+#define PKT_MAX_POINT      10
     struct ili_ts_data *ts = (ili_ts_data_t)touch;
-    rt_uint8_t tmpbuf[128] = {0};
+    rt_uint8_t tmpbuf[128] = { 0 };
     rt_err_t error = 0;
     rt_int32_t packet_len = 5;
     rt_int8_t touch_num = 0;
     rt_int32_t i, count;
     rt_uint16_t x, y;
-    rt_int32_t   tip, point_id;
+    rt_int32_t tip, point_id;
     uint32_t range_x = touch->info.range_x;
     uint32_t range_y = touch->info.range_y;
 
@@ -420,7 +459,7 @@ static rt_ssize_t ili_read_point(struct rt_touch_device *touch, void *buf, rt_si
 
     if (ts->mcu_ver == 0x2511)
     {
-        rt_uint8_t cmdbuf[8] = {0};
+        rt_uint8_t cmdbuf[8] = { 0 };
 
         if (read_num > ts->max_tp)
         {
@@ -467,10 +506,10 @@ static rt_ssize_t ili_read_point(struct rt_touch_device *touch, void *buf, rt_si
                 }
 
                 x = ((tmpbuf[offset + 0] & 0x3f) << 8) | tmpbuf[offset + 1];
-                y = (tmpbuf[offset + 2] << 8) | tmpbuf[offset + 3] ;
+                y = (tmpbuf[offset + 2] << 8) | tmpbuf[offset + 3];
 
                 if (x > ts->screen_max_x || x < ts->screen_min_x ||
-                        y > ts->screen_max_y || y < ts->screen_min_y)
+                    y > ts->screen_max_y || y < ts->screen_min_y)
                 {
                     LOG_E("[%d %d] invalid position, X[%d,%d,%d], Y[%d,%d,%d]\n",
                           i,
@@ -488,7 +527,6 @@ static rt_ssize_t ili_read_point(struct rt_touch_device *touch, void *buf, rt_si
                 ili_touch_down(buf, i, x, y, 255);
             }
         }
-
     }
     else
     {
@@ -515,23 +553,24 @@ static rt_ssize_t ili_read_point(struct rt_touch_device *touch, void *buf, rt_si
             error = ili_i2c_write_and_read(ts->client, NULL, 0, 0, tmpbuf + i * 64, 64);
             if (error)
             {
-                LOG_E("get touch info. failed, cnt:%d, err:%d\n",   count, error);
+                LOG_E("get touch info. failed, cnt:%d, err:%d\n", count, error);
                 goto exit_ili_read_point;
             }
         }
 
-        if (pre_touch > touch_num)                                       /* point up */
+        if (pre_touch > touch_num) /* point up */
         {
             for (i = 0; i < ILI_MAX_TOUCH; i++)
             {
                 rt_uint8_t j;
-                for (j = 0; j < touch_num; j++)                          /* this time touch num */
+                for (j = 0; j < touch_num; j++) /* this time touch num */
                 {
                     point_id = tmpbuf[j * packet_len + 1] & 0x3F;
 
-                    if (pre_id[i] == point_id)                   /* this id is not free */
+                    if (pre_id[i] == point_id) /* this id is not free */
+                    {
                         break;
-
+                    }
                 }
                 if ((j == touch_num) && (pre_id[i] != -1))
                 {
@@ -559,7 +598,7 @@ static rt_ssize_t ili_read_point(struct rt_touch_device *touch, void *buf, rt_si
                 y = nu_get16_le(tmpbuf + i * packet_len + 4);
 
                 if (x > ts->screen_max_x || x < ts->screen_min_x ||
-                        y > ts->screen_max_y || y < ts->screen_min_y)
+                    y > ts->screen_max_y || y < ts->screen_min_y)
                 {
                     LOG_E("invalid position, X[%d,%u,%d], Y[%d,%u,%d]\n",
                           ts->screen_min_x, x, ts->screen_max_x,
@@ -576,7 +615,6 @@ static rt_ssize_t ili_read_point(struct rt_touch_device *touch, void *buf, rt_si
     } // if (ts->mcu_ver == 0x2511)
 
     pre_touch = touch_num;
-
 
     return read_num;
 
@@ -603,9 +641,9 @@ static rt_err_t ili_control(struct rt_touch_device *touch, int cmd, void *arg)
     {
         RT_ASSERT(arg);
 
-        touch->info.type      = RT_TOUCH_TYPE_CAPACITANCE;
-        touch->info.vendor    = RT_TOUCH_VENDOR_UNKNOWN;
-        touch->info.point_num = (g_iliTsData.max_tp >= ILI_MAX_TOUCH) ? ILI_MAX_TOUCH : g_iliTsData.max_tp ;
+        touch->info.type = RT_TOUCH_TYPE_CAPACITANCE;
+        touch->info.vendor = RT_TOUCH_VENDOR_UNKNOWN;
+        touch->info.point_num = (g_iliTsData.max_tp >= ILI_MAX_TOUCH) ? ILI_MAX_TOUCH : g_iliTsData.max_tp;
 
         rt_memcpy(arg, &touch->info, sizeof(struct rt_touch_info));
     }
@@ -621,7 +659,7 @@ static rt_err_t ili_control(struct rt_touch_device *touch, int cmd, void *arg)
         }
         else
         {
-            touch->info.range_x   = range_x;
+            touch->info.range_x = range_x;
         }
     }
     break;
@@ -636,7 +674,7 @@ static rt_err_t ili_control(struct rt_touch_device *touch, int cmd, void *arg)
         }
         else
         {
-            touch->info.range_y   = range_y;
+            touch->info.range_y = range_y;
         }
     }
     break;
@@ -663,14 +701,12 @@ static rt_err_t ili_control(struct rt_touch_device *touch, int cmd, void *arg)
     {
     }
     break;
-
     }
 
     return RT_EOK;
 }
 
-static struct rt_touch_ops ili_touch_ops =
-{
+static struct rt_touch_ops ili_touch_ops = {
     .touch_readpoint = ili_read_point,
     .touch_control = ili_control,
 };
@@ -692,7 +728,7 @@ int rt_hw_ili_tpc_init(const char *name, struct rt_touch_config *cfg)
     rt_memset((void *)g_iliTsData.client, 0, sizeof(struct rt_i2c_client));
 
     g_iliTsData.reset_pin = *((rt_base_t *)cfg->user_data);
-    g_iliTsData.irq_pin   = cfg->irq_pin.pin;
+    g_iliTsData.irq_pin = cfg->irq_pin.pin;
 
     g_iliTsData.client->client_addr = ILI_ADDRESS;
     g_iliTsData.client->bus = (struct rt_i2c_bus_device *)rt_device_find(cfg->dev_name);
@@ -712,7 +748,7 @@ int rt_hw_ili_tpc_init(const char *name, struct rt_touch_config *cfg)
     rt_memset(&pre_y[0], 0xff, ILI_MAX_TOUCH * sizeof(rt_int16_t));
     rt_memset(&pre_w[0], 0xff, ILI_MAX_TOUCH * sizeof(rt_int16_t));
     rt_memset(&s_tp_down[0], 0, ILI_MAX_TOUCH * sizeof(rt_uint8_t));
-    rt_memset(&pre_id[0], 0xff,  ILI_MAX_TOUCH * sizeof(rt_uint8_t));
+    rt_memset(&pre_id[0], 0xff, ILI_MAX_TOUCH * sizeof(rt_uint8_t));
 
     /* register touch device */
     rt_memcpy(&touch_device->config, cfg, sizeof(struct rt_touch_config));
@@ -739,13 +775,14 @@ int rt_hw_ili_tpc_init(const char *name, struct rt_touch_config *cfg)
     }
     ili_info_dump(&g_iliTsData);
 
-
     return 0;
 
 exit_rt_hw_ili_tpc_init:
 
     if (g_iliTsData.client)
+    {
         rt_free(g_iliTsData.client);
+    }
 
     return -RT_ERROR;
 }

@@ -46,7 +46,9 @@ void lv_draw_gdma_image(lv_draw_task_t *t)
     lv_draw_image_dsc_t *dsc = t->draw_dsc;
 
     if (dsc->opa <= (lv_opa_t)LV_OPA_MIN)
+    {
         return;
+    }
 
     lv_draw_gdma_unit_t *u = (lv_draw_gdma_unit_t *)t->draw_unit;
     lv_layer_t *layer = t->target_layer;
@@ -64,7 +66,9 @@ void lv_draw_gdma_image(lv_draw_task_t *t)
 
     lv_area_t blend_area;
     if (!lv_area_intersect(&blend_area, &rel_coords, &clip_area))
+    {
         return; /*Fully clipped, nothing to do*/
+    }
 
     lv_area_t src_area;
     src_area.x1 = blend_area.x1 - (coords->x1 - layer->buf_area.x1);
@@ -111,7 +115,7 @@ void lv_draw_gdma_image(lv_draw_task_t *t)
         dma350_ch_set_xtype(dev, DMA350_CH_XTYPE_CONTINUE);
         dma350_ch_set_ytype(dev, DMA350_CH_YTYPE_CONTINUE);
 
-        void gdmaWaitForCompletion(struct dma350_ch_dev_t *dev, enum dma350_lib_exec_type_t exec_type);
+        void gdmaWaitForCompletion(struct dma350_ch_dev_t * dev, enum dma350_lib_exec_type_t exec_type);
         gdmaWaitForCompletion(dev, UseBlockingWait ? DMA350_LIB_EXEC_BLOCKING : DMA350_LIB_EXEC_IRQ);
     }
 }

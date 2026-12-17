@@ -9,12 +9,12 @@
 #include "drv_lpsram.h"
 
 /* Defines / Macros ----------------------------------------------------------*/
-#define LPSRAM_MEMHEAP_NAME     "lpsram"
+#define LPSRAM_MEMHEAP_NAME "lpsram"
 #ifndef LPSRAM_MEMHEAP_SIZE
-#define LPSRAM_MEMHEAP_SIZE     (8 * 1024)
+#define LPSRAM_MEMHEAP_SIZE (8 * 1024)
 #endif
 #ifndef LPSRAM_MEMHEAP_BEGIN
-#define LPSRAM_MEMHEAP_BEGIN    (LPSRAM_BASE)
+#define LPSRAM_MEMHEAP_BEGIN (LPSRAM_BASE)
 #endif
 
 /* Static Variables ----------------------------------------------------------*/

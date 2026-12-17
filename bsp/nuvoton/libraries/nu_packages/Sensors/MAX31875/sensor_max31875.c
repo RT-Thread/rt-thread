@@ -12,8 +12,8 @@
 #include "sensor_max31875.h"
 
 #define DBG_ENABLE
-#define DBG_LEVEL DBG_LOG
-#define DBG_SECTION_NAME  "sensor.max31875"
+#define DBG_LEVEL        DBG_LOG
+#define DBG_SECTION_NAME "sensor.max31875"
 #define DBG_COLOR
 #include <rtdbg.h>
 
@@ -24,10 +24,10 @@ static int max31875_i2c_write_reg(int address, const char *data, int length)
 {
     struct rt_i2c_msg msg;
 
-    msg.addr  = address;              /* Slave address */
-    msg.flags = RT_I2C_WR;            /* Write flag */
-    msg.buf   = (rt_uint8_t *)data;   /* Slave register address */
-    msg.len   = length;               /* Number of bytes sent */
+    msg.addr = address;           /* Slave address */
+    msg.flags = RT_I2C_WR;        /* Write flag */
+    msg.buf = (rt_uint8_t *)data; /* Slave register address */
+    msg.len = length;             /* Number of bytes sent */
 
     if (rt_i2c_transfer(i2c_bus_dev, &msg, 1) != 1)
     {
@@ -41,14 +41,14 @@ static int max31875_i2c_read_reg(int address, const char *reg, int reg_length, c
 {
     struct rt_i2c_msg msgs[2];
 
-    msgs[0].addr  = address;                        /* Slave address */
-    msgs[0].flags = RT_I2C_WR;                      /* Write flag */
-    msgs[0].buf   = (rt_uint8_t *)reg;              /* Slave register address */
-    msgs[0].len   = reg_length;                     /* Number of bytes sent */
-    msgs[1].addr  = address;                        /* Slave address */
-    msgs[1].flags = RT_I2C_RD; /* Read flag without READ_ACK */
-    msgs[1].buf   = (rt_uint8_t *)data;             /* Read data pointer */
-    msgs[1].len   = length;                         /* Number of bytes read */
+    msgs[0].addr = address;           /* Slave address */
+    msgs[0].flags = RT_I2C_WR;        /* Write flag */
+    msgs[0].buf = (rt_uint8_t *)reg;  /* Slave register address */
+    msgs[0].len = reg_length;         /* Number of bytes sent */
+    msgs[1].addr = address;           /* Slave address */
+    msgs[1].flags = RT_I2C_RD;        /* Read flag without READ_ACK */
+    msgs[1].buf = (rt_uint8_t *)data; /* Read data pointer */
+    msgs[1].len = length;             /* Number of bytes read */
 
     if (rt_i2c_transfer(i2c_bus_dev, &msgs[0], 2) != 2)
     {
@@ -80,8 +80,7 @@ static rt_err_t max31875_control(struct rt_sensor_device *sensor, int cmd, void 
     return -RT_ERROR;
 }
 
-static struct rt_sensor_ops sensor_ops =
-{
+static struct rt_sensor_ops sensor_ops = {
     max31875_fetch_data,
     max31875_control
 };
@@ -93,16 +92,18 @@ int rt_hw_max31875_temp_init(const char *name, struct rt_sensor_config *cfg)
 
     sensor = rt_calloc(1, sizeof(struct rt_sensor_device));
     if (sensor == RT_NULL)
+    {
         return -(RT_ENOMEM);
+    }
 
-    sensor->info.type            = RT_SENSOR_TYPE_TEMP;
-    sensor->info.vendor          = RT_SENSOR_VENDOR_UNKNOWN;
-    sensor->info.name            = "max31875_temp";
-    sensor->info.unit            = RT_SENSOR_UNIT_CELSIUS;
-    sensor->info.intf_type       = RT_SENSOR_INTF_I2C;
+    sensor->info.type = RT_SENSOR_TYPE_TEMP;
+    sensor->info.vendor = RT_SENSOR_VENDOR_UNKNOWN;
+    sensor->info.name = "max31875_temp";
+    sensor->info.unit = RT_SENSOR_UNIT_CELSIUS;
+    sensor->info.intf_type = RT_SENSOR_INTF_I2C;
     sensor->info.scale.range_max = 70;
     sensor->info.scale.range_min = 0;
-    sensor->info.acquire_min     = 100; //100ms
+    sensor->info.acquire_min = 100; //100ms
 
     rt_memcpy(&sensor->config, cfg, sizeof(struct rt_sensor_config));
     sensor->ops = &sensor_ops;
@@ -121,7 +122,7 @@ int rt_hw_max31875_temp_init(const char *name, struct rt_sensor_config *cfg)
 int rt_hw_max31875_init(const char *name, struct rt_sensor_config *cfg)
 {
     struct rt_sensor_intf *intf;
-    rt_err_t  ret;
+    rt_err_t ret;
 
     RT_ASSERT(name != NULL);
     RT_ASSERT(cfg != NULL);
@@ -135,8 +136,8 @@ int rt_hw_max31875_init(const char *name, struct rt_sensor_config *cfg)
         return -RT_ERROR;
     }
 
-    g_sMax31875.read    = max31875_i2c_read_reg;
-    g_sMax31875.write   = max31875_i2c_write_reg;
+    g_sMax31875.read = max31875_i2c_read_reg;
+    g_sMax31875.write = max31875_i2c_write_reg;
     g_sMax31875.address = (uint32_t)(uintptr_t)(intf->arg) & 0xff;
 
     if ((ret = max31875_init(g_sMax31875.address)) != RT_EOK)
@@ -148,7 +149,9 @@ int rt_hw_max31875_init(const char *name, struct rt_sensor_config *cfg)
         LOG_E("Write_cfg..!\n");
     }
     else
+    {
         return rt_hw_max31875_temp_init(name, cfg);
+    }
 
     return -(ret);
 }

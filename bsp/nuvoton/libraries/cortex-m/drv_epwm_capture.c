@@ -13,24 +13,24 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define STR(x) #x
-#define XSTR(x) STR(x)
-#define CONCAT3(a, b, c) a##b##c
-#define XCONCAT3(a, b, c) CONCAT3(a, b, c)
+#define STR(x)                       #x
+#define XSTR(x)                      STR(x)
+#define CONCAT3(a, b, c)             a##b##c
+#define XCONCAT3(a, b, c)            CONCAT3(a, b, c)
 #define MAKE_EPWM_CAPTURE_NAME(x, y) XSTR(XCONCAT3(epwm, x, y))
 
-#define MAKE_EPWM_CAPTURE_INSTANCE(x, y, z) \
-    { \
-        .m_module = { \
-            .name  = MAKE_EPWM_CAPTURE_NAME(x, y), \
-            .base  = EPWM##x, \
-            .eIRQn = EPWM##x##P##z##_IRQn, \
-            .RstId = EPWM##x##_RST, \
-            .ModId = EPWM##x##_MODULE, \
-        }, \
+#define MAKE_EPWM_CAPTURE_INSTANCE(x, y, z)       \
+    {                                             \
+        .m_module = {                             \
+            .name = MAKE_EPWM_CAPTURE_NAME(x, y), \
+            .base = EPWM##x,                      \
+            .eIRQn = EPWM##x##P##z##_IRQn,        \
+            .RstId = EPWM##x##_RST,               \
+            .ModId = EPWM##x##_MODULE,            \
+        },                                        \
     },
 
-#define FOR_EACH_EPWM_CHANNEL(x) \
+#define FOR_EACH_EPWM_CHANNEL(x)         \
     MAKE_EPWM_CAPTURE_INSTANCE(x, i0, 0) \
     MAKE_EPWM_CAPTURE_INSTANCE(x, i1, 0) \
     MAKE_EPWM_CAPTURE_INSTANCE(x, i2, 1) \
@@ -38,13 +38,13 @@
     MAKE_EPWM_CAPTURE_INSTANCE(x, i4, 2) \
     MAKE_EPWM_CAPTURE_INSTANCE(x, i5, 2)
 
-#define MAKE_EPWM_ISR(x, y, z) \
-    void EPWM##x##P##y##_IRQHandler(void) \
-    { \
-       rt_interrupt_enter(); \
-       nu_epwmcap_isr(&nu_epwmcap_arr[EPWM##x##I##z##_IDX]); \
-       nu_epwmcap_isr(&nu_epwmcap_arr[EPWM##x##I##z##_IDX + 1]); \
-       rt_interrupt_leave(); \
+#define MAKE_EPWM_ISR(x, y, z)                                    \
+    void EPWM##x##P##y##_IRQHandler(void)                         \
+    {                                                             \
+        rt_interrupt_enter();                                     \
+        nu_epwmcap_isr(&nu_epwmcap_arr[EPWM##x##I##z##_IDX]);     \
+        nu_epwmcap_isr(&nu_epwmcap_arr[EPWM##x##I##z##_IDX + 1]); \
+        rt_interrupt_leave();                                     \
     }
 
 /* Types / Structures ---------------------------------------------------------*/
@@ -72,15 +72,15 @@ enum
 
 struct nu_epwmcap
 {
-    struct rt_inputcapture_device   parent;
+    struct rt_inputcapture_device parent;
     const struct nu_module m_module;
 
-    rt_uint8_t     u8Channel;
-    rt_uint32_t    u32CurrentRisingCnt;
-    rt_uint32_t    u32CurrentFallingCnt;
-    rt_bool_t   bRisingCaptured;
-    rt_bool_t   bFallingCaptured;
-    rt_bool_t   input_data_level;
+    rt_uint8_t u8Channel;
+    rt_uint32_t u32CurrentRisingCnt;
+    rt_uint32_t u32CurrentFallingCnt;
+    rt_bool_t bRisingCaptured;
+    rt_bool_t bFallingCaptured;
+    rt_bool_t input_data_level;
 };
 typedef struct nu_epwmcap *nu_epwmcap_t;
 
@@ -94,21 +94,19 @@ static void nu_epwmcap_isr(nu_epwmcap_t psNuEpwmCap);
 static int rt_hw_epwmcap_init(void);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_epwmcap nu_epwmcap_arr [] =
-{
+static struct nu_epwmcap nu_epwmcap_arr[] = {
 #if defined(BSP_USING_EPWM0_CAPTURE)
     FOR_EACH_EPWM_CHANNEL(0)
 #endif
 #if defined(BSP_USING_EPWM1_CAPTURE)
-    FOR_EACH_EPWM_CHANNEL(1)
+        FOR_EACH_EPWM_CHANNEL(1)
 #endif
 };
 
-static struct rt_inputcapture_ops nu_epwmcap_ops =
-{
-    .init   = nu_epwmcap_init,
-    .open   = nu_epwmcap_open,
-    .close  = nu_epwmcap_close,
+static struct rt_inputcapture_ops nu_epwmcap_ops = {
+    .init = nu_epwmcap_init,
+    .open = nu_epwmcap_open,
+    .close = nu_epwmcap_close,
     .get_pulsewidth = nu_epwmcap_get_pulsewidth,
 };
 
@@ -126,15 +124,15 @@ static void nu_epwmcap_isr(nu_epwmcap_t psNuEpwmCap)
 }
 
 #if defined(BSP_USING_EPWM0_CAPTURE)
-    MAKE_EPWM_ISR(0, 0, 0);
-    MAKE_EPWM_ISR(0, 1, 2);
-    MAKE_EPWM_ISR(0, 2, 4);
+MAKE_EPWM_ISR(0, 0, 0);
+MAKE_EPWM_ISR(0, 1, 2);
+MAKE_EPWM_ISR(0, 2, 4);
 #endif
 
 #if defined(BSP_USING_EPWM1_CAPTURE)
-    MAKE_EPWM_ISR(1, 0, 0);
-    MAKE_EPWM_ISR(1, 1, 2);
-    MAKE_EPWM_ISR(1, 2, 4);
+MAKE_EPWM_ISR(1, 0, 0);
+MAKE_EPWM_ISR(1, 1, 2);
+MAKE_EPWM_ISR(1, 2, 4);
 #endif
 
 static rt_err_t CalPulseWidth(nu_epwmcap_t psNuEpwmCap)
@@ -213,7 +211,7 @@ static rt_err_t nu_epwmcap_init(struct rt_inputcapture_device *inputcapture)
 static rt_err_t nu_epwmcap_open(struct rt_inputcapture_device *inputcapture)
 {
     rt_err_t ret = RT_EOK;
-    nu_epwmcap_t psNuEpwmCap = (nu_epwmcap_t) inputcapture;
+    nu_epwmcap_t psNuEpwmCap = (nu_epwmcap_t)inputcapture;
 
     RT_ASSERT(psNuEpwmCap != RT_NULL);
 
@@ -232,8 +230,7 @@ static rt_err_t nu_epwmcap_open(struct rt_inputcapture_device *inputcapture)
     EPWM_EnableCapture((EPWM_T *)psNuEpwmCap->m_module.base, 0x1 << psNuEpwmCap->u8Channel);
 
     /* Enable rising/falling capture reload */
-    ((EPWM_T *)psNuEpwmCap->m_module.base)->CAPCTL |= (0x1 << (EPWM_CAPCTL_RCRLDEN0_Pos + psNuEpwmCap->u8Channel))
-                                 | (0x1 << (EPWM_CAPCTL_FCRLDEN0_Pos + psNuEpwmCap->u8Channel));
+    ((EPWM_T *)psNuEpwmCap->m_module.base)->CAPCTL |= (0x1 << (EPWM_CAPCTL_RCRLDEN0_Pos + psNuEpwmCap->u8Channel)) | (0x1 << (EPWM_CAPCTL_FCRLDEN0_Pos + psNuEpwmCap->u8Channel));
 
     /* Set counter type as down count */
     EPWM_SET_ALIGNED_TYPE((EPWM_T *)psNuEpwmCap->m_module.base, 0x1 << psNuEpwmCap->u8Channel, EPWM_UP_COUNTER);
@@ -251,7 +248,7 @@ static rt_err_t nu_epwmcap_close(struct rt_inputcapture_device *inputcapture)
 {
     rt_err_t ret = RT_EOK;
 
-    nu_epwmcap_t psNuEpwmCap = (nu_epwmcap_t) inputcapture;
+    nu_epwmcap_t psNuEpwmCap = (nu_epwmcap_t)inputcapture;
 
     RT_ASSERT(psNuEpwmCap != RT_NULL);
 
@@ -263,7 +260,9 @@ static rt_err_t nu_epwmcap_close(struct rt_inputcapture_device *inputcapture)
 
     /* Disable EPWMxPx interrupt */
     if ((((EPWM_T *)psNuEpwmCap->m_module.base)->CNTEN & (0x3 << (psNuEpwmCap->u8Channel / 2 * 2))) == 0u)
+    {
         NVIC_DisableIRQ(psNuEpwmCap->m_module.eIRQn);
+    }
 
     return ret;
 }

@@ -10,40 +10,39 @@
 
 /* Defines / Macros ----------------------------------------------------------*/
 #undef LOG_TAG
-#define LOG_TAG                 "drv.dfmc"
-#define DBG_TAG                 LOG_TAG
+#define LOG_TAG "drv.dfmc"
+#define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
 #define NU_SUPPORT_NONALIGN
 
 /* Get word-aligned address (4-byte aligned) */
-#define NU_GET_WALIGN(addr)           ((addr) & ~0x3U)
+#define NU_GET_WALIGN(addr) ((addr) & ~0x3U)
 /* Get lowest 2 bits (for word alignment checks) */
-#define NU_GET_LSB2BIT(addr)          ((addr) & 0x3U)
+#define NU_GET_LSB2BIT(addr) ((addr) & 0x3U)
 
-#define DEF_EEPROM_IS_DISABLED        (BIT5 | BIT1)
+#define DEF_EEPROM_IS_DISABLED (BIT5 | BIT1)
 
 /* Types / Structures ---------------------------------------------------------*/
 
 /* Static Function Prototypes ------------------------------------------------*/
 #if defined(RT_USING_FAL)
-    static int dataflash_read(long offset, rt_uint8_t *buf, size_t size);
-    static int dataflash_write(long offset, const rt_uint8_t *buf, size_t size);
-    static int dataflash_erase(long offset, size_t size);
+static int dataflash_read(long offset, rt_uint8_t *buf, size_t size);
+static int dataflash_write(long offset, const rt_uint8_t *buf, size_t size);
+static int dataflash_erase(long offset, size_t size);
 
-    #if defined(BSP_USING_DFMC_EEPROM)
-        static int eeprom_read(long offset, rt_uint8_t *buf, size_t size);
-        static int eeprom_write(long offset, const rt_uint8_t *buf, size_t size);
-        static int eeprom_erase(long offset, size_t size);
-    #endif
+#if defined(BSP_USING_DFMC_EEPROM)
+static int eeprom_read(long offset, rt_uint8_t *buf, size_t size);
+static int eeprom_write(long offset, const rt_uint8_t *buf, size_t size);
+static int eeprom_erase(long offset, size_t size);
+#endif
 #endif /* RT_USING_FAL */
 
 /* Static Variables ----------------------------------------------------------*/
 static rt_mutex_t g_mutex_dfmc = RT_NULL;
 
 #if defined(RT_USING_FAL)
-const struct fal_flash_dev g_falDFMC_DF =
-{
+const struct fal_flash_dev g_falDFMC_DF = {
     "DFMC_DF",
     DFMC_DATA_FLASH_BASE,
 #if defined(BSP_USING_DFMC_EEPROM)
@@ -53,17 +52,14 @@ const struct fal_flash_dev g_falDFMC_DF =
     DFMC_DATA_FLASH_SIZE,
 #endif
     DFMC_FLASH_PAGE_SIZE,
-    {
-        RT_NULL,
-        dataflash_read,
-        dataflash_write,
-        dataflash_erase
-    }
+    { RT_NULL,
+      dataflash_read,
+      dataflash_write,
+      dataflash_erase }
 };
 
 #if defined(BSP_USING_DFMC_EEPROM)
-const struct fal_flash_dev g_falDFMC_EEPROM =
-{
+const struct fal_flash_dev g_falDFMC_EEPROM = {
     "DFMC_EEPROM",
     DFMC_EEPROM_BASE,
     DFMC_EEPROM_SIZE,
@@ -72,7 +68,7 @@ const struct fal_flash_dev g_falDFMC_EEPROM =
         RT_NULL,
         eeprom_read,
         eeprom_write,
-        eeprom_erase    /* EEPROM does not require erase operation */
+        eeprom_erase /* EEPROM does not require erase operation */
     }
 };
 #endif
@@ -143,13 +139,15 @@ static rt_err_t nu_region_write(long addr, rt_uint32_t data)
 
 static int _nu_dfmc_read_unlocked(long addr, rt_uint8_t *buf, size_t size)
 {
-    size_t   read_size = 0;
+    size_t read_size = 0;
     rt_uint32_t addr_end;
     rt_uint32_t isp_rdata = 0;
     rt_uint32_t cur_word_addr = 0xFFFFFFFF;
 
     if ((buf == RT_NULL) || (size == 0))
+    {
         return 0;
+    }
 
     addr_end = (rt_uint32_t)addr + size;
 
@@ -182,7 +180,9 @@ int nu_dfmc_read(long addr, rt_uint8_t *buf, size_t size)
     int ret;
 
     if ((buf == RT_NULL) || (size == 0))
+    {
         return 0;
+    }
 
     rt_mutex_take(g_mutex_dfmc, RT_WAITING_FOREVER);
     ret = _nu_dfmc_read_unlocked(addr, buf, size);
@@ -193,14 +193,16 @@ int nu_dfmc_read(long addr, rt_uint8_t *buf, size_t size)
 
 static int _nu_dfmc_write_unlocked(long addr, const rt_uint8_t *buf, size_t size)
 {
-    size_t   write_size = 0;
+    size_t write_size = 0;
     rt_uint32_t addr_end;
-    rt_uint32_t isp_rdata  = 0;
+    rt_uint32_t isp_rdata = 0;
     rt_uint32_t cur_word_addr = 0xFFFFFFFF;
     rt_err_t wret = RT_EOK;
 
     if ((buf == RT_NULL) || (size == 0))
+    {
         return 0;
+    }
 
     addr_end = (rt_uint32_t)addr + size;
 
@@ -209,7 +211,7 @@ static int _nu_dfmc_write_unlocked(long addr, const rt_uint8_t *buf, size_t size
     while ((rt_uint32_t)addr < addr_end)
     {
         rt_uint32_t word_addr = NU_GET_WALIGN(addr);
-        rt_uint32_t byte_ofs  = NU_GET_LSB2BIT(addr);
+        rt_uint32_t byte_ofs = NU_GET_LSB2BIT(addr);
 
         if (word_addr != cur_word_addr)
         {
@@ -254,7 +256,9 @@ int nu_dfmc_write(long addr, const rt_uint8_t *buf, size_t size)
     int ret;
 
     if ((buf == RT_NULL) || (size == 0))
+    {
         return 0;
+    }
 
     rt_mutex_take(g_mutex_dfmc, RT_WAITING_FOREVER);
     ret = _nu_dfmc_write_unlocked(addr, buf, size);
@@ -275,7 +279,9 @@ int nu_dfmc_erase(long addr, size_t size)
 #endif
 
     if (size == 0)
+    {
         return 0;
+    }
 
     addr_end = (rt_uint32_t)addr + size;
 

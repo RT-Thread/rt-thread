@@ -824,7 +824,6 @@ void nutool_modclkcfg_deinit_ttmr1(void)
     return;
 }
 
-
 void nutool_modclkcfg_init_lptmr0(void)
 {
     CLK_EnableModuleClock(LPTMR0_MODULE);
@@ -1019,7 +1018,6 @@ void nutool_modclkcfg_deinit_lpuart0(void)
 
     return;
 }
-
 
 void nutool_modclkcfg_init_usbd(void)
 {
@@ -1302,7 +1300,6 @@ void nutool_modclkcfg_init(void)
     nutool_modclkcfg_init_spi3();
 #endif
 
-
 #if defined(BSP_USING_TMR0)
     nutool_modclkcfg_init_tmr0();
 #endif
@@ -1322,7 +1319,6 @@ void nutool_modclkcfg_init(void)
 #if defined(BSP_USING_TTMR1)
     nutool_modclkcfg_init_ttmr1();
 #endif
-
 
 #if defined(BSP_USING_UART0)
     nutool_modclkcfg_init_uart0();

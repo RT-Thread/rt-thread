@@ -29,10 +29,10 @@ static rt_err_t ft5446_write_reg(struct rt_i2c_client *dev, rt_uint8_t reg, rt_u
     buf[0] = reg;
     buf[1] = value;
 
-    msgs.addr  = dev->client_addr;
+    msgs.addr = dev->client_addr;
     msgs.flags = RT_I2C_WR;
-    msgs.buf   = buf;
-    msgs.len   = sizeof(buf);
+    msgs.buf = buf;
+    msgs.len = sizeof(buf);
 
     if (rt_i2c_transfer(dev->bus, &msgs, 1) == 1)
     {
@@ -48,15 +48,15 @@ static rt_err_t ft5446_read_reg(struct rt_i2c_client *dev, rt_uint8_t reg, rt_ui
 {
     struct rt_i2c_msg msgs[2];
 
-    msgs[0].addr  = dev->client_addr;
+    msgs[0].addr = dev->client_addr;
     msgs[0].flags = RT_I2C_WR;
-    msgs[0].buf   = &reg;
-    msgs[0].len   = FT_REGITER_LEN;
+    msgs[0].buf = &reg;
+    msgs[0].len = FT_REGITER_LEN;
 
-    msgs[1].addr  = dev->client_addr;
+    msgs[1].addr = dev->client_addr;
     msgs[1].flags = RT_I2C_RD;
-    msgs[1].buf   = data;
-    msgs[1].len   = len;
+    msgs[1].buf = data;
+    msgs[1].len = len;
 
     if (rt_i2c_transfer(dev->bus, msgs, 2) == 2)
     {
@@ -93,7 +93,7 @@ static void ft5446_touch_up(void *buf, rt_int8_t id)
     read_data[id].y_coordinate = pre_y[id];
     read_data[id].track_id = id;
 
-    pre_x[id] = -1;  /* last point is none */
+    pre_x[id] = -1; /* last point is none */
     pre_y[id] = -1;
     pre_w[id] = -1;
 
@@ -107,7 +107,6 @@ static void ft5446_touch_down(void *buf, rt_int8_t id, rt_int16_t x, rt_int16_t 
     if (s_tp_dowm[id] == 1)
     {
         read_data[id].event = RT_TOUCH_EVENT_MOVE;
-
     }
     else
     {
@@ -137,7 +136,7 @@ static rt_size_t ft5446_read_point(struct rt_touch_device *touch, void *buf, rt_
     int i;
 
     rt_err_t error = 0;
-    rt_int32_t   touch_event, touchid;
+    rt_int32_t touch_event, touchid;
 
     RT_ASSERT(touch);
     RT_ASSERT(buf);
@@ -157,22 +156,26 @@ static rt_size_t ft5446_read_point(struct rt_touch_device *touch, void *buf, rt_
         goto exit_read_point;
     }
 
-    if (pre_touch > sFtRegMap.u8TDStatus)               /* point up */
+    if (pre_touch > sFtRegMap.u8TDStatus) /* point up */
     {
         for (i = 0; i < FT_MAX_TOUCH; i++)
         {
             rt_uint8_t j;
-            for (j = 0; j < sFtRegMap.u8TDStatus; j++)  /* this time touch num */
+            for (j = 0; j < sFtRegMap.u8TDStatus; j++) /* this time touch num */
             {
                 touchid = sFtRegMap.m_sTP[j].u8TouchID;
                 if (touchid >= 0x0f)
+                {
                     continue;
+                }
 
-                if (pre_id[i] == touchid)                /* this id is not free */
+                if (pre_id[i] == touchid) /* this id is not free */
+                {
                     break;
+                }
             }
 
-            if ((j == sFtRegMap.u8TDStatus) && (pre_id[i] != -1))         /* free this node */
+            if ((j == sFtRegMap.u8TDStatus) && (pre_id[i] != -1)) /* free this node */
             {
                 // LOG_I("free %d tid=%d\n", i, pre_id[i]);
                 ft5446_touch_up(buf, pre_id[i]);
@@ -189,16 +192,18 @@ static rt_size_t ft5446_read_point(struct rt_touch_device *touch, void *buf, rt_
         //LOG_I("(%d/%d) %d %d\n", i, sFtRegMap.u8TDStatus, touchid, touch_event );
 
         if (touchid >= 0x0f)
+        {
             continue;
+        }
 
         pre_id[i] = touchid;
 
         if ((touch_event == FT_EVENTFLAG_PRESS_DOWN) || (touch_event == FT_EVENTFLAG_CONTACT))
         {
-            rt_uint16_t  x, y, w;
+            rt_uint16_t x, y, w;
 
-            x = ((uint16_t)sFtRegMap.m_sTP[i].u8X_11_8 << 8) |  sFtRegMap.m_sTP[i].u8X_7_0;
-            y = ((uint16_t)sFtRegMap.m_sTP[i].u8Y_11_8 << 8) |  sFtRegMap.m_sTP[i].u8Y_7_0;
+            x = ((uint16_t)sFtRegMap.m_sTP[i].u8X_11_8 << 8) | sFtRegMap.m_sTP[i].u8X_7_0;
+            y = ((uint16_t)sFtRegMap.m_sTP[i].u8Y_11_8 << 8) | sFtRegMap.m_sTP[i].u8Y_7_0;
             w = sFtRegMap.m_sTP[i].m_u8Weight;
 
             //LOG_I("[%d] (%d %d %d %d)\n", touch_event, touchid, x, y, w );
@@ -260,8 +265,7 @@ static rt_err_t ft5446_control(struct rt_touch_device *touch, int cmd, void *arg
     return RT_EOK;
 }
 
-static struct rt_touch_ops ft5446_touch_ops =
-{
+static struct rt_touch_ops ft5446_touch_ops = {
     .touch_readpoint = ft5446_read_point,
     .touch_control = ft5446_control,
 };
@@ -318,11 +322,11 @@ int rt_hw_ft5446_init(const char *name, struct rt_touch_config *cfg)
 
     ft5446_init(&ft5446_client);
 
-    rt_memset(&pre_x[0], 0xff,  FT_MAX_TOUCH * sizeof(rt_int16_t));
-    rt_memset(&pre_y[0], 0xff,  FT_MAX_TOUCH * sizeof(rt_int16_t));
-    rt_memset(&pre_w[0], 0xff,  FT_MAX_TOUCH * sizeof(rt_int16_t));
+    rt_memset(&pre_x[0], 0xff, FT_MAX_TOUCH * sizeof(rt_int16_t));
+    rt_memset(&pre_y[0], 0xff, FT_MAX_TOUCH * sizeof(rt_int16_t));
+    rt_memset(&pre_w[0], 0xff, FT_MAX_TOUCH * sizeof(rt_int16_t));
     rt_memset(&s_tp_dowm[0], 0, FT_MAX_TOUCH * sizeof(rt_int8_t));
-    rt_memset(&pre_id[0], 0xff,  FT_MAX_TOUCH * sizeof(rt_int8_t));
+    rt_memset(&pre_id[0], 0xff, FT_MAX_TOUCH * sizeof(rt_int8_t));
 
     /* register touch device */
     touch_device->info.type = RT_TOUCH_TYPE_CAPACITANCE;

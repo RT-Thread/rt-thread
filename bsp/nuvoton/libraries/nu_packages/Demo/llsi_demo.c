@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-
 #include "rtthread.h"
 
 #if defined(BSP_USING_LLSI) || defined(BSP_USING_ELLSI)
@@ -25,9 +24,13 @@ void BuildPatterns(uint32_t *pu32LEDBuf, uint32_t u32BufLen, E_COLOR c, int reve
     {
         volatile uint8_t *pu8Buf = (volatile uint8_t *)&pu32LEDBuf[(LLSI_PIXEL_COUNT * p)];
         if (reversed)
+        {
             pu8Buf[evCNT * (LLSI_PIXEL_COUNT - p - 1) + c] = 0xFF;
+        }
         else
+        {
             pu8Buf[evCNT * p + c] = 0xFF;
+        }
     }
 }
 
@@ -90,7 +93,9 @@ static void llsi_marquee_worker(void *parameter)
 exit_llsi_marquee_worker:
 
     if (pu32LEDBuf)
+    {
         rt_free_align(pu32LEDBuf);
+    }
 }
 
 int llsi_marquee(int argc, char **argv)
@@ -103,7 +108,9 @@ int llsi_marquee(int argc, char **argv)
 
     rt_device_t dev = rt_device_find(argv[1]);
     if (dev == RT_NULL)
+    {
         return -RT_ERROR;
+    }
 
     rt_thread_t tid = rt_thread_find(dev->parent.name);
     if (tid == RT_NULL)
@@ -118,7 +125,9 @@ int llsi_marquee(int argc, char **argv)
                                THREAD_TIMESLICE);
 
         if (tid != RT_NULL)
+        {
             rt_thread_startup(tid);
+        }
     }
 
     return 0;

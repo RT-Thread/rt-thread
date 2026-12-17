@@ -48,12 +48,11 @@ int max31875_init(uint8_t slave_address)
     return MAX31875_NO_ERROR;
 }
 
-
 /******************************************************************************/
 int max31875_read_reg(uint16_t *value, char reg, S_MAX31875 *psObj)
 {
     int32_t ret;
-    char data[2] = {0, 0};
+    char data[2] = { 0, 0 };
     max31875_raw_data tmp;
 
     if (reg <= MAX31875_REG_MAX)
@@ -85,16 +84,22 @@ float max31875_read_reg_as_temperature(uint8_t reg, S_MAX31875 *psObj)
     max31875_raw_data tmp;
     float temperature;
     if (reg == MAX31875_REG_TEMPERATURE ||
-            reg == MAX31875_REG_THYST_LOW_TRIP || reg == MAX31875_REG_TOS_HIGH_TRIP)
+        reg == MAX31875_REG_THYST_LOW_TRIP || reg == MAX31875_REG_TOS_HIGH_TRIP)
     {
         max31875_read_reg(&tmp.uwrd, reg, psObj);
         temperature = (float)tmp.s_ms.magnitude_bits;
         if (max31875_extended_format)
+        {
             temperature *= MAX31875_CF_EXTENDED_FORMAT;
+        }
         else
+        {
             temperature *= MAX31875_CF_NORMAL_FORMAT;
+        }
         if (tmp.s_ms.sign_bit)
+        {
             temperature = -temperature;
+        }
         return temperature;
     }
     else
@@ -103,7 +108,6 @@ float max31875_read_reg_as_temperature(uint8_t reg, S_MAX31875 *psObj)
         return 0;
     }
 }
-
 
 /******************************************************************************/
 int max31875_write_reg(uint16_t value, char reg, S_MAX31875 *psObj)
@@ -125,7 +129,9 @@ int max31875_write_reg(uint16_t value, char reg, S_MAX31875 *psObj)
             {
                 max31875_extended_format = 0;
                 if (tmp.uwrd & MAX31875_CFG_EXTENDED_FORMAT)
+                {
                     max31875_extended_format = 1;
+                }
             }
             return MAX31875_NO_ERROR;
         }
@@ -142,12 +148,10 @@ int max31875_write_reg(uint16_t value, char reg, S_MAX31875 *psObj)
     }
 }
 
-
 int max31875_write_cfg(uint16_t cfg, S_MAX31875 *psObj)
 {
     return max31875_write_reg(cfg, MAX31875_REG_CONFIGURATION, psObj);
 }
-
 
 int max31875_write_trip_low(float temperature, S_MAX31875 *psObj)
 {
@@ -159,13 +163,16 @@ int max31875_write_trip_low(float temperature, S_MAX31875 *psObj)
         temperature = -temperature;
     }
     if (max31875_extended_format)
+    {
         temperature /= MAX31875_CF_EXTENDED_FORMAT;
+    }
     else
+    {
         temperature /= MAX31875_CF_NORMAL_FORMAT;
+    }
     raw.s_ms.magnitude_bits = (uint16_t)temperature;
     return max31875_write_reg(raw.uwrd, MAX31875_REG_THYST_LOW_TRIP, psObj);
 }
-
 
 int max31875_write_trip_high(float temperature, S_MAX31875 *psObj)
 {
@@ -177,13 +184,16 @@ int max31875_write_trip_high(float temperature, S_MAX31875 *psObj)
         temperature = -temperature;
     }
     if (max31875_extended_format)
+    {
         temperature /= MAX31875_CF_EXTENDED_FORMAT;
+    }
     else
+    {
         temperature /= MAX31875_CF_NORMAL_FORMAT;
+    }
     raw.s_ms.magnitude_bits = (uint16_t)temperature;
     return max31875_write_reg(raw.uwrd, MAX31875_REG_TOS_HIGH_TRIP, psObj);
 }
-
 
 float max31875_celsius_to_fahrenheit(float temp_c)
 {

@@ -46,7 +46,7 @@ s32 synopGMAC_set_mdc_clk_div(synopGMACdevice *gmacdev, u32 clk_div_val)
 {
     u32 orig_data;
     orig_data = synopGMACReadReg(gmacdev->MacBase, GmacGmiiAddr); //set the mdc clock to the user defined value
-    orig_data &= (~ GmiiCsrClkMask);
+    orig_data &= (~GmiiCsrClkMask);
     orig_data |= clk_div_val;
     synopGMACWriteReg(gmacdev->MacBase, GmacGmiiAddr, orig_data);
     return 0;
@@ -67,7 +67,6 @@ u32 synopGMAC_get_mdc_clk_div(synopGMACdevice *gmacdev)
     return data;
 }
 
-
 /**
   * Function to read the Phy register. The access to phy register
   * is a slow process as the data is moved accross MDI/MDO interface
@@ -82,10 +81,10 @@ s32 synopGMAC_read_phy_reg(u32 RegBase, u32 PhyBase, u32 RegOffset, u16 *data)
     u32 addr;
     u32 loop_variable;
     addr = ((PhyBase << GmiiDevShift) & GmiiDevMask) | ((RegOffset << GmiiRegShift) & GmiiRegMask);
-    addr = addr | GmiiBusy ; //Gmii busy bit
+    addr = addr | GmiiBusy;                         //Gmii busy bit
     synopGMACWriteReg(RegBase, GmacGmiiAddr, addr); //write the address from where the data to be read in GmiiGmiiAddr register of synopGMAC ip
 
-    for (loop_variable = 0; loop_variable < DEFAULT_LOOP_VARIABLE; loop_variable++)  //Wait till the busy bit gets cleared with in a certain amount of time
+    for (loop_variable = 0; loop_variable < DEFAULT_LOOP_VARIABLE; loop_variable++) //Wait till the busy bit gets cleared with in a certain amount of time
     {
         if (!(synopGMACReadReg(RegBase, GmacGmiiAddr) & GmiiBusy))
         {
@@ -94,7 +93,9 @@ s32 synopGMAC_read_phy_reg(u32 RegBase, u32 PhyBase, u32 RegOffset, u16 *data)
         plat_delay(DEFAULT_DELAY_VARIABLE);
     }
     if (loop_variable < DEFAULT_LOOP_VARIABLE)
-        * data = (u16)(synopGMACReadReg(RegBase, GmacGmiiData) & 0xFFFF);
+    {
+        *data = (u16)(synopGMACReadReg(RegBase, GmacGmiiData) & 0xFFFF);
+    }
     else
     {
         TR("Error::: PHY not responding Busy bit didnot get cleared !!!!!!\n");
@@ -121,7 +122,7 @@ s32 synopGMAC_write_phy_reg(u32 RegBase, u32 PhyBase, u32 RegOffset, u16 data)
 
     addr = ((PhyBase << GmiiDevShift) & GmiiDevMask) | ((RegOffset << GmiiRegShift) & GmiiRegMask) | GmiiWrite;
 
-    addr = addr | GmiiBusy ; //set Gmii clk to 20-35 Mhz and Gmii busy bit
+    addr = addr | GmiiBusy; //set Gmii clk to 20-35 Mhz and Gmii busy bit
 
     synopGMACWriteReg(RegBase, GmacGmiiAddr, addr);
     for (loop_variable = 0; loop_variable < DEFAULT_LOOP_VARIABLE; loop_variable++)
@@ -158,14 +159,16 @@ s32 synopGMAC_phy_loopback(synopGMACdevice *gmacdev, bool loopback)
     s32 status = 0;
 #ifndef EMULATION
     if (loopback)
+    {
         status = synopGMAC_write_phy_reg(gmacdev->MacBase, gmacdev->PhyBase, PHY_CONTROL_REG, Mii_Loopback);
+    }
     else
+    {
         status = synopGMAC_write_phy_reg(gmacdev->MacBase, gmacdev->PhyBase, PHY_CONTROL_REG, Mii_NoLoopback);
+    }
 #endif
     return status;
 }
-
-
 
 /**
   * Function to read the GMAC IP Version and populates the same in device data structure.
@@ -181,7 +184,6 @@ s32 synopGMAC_read_version(synopGMACdevice *gmacdev)
     TR("The data read from %08x is %08x\n", (gmacdev->MacBase + GmacVersion), data);
     return 0;
 }
-
 
 /**
   * Function to reset the GMAC core.
@@ -199,8 +201,7 @@ s32 synopGMAC_reset(synopGMACdevice *gmacdev)
     do
     {
         data = synopGMACReadReg(gmacdev->DmaBase, DmaBusMode);
-    }
-    while (data & 1);
+    } while (data & 1);
 
     TR("DATA after Reset = %08x\n", data);
 
@@ -227,7 +228,6 @@ s32 synopGMAC_dma_bus_mode_init(synopGMACdevice *gmacdev, u32 init_value)
 {
     synopGMACWriteReg(gmacdev->DmaBase, DmaBusMode, init_value);
     return 0;
-
 }
 
 /**
@@ -244,7 +244,6 @@ s32 synopGMAC_dma_control_init(synopGMACdevice *gmacdev, u32 init_value)
     synopGMACWriteReg(gmacdev->DmaBase, DmaControl, init_value);
     return 0;
 }
-
 
 /*Gmac configuration functions*/
 
@@ -359,8 +358,6 @@ void synopGMAC_disable_crs(synopGMACdevice *gmacdev)
     synopGMACSetBits(gmacdev->MacBase, GmacConfig, GmacDisableCrs);
     return;
 }
-
-
 
 /**
   * Selects the GMII port.
@@ -594,7 +591,6 @@ void synopGMAC_tx_disable(synopGMACdevice *gmacdev)
     synopGMACClearBits(gmacdev->MacBase, GmacConfig, GmacTx);
     return;
 }
-
 
 /*Receive frame filter configuration functions*/
 
@@ -832,7 +828,6 @@ void synopGMAC_promisc_disable(synopGMACdevice *gmacdev)
     return;
 }
 
-
 /**
   * Enables unicast hash filtering.
   * When enabled GMAC performs the destination address filtering of unicast frames according to the hash table.
@@ -947,11 +942,12 @@ void synopGMAC_tx_activate_flow_control(synopGMACdevice *gmacdev)
     if (gmacdev->Speed == FULLDUPLEX)
     {
         if (!synopGMACCheckBits(gmacdev->MacBase, GmacFlowControl, GmacFlowControlBackPressure))
+        {
             synopGMACSetBits(gmacdev->MacBase, GmacFlowControl, GmacFlowControlBackPressure);
+        }
     }
-    else  //if half duplex mode
+    else //if half duplex mode
     {
-
         synopGMACSetBits(gmacdev->MacBase, GmacFlowControl, GmacFlowControlBackPressure);
     }
 
@@ -993,7 +989,6 @@ void synopGMAC_pause_control(synopGMACdevice *gmacdev)
     synopGMACWriteReg(gmacdev->MacBase, GmacFlowControl, mac_flow_control_reg);
 
     return;
-
 }
 
 /**
@@ -1021,11 +1016,14 @@ s32 synopGMAC_mac_init(synopGMACdevice *gmacdev)
         synopGMAC_back_off_limit(gmacdev, GmacBackoffLimit0);
         synopGMAC_deferral_check_disable(gmacdev);
 
-
         if (gmacdev->Speed == SPEED1000)
+        {
             synopGMAC_select_gmii(gmacdev);
+        }
         else
+        {
             synopGMAC_select_mii(gmacdev);
+        }
 
         // Cannot enable tx/rx while changing Speed/mode.
         synopGMAC_tx_enable(gmacdev);
@@ -1046,9 +1044,8 @@ s32 synopGMAC_mac_init(synopGMACdevice *gmacdev)
         synopGMAC_rx_flow_control_enable(gmacdev);
         synopGMAC_tx_flow_control_enable(gmacdev);
     }
-    else     //for Half Duplex configuration
+    else //for Half Duplex configuration
     {
-
         synopGMAC_wd_enable(gmacdev);
         synopGMAC_jab_enable(gmacdev);
         synopGMAC_frame_burst_enable(gmacdev);
@@ -1061,11 +1058,14 @@ s32 synopGMAC_mac_init(synopGMACdevice *gmacdev)
         synopGMAC_back_off_limit(gmacdev, GmacBackoffLimit0);
         synopGMAC_deferral_check_disable(gmacdev);
 
-
         if (gmacdev->Speed == SPEED1000)
+        {
             synopGMAC_select_gmii(gmacdev);
+        }
         else
+        {
             synopGMAC_select_mii(gmacdev);
+        }
 
         synopGMAC_tx_enable(gmacdev);
         synopGMAC_rx_enable(gmacdev);
@@ -1088,7 +1088,7 @@ s32 synopGMAC_mac_init(synopGMACdevice *gmacdev)
         /*To set PHY register to enable CRS on Transmit*/
         synopGMACWriteReg(gmacdev->MacBase, GmacGmiiAddr, GmiiBusy | 0x00000408);
         PHYreg = synopGMACReadReg(gmacdev->MacBase, GmacGmiiData);
-        synopGMACWriteReg(gmacdev->MacBase, GmacGmiiData, PHYreg   | 0x00000800);
+        synopGMACWriteReg(gmacdev->MacBase, GmacGmiiData, PHYreg | 0x00000800);
         synopGMACWriteReg(gmacdev->MacBase, GmacGmiiAddr, GmiiBusy | 0x0000040a);
     }
     return 0;
@@ -1109,12 +1109,11 @@ s32 synopGMAC_set_mac_addr(synopGMACdevice *gmacdev, u32 MacHigh, u32 MacLow, u8
 
     data = (MacAddr[5] << 8) | MacAddr[4];
     synopGMACWriteReg(gmacdev->MacBase, MacHigh, data);
-    data = (MacAddr[3] << 24) | (MacAddr[2] << 16) | (MacAddr[1] << 8) | MacAddr[0] ;
+    data = (MacAddr[3] << 24) | (MacAddr[2] << 16) | (MacAddr[1] << 8) | MacAddr[0];
     synopGMACWriteReg(gmacdev->MacBase, MacLow, data);
 
     return 0;
 }
-
 
 /**
   * Get the Mac address in to the address specified.
@@ -1131,13 +1130,13 @@ s32 synopGMAC_get_mac_addr(synopGMACdevice *gmacdev, u32 MacHigh, u32 MacLow, u8
 
     data = synopGMACReadReg(gmacdev->MacBase, MacHigh);
     MacAddr[5] = (data >> 8) & 0xff;
-    MacAddr[4] = (data)      & 0xff;
+    MacAddr[4] = (data) & 0xff;
 
     data = synopGMACReadReg(gmacdev->MacBase, MacLow);
     MacAddr[3] = (data >> 24) & 0xff;
     MacAddr[2] = (data >> 16) & 0xff;
-    MacAddr[1] = (data >> 8)  & 0xff;
-    MacAddr[0] = (data)       & 0xff;
+    MacAddr[1] = (data >> 8) & 0xff;
+    MacAddr[0] = (data) & 0xff;
 
     return 0;
 }
@@ -1159,9 +1158,15 @@ static s32 synopGMAC_scan_phyid(synopGMACdevice *gmacdev, u32 phyBase)
     for (i = phyBase, j = 0; j < 32; i = (i + 1) & 0x1f, j++)
     {
         synopGMAC_read_phy_reg(gmacdev->MacBase, i, 2, &data);
-        if (data != 0 && data != 0xffff) break;
+        if (data != 0 && data != 0xffff)
+        {
+            break;
+        }
         synopGMAC_read_phy_reg(gmacdev->MacBase, i, 3, &data);
-        if (data != 0 && data != 0xffff) break;
+        if (data != 0 && data != 0xffff)
+        {
+            break;
+        }
     }
     if (j == 32)
     {
@@ -1173,7 +1178,7 @@ static s32 synopGMAC_scan_phyid(synopGMACdevice *gmacdev, u32 phyBase)
 s32 synopGMAC_attach(synopGMACdevice *gmacdev, u32 macBase, u32 dmaBase, u32 phyBase, u8 *mac_addr)
 {
     /*Make sure the Device data strucure is cleared before we proceed further*/
-    rt_memset((void *) gmacdev, 0, sizeof(synopGMACdevice));
+    rt_memset((void *)gmacdev, 0, sizeof(synopGMACdevice));
 
     /*Populate the mac and dma base addresses*/
     gmacdev->MacBase = macBase;
@@ -1190,7 +1195,6 @@ s32 synopGMAC_attach(synopGMACdevice *gmacdev, u32 macBase, u32 dmaBase, u32 phy
 
     return 0;
 }
-
 
 /**
   * Initialize the rx descriptors for ring or chain mode operation.
@@ -1228,7 +1232,6 @@ void synopGMAC_rx_desc_init_ring(DmaDesc *desc, bool last_ring_desc)
   */
 void synopGMAC_tx_desc_init_ring(DmaDesc *desc, bool last_ring_desc)
 {
-
     desc->status = last_ring_desc ? TxDescEndOfRing : 0;
     desc->length = 0;
 
@@ -1243,12 +1246,12 @@ void synopGMAC_tx_desc_init_ring(DmaDesc *desc, bool last_ring_desc)
 s32 synopGMAC_init_tx_rx_desc_queue(synopGMACdevice *gmacdev)
 {
     s32 i;
-    for (i = 0; i < gmacdev -> TxDescCount; i++)
+    for (i = 0; i < gmacdev->TxDescCount; i++)
     {
         synopGMAC_tx_desc_init_ring(gmacdev->TxDesc + i, i == gmacdev->TxDescCount - 1);
     }
     TR("At line %d\n", __LINE__);
-    for (i = 0; i < gmacdev -> RxDescCount; i++)
+    for (i = 0; i < gmacdev->RxDescCount; i++)
     {
         synopGMAC_rx_desc_init_ring(gmacdev->RxDesc + i, i == gmacdev->RxDescCount - 1);
     }
@@ -1286,7 +1289,6 @@ void synopGMAC_init_tx_desc_base(synopGMACdevice *gmacdev)
     synopGMACWriteReg(gmacdev->DmaBase, DmaTxBaseAddr, (u32)gmacdev->TxDescDma);
     return;
 }
-
 
 /**
   * Checks whether the descriptor is owned by DMA.
@@ -1332,9 +1334,8 @@ bool synopGMAC_is_desc_valid(u32 status)
 bool synopGMAC_is_desc_empty(DmaDesc *desc)
 {
     //if both the buffer1 length and buffer2 length are zero desc is empty
-    return (((desc->length  & DescSize1Mask) == 0) && ((desc->length  & DescSize2Mask) == 0));
+    return (((desc->length & DescSize1Mask) == 0) && ((desc->length & DescSize2Mask) == 0));
 }
-
 
 /**
   * Checks whether the rx descriptor is valid.
@@ -1355,7 +1356,6 @@ bool synopGMAC_is_rx_desc_valid(u32 status)
 bool synopGMAC_is_tx_aborted(u32 status)
 {
     return (((status & DescTxLateCollision) == DescTxLateCollision) | ((status & DescTxExcCollisions) == DescTxExcCollisions));
-
 }
 
 /**
@@ -1365,9 +1365,8 @@ bool synopGMAC_is_tx_aborted(u32 status)
   */
 bool synopGMAC_is_tx_carrier_error(u32 status)
 {
-    return (((status & DescTxLostCarrier) == DescTxLostCarrier)  | ((status & DescTxNoCarrier) == DescTxNoCarrier));
+    return (((status & DescTxLostCarrier) == DescTxLostCarrier) | ((status & DescTxNoCarrier) == DescTxNoCarrier));
 }
-
 
 /**
   * Gives the transmission collision count.
@@ -1385,7 +1384,6 @@ u32 synopGMAC_is_exc_tx_collisions(u32 status)
     return ((status & DescTxExcCollisions) == DescTxExcCollisions);
 }
 
-
 /**
   * Check for damaged frame due to overflow or collision.
   * Retruns true if rx frame was damaged due to buffer overflow in MTL or late collision in half duplex mode.
@@ -1394,7 +1392,7 @@ u32 synopGMAC_is_exc_tx_collisions(u32 status)
   */
 bool synopGMAC_is_rx_frame_damaged(u32 status)
 {
-//bool synopGMAC_dma_rx_collisions(u32 status)
+    //bool synopGMAC_dma_rx_collisions(u32 status)
     return (((status & DescRxDamaged) == DescRxDamaged) | ((status & DescRxCollision) == DescRxCollision));
 }
 
@@ -1406,7 +1404,7 @@ bool synopGMAC_is_rx_frame_damaged(u32 status)
   */
 bool synopGMAC_is_rx_frame_collision(u32 status)
 {
-//bool synopGMAC_dma_rx_collisions(u32 status)
+    //bool synopGMAC_dma_rx_collisions(u32 status)
     return ((status & DescRxCollision) == DescRxCollision);
 }
 
@@ -1418,7 +1416,7 @@ bool synopGMAC_is_rx_frame_collision(u32 status)
   */
 bool synopGMAC_is_rx_crc(u32 status)
 {
-//u32 synopGMAC_dma_rx_crc(u32 status)
+    //u32 synopGMAC_dma_rx_crc(u32 status)
     return ((status & DescRxCrc) == DescRxCrc);
 }
 
@@ -1430,7 +1428,7 @@ bool synopGMAC_is_rx_crc(u32 status)
   */
 bool synopGMAC_is_frame_dribbling_errors(u32 status)
 {
-//u32 synopGMAC_dma_rx_frame_errors(u32 status)
+    //u32 synopGMAC_dma_rx_frame_errors(u32 status)
     return ((status & DescRxDribbling) == DescRxDribbling);
 }
 
@@ -1442,7 +1440,7 @@ bool synopGMAC_is_frame_dribbling_errors(u32 status)
   */
 bool synopGMAC_is_rx_frame_length_errors(u32 status)
 {
-//u32 synopGMAC_dma_rx_length_errors(u32 status)
+    //u32 synopGMAC_dma_rx_length_errors(u32 status)
     return ((status & DescRxLengthError) == DescRxLengthError);
 }
 
@@ -1456,7 +1454,7 @@ bool synopGMAC_is_rx_frame_length_errors(u32 status)
   */
 bool synopGMAC_is_last_rx_desc(synopGMACdevice *gmacdev, DmaDesc *desc)
 {
-//bool synopGMAC_is_last_desc(DmaDesc *desc)
+    //bool synopGMAC_is_last_desc(DmaDesc *desc)
     return (((desc->length & RxDescEndOfRing) == RxDescEndOfRing) /*|| ((u32)((u64)gmacdev->RxDesc & 0xFFFFFFFF) == desc->data2)*/);
 }
 
@@ -1470,12 +1468,10 @@ bool synopGMAC_is_last_rx_desc(synopGMACdevice *gmacdev, DmaDesc *desc)
   */
 bool synopGMAC_is_last_tx_desc(synopGMACdevice *gmacdev, DmaDesc *desc)
 {
-//bool synopGMAC_is_last_desc(DmaDesc *desc)
+    //bool synopGMAC_is_last_desc(DmaDesc *desc)
 
     return (((desc->status & TxDescEndOfRing) == TxDescEndOfRing) /*|| ((u32)((u64)gmacdev->TxDesc & 0xFFFFFFFF) == desc->data2)*/);
-
 }
-
 
 /**
   * This function is defined two times. Once when the code is compiled for ENHANCED DESCRIPTOR SUPPORT and Once for Normal descriptor
@@ -1493,7 +1489,7 @@ bool synopGMAC_is_last_tx_desc(synopGMACdevice *gmacdev, DmaDesc *desc)
   */
 s32 synopGMAC_get_tx_qptr(synopGMACdevice *gmacdev, u32 *Status, u32 *Buffer1, u32 *Length1, u32 *Data1, u32 *Ext_Status, u32 *Time_Stamp_High, u32 *Time_Stamp_Low)
 {
-    u32  txover      = gmacdev->TxBusy;
+    u32 txover = gmacdev->TxBusy;
 #ifdef CACHE_ON
     DmaDesc *txdesc = (DmaDesc *)((u32)(gmacdev->TxBusyDesc) | UNCACHEABLE);
 #else
@@ -1503,31 +1499,46 @@ s32 synopGMAC_get_tx_qptr(synopGMACdevice *gmacdev, u32 *Status, u32 *Buffer1, u
     rt_hw_cpu_dcache_ops(RT_HW_CACHE_INVALIDATE, (void *)txdesc, sizeof(DmaDesc));
 #endif
     if (synopGMAC_is_desc_owned_by_dma(txdesc))
+    {
         return -1;
+    }
     if (synopGMAC_is_desc_empty(txdesc))
+    {
         return -1;
+    }
 
     (gmacdev->BusyTxDesc)--; //busy tx descriptor is reduced by one as it will be handed over to Processor now
 
     if (Status != 0)
+    {
         *Status = txdesc->status;
+    }
 
     if (Ext_Status != 0)
+    {
         *Ext_Status = txdesc->extstatus;
+    }
     if (Time_Stamp_High != 0)
+    {
         *Time_Stamp_High = txdesc->timestamphigh;
+    }
     if (Time_Stamp_Low != 0)
+    {
         *Time_Stamp_Low = txdesc->timestamplow;
+    }
 
     if (Buffer1 != 0)
+    {
         *Buffer1 = txdesc->buffer1;
+    }
     if (Length1 != 0)
+    {
         *Length1 = (txdesc->length & DescSize1Mask) >> DescSize1Shift;
+    }
     //if(Data1 != 0)
     //    *Data1 = txdesc->data1;
 
-
-    gmacdev->TxBusy     = synopGMAC_is_last_tx_desc(gmacdev, txdesc) ? 0 : txover + 1;
+    gmacdev->TxBusy = synopGMAC_is_last_tx_desc(gmacdev, txdesc) ? 0 : txover + 1;
 
     if (1 /* ring mode */)
     {
@@ -1537,7 +1548,7 @@ s32 synopGMAC_get_tx_qptr(synopGMACdevice *gmacdev, u32 *Status, u32 *Buffer1, u
         rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, (void *)txdesc, sizeof(DmaDesc));
 #endif
     }
-//    TR("%02d %08x %08x %08x %08x %08x %08x %08x\n", txover, (u32)txdesc, txdesc->status, txdesc->length, txdesc->buffer1, txdesc->buffer2, txdesc->data1, txdesc->data2);
+    //    TR("%02d %08x %08x %08x %08x %08x %08x %08x\n", txover, (u32)txdesc, txdesc->status, txdesc->length, txdesc->buffer1, txdesc->buffer2, txdesc->data1, txdesc->data2);
     TR("%02d %08x %08x %08x %08x %08x\n", txover, (u32)txdesc, txdesc->status, txdesc->length, txdesc->buffer1, txdesc->buffer2);
 
     return txover;
@@ -1580,20 +1591,22 @@ void synopGMAC_clr_crc_replacement(synopGMACdevice *gmacdev)
   */
 s32 synopGMAC_set_tx_qptr(synopGMACdevice *gmacdev, u32 Buffer1, u32 Length1, u32 Data1, u32 offload_needed, u32 ts)
 {
-    u32  txnext      = gmacdev->TxNext;
+    u32 txnext = gmacdev->TxNext;
 #ifdef CACHE_ON
     DmaDesc *txdesc = (DmaDesc *)((u32)(gmacdev->TxNextDesc) | UNCACHEABLE);
 #else
     DmaDesc *txdesc = gmacdev->TxNextDesc;
 #endif
     if (!synopGMAC_is_desc_empty(txdesc))
+    {
         return -1;
+    }
 
     (gmacdev->BusyTxDesc)++; //busy tx descriptor is incremented by one as it will be handed over to DMA
 
     txdesc->length |= ((Length1 << DescSize1Shift) & DescSize1Mask);
 
-    txdesc->status |= (DescTxFirst | DescTxLast | DescTxIntEnable | (ts == 1 ? DescTxTSEnable : 0));   //ENH_DESC  // FIXME: Need to set DescTxTSEnable?
+    txdesc->status |= (DescTxFirst | DescTxLast | DescTxIntEnable | (ts == 1 ? DescTxTSEnable : 0)); //ENH_DESC  // FIXME: Need to set DescTxTSEnable?
 
     txdesc->buffer1 = Buffer1;
     //txdesc->data1 = Data1;
@@ -1615,7 +1628,7 @@ s32 synopGMAC_set_tx_qptr(synopGMACdevice *gmacdev, u32 Buffer1, u32 Length1, u3
         synopGMAC_tx_checksum_offload_bypass(gmacdev, txdesc);
     }
 
-    txdesc->status |= DescOwnByDma;//ENH_DESC
+    txdesc->status |= DescOwnByDma; //ENH_DESC
 
 #if defined(RT_USING_CACHE)
     rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, (void *)txdesc, sizeof(DmaDesc));
@@ -1644,7 +1657,7 @@ s32 synopGMAC_set_tx_qptr(synopGMACdevice *gmacdev, u32 Buffer1, u32 Length1, u3
   */
 s32 synopGMAC_set_rx_qptr(synopGMACdevice *gmacdev, u32 Buffer1, u32 Length1, u32 Data1)
 {
-    u32  rxnext      = gmacdev->RxNext;
+    u32 rxnext = gmacdev->RxNext;
 #ifdef CACHE_ON
     DmaDesc *rxdesc = (DmaDesc *)((u32)(gmacdev->RxNextDesc) | UNCACHEABLE);
 #else
@@ -1669,7 +1682,9 @@ s32 synopGMAC_set_rx_qptr(synopGMACdevice *gmacdev, u32 Buffer1, u32 Length1, u3
     //rxdesc->data2 = 0;
 
     if ((rxnext % MODULO_INTERRUPT) != 0)
+    {
         rxdesc->length |= RxDisIntCompl;
+    }
 
     rxdesc->status = DescOwnByDma;
 
@@ -1677,16 +1692,15 @@ s32 synopGMAC_set_rx_qptr(synopGMACdevice *gmacdev, u32 Buffer1, u32 Length1, u3
     rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, (void *)rxdesc, sizeof(DmaDesc));
 #endif
 
-    gmacdev->RxNext     = synopGMAC_is_last_rx_desc(gmacdev, rxdesc) ? 0 : rxnext + 1;
+    gmacdev->RxNext = synopGMAC_is_last_rx_desc(gmacdev, rxdesc) ? 0 : rxnext + 1;
     gmacdev->RxNextDesc = synopGMAC_is_last_rx_desc(gmacdev, rxdesc) ? gmacdev->RxDesc : (rxdesc + 1);
 
-//    TR("%02d %08x %08x %08x %08x %08x %08x %08x\n", rxnext, (u32)rxdesc, rxdesc->status, rxdesc->length, rxdesc->buffer1, rxdesc->buffer2, rxdesc->data1, rxdesc->data2);
+    //    TR("%02d %08x %08x %08x %08x %08x %08x %08x\n", rxnext, (u32)rxdesc, rxdesc->status, rxdesc->length, rxdesc->buffer1, rxdesc->buffer2, rxdesc->data1, rxdesc->data2);
     TR("%02d %08x %08x %08x %08x %08x\n", rxnext, (u32)rxdesc, rxdesc->status, rxdesc->length, rxdesc->buffer1, rxdesc->buffer2);
 
     (gmacdev->BusyRxDesc)++; //One descriptor will be given to Hardware. So busy count incremented by one
     return rxnext;
 }
-
 
 /**
   * This function is defined two times. Once when the code is compiled for ENHANCED DESCRIPTOR SUPPORT and Once for Normal descriptor
@@ -1706,7 +1720,7 @@ s32 synopGMAC_set_rx_qptr(synopGMACdevice *gmacdev, u32 Buffer1, u32 Length1, u3
 s32 synopGMAC_get_rx_qptr(synopGMACdevice *gmacdev, u32 *Status, u32 *Buffer1, u32 *Length1, u32 *Data1,
                           u32 *Ext_Status, u32 *Time_Stamp_High, u32 *Time_Stamp_Low)
 {
-    u32 rxnext       = gmacdev->RxBusy; // index of descriptor the DMA just completed. May be useful when data
+    u32 rxnext = gmacdev->RxBusy; // index of descriptor the DMA just completed. May be useful when data
     //is spread over multiple buffers/descriptors
 #ifdef CACHE_ON
     DmaDesc *rxdesc = (DmaDesc *)((u32)(gmacdev->RxBusyDesc) | UNCACHEABLE);
@@ -1717,33 +1731,49 @@ s32 synopGMAC_get_rx_qptr(synopGMACdevice *gmacdev, u32 *Status, u32 *Buffer1, u
     rt_hw_cpu_dcache_ops(RT_HW_CACHE_INVALIDATE, (void *)rxdesc, sizeof(DmaDesc));
 #endif
     if (synopGMAC_is_desc_owned_by_dma(rxdesc))
+    {
         return -1;
+    }
 
     if (synopGMAC_is_desc_empty(rxdesc))
+    {
         return -1;
+    }
 
     if (Status != 0)
-        *Status = rxdesc->status;// send the status of this descriptor
+    {
+        *Status = rxdesc->status; // send the status of this descriptor
+    }
 
     if (Ext_Status != 0)
+    {
         *Ext_Status = rxdesc->extstatus;
+    }
 
     if (Time_Stamp_High != 0)
+    {
         *Time_Stamp_High = rxdesc->timestamphigh;
+    }
 
     if (Time_Stamp_Low != 0)
+    {
         *Time_Stamp_Low = rxdesc->timestamplow;
+    }
 
     if (Length1 != 0)
+    {
         *Length1 = (rxdesc->length & DescSize1Mask) >> DescSize1Shift;
+    }
 
     if (Buffer1 != 0)
+    {
         *Buffer1 = rxdesc->buffer1;
+    }
 
     //if(Data1 != 0)
     //    *Data1 = rxdesc->data1;
 
-    gmacdev->RxBusy     = synopGMAC_is_last_rx_desc(gmacdev, rxdesc) ? 0 : rxnext + 1;
+    gmacdev->RxBusy = synopGMAC_is_last_rx_desc(gmacdev, rxdesc) ? 0 : rxnext + 1;
 
     /* Ring */
     gmacdev->RxBusyDesc = synopGMAC_is_last_rx_desc(gmacdev, rxdesc) ? gmacdev->RxDesc : (rxdesc + 1);
@@ -1764,9 +1794,7 @@ s32 synopGMAC_get_rx_qptr(synopGMACdevice *gmacdev, u32 *Status, u32 *Buffer1, u
     TR("%02d %08x %08x %08x %08x %08x\n", rxnext, (u32)rxdesc, rxdesc->status, rxdesc->length, rxdesc->buffer1, rxdesc->buffer2);
     (gmacdev->BusyRxDesc)--; //busy tx descriptor is reduced by one as it will be handed over to Processor now
     return (rxnext);
-
 }
-
 
 /**
   * Clears all the pending interrupts.
@@ -1793,17 +1821,37 @@ u32 synopGMAC_get_interrupt_type(synopGMACdevice *gmacdev)
     data = synopGMACReadReg(gmacdev->DmaBase, DmaStatus);
     synopGMACWriteReg(gmacdev->DmaBase, DmaStatus, data); //This is the appropriate location to clear the interrupts
     //TR("DMA status reg is  %08x\n", data);
-    if (data & DmaIntErrorMask)  interrupts     |= synopGMACDmaError;
-    if (data & DmaIntRxNormMask) interrupts     |= synopGMACDmaRxNormal;
-    if (data & DmaIntRxAbnMask)  interrupts     |= synopGMACDmaRxAbnormal;
-    if (data & DmaIntRxStoppedMask)  interrupts |= synopGMACDmaRxStopped;
-    if (data & DmaIntTxNormMask) interrupts     |= synopGMACDmaTxNormal;
-    if (data & DmaIntTxAbnMask)  interrupts     |= synopGMACDmaTxAbnormal;
-    if (data & DmaIntTxStoppedMask)  interrupts |= synopGMACDmaTxStopped;
+    if (data & DmaIntErrorMask)
+    {
+        interrupts |= synopGMACDmaError;
+    }
+    if (data & DmaIntRxNormMask)
+    {
+        interrupts |= synopGMACDmaRxNormal;
+    }
+    if (data & DmaIntRxAbnMask)
+    {
+        interrupts |= synopGMACDmaRxAbnormal;
+    }
+    if (data & DmaIntRxStoppedMask)
+    {
+        interrupts |= synopGMACDmaRxStopped;
+    }
+    if (data & DmaIntTxNormMask)
+    {
+        interrupts |= synopGMACDmaTxNormal;
+    }
+    if (data & DmaIntTxAbnMask)
+    {
+        interrupts |= synopGMACDmaTxAbnormal;
+    }
+    if (data & DmaIntTxStoppedMask)
+    {
+        interrupts |= synopGMACDmaTxStopped;
+    }
 
     return interrupts;
 }
-
 
 /**
   * Enable all the interrupts.
@@ -1857,12 +1905,11 @@ void synopGMAC_disable_interrupt(synopGMACdevice *gmacdev, u32 interrupts)
   */
 void synopGMAC_enable_dma_rx(synopGMACdevice *gmacdev)
 {
-//  synopGMACSetBits(gmacdev->DmaBase, DmaControl, DmaRxStart);
+    //  synopGMACSetBits(gmacdev->DmaBase, DmaControl, DmaRxStart);
     u32 data;
     data = synopGMACReadReg(gmacdev->DmaBase, DmaControl);
     data |= DmaRxStart;
     synopGMACWriteReg(gmacdev->DmaBase, DmaControl, data);
-
 }
 
 /**
@@ -1872,12 +1919,11 @@ void synopGMAC_enable_dma_rx(synopGMACdevice *gmacdev)
   */
 void synopGMAC_enable_dma_tx(synopGMACdevice *gmacdev)
 {
-//  synopGMACSetBits(gmacdev->DmaBase, DmaControl, DmaTxStart);
+    //  synopGMACSetBits(gmacdev->DmaBase, DmaControl, DmaTxStart);
     u32 data;
     data = synopGMACReadReg(gmacdev->DmaBase, DmaControl);
     data |= DmaTxStart;
     synopGMACWriteReg(gmacdev->DmaBase, DmaControl, data);
-
 }
 
 void synopGMAC_enable_under_size_pkt(synopGMACdevice *gmacdev)
@@ -1886,7 +1932,6 @@ void synopGMAC_enable_under_size_pkt(synopGMACdevice *gmacdev)
     data = synopGMACReadReg(gmacdev->DmaBase, DmaControl);
     data |= DmaFwdUnderSzFrames;
     synopGMACWriteReg(gmacdev->DmaBase, DmaControl, data);
-
 }
 
 void synopGMAC_disable_under_size_pkt(synopGMACdevice *gmacdev)
@@ -1895,7 +1940,6 @@ void synopGMAC_disable_under_size_pkt(synopGMACdevice *gmacdev)
     data = synopGMACReadReg(gmacdev->DmaBase, DmaControl);
     data &= ~DmaFwdUnderSzFrames;
     synopGMACWriteReg(gmacdev->DmaBase, DmaControl, data);
-
 }
 
 void synopGMAC_enable_crc_err_pkt(synopGMACdevice *gmacdev)
@@ -1904,7 +1948,6 @@ void synopGMAC_enable_crc_err_pkt(synopGMACdevice *gmacdev)
     data = synopGMACReadReg(gmacdev->DmaBase, DmaControl);
     data |= DmaFwdErrorFrames;
     synopGMACWriteReg(gmacdev->DmaBase, DmaControl, data);
-
 }
 
 void synopGMAC_disable_crc_err_pkt(synopGMACdevice *gmacdev)
@@ -1913,9 +1956,7 @@ void synopGMAC_disable_crc_err_pkt(synopGMACdevice *gmacdev)
     data = synopGMACReadReg(gmacdev->DmaBase, DmaControl);
     data &= ~DmaFwdErrorFrames;
     synopGMACWriteReg(gmacdev->DmaBase, DmaControl, data);
-
 }
-
 
 /**
   * Resumes the DMA Transmission.
@@ -1927,7 +1968,6 @@ void synopGMAC_disable_crc_err_pkt(synopGMACdevice *gmacdev)
 void synopGMAC_resume_dma_tx(synopGMACdevice *gmacdev)
 {
     synopGMACWriteReg(gmacdev->DmaBase, DmaTxPollDemand, 0);
-
 }
 /**
   * Resumes the DMA Reception.
@@ -1939,7 +1979,6 @@ void synopGMAC_resume_dma_tx(synopGMACdevice *gmacdev)
 void synopGMAC_resume_dma_rx(synopGMACdevice *gmacdev)
 {
     synopGMACWriteReg(gmacdev->DmaBase, DmaRxPollDemand, 0);
-
 }
 /**
   * Take ownership of this Descriptor.
@@ -1951,8 +1990,8 @@ void synopGMAC_take_desc_ownership(DmaDesc *desc)
 {
     if (desc)
     {
-        desc->status &= ~DescOwnByDma;  //Clear the DMA own bit
-//      desc->status |= DescError;  // Set the error to indicate this descriptor is bad
+        desc->status &= ~DescOwnByDma; //Clear the DMA own bit
+                                       //      desc->status |= DescError;  // Set the error to indicate this descriptor is bad
     }
 }
 
@@ -1994,7 +2033,6 @@ void synopGMAC_take_desc_ownership_tx(synopGMACdevice *gmacdev)
     {
         synopGMAC_take_desc_ownership(desc + i);
     }
-
 }
 
 /**
@@ -2005,7 +2043,7 @@ void synopGMAC_take_desc_ownership_tx(synopGMACdevice *gmacdev)
 
 void synopGMAC_disable_dma_tx(synopGMACdevice *gmacdev)
 {
-//  synopGMACClearBits(gmacdev->DmaBase, DmaControl, DmaTxStart);
+    //  synopGMACClearBits(gmacdev->DmaBase, DmaControl, DmaTxStart);
     u32 data;
     data = synopGMACReadReg(gmacdev->DmaBase, DmaControl);
     data &= (~DmaTxStart);
@@ -2018,19 +2056,14 @@ void synopGMAC_disable_dma_tx(synopGMACdevice *gmacdev)
   */
 void synopGMAC_disable_dma_rx(synopGMACdevice *gmacdev)
 {
-//  synopGMACClearBits(gmacdev->DmaBase, DmaControl, DmaRxStart);
+    //  synopGMACClearBits(gmacdev->DmaBase, DmaControl, DmaRxStart);
     u32 data;
     data = synopGMACReadReg(gmacdev->DmaBase, DmaControl);
     data &= (~DmaRxStart);
     synopGMACWriteReg(gmacdev->DmaBase, DmaControl, data);
 }
 
-
-
 /*******************PMT APIs***************************************/
-
-
-
 
 /**
   * Enables the assertion of PMT interrupt.
@@ -2144,7 +2177,7 @@ void synopGMAC_pmt_unicast_enable(synopGMACdevice *gmacdev)
 bool synopGMAC_is_magic_packet_received(synopGMACdevice *gmacdev)
 {
     u32 data;
-    data =  synopGMACReadReg(gmacdev->MacBase, GmacPmtCtrlStatus);
+    data = synopGMACReadReg(gmacdev->MacBase, GmacPmtCtrlStatus);
     return ((data & GmacPmtMagicPktReceived) == GmacPmtMagicPktReceived);
 }
 /**
@@ -2155,7 +2188,7 @@ bool synopGMAC_is_magic_packet_received(synopGMACdevice *gmacdev)
 bool synopGMAC_is_wakeup_frame_received(synopGMACdevice *gmacdev)
 {
     u32 data;
-    data =  synopGMACReadReg(gmacdev->MacBase, GmacPmtCtrlStatus);
+    data = synopGMACReadReg(gmacdev->MacBase, GmacPmtCtrlStatus);
     return ((data & GmacPmtWakeupFrameReceived) == GmacPmtWakeupFrameReceived);
 }
 
@@ -2240,7 +2273,6 @@ void synopGMAC_rx_tcpip_chksum_drop_disable(synopGMACdevice *gmacdev)
   * \return returns TRUE or FALSE
   */
 
-
 /**
   * This function indicates whether extended status is available in the RDES0.
   * Any function which accesses the fields of extended status register must ensure a check on this has been made
@@ -2249,9 +2281,9 @@ void synopGMAC_rx_tcpip_chksum_drop_disable(synopGMACdevice *gmacdev)
   * @param[in] u32 status field of the corresponding descriptor.
   * \return returns TRUE or FALSE.
   */
-bool synopGMAC_is_ext_status(synopGMACdevice *gmacdev, u32 status)            // extended status present indicates that the RDES4 need to be probed
+bool synopGMAC_is_ext_status(synopGMACdevice *gmacdev, u32 status) // extended status present indicates that the RDES4 need to be probed
 {
-    return ((status & DescRxEXTsts) != 0);  // if extstatus set then it returns 1
+    return ((status & DescRxEXTsts) != 0); // if extstatus set then it returns 1
 }
 /**
   * This function returns true if the IP header checksum bit is set in the extended status.
@@ -2261,7 +2293,7 @@ bool synopGMAC_is_ext_status(synopGMACdevice *gmacdev, u32 status)            //
   * @param[in] u32 status field of the corresponding descriptor.
   * \return returns TRUE or FALSE.
   */
-bool synopGMAC_ES_is_IP_header_error(synopGMACdevice *gmacdev, u32 ext_status)         // IP header (IPV4) checksum error
+bool synopGMAC_ES_is_IP_header_error(synopGMACdevice *gmacdev, u32 ext_status) // IP header (IPV4) checksum error
 {
     return ((ext_status & DescRxIpHeaderError) != 0); // if IPV4 header error return 1
 }
@@ -2273,9 +2305,9 @@ bool synopGMAC_ES_is_IP_header_error(synopGMACdevice *gmacdev, u32 ext_status)  
   * @param[in] u32 status field of the corresponding descriptor.
   * \return returns TRUE or FALSE.
   */
-bool synopGMAC_ES_is_rx_checksum_bypassed(synopGMACdevice *gmacdev, u32 ext_status)    // Hardware engine bypassed the checksum computation/checking
+bool synopGMAC_ES_is_rx_checksum_bypassed(synopGMACdevice *gmacdev, u32 ext_status) // Hardware engine bypassed the checksum computation/checking
 {
-    return ((ext_status & DescRxChkSumBypass) != 0);  // if checksum offloading bypassed return 1
+    return ((ext_status & DescRxChkSumBypass) != 0); // if checksum offloading bypassed return 1
 }
 /**
   * This function returns true if payload checksum error is set in the extended status.
@@ -2285,13 +2317,10 @@ bool synopGMAC_ES_is_rx_checksum_bypassed(synopGMACdevice *gmacdev, u32 ext_stat
   * @param[in] u32 status field of the corresponding descriptor.
   * \return returns TRUE or FALSE.
   */
-bool synopGMAC_ES_is_IP_payload_error(synopGMACdevice *gmacdev, u32 ext_status)        // IP payload checksum is in error (UDP/TCP/ICMP checksum error)
+bool synopGMAC_ES_is_IP_payload_error(synopGMACdevice *gmacdev, u32 ext_status) // IP payload checksum is in error (UDP/TCP/ICMP checksum error)
 {
     return ((ext_status & DescRxIpPayloadError) != 0); // if IP payload error return 1
 }
-
-
-
 
 /**
   * Decodes the Rx Descriptor status to various checksum error conditions.
@@ -2302,21 +2331,37 @@ bool synopGMAC_ES_is_IP_payload_error(synopGMACdevice *gmacdev, u32 ext_status) 
 u32 synopGMAC_is_rx_checksum_error(synopGMACdevice *gmacdev, u32 status)
 {
     if (((status & DescRxChkBit5) == 0) && ((status & DescRxChkBit7) == 0) && ((status & DescRxChkBit0) == 0))
+    {
         return RxLenLT600;
+    }
     else if (((status & DescRxChkBit5) == 0) && ((status & DescRxChkBit7) == 0) && ((status & DescRxChkBit0) != 0))
+    {
         return RxIpHdrPayLoadChkBypass;
+    }
     else if (((status & DescRxChkBit5) == 0) && ((status & DescRxChkBit7) != 0) && ((status & DescRxChkBit0) != 0))
+    {
         return RxChkBypass;
+    }
     else if (((status & DescRxChkBit5) != 0) && ((status & DescRxChkBit7) == 0) && ((status & DescRxChkBit0) == 0))
+    {
         return RxNoChkError;
+    }
     else if (((status & DescRxChkBit5) != 0) && ((status & DescRxChkBit7) == 0) && ((status & DescRxChkBit0) != 0))
+    {
         return RxPayLoadChkError;
+    }
     else if (((status & DescRxChkBit5) != 0) && ((status & DescRxChkBit7) != 0) && ((status & DescRxChkBit0) == 0))
+    {
         return RxIpHdrChkError;
+    }
     else if (((status & DescRxChkBit5) != 0) && ((status & DescRxChkBit7) != 0) && ((status & DescRxChkBit0) != 0))
+    {
         return RxIpHdrPayLoadChkError;
+    }
     else
+    {
         return RxIpHdrPayLoadRes;
+    }
 }
 /**
   * Checks if any Ipv4 header checksum error in the frame just transmitted.
@@ -2330,7 +2375,6 @@ bool synopGMAC_is_tx_ipv4header_checksum_error(synopGMACdevice *gmacdev, u32 sta
 {
     return ((status & DescTxIpv4ChkError) == DescTxIpv4ChkError);
 }
-
 
 /**
   * Checks if any payload checksum error in the frame just transmitted.
@@ -2353,9 +2397,7 @@ bool synopGMAC_is_tx_payload_checksum_error(synopGMACdevice *gmacdev, u32 status
   */
 void synopGMAC_tx_checksum_offload_bypass(synopGMACdevice *gmacdev, DmaDesc *desc)
 {
-    desc->status = (desc->status & (~DescTxCisMask));//ENH_DESC
-
-
+    desc->status = (desc->status & (~DescTxCisMask)); //ENH_DESC
 }
 /**
   * The check summ offload engine is enabled to do only IPV4 header checksum.
@@ -2366,10 +2408,7 @@ void synopGMAC_tx_checksum_offload_bypass(synopGMACdevice *gmacdev, DmaDesc *des
   */
 void synopGMAC_tx_checksum_offload_ipv4hdr(synopGMACdevice *gmacdev, DmaDesc *desc)
 {
-
-    desc->status = ((desc->status & (~DescTxCisMask)) | DescTxCisIpv4HdrCs);//ENH_DESC
-
-
+    desc->status = ((desc->status & (~DescTxCisMask)) | DescTxCisIpv4HdrCs); //ENH_DESC
 }
 
 /**
@@ -2382,10 +2421,7 @@ void synopGMAC_tx_checksum_offload_ipv4hdr(synopGMACdevice *gmacdev, DmaDesc *de
   */
 void synopGMAC_tx_checksum_offload_tcponly(synopGMACdevice *gmacdev, DmaDesc *desc)
 {
-
-    desc->status = ((desc->status & (~DescTxCisMask)) | DescTxCisTcpOnlyCs);//ENH_DESC
-
-
+    desc->status = ((desc->status & (~DescTxCisMask)) | DescTxCisTcpOnlyCs); //ENH_DESC
 }
 /**
   * The check summ offload engine is enabled to do complete checksum computation.
@@ -2398,19 +2434,11 @@ void synopGMAC_tx_checksum_offload_tcponly(synopGMACdevice *gmacdev, DmaDesc *de
   */
 void synopGMAC_tx_checksum_offload_tcp_pseudo(synopGMACdevice *gmacdev, DmaDesc *desc)
 {
-
     desc->status = ((desc->status & (~DescTxCisMask)) | DescTxCisTcpPseudoCs);
-
-
 }
 /*******************Ip checksum offloading APIs***************************************/
 
-
-
-
-
 /*******************IEEE 1588 Timestamping API***************************************/
-
 
 /*
  * At this time the driver supports the IEEE time stamping feature when the Enhanced Descriptors are enabled.
@@ -2443,7 +2471,6 @@ void synopGMAC_TS_disable(synopGMACdevice *gmacdev)
     synopGMACClearBits(gmacdev->MacBase, GmacTSControl, GmacTSENA);
     return;
 }
-
 
 /**
   * Enable the interrupt to get timestamping interrupt.
@@ -2494,7 +2521,6 @@ void synopGMAC_TS_mac_addr_filt_disable(synopGMACdevice *gmacdev)
     synopGMACClearBits(gmacdev->MacBase, GmacTSControl, GmacTSENMACADDR);
     return;
 }
-
 
 /**
   * Selet the type of clock mode for PTP.
@@ -2593,7 +2619,7 @@ void synopGMAC_TS_IPV4_disable(synopGMACdevice *gmacdev)
 {
     synopGMACClearBits(gmacdev->MacBase, GmacTSControl, GmacTSIPV4ENA);
     return;
-}                    // Only for "Advanced Time Stamp"
+} // Only for "Advanced Time Stamp"
 /**
   * Enable time stamp snapshot for IPV6 frames.
   * When enabled, time stamp snapshot is taken for IPV6 frames
@@ -2643,7 +2669,6 @@ void synopGMAC_TS_ptp_over_ethernet_disable(synopGMACdevice *gmacdev)
     synopGMACClearBits(gmacdev->MacBase, GmacTSControl, GmacTSIPENA);
     return;
 }
-
 
 /**
   * Snoop PTP packet for version 2 format
@@ -2725,8 +2750,8 @@ void synopGMAC_TS_all_frames_disable(synopGMACdevice *gmacdev)
 s32 synopGMAC_TS_addend_update(synopGMACdevice *gmacdev, u32 addend_value)
 {
     u32 loop_variable;
-    synopGMACWriteReg(gmacdev->MacBase, GmacTSAddend, addend_value); // Load the addend_value in to Addend register
-    for (loop_variable = 0; loop_variable < DEFAULT_LOOP_VARIABLE; loop_variable++)  //Wait till the busy bit gets cleared with in a certain amount of time
+    synopGMACWriteReg(gmacdev->MacBase, GmacTSAddend, addend_value);                // Load the addend_value in to Addend register
+    for (loop_variable = 0; loop_variable < DEFAULT_LOOP_VARIABLE; loop_variable++) //Wait till the busy bit gets cleared with in a certain amount of time
     {
         if (!((synopGMACReadReg(gmacdev->MacBase, GmacTSControl)) & GmacTSADDREG)) // if it is cleared then break
         {
@@ -2735,14 +2760,15 @@ s32 synopGMAC_TS_addend_update(synopGMACdevice *gmacdev, u32 addend_value)
         plat_delay(DEFAULT_DELAY_VARIABLE);
     }
     if (loop_variable < DEFAULT_LOOP_VARIABLE)
+    {
         synopGMACSetBits(gmacdev->MacBase, GmacTSControl, GmacTSADDREG);
+    }
     else
     {
         TR("Error::: The TSADDREG bit is not getting cleared !!!!!!\n");
         return -ESYNOPGMACPHYERR;
     }
     return 0;
-
 }
 /**
   * time stamp Update
@@ -2756,9 +2782,9 @@ s32 synopGMAC_TS_addend_update(synopGMACdevice *gmacdev, u32 addend_value)
 s32 synopGMAC_TS_timestamp_update(synopGMACdevice *gmacdev, u32 high_value, u32 low_value)
 {
     u32 loop_variable;
-    synopGMACWriteReg(gmacdev->MacBase, GmacTSHighUpdate, high_value); // Load the high value to Timestamp High register
-    synopGMACWriteReg(gmacdev->MacBase, GmacTSLowUpdate, low_value); // Load the high value to Timestamp High register
-    for (loop_variable = 0; loop_variable < DEFAULT_LOOP_VARIABLE; loop_variable++)  //Wait till the busy bit gets cleared with in a certain amount of time
+    synopGMACWriteReg(gmacdev->MacBase, GmacTSHighUpdate, high_value);              // Load the high value to Timestamp High register
+    synopGMACWriteReg(gmacdev->MacBase, GmacTSLowUpdate, low_value);                // Load the high value to Timestamp High register
+    for (loop_variable = 0; loop_variable < DEFAULT_LOOP_VARIABLE; loop_variable++) //Wait till the busy bit gets cleared with in a certain amount of time
     {
         if (!((synopGMACReadReg(gmacdev->MacBase, GmacTSControl)) & GmacTSUPDT)) // if it is cleared then break
         {
@@ -2767,7 +2793,9 @@ s32 synopGMAC_TS_timestamp_update(synopGMACdevice *gmacdev, u32 high_value, u32 
         plat_delay(DEFAULT_DELAY_VARIABLE);
     }
     if (loop_variable < DEFAULT_LOOP_VARIABLE)
+    {
         synopGMACSetBits(gmacdev->MacBase, GmacTSControl, GmacTSUPDT);
+    }
     else
     {
         TR("Error::: The TSADDREG bit is not getting cleared !!!!!!\n");
@@ -2788,9 +2816,9 @@ s32 synopGMAC_TS_timestamp_update(synopGMACdevice *gmacdev, u32 high_value, u32 
 s32 synopGMAC_TS_timestamp_init(synopGMACdevice *gmacdev, u32 high_value, u32 low_value)
 {
     u32 loop_variable;
-    synopGMACWriteReg(gmacdev->MacBase, GmacTSHighUpdate, high_value); // Load the high value to Timestamp High register
-    synopGMACWriteReg(gmacdev->MacBase, GmacTSLowUpdate, low_value); // Load the high value to Timestamp High register
-    for (loop_variable = 0; loop_variable < DEFAULT_LOOP_VARIABLE; loop_variable++)  //Wait till the busy bit gets cleared with in a certain amount of time
+    synopGMACWriteReg(gmacdev->MacBase, GmacTSHighUpdate, high_value);              // Load the high value to Timestamp High register
+    synopGMACWriteReg(gmacdev->MacBase, GmacTSLowUpdate, low_value);                // Load the high value to Timestamp High register
+    for (loop_variable = 0; loop_variable < DEFAULT_LOOP_VARIABLE; loop_variable++) //Wait till the busy bit gets cleared with in a certain amount of time
     {
         if (!((synopGMACReadReg(gmacdev->MacBase, GmacTSControl)) & GmacTSINT)) // if it is cleared then break
         {
@@ -2799,7 +2827,9 @@ s32 synopGMAC_TS_timestamp_init(synopGMACdevice *gmacdev, u32 high_value, u32 lo
         plat_delay(DEFAULT_DELAY_VARIABLE);
     }
     if (loop_variable < DEFAULT_LOOP_VARIABLE)
+    {
         synopGMACSetBits(gmacdev->MacBase, GmacTSControl, GmacTSINT);
+    }
     else
     {
         TR("Error::: The TSADDREG bit is not getting cleared !!!!!!\n");
@@ -2853,11 +2883,11 @@ void synopGMAC_TS_subsecond_init(synopGMACdevice *gmacdev, u32 sub_sec_inc_value
   * \note Please note that since the atomic access to the timestamp registers is not possible,
   *  the contents read may be different from the actual time stamp.
   */
-void synopGMAC_TS_read_timestamp(synopGMACdevice *gmacdev, u16 *higher_sec_val, u32 *sec_val, u32   *sub_sec_val)
+void synopGMAC_TS_read_timestamp(synopGMACdevice *gmacdev, u16 *higher_sec_val, u32 *sec_val, u32 *sub_sec_val)
 {
-    * higher_sec_val = (u16)(synopGMACReadReg(gmacdev->MacBase, GmacTSHighWord) & GmacTSHighWordMask);
-    * sec_val        = synopGMACReadReg(gmacdev->MacBase, GmacTSHigh);
-    * sub_sec_val    = synopGMACReadReg(gmacdev->MacBase, GmacTSLow);
+    *higher_sec_val = (u16)(synopGMACReadReg(gmacdev->MacBase, GmacTSHighWord) & GmacTSHighWordMask);
+    *sec_val = synopGMACReadReg(gmacdev->MacBase, GmacTSHigh);
+    *sub_sec_val = synopGMACReadReg(gmacdev->MacBase, GmacTSLow);
     return;
 }
 /**
@@ -2879,7 +2909,7 @@ void synopGMAC_TS_load_timestamp_higher_val(synopGMACdevice *gmacdev, u32 higher
   */
 void synopGMAC_TS_read_timestamp_higher_val(synopGMACdevice *gmacdev, u16 *higher_sec_val)
 {
-    * higher_sec_val = (u16)(synopGMACReadReg(gmacdev->MacBase, GmacTSHighWord) & GmacTSHighWordMask);
+    *higher_sec_val = (u16)(synopGMACReadReg(gmacdev->MacBase, GmacTSHighWord) & GmacTSHighWordMask);
     return;
 }
 /**
@@ -2906,8 +2936,8 @@ void synopGMAC_TS_load_target_timestamp(synopGMACdevice *gmacdev, u32 sec_val, u
   */
 void synopGMAC_TS_read_target_timestamp(synopGMACdevice *gmacdev, u32 *sec_val, u32 *sub_sec_val)
 {
-    * sec_val     = synopGMACReadReg(gmacdev->MacBase, GmacTSTargetTimeHigh);
-    * sub_sec_val = synopGMACReadReg(gmacdev->MacBase, GmacTSTargetTimeLow);
+    *sec_val = synopGMACReadReg(gmacdev->MacBase, GmacTSTargetTimeHigh);
+    *sub_sec_val = synopGMACReadReg(gmacdev->MacBase, GmacTSTargetTimeLow);
     return;
 }
 
@@ -2915,66 +2945,48 @@ void synopGMAC_src_addr_insert_enable(synopGMACdevice *gmacdev)
 {
     synopGMACClearBits(gmacdev->MacBase, GmacConfig, GmacSrcAddrInsRpl);
     synopGMACSetBits(gmacdev->MacBase, GmacConfig, GmacSrcAddrIns);
-
 }
 void synopGMAC_src_addr_insert_disable(synopGMACdevice *gmacdev)
 {
-
     synopGMACClearBits(gmacdev->MacBase, GmacConfig, GmacSrcAddrInsRpl);
-
 }
 void synopGMAC_src_addr_replace_enable(synopGMACdevice *gmacdev)
 {
     synopGMACClearBits(gmacdev->MacBase, GmacConfig, GmacSrcAddrInsRpl);
     synopGMACSetBits(gmacdev->MacBase, GmacConfig, GmacSrcAddrRpl);
-
-
 }
 void synopGMAC_src_addr_replace_disable(synopGMACdevice *gmacdev)
 {
     synopGMACClearBits(gmacdev->MacBase, GmacConfig, GmacSrcAddrInsRpl);
-
 }
-
 
 void synopGMAC_svlan_insertion_enable(synopGMACdevice *gmacdev, u16 vlantag)
 {
-
     synopGMACWriteReg(gmacdev->MacBase, GmacVLANIncRep, GmacVLP | GmacSVLAN | GmacVLANIns | vlantag);
-
-
 }
 
 void synopGMAC_cvlan_insertion_enable(synopGMACdevice *gmacdev, u16 vlantag)
 {
     synopGMACWriteReg(gmacdev->MacBase, GmacVLANIncRep, GmacVLP | GmacCVLAN | GmacVLANIns | vlantag);
-
-
 }
 
 void synopGMAC_svlan_replace_enable(synopGMACdevice *gmacdev, u16 vlantag)
 {
     synopGMACWriteReg(gmacdev->MacBase, GmacVLANIncRep, GmacVLP | GmacSVLAN | GmacVLANRep | vlantag);
-
 }
 
 void synopGMAC_cvlan_replace_enable(synopGMACdevice *gmacdev, u16 vlantag)
 {
     synopGMACWriteReg(gmacdev->MacBase, GmacVLANIncRep, GmacVLP | GmacCVLAN | GmacVLANRep | vlantag);
-
 }
 
 void synopGMAC_vlan_deletion_enable(synopGMACdevice *gmacdev)
 {
     synopGMACWriteReg(gmacdev->MacBase, GmacVLANIncRep, GmacVLP | GmacVLANDel);
-
-
 }
-
 
 void synopGMAC_vlan_no_act_enable(synopGMACdevice *gmacdev)
 {
     synopGMACClearBits(gmacdev->MacBase, GmacVLANIncRep, 0xFFFFFFFF);
 }
-
 

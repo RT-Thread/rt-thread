@@ -13,28 +13,28 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define ECAP_CHANNEL_NUM    0x3
-#define ECAP_CHANNEL_MSK    ((1 << ECAP_CHANNEL_NUM) - 1)
-#define ECAP_CLK_DIV        ECAP_CAPTURE_TIMER_CLKDIV_32
-#define NU_ECAP_GET_LEVEL(status, channel)    (((status) & (1 << (ECAP_STATUS_CAP0_Pos + (channel)))) ? 0 : 1)
-#define DEFINE_NU_ECAP(_mod, _chn) \
-    {                              \
-        .m_module = {              \
-            .base = ECAP##_mod,    \
+#define ECAP_CHANNEL_NUM                   0x3
+#define ECAP_CHANNEL_MSK                   ((1 << ECAP_CHANNEL_NUM) - 1)
+#define ECAP_CLK_DIV                       ECAP_CAPTURE_TIMER_CLKDIV_32
+#define NU_ECAP_GET_LEVEL(status, channel) (((status) & (1 << (ECAP_STATUS_CAP0_Pos + (channel)))) ? 0 : 1)
+#define DEFINE_NU_ECAP(_mod, _chn)          \
+    {                                       \
+        .m_module = {                       \
+            .base = ECAP##_mod,             \
             .name = "ecap" #_mod "i" #_chn, \
-            .eIRQn = ECAP##_mod##_IRQn, \
-            .RstId = ECAP##_mod##_RST, \
-            .ModId = ECAP##_mod##_MODULE \
-        } \
+            .eIRQn = ECAP##_mod##_IRQn,     \
+            .RstId = ECAP##_mod##_RST,      \
+            .ModId = ECAP##_mod##_MODULE    \
+        }                                   \
     }
 
-#define DEFINE_ECAP_IRQ_HANDLER(_idx)                \
-void ECAP##_idx##_IRQHandler(void)                   \
-{                                                    \
-    rt_interrupt_enter();                            \
-    nu_ecap_isr(&nu_ecap_arr[ECAP##_idx##_CH0_IDX]); \
-    rt_interrupt_leave();                            \
-}
+#define DEFINE_ECAP_IRQ_HANDLER(_idx)                    \
+    void ECAP##_idx##_IRQHandler(void)                   \
+    {                                                    \
+        rt_interrupt_enter();                            \
+        nu_ecap_isr(&nu_ecap_arr[ECAP##_idx##_CH0_IDX]); \
+        rt_interrupt_leave();                            \
+    }
 
 /* Types / Structures ---------------------------------------------------------*/
 enum
@@ -65,15 +65,15 @@ enum
 
 struct nu_ecap
 {
-    struct rt_inputcapture_device   parent;
+    struct rt_inputcapture_device parent;
     const struct nu_module m_module;
 
-    float        fUsPerTick;
-    rt_uint8_t      u8Channel;
-    rt_bool_t    bfirstData;
-    rt_uint32_t     u32CurrentCnt;
-    rt_uint32_t     u32LastCnt;
-    rt_bool_t    input_data_level;
+    float fUsPerTick;
+    rt_uint8_t u8Channel;
+    rt_bool_t bfirstData;
+    rt_uint32_t u32CurrentCnt;
+    rt_uint32_t u32LastCnt;
+    rt_bool_t input_data_level;
 };
 typedef struct nu_ecap *nu_ecap_t;
 
@@ -88,8 +88,7 @@ static void nu_ecap_channel_init(ECAP_T *base);
 static int rt_hw_ecap_init(void);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_ecap nu_ecap_arr [] =
-{
+static struct nu_ecap nu_ecap_arr[] = {
 #if defined(BSP_USING_ECAP0)
     DEFINE_NU_ECAP(0, 0),
     DEFINE_NU_ECAP(0, 1),
@@ -112,11 +111,10 @@ static struct nu_ecap nu_ecap_arr [] =
 #endif
 };
 
-static struct rt_inputcapture_ops nu_ecap_ops =
-{
-    .init   = nu_ecap_init,
-    .open   = nu_ecap_open,
-    .close  = nu_ecap_close,
+static struct rt_inputcapture_ops nu_ecap_ops = {
+    .init = nu_ecap_init,
+    .open = nu_ecap_open,
+    .close = nu_ecap_close,
     .get_pulsewidth = nu_ecap_get_pulsewidth,
 };
 
@@ -176,7 +174,7 @@ static rt_err_t nu_ecap_get_pulsewidth(struct rt_inputcapture_device *inputcaptu
 {
     rt_err_t ret = RT_EOK;
     float fTempCnt;
-    nu_ecap_t psNuEcap = (nu_ecap_t) inputcapture;
+    nu_ecap_t psNuEcap = (nu_ecap_t)inputcapture;
 
     RT_ASSERT(inputcapture != RT_NULL);
 
@@ -190,9 +188,13 @@ static rt_err_t nu_ecap_get_pulsewidth(struct rt_inputcapture_device *inputcaptu
     }
 
     if (psNuEcap->u32CurrentCnt >= psNuEcap->u32LastCnt)
+    {
         fTempCnt = (float)(psNuEcap->u32CurrentCnt - psNuEcap->u32LastCnt);
-    else    /* Overrun case (24-bit counter: 0x000000..0xFFFFFF) */
+    }
+    else /* Overrun case (24-bit counter: 0x000000..0xFFFFFF) */
+    {
         fTempCnt = (float)(psNuEcap->u32CurrentCnt + (0x1000000UL - psNuEcap->u32LastCnt));
+    }
 
     *pulsewidth_us = (int)(fTempCnt * psNuEcap->fUsPerTick);
 
@@ -205,14 +207,16 @@ static float get_ecap_tick_time_us(nu_ecap_t psNuEcap)
 {
     rt_uint8_t u8ClockDivider[8] = { 1, 4, 16, 32, 64, 96, 112, 128 };
 
-    if ((ECAP_T *)psNuEcap->m_module.base == ECAP0 
-    #if defined(ECAP2)
-     || ((ECAP_T *)psNuEcap->m_module.base == ECAP2)
-    #endif
+    if ((ECAP_T *)psNuEcap->m_module.base == ECAP0
+#if defined(ECAP2)
+        || ((ECAP_T *)psNuEcap->m_module.base == ECAP2)
+#endif
     )
         return ((float)1000000 / ((float)CLK_GetPCLK0Freq() / u8ClockDivider[(((ECAP_T *)psNuEcap->m_module.base)->CTL1 & ECAP_CTL1_CLKSEL_Msk) >> ECAP_CTL1_CLKSEL_Pos]));
     else
+    {
         return ((float)1000000 / ((float)CLK_GetPCLK1Freq() / u8ClockDivider[(((ECAP_T *)psNuEcap->m_module.base)->CTL1 & ECAP_CTL1_CLKSEL_Msk) >> ECAP_CTL1_CLKSEL_Pos]));
+    }
 }
 
 static rt_err_t nu_ecap_init(struct rt_inputcapture_device *inputcapture)
@@ -223,7 +227,7 @@ static rt_err_t nu_ecap_init(struct rt_inputcapture_device *inputcapture)
 static rt_err_t nu_ecap_open(struct rt_inputcapture_device *inputcapture)
 {
     rt_err_t ret = RT_EOK;
-    nu_ecap_t psNuEcap = (nu_ecap_t) inputcapture;
+    nu_ecap_t psNuEcap = (nu_ecap_t)inputcapture;
 
     RT_ASSERT(inputcapture != RT_NULL);
 
@@ -248,7 +252,7 @@ static rt_err_t nu_ecap_close(struct rt_inputcapture_device *inputcapture)
 {
     rt_err_t ret = RT_EOK;
 
-    nu_ecap_t psNuEcap = (nu_ecap_t) inputcapture;
+    nu_ecap_t psNuEcap = (nu_ecap_t)inputcapture;
 
     RT_ASSERT(inputcapture != RT_NULL);
 
@@ -302,7 +306,6 @@ static int rt_hw_ecap_init(void)
 
         if ((psNuEcap->u8Channel % ECAP_CHANNEL_NUM) == 0)
         {
-
             /* register ecap module */
             CLK_EnableModuleClock(psNuEcap->m_module.ModId);
             SYS_ResetModule(psNuEcap->m_module.RstId);

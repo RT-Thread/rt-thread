@@ -56,17 +56,17 @@ void HSUSBH_IRQHandler(void)
 
 void usb_hc_low_level_init(struct usbh_bus *bus)
 {
-    void *reg_base = (void*)bus->hcd.reg_base;
+    void *reg_base = (void *)bus->hcd.reg_base;
 
 #if defined(BSP_USING_HSUSBH)
-    if (reg_base == (void*)HSUSBH_BASE)
+    if (reg_base == (void *)HSUSBH_BASE)
     {
         /* Enable USBH clock */
         CLK_EnableModuleClock(USBH0_MODULE);
         CLK_SetModuleClock(USBH0_MODULE, CLK_USBSEL_USBSEL_APLL1_DIV2, CLK_USBDIV_USBDIV(1));
         CLK_EnableModuleClock(HSUSBH0_MODULE);
 
-    #if !defined(BSP_USING_HSOTG)
+#if !defined(BSP_USING_HSOTG)
         {
             rt_base_t level;
 
@@ -85,7 +85,7 @@ void usb_hc_low_level_init(struct usbh_bus *bus)
             SYS->USBPHY |= SYS_USBPHY_HSUSBACT_Msk;
             rt_hw_interrupt_enable(level);
         }
-    #endif
+#endif
 
         USBH0->HcMiscControl |= USBH_HcMiscControl_OCAL_Msk; /* Over-current active low */
 
@@ -95,7 +95,7 @@ void usb_hc_low_level_init(struct usbh_bus *bus)
 #endif
 
 #if defined(BSP_USING_USBH)
-    if (reg_base == (void*)USBH0_BASE)
+    if (reg_base == (void *)USBH0_BASE)
     {
         /* Not support OHCI. */
     }
@@ -104,10 +104,10 @@ void usb_hc_low_level_init(struct usbh_bus *bus)
 
 void usb_hc_low_level_deinit(struct usbh_bus *bus)
 {
-    void *reg_base = (void*)bus->hcd.reg_base;
+    void *reg_base = (void *)bus->hcd.reg_base;
 
 #if defined(BSP_USING_HSUSBH)
-    if (reg_base == (void*)HSUSBH_BASE)
+    if (reg_base == (void *)HSUSBH_BASE)
     {
         /* Disable interrupt */
         NVIC_DisableIRQ(HSUSBH_IRQn);
@@ -121,7 +121,7 @@ void usb_hc_low_level_deinit(struct usbh_bus *bus)
 #endif
 
 #if defined(BSP_USING_USBH)
-    if (reg_base == (void*)USBH0_BASE)
+    if (reg_base == (void *)USBH0_BASE)
     {
         /* Disable interrupt */
         NVIC_DisableIRQ(USBH0_IRQn);
@@ -142,7 +142,7 @@ uint8_t usbh_get_port_speed(struct usbh_bus *bus, const uint8_t port)
 void usb_dc_low_level_init(uint8_t busid)
 {
 #if !defined(BSP_USING_OTG) && defined(BSP_USING_USBD)
-    if (busid==DEF_DC_USBID_FS)
+    if (busid == DEF_DC_USBID_FS)
     {
         rt_base_t level;
 
@@ -158,7 +158,7 @@ void usb_dc_low_level_init(uint8_t busid)
 #endif
 
 #if !defined(BSP_USING_HSOTG) && defined(BSP_USING_HSUSBD)
-    if (busid==DEF_DC_USBID_HS)
+    if (busid == DEF_DC_USBID_HS)
     {
         rt_base_t level;
 
@@ -177,22 +177,22 @@ void usb_dc_low_level_init(uint8_t busid)
         level = rt_hw_interrupt_disable();
         SYS->USBPHY |= SYS_USBPHY_HSUSBACT_Msk;
         rt_hw_interrupt_enable(level);
-     }
+    }
 #endif
 }
 
 void usb_dc_low_level_deinit(uint8_t busid)
 {
 #if !defined(BSP_USING_OTG) && defined(BSP_USING_USBD)
-    if (busid==DEF_DC_USBID_FS)
+    if (busid == DEF_DC_USBID_FS)
     {
-        SYS->USBPHY &= ~(SYS_USBPHY_USBROLE_Msk | SYS_USBPHY_OTGPHYEN_Msk) ;
+        SYS->USBPHY &= ~(SYS_USBPHY_USBROLE_Msk | SYS_USBPHY_OTGPHYEN_Msk);
         CLK_DisableModuleClock(USBD0_MODULE);
     }
 #endif
 
 #if !defined(BSP_USING_HSOTG) && defined(BSP_USING_HSUSBD)
-    if (busid==DEF_DC_USBID_HS)
+    if (busid == DEF_DC_USBID_HS)
     {
         SYS->USBPHY &= ~(SYS_USBPHY_HSUSBACT_Msk | SYS_USBPHY_HSOTGPHYEN_Msk);
         CLK_DisableModuleClock(HSUSBD0_MODULE);
@@ -267,7 +267,7 @@ static int hsotg_init(void)
     rt_thread_mdelay(1);
 
     /* user should keep HSUSB PHY at reset mode at lease 10 us before changing to active mode */
-    SYS->USBPHY |= SYS_USBPHY_HSUSBACT_Msk;//Set HSUSB PHY Active.
+    SYS->USBPHY |= SYS_USBPHY_HSUSBACT_Msk; //Set HSUSB PHY Active.
 
     /* Enable OTG and ID detection function */
     HSOTG_ENABLE_PHY();

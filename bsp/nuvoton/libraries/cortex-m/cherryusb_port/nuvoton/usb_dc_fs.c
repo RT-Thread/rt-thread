@@ -12,35 +12,35 @@
 // Compile-time configuration (that can be externally overridden if necessary)
 // Maximum number of endpoints
 #ifndef USBD_MAX_ENDPOINT_NUM
-    #define USBD_MAX_ENDPOINT_NUM           (USBD_MAX_EP)
+#define USBD_MAX_ENDPOINT_NUM (USBD_MAX_EP)
 #endif
 
 // Maximum packet size for Endpoint 0
 #ifndef USBD_EP0_MAX_PACKET_SIZE
-    #define USBD_EP0_MAX_PACKET_SIZE        (64)
+#define USBD_EP0_MAX_PACKET_SIZE (64)
 #endif
 
 // Maximum RAM for endpoint buffers
 #ifndef USBD_BUF_SIZE
-    #define USBD_BUF_SIZE                   (1536)
+#define USBD_BUF_SIZE (1536)
 #endif
 
 #ifndef NVT_ITCM
-    #define NVT_ITCM
+#define NVT_ITCM
 #endif
 
 // Macros
 // Macro for porting compatibility
-#define USBD_t          USBD_T
-#define USBD_EP_t       USBD_EP_T
+#define USBD_t    USBD_T
+#define USBD_EP_t USBD_EP_T
 
-#define PERIPH_SETUP_BUF_BASE  0
-#define PERIPH_SETUP_BUF_LEN   8
-#define PERIPH_EP0_BUF_BASE    (PERIPH_SETUP_BUF_BASE + PERIPH_SETUP_BUF_LEN)
-#define PERIPH_EP0_BUF_LEN     USBD_EP0_MAX_PACKET_SIZE
-#define PERIPH_EP1_BUF_BASE    (PERIPH_EP0_BUF_BASE + PERIPH_EP0_BUF_LEN)
-#define PERIPH_EP1_BUF_LEN     USBD_EP0_MAX_PACKET_SIZE
-#define PERIPH_EP2_BUF_BASE    (PERIPH_EP1_BUF_BASE + PERIPH_EP1_BUF_LEN)
+#define PERIPH_SETUP_BUF_BASE 0
+#define PERIPH_SETUP_BUF_LEN  8
+#define PERIPH_EP0_BUF_BASE   (PERIPH_SETUP_BUF_BASE + PERIPH_SETUP_BUF_LEN)
+#define PERIPH_EP0_BUF_LEN    USBD_EP0_MAX_PACKET_SIZE
+#define PERIPH_EP1_BUF_BASE   (PERIPH_EP0_BUF_BASE + PERIPH_EP0_BUF_LEN)
+#define PERIPH_EP1_BUF_LEN    USBD_EP0_MAX_PACKET_SIZE
+#define PERIPH_EP2_BUF_BASE   (PERIPH_EP1_BUF_BASE + PERIPH_EP1_BUF_LEN)
 
 #define USBD_HW(port) ((USBD_t *)g_usbdev_bus[port].reg_base)
 
@@ -84,14 +84,14 @@ typedef enum
 // Endpoint information
 typedef struct
 {
-    uint16_t ep_mps;                        // Endpoint max packet size
-    uint8_t ep_type;                        // Endpoint type
-    uint8_t ep_stalled;                     // Endpoint stall flag
-    uint8_t *volatile xfer_buf;             // Pointer to buf
-    volatile uint32_t xfer_len;             // Number of bytes to transfer
-    volatile uint32_t actual_xfer_len;      // Number of totally transferred bytes
-    volatile uint32_t xfer_transferring;    // Number of transferred bytes in last transfer
-    uint8_t ep_addr;                        // Endpoint address
+    uint16_t ep_mps;                     // Endpoint max packet size
+    uint8_t ep_type;                     // Endpoint type
+    uint8_t ep_stalled;                  // Endpoint stall flag
+    uint8_t * volatile xfer_buf;         // Pointer to buf
+    volatile uint32_t xfer_len;          // Number of bytes to transfer
+    volatile uint32_t actual_xfer_len;   // Number of totally transferred bytes
+    volatile uint32_t xfer_transferring; // Number of transferred bytes in last transfer
+    uint8_t ep_addr;                     // Endpoint address
 } usb_dc_ep_state;
 
 /* Driver state */
@@ -99,9 +99,9 @@ typedef struct
 {
     uint8_t dev_addr;
     volatile uint8_t usbd_set_address_flag;
-    uint32_t bufseg_addr;                     // Allocated USB RAM
-    volatile uint8_t setup_packet[8];         // Setup Packet data
-    usb_dc_ep_state ep_state[PERIPH_MAX_EP];  // Endpoint parameters
+    uint32_t bufseg_addr;                    // Allocated USB RAM
+    volatile uint8_t setup_packet[8];        // Setup Packet data
+    usb_dc_ep_state ep_state[PERIPH_MAX_EP]; // Endpoint parameters
 } usb_dc_config_priv;
 
 static usb_dc_config_priv g_nuvoton_udc[1];
@@ -119,11 +119,17 @@ static USBD_EP_t *USBD_EndpointEntry(uint8_t busid, uint8_t ep_addr, bool add)
     {
         if (add)
         {
-            if (0 == (periph_ep->CFG & USBD_CFG_STATE_Msk)) return periph_ep;
+            if (0 == (periph_ep->CFG & USBD_CFG_STATE_Msk))
+            {
+                return periph_ep;
+            }
         }
         else
         {
-            if ((periph_ep->CFG & USBD_CFG_STATE_Msk) && (ep_state->ep_addr == ep_addr)) return periph_ep;
+            if ((periph_ep->CFG & USBD_CFG_STATE_Msk) && (ep_state->ep_addr == ep_addr))
+            {
+                return periph_ep;
+            }
         }
     }
 
@@ -141,7 +147,10 @@ static void USBD_EndpointConfigureBuffer(uint8_t busid)
 
     for (ep_index = PERIPH_EP2, periph_ep = &USBD_HW(busid)->EP[PERIPH_EP2]; ep_index < PERIPH_MAX_EP; ep_index++, periph_ep++)
     {
-        if (0 == (periph_ep->CFG & USBD_CFG_STATE_Msk)) continue;
+        if (0 == (periph_ep->CFG & USBD_CFG_STATE_Msk))
+        {
+            continue;
+        }
 
         // Update the Endpoint Buffer Segmentation
         periph_ep->BUFSEG = g_nuvoton_udc->bufseg_addr;
@@ -205,13 +214,13 @@ int usbd_fs_set_address(uint8_t busid, const uint8_t addr)
 
 int usbd_fs_set_remote_wakeup(uint8_t busid)
 {
-    (void) busid;
+    (void)busid;
     return -1;
 }
 
 uint8_t usbd_fs_get_port_speed(uint8_t busid)
 {
-    (void) busid;
+    (void)busid;
     return USB_SPEED_FULL;
 }
 
@@ -272,9 +281,13 @@ int usbd_fs_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep)
         ep_dir_mask = ep_dir ? USBD_CFG_EPMODE_IN : USBD_CFG_EPMODE_OUT;
 
         if (USB_GET_ENDPOINT_TYPE(ep->bmAttributes) == USB_ENDPOINT_TYPE_ISOCHRONOUS)
+        {
             ep_type_mask = USBD_CFG_TYPE_ISO;
+        }
         else
+        {
             ep_type_mask = 0;
+        }
 
         periph_ep->CFG = (ep_dir_mask | ep_type_mask | ep_num);
         ep_state->ep_addr = ep->bEndpointAddress;
@@ -423,7 +436,7 @@ NVT_ITCM void USBDn_IRQHandler(uint8_t busid)
 #if defined(USBD_EPINTSTS_EPEVT0_Pos)
     volatile uint32_t u32EpIntSts = husbd->EPINTSTS;
 #else
-/*
+    /*
     For Legacy USBD IP, is with EPINTSTS register, but without EPEVT0~31 bits, 
     so we need to read EPINTSTS register to get the EP event status.
 */
@@ -498,14 +511,14 @@ NVT_ITCM void USBDn_IRQHandler(uint8_t busid)
         {
             /* Clear event flag */
             husbd->INTSTS = USBD_INTSTS_SETUP;
-            /* Clear any pending EP0/EP1 flags caused by setup or previous aborted transfer */
-            #if defined(USBD_EPINTSTS_EPEVT0_Pos)
+/* Clear any pending EP0/EP1 flags caused by setup or previous aborted transfer */
+#if defined(USBD_EPINTSTS_EPEVT0_Pos)
             husbd->EPINTSTS = (USBD_EPINTSTS_EPEVT0_Msk | USBD_EPINTSTS_EPEVT1_Msk);
             u32EpIntSts &= ~(USBD_EPINTSTS_EPEVT0_Msk | USBD_EPINTSTS_EPEVT1_Msk);
-            #else
+#else
             husbd->INTSTS = (USBD_INTSTS_EPEVT0_Msk | USBD_INTSTS_EPEVT1_Msk);
             u32EpIntSts &= ~(USBD_INTSTS_EPEVT0_Msk | USBD_INTSTS_EPEVT1_Msk);
-            #endif
+#endif
 
             /* Clear the data IN/OUT ready flag of control end-points */
             husbd->EP[PERIPH_EP0].CFGP |= USBD_CFGP_CLRRDY_Msk;
@@ -522,11 +535,11 @@ NVT_ITCM void USBDn_IRQHandler(uint8_t busid)
             uint32_t mask;
             USBD_EP_t *periph_ep;
             usb_dc_ep_state *ep_state;
-            #if defined(USBD_EPINTSTS_EPEVT0_Msk)
-                mask= USBD_EPINTSTS_EPEVT0_Msk;
-            #else
-                mask= USBD_INTSTS_EPEVT0_Msk;
-            #endif
+#if defined(USBD_EPINTSTS_EPEVT0_Msk)
+            mask = USBD_EPINTSTS_EPEVT0_Msk;
+#else
+            mask = USBD_INTSTS_EPEVT0_Msk;
+#endif
 
             for (ep_index = PERIPH_EP0, periph_ep = &husbd->EP[PERIPH_EP0], ep_state = &g_nuvoton_udc->ep_state[PERIPH_EP0];
                  ep_index < PERIPH_MAX_EP;
@@ -534,12 +547,12 @@ NVT_ITCM void USBDn_IRQHandler(uint8_t busid)
             {
                 if (u32EpIntSts & mask)
                 {
-                    // Clear event flag
-                    #if defined(USBD_EPINTSTS_EPEVT0_Pos)
+// Clear event flag
+#if defined(USBD_EPINTSTS_EPEVT0_Pos)
                     husbd->EPINTSTS = mask;
-                    #else
+#else
                     husbd->INTSTS = mask;
-                    #endif
+#endif
                     uint8_t const ep_addr = g_nuvoton_udc->ep_state[ep_index].ep_addr;
 
                     if (USB_EP_DIR_IS_IN(ep_addr))
@@ -549,7 +562,6 @@ NVT_ITCM void USBDn_IRQHandler(uint8_t busid)
 
                         if (ep_state->actual_xfer_len == ep_state->xfer_len)
                         {
-
                             if (g_nuvoton_udc->usbd_set_address_flag == 1)
                             {
                                 husbd->FADDR = g_nuvoton_udc->dev_addr;
@@ -563,7 +575,7 @@ NVT_ITCM void USBDn_IRQHandler(uint8_t busid)
                         {
                             // If there is more data to transfer
                             uint8_t *data_to_transfer = ep_state->xfer_buf + ep_state->actual_xfer_len;
-                            uint32_t num_to_transfer  = MIN(ep_state->xfer_len - ep_state->actual_xfer_len, ep_state->ep_mps);
+                            uint32_t num_to_transfer = MIN(ep_state->xfer_len - ep_state->actual_xfer_len, ep_state->ep_mps);
 
                             ep_state->xfer_transferring = num_to_transfer;
 

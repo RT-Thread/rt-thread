@@ -7,32 +7,33 @@
 #ifndef __NU_BITUTIL_H__
 #define __NU_BITUTIL_H__
 
-#if defined (__ARMCC_VERSION)
-    #ifdef __has_include
-        #if __has_include("cmsis_compiler.h")
-            #include "cmsis_compiler.h"
-        #endif
-    #endif
-    #if !defined(__CLZ)
-        #if defined(__CC_ARM)
-            #define __CLZ     __clz
-        #else
-            #define __CLZ     __builtin_clz
-        #endif
-    #endif
+#if defined(__ARMCC_VERSION)
+#ifdef __has_include
+#if __has_include("cmsis_compiler.h")
+#include "cmsis_compiler.h"
+#endif
+#endif
+#if !defined(__CLZ)
+#if defined(__CC_ARM)
+#define __CLZ __clz
+#else
+#define __CLZ __builtin_clz
+#endif
+#endif
 
-#elif defined (__GNUC__)
-    #define __CLZ     __builtin_clz
+#elif defined(__GNUC__)
+#define __CLZ __builtin_clz
 #endif
 
 #include <stdint.h>
 
 #if !defined(__STATIC_INLINE)
-    #define __STATIC_INLINE static inline
+#define __STATIC_INLINE static inline
 #endif
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
 /* ----------------------------------------------
@@ -83,7 +84,9 @@ __STATIC_INLINE int nu_ctz(uint32_t x)
 {
     int c = 32;
     if (x)
+    {
         c = __CLZ(x & -x);
+    }
     return x ? 31 - c : c;
 }
 
@@ -103,7 +106,7 @@ __STATIC_INLINE uint16_t nu_get16_le(const uint8_t *pos)
 {
     uint16_t val;
 
-    val = *pos ++;
+    val = *pos++;
     val += (*pos << 8);
 
     return val;
@@ -112,7 +115,7 @@ __STATIC_INLINE uint16_t nu_get16_le(const uint8_t *pos)
 /* Set 16-bit to a byte-array in little-endian */
 __STATIC_INLINE void nu_set16_le(uint8_t *pos, uint16_t val)
 {
-    *pos ++ = val & 0xFF;
+    *pos++ = val & 0xFF;
     *pos = val >> 8;
 }
 
@@ -121,10 +124,10 @@ __STATIC_INLINE uint32_t nu_get32_le(const uint8_t *pos)
 {
     uint32_t val;
 
-    val = *pos ++;
-    val += (*pos ++ << 8);
-    val += (*pos ++ << 16);
-    val += (*pos ++ << 24);
+    val = *pos++;
+    val += (*pos++ << 8);
+    val += (*pos++ << 16);
+    val += (*pos++ << 24);
 
     return val;
 }
@@ -134,9 +137,9 @@ __STATIC_INLINE uint32_t nu_get24_le(const uint8_t *pos)
 {
     uint32_t val;
 
-    val = *pos ++;
-    val += (*pos ++ << 8);
-    val += (*pos ++ << 16);
+    val = *pos++;
+    val += (*pos++ << 8);
+    val += (*pos++ << 16);
 
     return val;
 }
@@ -144,17 +147,17 @@ __STATIC_INLINE uint32_t nu_get24_le(const uint8_t *pos)
 /* Set 24-bit to a byte-array in little-endian */
 __STATIC_INLINE void nu_set24_le(uint8_t *pos, uint32_t val)
 {
-    *pos ++ = val & 0xFF;
-    *pos ++ = (val >> 8) & 0xFF;
-    *pos ++ = (val >> 16) & 0xFF;
+    *pos++ = val & 0xFF;
+    *pos++ = (val >> 8) & 0xFF;
+    *pos++ = (val >> 16) & 0xFF;
 }
 
 /* Set 32-bit to a byte-array in little-endian */
 __STATIC_INLINE void nu_set32_le(uint8_t *pos, uint32_t val)
 {
-    *pos ++ = val & 0xFF;
-    *pos ++ = (val >> 8) & 0xFF;
-    *pos ++ = (val >> 16) & 0xFF;
+    *pos++ = val & 0xFF;
+    *pos++ = (val >> 8) & 0xFF;
+    *pos++ = (val >> 16) & 0xFF;
     *pos = (val >> 24) & 0xFF;
 }
 
@@ -163,7 +166,7 @@ __STATIC_INLINE uint16_t nu_get16_be(const uint8_t *pos)
 {
     uint16_t val;
 
-    val = *pos ++;
+    val = *pos++;
     val <<= 8;
     val += *pos;
 
@@ -173,7 +176,7 @@ __STATIC_INLINE uint16_t nu_get16_be(const uint8_t *pos)
 /* Set 16-bit to a byte-array in big-endian */
 __STATIC_INLINE void nu_set16_be(uint8_t *pos, uint16_t val)
 {
-    *pos ++ = val >> 8;
+    *pos++ = val >> 8;
     *pos = (val & 0xFF);
 }
 
@@ -182,11 +185,11 @@ __STATIC_INLINE uint32_t nu_get24_be(const uint8_t *pos)
 {
     uint32_t val;
 
-    val = *pos ++;
+    val = *pos++;
     val <<= 8;
-    val += *pos ++;
+    val += *pos++;
     val <<= 8;
-    val += *pos ++;
+    val += *pos++;
 
     return val;
 }
@@ -194,9 +197,9 @@ __STATIC_INLINE uint32_t nu_get24_be(const uint8_t *pos)
 /* Set 24-bit to a byte-array in big-endian */
 __STATIC_INLINE void nu_set24_be(uint8_t *pos, uint32_t val)
 {
-    *pos ++ = val >> 16;
-    *pos ++ = val >> 8;
-    *pos ++ = (val & 0xFF);
+    *pos++ = val >> 16;
+    *pos++ = val >> 8;
+    *pos++ = (val & 0xFF);
 }
 
 /* Get 32-bit from a byte-array in big-endian */
@@ -204,11 +207,11 @@ __STATIC_INLINE uint32_t nu_get32_be(const uint8_t *pos)
 {
     uint32_t val;
 
-    val = *pos ++;
+    val = *pos++;
     val <<= 8;
-    val += *pos ++;
+    val += *pos++;
     val <<= 8;
-    val += *pos ++;
+    val += *pos++;
     val <<= 8;
     val += *pos;
 
@@ -218,10 +221,10 @@ __STATIC_INLINE uint32_t nu_get32_be(const uint8_t *pos)
 /* Set 32-bit to a byte-array in big-endian */
 __STATIC_INLINE void nu_set32_be(uint8_t *pos, uint32_t val)
 {
-    *pos ++ = val >> 24;
-    *pos ++ = val >> 16;
-    *pos ++ = val >> 8;
-    *pos ++ = (val & 0xFF);
+    *pos++ = val >> 24;
+    *pos++ = val >> 16;
+    *pos++ = val >> 8;
+    *pos++ = (val & 0xFF);
 }
 
 #ifdef __cplusplus

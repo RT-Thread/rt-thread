@@ -13,28 +13,28 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define DEFINE_NU_EQEI(_idx)      \
-    {                             \
-        .m_module = {             \
-            .name = "eqei" #_idx,\
-            .base = EQEI##_idx,   \
-            .eIRQn = EQEI##_idx##_IRQn,\
-            .RstId = EQEI##_idx##_RST,\
-            .ModId = EQEI##_idx##_MODULE,\
-        },                        \
-        .max_cntval = 1000,       \
-        .cmp_val = 100,           \
+#define DEFINE_NU_EQEI(_idx)              \
+    {                                     \
+        .m_module = {                     \
+            .name = "eqei" #_idx,         \
+            .base = EQEI##_idx,           \
+            .eIRQn = EQEI##_idx##_IRQn,   \
+            .RstId = EQEI##_idx##_RST,    \
+            .ModId = EQEI##_idx##_MODULE, \
+        },                                \
+        .max_cntval = 1000,               \
+        .cmp_val = 100,                   \
     }
 
-#define DEFINE_EQEI_IRQ_HANDLER(_idx)      \
-void EQEI##_idx##_IRQHandler(void)         \
-{                                          \
-    rt_interrupt_enter();                  \
-                                           \
-    nu_eqei_isr((void *)&nu_eqei_arr[EQEI##_idx##_IDX]); \
-                                           \
-    rt_interrupt_leave();                  \
-}
+#define DEFINE_EQEI_IRQ_HANDLER(_idx)                        \
+    void EQEI##_idx##_IRQHandler(void)                       \
+    {                                                        \
+        rt_interrupt_enter();                                \
+                                                             \
+        nu_eqei_isr((void *)&nu_eqei_arr[EQEI##_idx##_IDX]); \
+                                                             \
+        rt_interrupt_leave();                                \
+    }
 
 /* Types / Structures ---------------------------------------------------------*/
 enum
@@ -76,8 +76,7 @@ static void nu_eqei_isr(nu_eqei_t psNuEqei);
 static int rt_hw_qei_init(void);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_qei nu_eqei_arr [] =
-{
+static struct nu_qei nu_eqei_arr[] = {
 #if defined(BSP_USING_EQEI0)
     DEFINE_NU_EQEI(0),
 #endif
@@ -95,8 +94,7 @@ static struct nu_qei nu_eqei_arr [] =
 #endif
 };
 
-static const struct rt_pulse_encoder_ops nu_eqei_ops =
-{
+static const struct rt_pulse_encoder_ops nu_eqei_ops = {
     .init = nu_eqei_init,
     .get_count = nu_eqei_get_count,
     .clear_count = nu_eqei_clear_count,
@@ -105,19 +103,19 @@ static const struct rt_pulse_encoder_ops nu_eqei_ops =
 
 /* Functions Implementation --------------------------------------------------*/
 #if defined(BSP_USING_EQEI0)
-    DEFINE_EQEI_IRQ_HANDLER(0)
+DEFINE_EQEI_IRQ_HANDLER(0)
 #endif
 
 #if defined(BSP_USING_EQEI1)
-    DEFINE_EQEI_IRQ_HANDLER(1)
+DEFINE_EQEI_IRQ_HANDLER(1)
 #endif
 
 #if defined(BSP_USING_EQEI2)
-    DEFINE_EQEI_IRQ_HANDLER(2)
+DEFINE_EQEI_IRQ_HANDLER(2)
 #endif
 
 #if defined(BSP_USING_EQEI3)
-    DEFINE_EQEI_IRQ_HANDLER(3)
+DEFINE_EQEI_IRQ_HANDLER(3)
 #endif
 
 static rt_uint32_t nu_eqei_type(struct rt_pulse_encoder_device *pulse_encoder)

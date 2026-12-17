@@ -12,27 +12,27 @@
 // Compile-time configuration (that can be externally overridden if necessary)
 // Maximum number of endpoints
 #ifndef USBD_MAX_ENDPOINT_NUM
-    #define USBD_MAX_ENDPOINT_NUM           (HSUSBD_MAX_EP)
+#define USBD_MAX_ENDPOINT_NUM (HSUSBD_MAX_EP)
 #endif
 
 // Maximum packet size for Endpoint 0
 #ifndef USBD_EP0_MAX_PACKET_SIZE
-    #define USBD_EP0_MAX_PACKET_SIZE        (64)
+#define USBD_EP0_MAX_PACKET_SIZE (64)
 #endif
 
 // Maximum RAM for endpoint buffers
 #ifndef USBD_BUF_SIZE
-    #define USBD_BUF_SIZE                   (8192)
+#define USBD_BUF_SIZE (8192)
 #endif
 
 #ifndef NVT_ITCM
-    #define NVT_ITCM
+#define NVT_ITCM
 #endif
 
 // Macros
 // Macro for porting compatibility
-#define USBD_t          HSUSBD_T
-#define USBD_EP_t       HSUSBD_EP_T
+#define USBD_t    HSUSBD_T
+#define USBD_EP_t HSUSBD_EP_T
 
 #define USBD_HW(port) ((USBD_t *)g_usbdev_bus[port].reg_base)
 
@@ -67,32 +67,29 @@ typedef enum
     PERIPH_MAX_EP = USBD_MAX_ENDPOINT_NUM,
 } EP_Num_t;
 
-static const uint8_t epcfg_eptype_table[] =
-{
+static const uint8_t epcfg_eptype_table[] = {
     [USB_ENDPOINT_TYPE_ISOCHRONOUS] = 3 << HSUSBD_EPCFG_EPTYPE_Pos,
-                                        [USB_ENDPOINT_TYPE_BULK]        = 1 << HSUSBD_EPCFG_EPTYPE_Pos,
-                                        [USB_ENDPOINT_TYPE_INTERRUPT]   = 2 << HSUSBD_EPCFG_EPTYPE_Pos,
+    [USB_ENDPOINT_TYPE_BULK] = 1 << HSUSBD_EPCFG_EPTYPE_Pos,
+    [USB_ENDPOINT_TYPE_INTERRUPT] = 2 << HSUSBD_EPCFG_EPTYPE_Pos,
 };
 
-static const uint8_t eprspctl_eptype_table[] =
-{
+static const uint8_t eprspctl_eptype_table[] = {
     [USB_ENDPOINT_TYPE_ISOCHRONOUS] = 2 << HSUSBD_EPRSPCTL_MODE_Pos, /* Fly Mode */
-                                        [USB_ENDPOINT_TYPE_BULK]        = 0 << HSUSBD_EPRSPCTL_MODE_Pos, /* Auto-Validate Mode */
-                                        [USB_ENDPOINT_TYPE_INTERRUPT]   = 1 << HSUSBD_EPRSPCTL_MODE_Pos, /* Manual-Validate Mode */
+    [USB_ENDPOINT_TYPE_BULK] = 0 << HSUSBD_EPRSPCTL_MODE_Pos,        /* Auto-Validate Mode */
+    [USB_ENDPOINT_TYPE_INTERRUPT] = 1 << HSUSBD_EPRSPCTL_MODE_Pos,   /* Manual-Validate Mode */
 };
-
 
 // Endpoint information
 typedef struct
 {
-    uint16_t ep_mps;                        // Endpoint max packet size
-    uint8_t ep_type;                        // Endpoint type
-    uint8_t ep_stalled;                     // Endpoint stall flag
-    uint8_t *volatile xfer_buf;             // Pointer to buf
-    volatile uint32_t xfer_len;             // Number of bytes to transfer
-    volatile uint32_t actual_xfer_len;      // Number of totally transferred bytes
-    volatile uint32_t xfer_transferring;    // Number of transferred bytes in last transfer
-    uint8_t ep_addr;                        // Endpoint address
+    uint16_t ep_mps;                     // Endpoint max packet size
+    uint8_t ep_type;                     // Endpoint type
+    uint8_t ep_stalled;                  // Endpoint stall flag
+    uint8_t * volatile xfer_buf;         // Pointer to buf
+    volatile uint32_t xfer_len;          // Number of bytes to transfer
+    volatile uint32_t actual_xfer_len;   // Number of totally transferred bytes
+    volatile uint32_t xfer_transferring; // Number of transferred bytes in last transfer
+    uint8_t ep_addr;                     // Endpoint address
 } usb_dc_ep_state;
 
 /* Driver state */
@@ -100,10 +97,10 @@ typedef struct
 {
     uint8_t dev_addr;
     volatile uint8_t usbd_set_address_flag;
-    uint32_t bufseg_addr;                     // Allocated USB RAM
-    volatile uint8_t setup_packet[8];         // Setup Packet data
-    usb_dc_ep_state ep_state[PERIPH_MAX_EP];  // Endpoint parameters
-    usb_dc_ep_state cep_state[2];             // Control endpoint parameters
+    uint32_t bufseg_addr;                    // Allocated USB RAM
+    volatile uint8_t setup_packet[8];        // Setup Packet data
+    usb_dc_ep_state ep_state[PERIPH_MAX_EP]; // Endpoint parameters
+    usb_dc_ep_state cep_state[2];            // Control endpoint parameters
 } usb_dc_config_priv;
 
 static usb_dc_config_priv g_nuvoton_udc[1];
@@ -121,11 +118,17 @@ static USBD_EP_t *USBD_EndpointEntry(uint8_t busid, uint8_t ep_addr, bool add)
     {
         if (add)
         {
-            if (0 == (periph_ep->EPCFG & HSUSBD_EPCFG_EPEN_Msk)) return periph_ep;
+            if (0 == (periph_ep->EPCFG & HSUSBD_EPCFG_EPEN_Msk))
+            {
+                return periph_ep;
+            }
         }
         else
         {
-            if (ep_state->ep_addr == ep_addr) return periph_ep;
+            if (ep_state->ep_addr == ep_addr)
+            {
+                return periph_ep;
+            }
         }
     }
 
@@ -143,7 +146,10 @@ static void USBD_EndpointConfigureBuffer(uint8_t busid)
 
     for (ep_index = PERIPH_EPA, periph_ep = &USBD_HW(busid)->EP[PERIPH_EPA]; ep_index < PERIPH_MAX_EP; ep_index++, periph_ep++)
     {
-        if (0 == (periph_ep->EPCFG & HSUSBD_EPCFG_EPEN_Msk)) continue;
+        if (0 == (periph_ep->EPCFG & HSUSBD_EPCFG_EPEN_Msk))
+        {
+            continue;
+        }
 
         // Update the Endpoint Buffer Segmentation
         periph_ep->EPBUFSTART = g_nuvoton_udc->bufseg_addr;
@@ -172,10 +178,14 @@ void USBD_WriteEpBuffer(uint32_t u32EpDat[], uint8_t u8Src[], uint32_t num)
 #endif
 
     for (; i + 4 <= num; i += 4, u8Src += 4)
+    {
         outpw(u32EpDat, *((uint32_t *)u8Src));
+    }
 
     for (; i < num; i++)
+    {
         outpb(u32EpDat, *u8Src++);
+    }
 }
 
 void USBD_ReadEpBuffer(uint8_t u8Dst[], uint32_t u32EpDat[], uint32_t num)
@@ -196,12 +206,15 @@ void USBD_ReadEpBuffer(uint8_t u8Dst[], uint32_t u32EpDat[], uint32_t num)
 #endif
 
     for (; i + 4 <= num; i += 4, u8Dst += 4)
-        * ((uint32_t *)u8Dst) = inpw(u32EpDat);
+    {
+        *((uint32_t *)u8Dst) = inpw(u32EpDat);
+    }
 
     for (; i < num; i++)
+    {
         *u8Dst++ = inpb(u32EpDat);
+    }
 }
-
 
 int usb_hs_dc_init(uint8_t busid)
 {
@@ -211,14 +224,18 @@ int usb_hs_dc_init(uint8_t busid)
     // Initial USB engine
     husbd->PHYCTL |= HSUSBD_PHYCTL_PHYEN_Msk;
 
-    // wait PHY clock ready
-    #if defined(HSUSBD_PHYCTL_PHYCLKSTB_Msk)
-    u32TimeOutCnt = SystemCoreClock >> 5;;
+// wait PHY clock ready
+#if defined(HSUSBD_PHYCTL_PHYCLKSTB_Msk)
+    u32TimeOutCnt = SystemCoreClock >> 5;
+    ;
     while (!(husbd->PHYCTL & HSUSBD_PHYCTL_PHYCLKSTB_Msk))
     {
-        if (--u32TimeOutCnt == 0) break;
+        if (--u32TimeOutCnt == 0)
+        {
+            break;
+        }
     }
-    #else
+#else
     //Wayne: For Legacy USBD IP, is without PHYCLKSTB bit, so we need to wait a while for PHY clock ready.
     while (1)
     {
@@ -228,7 +245,7 @@ int usb_hs_dc_init(uint8_t busid)
             break;
         }
     }
-    #endif
+#endif
 
     // Enable USB BUS, CEP global interrupt
     husbd->GINTEN = (HSUSBD_GINTEN_USBIEN_Msk | HSUSBD_GINTEN_CEPIEN_Msk);
@@ -241,7 +258,9 @@ int usb_hs_dc_init(uint8_t busid)
 
 #if defined(HSUSBD_OPER_HISHSEN_Msk) //Wayne
     if (husbd->OPER & HSUSBD_OPER_HISPDEN_Msk)
+    {
         husbd->OPER |= HSUSBD_OPER_HISHSEN_Msk;
+    }
 #endif
 
     return 0;
@@ -278,7 +297,7 @@ int usbd_hs_set_address(uint8_t busid, const uint8_t addr)
 
 int usbd_hs_set_remote_wakeup(uint8_t busid)
 {
-    (void) busid;
+    (void)busid;
     return -1;
 }
 
@@ -359,7 +378,6 @@ int usbd_hs_ep_open(uint8_t busid, const struct usb_endpoint_descriptor *ep)
         periph_ep->EPCFG = ((ep_num << HSUSBD_EPCFG_EPNUM_Pos) | ep_dir_mask | ep_type_mask | HSUSBD_EPCFG_EPEN_Msk);
 
         husbd->GINTEN |= (HSUSBD_GINTEN_EPAIEN_Msk << periph_epnum);
-
     }
     else
     {
@@ -412,7 +430,9 @@ int usbd_hs_ep_is_stalled(uint8_t busid, const uint8_t ep, uint8_t *stalled)
         *stalled = (periph_ep->EPRSPCTL & HSUSBD_EPRSPCTL_HALT_Msk) > 0 ? 1 : 0;
     }
     else
+    {
         *stalled = 0;
+    }
 
     return 0;
 }
@@ -461,7 +481,7 @@ int usbd_hs_ep_start_write(uint8_t busid, const uint8_t ep, const uint8_t *data,
             husbd->CEPINTSTS = HSUSBD_CEPINTSTS_INTKIF_Msk;
             husbd->CEPINTEN = HSUSBD_CEPINTEN_INTKIEN_Msk;
         }
-        else//Zero Length Packet
+        else //Zero Length Packet
         {
             husbd->CEPINTSTS = HSUSBD_CEPINTSTS_STSDONEIF_Msk;
             husbd->CEPCTL = HSUSBD_CEPCTL_NAKCLR;
@@ -511,14 +531,19 @@ int usbd_hs_ep_start_read(uint8_t busid, const uint8_t ep, uint8_t *data, uint32
     {
         if (ep_state->xfer_len)
         {
-            uint32_t u32TimeOutCnt = SystemCoreClock >> 5;;
+            uint32_t u32TimeOutCnt = SystemCoreClock >> 5;
+            ;
 
             while (ep_state->xfer_len < (husbd->CEPRXCNT & HSUSBD_CEPRXCNT_RXCNT_Msk))
-                if (--u32TimeOutCnt == 0) return -1;
+            {
+                if (--u32TimeOutCnt == 0)
+                {
+                    return -1;
+                }
+            }
 
             USBD_ReadEpBuffer(ep_state->xfer_buf, (uint32_t *)&husbd->CEPDAT, ep_state->xfer_len);
             ep_state->actual_xfer_len += ep_state->xfer_len;
-
         }
 
         // alert CherryUSB that we've finished
@@ -561,7 +586,10 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
 
     u32IntSts = husbd->GINTSTS & husbd->GINTEN;
 
-    if (!u32IntSts)    return;
+    if (!u32IntSts)
+    {
+        return;
+    }
 
     //------------------------------------------------------------------
     if (u32IntSts & HSUSBD_GINTSTS_USBIF_Msk)
@@ -570,7 +598,9 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
         u32BusSts = husbd->BUSINTSTS & husbd->BUSINTEN;
 
         if (u32BusSts & HSUSBD_BUSINTSTS_SOFIF_Msk)
+        {
             husbd->BUSINTSTS = HSUSBD_BUSINTSTS_SOFIF_Msk;
+        }
 
         if (u32BusSts & HSUSBD_BUSINTSTS_RSTIF_Msk)
         {
@@ -587,11 +617,17 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
         {
             husbd->PHYCTL |= (HSUSBD_PHYCTL_PHYEN_Msk | HSUSBD_PHYCTL_DPPUEN_Msk);
 
-            #if defined(HSUSBD_PHYCTL_PHYCLKSTB_Msk)
-            u32TimeOutCnt = SystemCoreClock >> 5;;
+#if defined(HSUSBD_PHYCTL_PHYCLKSTB_Msk)
+            u32TimeOutCnt = SystemCoreClock >> 5;
+            ;
             while (!(husbd->PHYCTL & HSUSBD_PHYCTL_PHYCLKSTB_Msk))
-                if (--u32TimeOutCnt == 0) break;
-            #else
+            {
+                if (--u32TimeOutCnt == 0)
+                {
+                    break;
+                }
+            }
+#else
             //Wayne: For Legacy USBD IP, is without PHYCLKSTB bit, so we need to wait a while for PHY clock ready.
             while (1)
             {
@@ -601,7 +637,7 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
                     break;
                 }
             }
-            #endif
+#endif
 
             husbd->BUSINTEN = (HSUSBD_BUSINTEN_RSTIEN_Msk | HSUSBD_BUSINTEN_SUSPENDIEN_Msk);
             husbd->BUSINTSTS = HSUSBD_BUSINTSTS_RESUMEIF_Msk;
@@ -627,7 +663,9 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
         }
 
         if (u32BusSts & HSUSBD_BUSINTSTS_PHYCLKVLDIF_Msk)
+        {
             husbd->BUSINTSTS = HSUSBD_BUSINTSTS_PHYCLKVLDIF_Msk;
+        }
 
         if (u32BusSts & HSUSBD_BUSINTSTS_VBUSDETIF_Msk)
         {
@@ -636,11 +674,17 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
                 // USB Plug In
                 husbd->PHYCTL |= (HSUSBD_PHYCTL_PHYEN_Msk | HSUSBD_PHYCTL_DPPUEN_Msk);
 
-                #if defined(HSUSBD_PHYCTL_PHYCLKSTB_Msk)
-                u32TimeOutCnt = SystemCoreClock >> 5;;
+#if defined(HSUSBD_PHYCTL_PHYCLKSTB_Msk)
+                u32TimeOutCnt = SystemCoreClock >> 5;
+                ;
                 while (!(husbd->PHYCTL & HSUSBD_PHYCTL_PHYCLKSTB_Msk))
-                    if (--u32TimeOutCnt == 0) break;
-                #else
+                {
+                    if (--u32TimeOutCnt == 0)
+                    {
+                        break;
+                    }
+                }
+#else
                 //Wayne: For Legacy USBD IP, is without PHYCLKSTB bit, so we need to wait a while for PHY clock ready.
                 while (1)
                 {
@@ -650,7 +694,7 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
                         break;
                     }
                 }
-                #endif
+#endif
 
                 husbd->OPER = HSUSBD_OPER_HISPDEN_Msk;
 #if defined(HSUSBD_OPER_HISHSEN_Msk) //Wayne
@@ -720,7 +764,7 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
                 ep_state = &g_nuvoton_udc->cep_state[1];
 
                 uint8_t *data_to_transfer = ep_state->xfer_buf + ep_state->actual_xfer_len;
-                uint32_t num_to_transfer  = MIN(ep_state->xfer_len - ep_state->actual_xfer_len, ep_state->ep_mps);
+                uint32_t num_to_transfer = MIN(ep_state->xfer_len - ep_state->actual_xfer_len, ep_state->ep_mps);
 
                 USBD_WriteEpBuffer((uint32_t *)&husbd->CEPDAT, data_to_transfer, num_to_transfer);
 
@@ -796,18 +840,20 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
 
         if (u32EpIntSts & HSUSBD_CEPINTSTS_STSDONEIF_Msk)
         {
-
             if (husbd->CEPINTSTS & HSUSBD_CEPINTSTS_INTKIF_Msk)
             {
-
                 if (g_nuvoton_udc->usbd_set_address_flag == 1)
+                {
                     husbd->FADDR = g_nuvoton_udc->dev_addr;
+                }
 
                 ep_state = &g_nuvoton_udc->cep_state[1];
 
                 // alert CherryUSB that we've finished
                 if (ep_state->actual_xfer_len == ep_state->xfer_len)
+                {
                     usbd_event_ep_in_complete_handler(busid, 0x80U, ep_state->actual_xfer_len);
+                }
             }
 
             husbd->CEPINTSTS = HSUSBD_CEPINTSTS_STSDONEIF_Msk;
@@ -828,7 +874,6 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
         }
 
         return;
-
     }
 
     //------------------------------------------------------------------
@@ -839,7 +884,7 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
              HSUSBD_GINTSTS_EPGIF_Msk | HSUSBD_GINTSTS_EPHIF_Msk | HSUSBD_GINTSTS_EPIIF_Msk | HSUSBD_GINTSTS_EPJIF_Msk | HSUSBD_GINTSTS_EPKIF_Msk | HSUSBD_GINTSTS_EPLIF_Msk | \
              HSUSBD_GINTSTS_EPMIF_Msk | HSUSBD_GINTSTS_EPNIF_Msk | HSUSBD_GINTSTS_EPOIF_Msk | HSUSBD_GINTSTS_EPPIF_Msk | HSUSBD_GINTSTS_EPQIF_Msk | HSUSBD_GINTSTS_EPRIF_Msk))
 #else
-    if (u32IntSts & ((( 1U << USBD_MAX_ENDPOINT_NUM) - 1U) << 2U))
+    if (u32IntSts & (((1U << USBD_MAX_ENDPOINT_NUM) - 1U) << 2U))
 #endif
     {
         EP_Num_t ep_index;
@@ -863,7 +908,7 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
                     {
                         // If there is more data to transfer
                         uint8_t *data_to_transfer = ep_state->xfer_buf + ep_state->actual_xfer_len;
-                        uint32_t num_to_transfer  = MIN(ep_state->xfer_len - ep_state->actual_xfer_len, ep_state->ep_mps);
+                        uint32_t num_to_transfer = MIN(ep_state->xfer_len - ep_state->actual_xfer_len, ep_state->ep_mps);
 
                         // Update transferred number
                         ep_state->actual_xfer_len += num_to_transfer;
@@ -876,8 +921,10 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
 
                         USBD_WriteEpBuffer((uint32_t *)&periph_ep->EPDAT, (uint8_t *)data_to_transfer, num_to_transfer);
 
-                        if (num_to_transfer != ep_state->ep_mps) periph_ep->EPRSPCTL = HSUSBD_EPRSPCTL_SHORTTXEN_Msk;
-
+                        if (num_to_transfer != ep_state->ep_mps)
+                        {
+                            periph_ep->EPRSPCTL = HSUSBD_EPRSPCTL_SHORTTXEN_Msk;
+                        }
                     }
                     else if (u32EpIntSts & HSUSBD_EPINTSTS_TXPKIF_Msk)
                     {
@@ -903,7 +950,6 @@ NVT_ITCM void HSUSBDn_IRQHandler(uint8_t busid)
             }
         }
     }
-
 }
 
 NVT_ITCM void HSUSBD_IRQHandler(void)

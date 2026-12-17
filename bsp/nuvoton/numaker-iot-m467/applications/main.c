@@ -7,7 +7,7 @@
 #include <rtthread.h>
 #include <rtdevice.h>
 
-#define LEDR      "PH.4"
+#define LEDR "PH.4"
 
 int main(void)
 {

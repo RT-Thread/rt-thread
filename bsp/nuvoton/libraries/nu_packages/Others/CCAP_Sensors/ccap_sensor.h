@@ -33,8 +33,8 @@ typedef enum
 
 typedef struct
 {
-    uint32_t u32Width;     // Horizontal total pixel
-    uint32_t u32Height;    // Vertical total pixel
+    uint32_t u32Width;  // Horizontal total pixel
+    uint32_t u32Height; // Vertical total pixel
     uint8_t *pu8FarmAddr;
     uint32_t u32PixFmt;
 } ccap_view_info;
@@ -42,34 +42,34 @@ typedef ccap_view_info *ccap_view_info_t;
 
 typedef struct
 {
-    rt_uint16_t  u16Addr;
-    rt_uint16_t  u16Val;
+    rt_uint16_t u16Addr;
+    rt_uint16_t u16Val;
 } sensor_reg_val;
 typedef sensor_reg_val *sensor_reg_val_t;
 
 typedef struct
 {
-    ccap_view_info        sViewInfo;
+    ccap_view_info sViewInfo;
     const sensor_reg_val *psRegArr;
-    rt_uint32_t           u32RegArrSize;
-    rt_uint32_t           u32SenClk;
-    rt_uint32_t           u32Polarity;
+    rt_uint32_t u32RegArrSize;
+    rt_uint32_t u32SenClk;
+    rt_uint32_t u32Polarity;
 } sensor_mode_info;
 typedef sensor_mode_info *sensor_mode_info_t;
 
 typedef rt_err_t (*ccap_sensor_set_mode)(struct rt_i2c_bus_device *i2cdev, void *pvPriv, sensor_mode_info *psInfo);
 typedef struct
 {
-    ccap_sensor_id     eId;
+    ccap_sensor_id eId;
     sensor_mode_info_t psModeInfo;
-    uint32_t           ModeInfoSize;
-    rt_uint16_t        u16AddrBL;  // Address byte length
-    rt_uint16_t        u16ValBL;   // Address byte length
-    rt_uint16_t        u16DevAddr;
+    uint32_t ModeInfoSize;
+    rt_uint16_t u16AddrBL; // Address byte length
+    rt_uint16_t u16ValBL;  // Address byte length
+    rt_uint16_t u16DevAddr;
 
-    rt_bool_t          RstActLow;
-    rt_uint32_t        RstHoldTimeInMs;
-    rt_bool_t          PwrDwnActLow;
+    rt_bool_t RstActLow;
+    rt_uint32_t RstHoldTimeInMs;
+    rt_bool_t PwrDwnActLow;
 
     ccap_sensor_set_mode pfnSetMode;
 } sensor_priv;
@@ -77,16 +77,16 @@ typedef sensor_priv *sensor_priv_t;
 
 typedef struct
 {
-    rt_base_t     RstPin;
-    rt_base_t     PwrDwnPin;
-    const char   *I2cName;
+    rt_base_t RstPin;
+    rt_base_t PwrDwnPin;
+    const char *I2cName;
 } ccap_sensor_io;
 typedef ccap_sensor_io *ccap_sensor_io_t;
 
 typedef struct
 {
-    struct rt_device  device;
-    ccap_sensor_io   *psIo;
+    struct rt_device device;
+    ccap_sensor_io *psIo;
 } ccap_sensor_dev;
 typedef ccap_sensor_dev *ccap_sensor_dev_t;
 

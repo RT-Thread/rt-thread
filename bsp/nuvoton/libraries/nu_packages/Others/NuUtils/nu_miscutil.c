@@ -24,7 +24,9 @@ uint32_t ns_to_cycles_ceil(double ns, double clk_hz)
 {
     /* Validate input parameters */
     if (ns <= 0.0 || clk_hz <= 0.0)
+    {
         return 0;
+    }
 
     /* Calculate cycles: ceil(ns * clk_hz / 1e9) */
     double cycles = (ns * clk_hz) / 1e9;
@@ -47,7 +49,9 @@ uint32_t hz_to_ns_ceil(double hz)
 {
     /* Validate input parameter */
     if (hz <= 0.0)
+    {
         return 0;
+    }
 
     /* Calculate nanoseconds: ceil(1e9 / hz) */
     double ns = 1e9 / hz;
@@ -71,7 +75,9 @@ double ns_to_cycles(double ns, double clk_hz)
 {
     /* Validate input parameters */
     if (ns <= 0.0 || clk_hz <= 0.0)
+    {
         return 0;
+    }
 
     /* Calculate cycles: ns * clk_hz / 1e9 */
     return (ns * clk_hz) / 1e9;
@@ -93,7 +99,9 @@ double hz_to_ns(double hz)
 {
     /* Validate input parameter */
     if (hz <= 0.0)
+    {
         return 0;
+    }
 
     /* Calculate nanoseconds: 1e9 / hz */
     return 1e9 / hz;

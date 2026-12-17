@@ -15,11 +15,11 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define NU_CRYPTO_CRC_NAME  "nu_crc"
-#define CRC_32_POLY     0x04C11DB7
-#define CRC_CCITT_POLY  0x00001021
-#define CRC_16_POLY     0x00008005
-#define CRC_8_POLY      0x00000007
+#define NU_CRYPTO_CRC_NAME "nu_crc"
+#define CRC_32_POLY        0x04C11DB7
+#define CRC_CCITT_POLY     0x00001021
+#define CRC_16_POLY        0x00008005
+#define CRC_8_POLY         0x00000007
 
 /* Types / Structures ---------------------------------------------------------*/
 
@@ -34,7 +34,7 @@ static rt_uint32_t nu_crc_run(rt_uint32_t u32OpMode,
 static struct rt_mutex s_CRC_mutex;
 
 /* Functions Implementation --------------------------------------------------*/
-#if defined (NU_CRC_USE_DEDICATED_DMA)
+#if defined(NU_CRC_USE_DEDICATED_DMA)
 void CRC_IRQHandler(void)
 {
     rt_uint32_t u32CRCDMAStatus;
@@ -204,10 +204,14 @@ rt_uint32_t nu_crc_update(struct hwcrypto_crc *ctx, const rt_uint8_t *in, rt_siz
     }
 
     if (ctx->crc_cfg.flags & CRC_FLAG_REFOUT)
+    {
         u32CRCAttr |= CRC_CHECKSUM_RVS; // CRC Checksum Reverse
+    }
 
     if (ctx->crc_cfg.flags & CRC_FLAG_REFIN)
-        u32CRCAttr |= CRC_WDATA_RVS;    // CRC Write Data Reverse
+    {
+        u32CRCAttr |= CRC_WDATA_RVS; // CRC Write Data Reverse
+    }
 
     // Calculate CRC checksum, using config's last value as CRC seed
     crc_result = nu_crc_run(u32OpMode, ctx->crc_cfg.last_val, u32CRCAttr, (rt_uint8_t *)in, length);

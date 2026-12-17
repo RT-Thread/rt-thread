@@ -1,17 +1,17 @@
 menu "Nuvoton Packages Config"
 
-    source "$(BSP_DIR)/../libraries/nu_packages/Sensors/Kconfig"
+    rsource "Sensors/Kconfig"
 
-    source "$(BSP_DIR)/../libraries/nu_packages/AudioCodec/Kconfig"
+    rsource "AudioCodec/Kconfig"
 
-    source "$(BSP_DIR)/../libraries/nu_packages/Displays/Kconfig"
+    rsource "Displays/Kconfig"
 
-    source "$(BSP_DIR)/../libraries/nu_packages/Touch/Kconfig"
+    rsource "Touch/Kconfig"
 
-    source "$(BSP_DIR)/../libraries/nu_packages/Storages/Kconfig"
+    rsource "Storages/Kconfig"
 
-    source "$(BSP_DIR)/../libraries/nu_packages/Others/Kconfig"
+    rsource "Others/Kconfig"
 
-    source "$(BSP_DIR)/../libraries/nu_packages/Demo/Kconfig"
+    rsource "Demo/Kconfig"
 
 endmenu

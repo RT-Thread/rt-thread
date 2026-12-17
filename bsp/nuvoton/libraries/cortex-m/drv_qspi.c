@@ -17,40 +17,39 @@
 #if defined(BSP_USING_SPI_PDMA)
 
 #if defined(BSP_USING_QSPI0_PDMA)
-#define QSPI0_PDMA_INIT                 \
-    .pdma_perp_tx = PDMA_QSPI0_TX,      \
+#define QSPI0_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_QSPI0_TX, \
     .pdma_perp_rx = PDMA_QSPI0_RX,
 #else
-#define QSPI0_PDMA_INIT                 \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define QSPI0_PDMA_INIT             \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_QSPI1_PDMA)
-#define QSPI1_PDMA_INIT                 \
-    .pdma_perp_tx = PDMA_QSPI1_TX,      \
+#define QSPI1_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_QSPI1_TX, \
     .pdma_perp_rx = PDMA_QSPI1_RX,
 #else
-#define QSPI1_PDMA_INIT                 \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define QSPI1_PDMA_INIT             \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #else
-    #define QSPI0_PDMA_INIT
-    #define QSPI1_PDMA_INIT
+#define QSPI0_PDMA_INIT
+#define QSPI1_PDMA_INIT
 #endif
 
 #define DEFINE_NU_QSPI(_idx, _pdma_init) \
-    {                                     \
-        .m_module = {                     \
+    {                                    \
+        .m_module = {                    \
             .name = "qspi" #_idx,        \
-            .base = (SPI_T *)QSPI##_idx,  \
-            .RstId = QSPI##_idx##_RST,    \
-        },                                \
-        _pdma_init                        \
+            .base = (SPI_T *)QSPI##_idx, \
+            .RstId = QSPI##_idx##_RST,   \
+        },                               \
+        _pdma_init                       \
     }
-
 
 /* Types / Structures ---------------------------------------------------------*/
 enum
@@ -71,14 +70,12 @@ static rt_ssize_t nu_qspi_bus_xfer(struct rt_spi_device *device, struct rt_spi_m
 static int nu_qspi_register_bus(struct nu_spi *qspi_bus, const char *name);
 
 /* Static Variables ----------------------------------------------------------*/
-static const struct rt_spi_ops nu_qspi_poll_ops =
-{
+static const struct rt_spi_ops nu_qspi_poll_ops = {
     .configure = nu_qspi_bus_configure,
-    .xfer      = nu_qspi_bus_xfer,
+    .xfer = nu_qspi_bus_xfer,
 };
 
-static struct nu_spi nu_qspi_arr [] =
-{
+static struct nu_spi nu_qspi_arr[] = {
 #if defined(BSP_USING_QSPI0)
     DEFINE_NU_QSPI(0, QSPI0_PDMA_INIT),
 #endif
@@ -140,7 +137,7 @@ static rt_err_t nu_qspi_bus_configure(struct rt_spi_device *device,
     RT_ASSERT(device != RT_NULL);
     RT_ASSERT(configuration != RT_NULL);
 
-    spi_bus = (struct nu_spi *) device->bus;
+    spi_bus = (struct nu_spi *)device->bus;
 
     /* rt_spi_configure() passes non-zero data_width in configuration, while
        rt_qspi_configure() stores settings in rt_qspi_device.config.parent. */
@@ -166,10 +163,10 @@ static rt_err_t nu_qspi_bus_configure(struct rt_spi_device *device,
         ret = -RT_EIO;
         goto exit_nu_qspi_bus_configure;
     }
-    if (!(cfg->data_width == 8  ||
-            cfg->data_width == 16 ||
-            cfg->data_width == 24 ||
-            cfg->data_width == 32))
+    if (!(cfg->data_width == 8 ||
+          cfg->data_width == 16 ||
+          cfg->data_width == 24 ||
+          cfg->data_width == 32))
     {
         ret = -RT_EINVAL;
         goto exit_nu_qspi_bus_configure;
@@ -295,7 +292,7 @@ static rt_ssize_t nu_qspi_bus_xfer(struct rt_spi_device *device, struct rt_spi_m
     RT_ASSERT(device != RT_NULL);
     RT_ASSERT(message != RT_NULL);
 
-    qspi_bus = (struct nu_spi *) device->bus;
+    qspi_bus = (struct nu_spi *)device->bus;
     qspi_base = (QSPI_T *)qspi_bus->m_module.base;
     qspi_configuration = &((struct rt_qspi_device *)device)->config;
 

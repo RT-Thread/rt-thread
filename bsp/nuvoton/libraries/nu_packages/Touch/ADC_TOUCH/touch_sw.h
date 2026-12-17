@@ -13,22 +13,22 @@
 
 typedef enum
 {
-    evXL,  //X-
-    evYU,  //Y-
-    evXR,  //X+
-    evYD,  //Y+
+    evXL, //X-
+    evYU, //Y-
+    evXR, //X+
+    evYD, //Y+
     evTOUCH_PIN_CNT
 } E_TOUCH_PIN;
 
 typedef struct
 {
-    char            *adc_name;
-    rt_device_t      adc;
+    char *adc_name;
+    rt_device_t adc;
     int i32ADCChnYU;
     int i32ADCChnXR;
-    rt_touch_t       psRtTouch;
+    rt_touch_t psRtTouch;
 
-    rt_base_t        pin[evTOUCH_PIN_CNT];
+    rt_base_t pin[evTOUCH_PIN_CNT];
     void (*switch_to_analog)(rt_base_t pin);
     void (*switch_to_digital)(rt_base_t pin);
 } S_TOUCH_SW;

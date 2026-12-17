@@ -532,7 +532,6 @@ void nutool_modclkcfg_deinit_spi2(void)
     return;
 }
 
-
 void nutool_modclkcfg_init_uart0(void)
 {
     CLK_EnableModuleClock(UART0_MODULE);
@@ -915,7 +914,6 @@ void nutool_modclkcfg_deinit_ellsi0(void)
     CLK_DisableModuleClock(ELLSI0_MODULE);
     return;
 }
-
 
 void nutool_modclkcfg_init_systick(void)
 {

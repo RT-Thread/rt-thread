@@ -31,7 +31,7 @@ typedef struct
 {
     /*Device Dependent Data structur*/
     synopGMACdevice *m_gmacdev;
-    GMAC_MEMMGR_T  *m_gmacmemmgr;
+    GMAC_MEMMGR_T *m_gmacmemmgr;
     struct mii_if_info m_mii;
 } synopGMACNetworkAdapter;
 

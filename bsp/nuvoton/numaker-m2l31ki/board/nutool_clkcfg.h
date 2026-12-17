@@ -12,8 +12,8 @@ extern "C"
 {
 #endif
 
-#undef  __HXT
-#define __HXT         (12000000UL)
+#undef __HXT
+#define __HXT (12000000UL)
 
 #ifdef __cplusplus
 }

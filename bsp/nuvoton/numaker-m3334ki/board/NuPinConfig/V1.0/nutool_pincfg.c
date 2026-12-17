@@ -19,7 +19,6 @@ void expansion_nutft_pin_init(void)
     SET_SPI2_MISO_PA9();
     SET_SPI2_MOSI_PA8();
 
-
     SET_GPIO_PB2();
     SET_GPIO_PB3();
     SET_GPIO_PB5();
@@ -53,7 +52,6 @@ void expansion_nutft_pin_init(void)
     /* Disable digital path on these ADC pins */
     GPIO_ENABLE_DIGITAL_PATH(PB, BIT0 | BIT1);
 #endif
-
 }
 #endif
 
@@ -131,7 +129,6 @@ void nutool_pincfg_init(void)
 
     /* HSUSB_VBUS_ST (USB 2.0 over-current detect pin) multi-function pin - PB.11 */
     SET_HSUSB_VBUS_ST_PB11();
-
 
     return;
 }

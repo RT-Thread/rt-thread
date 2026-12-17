@@ -12,22 +12,22 @@
 #include "touch_sw.h"
 
 /* Private define ---------------------------------------------------------------*/
-#define DEF_ADC_TOUCH_SMPL_TICK  40
-#define TOUCH_MQ_LENGTH   32
+#define DEF_ADC_TOUCH_SMPL_TICK 40
+#define TOUCH_MQ_LENGTH         32
 
 /* Private Typedef --------------------------------------------------------------*/
 static rt_timer_t g_psRtTouchMenuTimer;
-static rt_mq_t    g_pmqTouchXYZ;
+static rt_mq_t g_pmqTouchXYZ;
 
 static S_TOUCH_SW *g_psTouchSW = RT_NULL;
-static rt_bool_t  bDoSmpling = RT_FALSE;
+static rt_bool_t bDoSmpling = RT_FALSE;
 
 struct nu_adc_touch_data
 {
-    uint32_t    u32X;
-    uint32_t    u32Y;
-    uint32_t    u32Z0;
-    uint32_t    u32Z1;
+    uint32_t u32X;
+    uint32_t u32Y;
+    uint32_t u32Z0;
+    uint32_t u32Z1;
 };
 typedef struct nu_adc_touch_data *nu_adc_touch_data_t;
 
@@ -75,7 +75,7 @@ static rt_uint32_t Get_Y(S_TOUCH_SW *psTouchSW)
 
 static void nu_adc_touch_smpl(void *p)
 {
-#define DEF_ADC_THS  3950
+#define DEF_ADC_THS 3950
 
     static rt_bool_t bDrop = RT_FALSE;
     static uint32_t u32LastZ0 = 0xffffu;
@@ -84,16 +84,18 @@ static void nu_adc_touch_smpl(void *p)
     S_TOUCH_SW *psTouchSW;
 
     if (!bDoSmpling || !p)
-        return ;
+    {
+        return;
+    }
 
     psTouchSW = (S_TOUCH_SW *)p;
 
     rt_memset(&point, 0, sizeof(struct nu_adc_touch_data));
 
     /* Get X, Y ADC converting data */
-    point.u32X  = Get_X(psTouchSW);
-    point.u32Y  = Get_Y(psTouchSW);
-    if ((point.u32X < DEF_ADC_THS) && (point.u32Y  < DEF_ADC_THS))
+    point.u32X = Get_X(psTouchSW);
+    point.u32Y = Get_Y(psTouchSW);
+    if ((point.u32X < DEF_ADC_THS) && (point.u32Y < DEF_ADC_THS))
     {
         point.u32Z0 = point.u32Z1 = 1;
         bDrop = RT_FALSE;
@@ -107,7 +109,9 @@ static void nu_adc_touch_smpl(void *p)
     if ((!bDrop || (u32LastZ0 != 0)) && (rt_mq_send(g_pmqTouchXYZ, (const void *)&point, sizeof(struct nu_adc_touch_data)) == RT_EOK))
     {
         if (psTouchSW->psRtTouch != RT_NULL)
+        {
             rt_hw_touch_isr(psTouchSW->psRtTouch);
+        }
     }
 
     u32LastZ0 = point.u32Z0;
@@ -118,19 +122,20 @@ int32_t nu_adc_touch_read_xyz(uint32_t *bufX, uint32_t *bufY, uint32_t *bufZ0, u
     int i;
     struct nu_adc_touch_data value;
 
-    for (i = 0 ; i < dataCnt; i++)
+    for (i = 0; i < dataCnt; i++)
     {
         if (rt_mq_recv(g_pmqTouchXYZ, (void *)&value, sizeof(struct nu_adc_touch_data), 0) == -RT_ETIMEOUT)
+        {
             break;
+        }
 
-        bufX[i]  = value.u32X;
-        bufY[i]  = value.u32Y;
+        bufX[i] = value.u32X;
+        bufY[i] = value.u32Y;
         bufZ0[i] = value.u32Z0;
         bufZ1[i] = value.u32Z1;
     }
     return i;
 }
-
 
 void nu_adc_touch_detect(rt_bool_t bStartDetect)
 {

@@ -16,7 +16,7 @@
 #include <sys/stat.h>
 #include <sys/statfs.h>
 
-#define DEF_MAX_TEST_SECOND  5
+#define DEF_MAX_TEST_SECOND 5
 
 /*
   The routine just for test automatically.
@@ -25,11 +25,10 @@
 */
 static int audio_test(int argc, char **argv)
 {
-
-    int smplrate[] = {8000, 16000};
+    int smplrate[] = { 8000, 16000 };
     int smplbit[] = {16};
     //int chnum[] = {1, 2};
-    int chnum[] = {1};
+    int chnum[] = { 1 };
     struct wavrecord_info info;
     char strbuf[128];
     int i, j, k;
@@ -104,7 +103,9 @@ static int audio_overnight(int argc, char **argv)
     int bDoForever = 1;
 
     if (argc > 1)
+    {
         bDoForever = 0;
+    }
 
     do
     {
@@ -135,8 +136,7 @@ static int audio_overnight(int argc, char **argv)
         wavplayer_stop();
         rt_thread_mdelay(1000);
 #endif
-    }
-    while (bDoForever);
+    } while (bDoForever);
 
     return 0;
 }

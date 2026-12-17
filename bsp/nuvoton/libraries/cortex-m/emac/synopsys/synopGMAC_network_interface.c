@@ -20,7 +20,6 @@
  *
  * =================================================================================== */
 
-
 /** \file
  * This is the network dependent layer to handle network related functionality.
  * This file is tightly coupled to neworking frame work of linux 2.6.xx kernel.
@@ -37,14 +36,17 @@
 #include "NuMicro.h"
 #include "synopGMAC_network_interface.h"
 
-
 void synopGMAC_powerup_mac(synopGMACdevice *gmacdev)
 {
-    gmacdev->GMAC_Power_down = 0;    // Let ISR know that MAC is out of power down now
+    gmacdev->GMAC_Power_down = 0; // Let ISR know that MAC is out of power down now
     if (synopGMAC_is_magic_packet_received(gmacdev))
+    {
         TR("GMAC wokeup due to Magic Pkt Received\n");
+    }
     if (synopGMAC_is_wakeup_frame_received(gmacdev))
+    {
         TR("GMAC wokeup due to Wakeup Frame Received\n");
+    }
     //Disable the assertion of PMT interrupt
     synopGMAC_pmt_int_disable(gmacdev);
     //Enable the mac and Dma rx and tx paths
@@ -62,13 +64,13 @@ void synopGMAC_powerdown_mac(synopGMACdevice *gmacdev)
     TR("Put the GMAC to power down mode..\n");
 
     // Disable the Dma engines in tx path
-    gmacdev->GMAC_Power_down = 1;    // Let ISR know that Mac is going to be in the power down mode
+    gmacdev->GMAC_Power_down = 1; // Let ISR know that Mac is going to be in the power down mode
     synopGMAC_disable_dma_tx(gmacdev);
-    plat_delay(DEFAULT_LOOP_VARIABLE);      //allow any pending transmission to complete
+    plat_delay(DEFAULT_LOOP_VARIABLE); //allow any pending transmission to complete
     // Disable the Mac for both tx and rx
     synopGMAC_tx_disable(gmacdev);
     synopGMAC_rx_disable(gmacdev);
-    plat_delay(DEFAULT_LOOP_VARIABLE);      //Allow any pending buffer to be read by host
+    plat_delay(DEFAULT_LOOP_VARIABLE); //Allow any pending buffer to be read by host
     //Disable the Dma in rx path
     synopGMAC_disable_dma_rx(gmacdev);
 
@@ -177,14 +179,14 @@ s32 synopGMAC_setup_tx_desc_queue(synopGMACdevice *gmacdev, DmaDesc *first_desc,
     gmacdev->TxDescCount = no_of_desc;
 
 #ifdef CACHE_ON
-    gmacdev->TxDesc      = (DmaDesc *)((u32)first_desc | UNCACHEABLE) ;
+    gmacdev->TxDesc = (DmaDesc *)((u32)first_desc | UNCACHEABLE);
 #else
-    gmacdev->TxDesc      = first_desc;
+    gmacdev->TxDesc = first_desc;
 #endif
 
-    gmacdev->TxDescDma   = (dma_addr_t)first_desc;
+    gmacdev->TxDescDma = (dma_addr_t)first_desc;
 
-    for (i = 0; i < gmacdev -> TxDescCount; i++)
+    for (i = 0; i < gmacdev->TxDescCount; i++)
     {
         synopGMAC_tx_desc_init_ring((DmaDesc *)gmacdev->TxDesc + i, i == gmacdev->TxDescCount - 1);
 
@@ -197,15 +199,15 @@ s32 synopGMAC_setup_tx_desc_queue(synopGMACdevice *gmacdev, DmaDesc *first_desc,
         TR("reserved1: %08x\n", (unsigned int)((gmacdev->TxDesc + i)->reserved1));
         TR("timestamplow: %08x\n", (unsigned int)((gmacdev->TxDesc + i)->timestamplow));
         TR("timestamphigh: %08x\n", (unsigned int)((gmacdev->TxDesc + i)->timestamphigh));
-//        TR("data1: %08x\n", (unsigned int)((gmacdev->TxDesc + i)->data1));
-//        TR("data2: %08x\n", (unsigned int)((gmacdev->TxDesc + i)->data2));
+        //        TR("data1: %08x\n", (unsigned int)((gmacdev->TxDesc + i)->data1));
+        //        TR("data2: %08x\n", (unsigned int)((gmacdev->TxDesc + i)->data2));
     }
 
     gmacdev->TxNext = 0;
     gmacdev->TxBusy = 0;
     gmacdev->TxNextDesc = gmacdev->TxDesc;
     gmacdev->TxBusyDesc = gmacdev->TxDesc;
-    gmacdev->BusyTxDesc  = 0;
+    gmacdev->BusyTxDesc = 0;
 
 #if defined(RT_USING_CACHE)
     rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, (void *)gmacdev->TxDesc, sizeof(DmaDesc) * gmacdev->TxDescCount);
@@ -213,7 +215,6 @@ s32 synopGMAC_setup_tx_desc_queue(synopGMACdevice *gmacdev, DmaDesc *first_desc,
 
     return 0;
 }
-
 
 /**
   * This sets up the receive Descriptor queue in ring or chain mode.
@@ -246,25 +247,24 @@ s32 synopGMAC_setup_rx_desc_queue(synopGMACdevice *gmacdev, DmaDesc *first_desc,
 
     gmacdev->RxDescCount = no_of_desc;
 #ifdef CACHE_ON
-    gmacdev->RxDesc      = (DmaDesc *)((u32)first_desc | UNCACHEABLE) ;
+    gmacdev->RxDesc = (DmaDesc *)((u32)first_desc | UNCACHEABLE);
 #else
-    gmacdev->RxDesc      = first_desc;
+    gmacdev->RxDesc = first_desc;
 #endif
-    gmacdev->RxDescDma   = (dma_addr_t)((u32)first_desc);
+    gmacdev->RxDescDma = (dma_addr_t)((u32)first_desc);
 
-    for (i = 0; i < gmacdev -> RxDescCount; i++)
+    for (i = 0; i < gmacdev->RxDescCount; i++)
     {
         synopGMAC_rx_desc_init_ring((DmaDesc *)gmacdev->RxDesc + i, i == gmacdev->RxDescCount - 1);
         TR("%02d %08x \n", i, (unsigned int)(gmacdev->RxDesc + i));
     }
-
 
     gmacdev->RxNext = 0;
     gmacdev->RxBusy = 0;
     gmacdev->RxNextDesc = gmacdev->RxDesc;
     gmacdev->RxBusyDesc = gmacdev->RxDesc;
 
-    gmacdev->BusyRxDesc   = 0;
+    gmacdev->BusyRxDesc = 0;
 
 #if defined(RT_USING_CACHE)
     rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, (void *)gmacdev->RxDesc, sizeof(DmaDesc) * gmacdev->RxDescCount);
@@ -294,7 +294,7 @@ s32 synopGMAC_setup_rx_desc_queue(synopGMACdevice *gmacdev, DmaDesc *first_desc,
   */
 void synopGMAC_giveup_rx_desc_queue(synopGMACdevice *gmacdev, u32 desc_mode)
 {
-    gmacdev->RxDesc    = NULL;
+    gmacdev->RxDesc = NULL;
     gmacdev->RxDescDma = 0;
     return;
 }
@@ -320,9 +320,7 @@ void synopGMAC_giveup_rx_desc_queue(synopGMACdevice *gmacdev, u32 desc_mode)
   */
 void synopGMAC_giveup_tx_desc_queue(synopGMACdevice *gmacdev, u32 desc_mode)
 {
-
-
-    gmacdev->TxDesc    = NULL;
+    gmacdev->TxDesc = NULL;
     gmacdev->TxDescDma = 0;
     return;
 }
@@ -374,7 +372,6 @@ s32 synopGMAC_xmit_frames(synopGMACdevice *gmacdev, u8 *pkt_data, u32 pkt_len, u
 
     return 0;
 }
-
 
 /**
  * Function to handle housekeeping after a packet is transmitted over the wire.
@@ -443,8 +440,7 @@ void synop_handle_transmit_over(synopGMACdevice *gmacdev)
             }
         }
         gmacdev->synopGMACNetStats.collisions += synopGMAC_get_tx_collision_count(status);
-    }
-    while (desc_index >= 0);
+    } while (desc_index >= 0);
 }
 
 /**
@@ -459,7 +455,7 @@ void synop_handle_transmit_over(synopGMACdevice *gmacdev)
  * \return void.
  * \note This function runs in interrupt context.
  */
-extern DmaDesc *prevtx;   // for CRC test
+extern DmaDesc *prevtx; // for CRC test
 s32 synop_handle_received_data(synopGMACdevice *gmacdev, PKT_FRAME_T **ppsPktFrame)
 {
     u32 data1;
@@ -489,8 +485,7 @@ s32 synop_handle_received_data(synopGMACdevice *gmacdev, PKT_FRAME_T **ppsPktFra
             // if there's packet error generated by test code and drop it. But we need to execute ext_status
             // check code to tell what's going on.                                          --ya
 
-            len =  synopGMAC_get_rx_desc_frame_length(status) - 4; //Not interested in Ethernet CRC bytes
-
+            len = synopGMAC_get_rx_desc_frame_length(status) - 4; //Not interested in Ethernet CRC bytes
 
             // Now lets check for the IPC offloading
             /*  Since we have enabled the checksum offloading in hardware, lets inform the kernel
@@ -503,26 +498,26 @@ s32 synop_handle_received_data(synopGMACdevice *gmacdev, PKT_FRAME_T **ppsPktFra
 
             TR("Checksum Offloading will be done now\n");
 
-            if (synopGMAC_is_ext_status(gmacdev, status))  // extended status present indicates that the RDES4 need to be probed
+            if (synopGMAC_is_ext_status(gmacdev, status)) // extended status present indicates that the RDES4 need to be probed
             {
                 TR("Extended Status present\n");
-                if (synopGMAC_ES_is_IP_header_error(gmacdev, ext_status))      // IP header (IPV4) checksum error
+                if (synopGMAC_ES_is_IP_header_error(gmacdev, ext_status)) // IP header (IPV4) checksum error
                 {
                     //Linux Kernel doesnot care for ipv4 header checksum. So we will simply proceed by printing a warning ....
                     TR("(EXTSTS)Error in IP header error\n");
                     gmacdev->synopGMACNetStats.rx_ip_header_errors++;
                 }
-                if (synopGMAC_ES_is_rx_checksum_bypassed(gmacdev, ext_status))  // Hardware engine bypassed the checksum computation/checking
+                if (synopGMAC_ES_is_rx_checksum_bypassed(gmacdev, ext_status)) // Hardware engine bypassed the checksum computation/checking
                 {
                     TR("(EXTSTS)Hardware bypassed checksum computation\n");
                 }
-                if (synopGMAC_ES_is_IP_payload_error(gmacdev, ext_status))      // IP payload checksum is in error (UDP/TCP/ICMP checksum error)
+                if (synopGMAC_ES_is_IP_payload_error(gmacdev, ext_status)) // IP payload checksum is in error (UDP/TCP/ICMP checksum error)
                 {
                     TR("(EXTSTS) Error in EP payload\n");
                     gmacdev->synopGMACNetStats.rx_ip_payload_errors++;
                 }
             }
-            else     // No extended status. So relevant information is available in the status itself
+            else // No extended status. So relevant information is available in the status itself
             {
                 if (synopGMAC_is_rx_checksum_error(gmacdev, status) == RxNoChkError)
                 {
@@ -596,9 +591,9 @@ s32 synop_handle_received_data(synopGMACdevice *gmacdev, PKT_FRAME_T **ppsPktFra
             /*Now the present skb should be set free*/
             TR("s: %08x\n", status);
             gmacdev->synopGMACNetStats.rx_errors++;
-            gmacdev->synopGMACNetStats.collisions       += synopGMAC_is_rx_frame_collision(status);
-            gmacdev->synopGMACNetStats.rx_crc_errors    += synopGMAC_is_rx_crc(status);
-            gmacdev->synopGMACNetStats.rx_frame_errors  += synopGMAC_is_frame_dribbling_errors(status);
+            gmacdev->synopGMACNetStats.collisions += synopGMAC_is_rx_frame_collision(status);
+            gmacdev->synopGMACNetStats.rx_crc_errors += synopGMAC_is_rx_crc(status);
+            gmacdev->synopGMACNetStats.rx_frame_errors += synopGMAC_is_frame_dribbling_errors(status);
             gmacdev->synopGMACNetStats.rx_length_errors += synopGMAC_is_rx_frame_length_errors(status);
         }
 

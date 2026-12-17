@@ -18,7 +18,7 @@
 #if LV_USE_DRAW_GDMA
 
 #if LV_USE_PARALLEL_DRAW_DEBUG
-    #include "../../core/lv_global.h"
+#include "../../core/lv_global.h"
 #endif
 
 /*********************
@@ -38,7 +38,7 @@
  **********************/
 
 #if LV_USE_PARALLEL_DRAW_DEBUG
-    #define _draw_info LV_GLOBAL_DEFAULT()->draw_info
+#define _draw_info LV_GLOBAL_DEFAULT()->draw_info
 #endif
 
 /**********************
@@ -48,7 +48,6 @@
 /**********************
  *   GLOBAL FUNCTIONS
  **********************/
-
 
 void lv_draw_gdma_layer(lv_draw_task_t *t)
 {
@@ -61,10 +60,11 @@ void lv_draw_gdma_layer(lv_draw_task_t *t)
      * In this case just return.
      */
     if (draw_buf == NULL)
-        return;
-
-    const lv_area_t area_to_draw =
     {
+        return;
+    }
+
+    const lv_area_t area_to_draw = {
         .x1 = 0,
         .y1 = 0,
         .x2 = draw_buf->header.w - 1,
@@ -77,7 +77,6 @@ void lv_draw_gdma_layer(lv_draw_task_t *t)
     t->draw_dsc = &new_draw_dsc;
     lv_draw_gdma_image(t);
     t->draw_dsc = draw_dsc;
-
 }
 
 #endif /*LV_USE_DRAW_GDMA*/

@@ -16,8 +16,7 @@
 #if defined(BOARD_USING_NAU8822) && defined(NU_PKG_USING_NAU8822)
 #include "acodec_nau8822.h"
 
-static S_NU_NAU8822_CONFIG s_codec_config =
-{
+static S_NU_NAU8822_CONFIG s_codec_config = {
     .i2c_bus_name = "i2c3",
     .i2s_bus_name = "sound0",
     .pin_phonejack_en = NU_GET_PININDEX(NU_PD, 1),
@@ -41,11 +40,11 @@ INIT_COMPONENT_EXPORT(rt_hw_nau8822_port);
 #include "lcd_lt7381.h"
 
 /* For LT7381 EBI/8080 cycle timing */
-#define NU_LT7381_EBI_ACCESS_NS   40
-#define NU_LT7381_EBI_WR_IDLE_NS  50
-#define NU_LT7381_EBI_WR_AHD_NS   5
-#define NU_LT7381_EBI_RD_AHD_NS   5
-#define NU_LT7381_EBI_RD_IDLE_NS  NU_LT7381_EBI_WR_IDLE_NS
+#define NU_LT7381_EBI_ACCESS_NS  40
+#define NU_LT7381_EBI_WR_IDLE_NS 50
+#define NU_LT7381_EBI_WR_AHD_NS  5
+#define NU_LT7381_EBI_RD_AHD_NS  5
+#define NU_LT7381_EBI_RD_IDLE_NS NU_LT7381_EBI_WR_IDLE_NS
 
 static int rt_hw_lt7381_port(void)
 {
@@ -93,8 +92,8 @@ INIT_COMPONENT_EXPORT(rt_hw_lt7381_port);
 #if defined(BOARD_USING_FT5446) && defined(NU_PKG_USING_TPC_FT5446)
 #include "tpc_ft5446.h"
 
-#define FT5446_RST_PIN   NU_GET_PININDEX(NU_PD, 10)
-#define FT5446_IRQ_PIN   NU_GET_PININDEX(NU_PF, 6)
+#define FT5446_RST_PIN NU_GET_PININDEX(NU_PD, 10)
+#define FT5446_IRQ_PIN NU_GET_PININDEX(NU_PF, 6)
 
 extern int tpc_sample(const char *name);
 static int rt_hw_ft5446_port(void)
@@ -158,8 +157,8 @@ INIT_COMPONENT_EXPORT(rt_hw_fsa506_port);
 #if defined(BOARD_USING_ST1663I) && defined(NU_PKG_USING_TPC_ST1663I)
 #include "tpc_st1663i.h"
 
-#define ST1663I_RST_PIN   NU_GET_PININDEX(NU_PD, 10)
-#define ST1663I_IRQ_PIN   NU_GET_PININDEX(NU_PF, 6)
+#define ST1663I_RST_PIN NU_GET_PININDEX(NU_PD, 10)
+#define ST1663I_IRQ_PIN NU_GET_PININDEX(NU_PF, 6)
 
 extern int tpc_sample(const char *name);
 static int rt_hw_st1663i_port(void)
@@ -186,14 +185,13 @@ INIT_ENV_EXPORT(rt_hw_st1663i_port);
 #if defined(BOARD_USING_SENSOR0)
 #include "ccap_sensor.h"
 
-#define SENSOR0_RST_PIN    NU_GET_PININDEX(NU_PG, 11)
-#define SENSOR0_PD_PIN     NU_GET_PININDEX(NU_PD, 12)
+#define SENSOR0_RST_PIN NU_GET_PININDEX(NU_PG, 11)
+#define SENSOR0_PD_PIN  NU_GET_PININDEX(NU_PD, 12)
 
-static ccap_sensor_io s_sensor0_io =
-{
-    .RstPin          = SENSOR0_RST_PIN,
-    .PwrDwnPin       = SENSOR0_PD_PIN,
-    .I2cName         = "i2c0"
+static ccap_sensor_io s_sensor0_io = {
+    .RstPin = SENSOR0_RST_PIN,
+    .PwrDwnPin = SENSOR0_PD_PIN,
+    .I2cName = "i2c0"
 };
 
 static int rt_hw_sensor0_port(void)
@@ -317,9 +315,7 @@ static rt_uint8_t nu_hyperram_select_mid_delay(const rt_uint8_t src[], rt_uint32
         }
     }
 
-    return (max_range > 2U) ?
-           src[((start_idx + max_range / 2U) + (((max_range % 2U) != 0U) ? 1U : 0U)) - 1U] :
-           src[start_idx];
+    return (max_range > 2U) ? src[((start_idx + max_range / 2U) + (((max_range % 2U) != 0U) ? 1U : 0U)) - 1U] : src[start_idx];
 }
 
 static rt_bool_t nu_hyperram_verify_delay_round(SPIM_T *spim,
@@ -347,8 +343,7 @@ static rt_bool_t nu_hyperram_verify_delay_round(SPIM_T *spim,
         SPIM_HYPER_EnterDirectMapMode(spim);
     }
 
-    pat_size = ((retrim_cnt >= 2U) && (rd_delay == 0U)) ?
-               (NU_HYPERRAM_TRIM_PAT_SIZE - 0x08U) : NU_HYPERRAM_TRIM_PAT_SIZE;
+    pat_size = ((retrim_cnt >= 2U) && (rd_delay == 0U)) ? (NU_HYPERRAM_TRIM_PAT_SIZE - 0x08U) : NU_HYPERRAM_TRIM_PAT_SIZE;
 
     for (k = 0; k < pat_size; k += 0x08U)
     {
@@ -381,7 +376,7 @@ static rt_int32_t nu_hyperram_trim_dll_delay(SPIM_T *spim)
     static rt_align(32) rt_uint64_t trim_pattern[(NU_HYPERRAM_TRIM_PAT_SIZE * 2) / 8];
     static rt_align(32) rt_uint64_t verify_buf[NU_HYPERRAM_TRIM_PAT_SIZE / 8];
     rt_uint8_t rd_delay;
-    rt_uint8_t rd_delay_res[SPIM_HYPER_MAX_LATENCY] = {0};
+    rt_uint8_t rd_delay_res[SPIM_HYPER_MAX_LATENCY] = { 0 };
     rt_uint32_t val, i, valid_cnt, k;
     rt_uint32_t retrim_cnt;
     const rt_uint32_t retrim_max = 6U;

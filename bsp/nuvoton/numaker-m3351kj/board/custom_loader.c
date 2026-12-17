@@ -12,12 +12,12 @@
 #include <rtdef.h>
 
 #ifndef __CUSTOM_LOADER_INFO_ATTRIBUTE
-#define __CUSTOM_LOADER_INFO_ATTRIBUTE  __attribute__((used, section("CLINFO")))
+#define __CUSTOM_LOADER_INFO_ATTRIBUTE __attribute__((used, section("CLINFO")))
 #endif
 
 /* Use an unsigned integer number as version number. */
-#define DEF_FW_VER_NUM     0x20240328UL
-#define DEF_MAGIC_NUM      0xA5A5A5A5UL
+#define DEF_FW_VER_NUM 0x20240328UL
+#define DEF_MAGIC_NUM  0xA5A5A5A5UL
 
 typedef struct
 {
@@ -27,11 +27,10 @@ typedef struct
     rt_uint32_t magic_num2;
 } custom_loader_info_t;
 
-static const custom_loader_info_t s_cl_info __CUSTOM_LOADER_INFO_ATTRIBUTE =
-{
+static const custom_loader_info_t s_cl_info __CUSTOM_LOADER_INFO_ATTRIBUTE = {
     .magic_num1 = DEF_MAGIC_NUM,
-    .fw_ver     = DEF_FW_VER_NUM,
-    .reserved   = sizeof(custom_loader_info_t),
+    .fw_ver = DEF_FW_VER_NUM,
+    .reserved = sizeof(custom_loader_info_t),
     .magic_num2 = ~DEF_MAGIC_NUM,
 };
 
@@ -67,8 +66,8 @@ rt_uint32_t custom_loader_exec_last(void)
     const custom_loader_info_t *bank1_info = (const custom_loader_info_t *)(info_addr + FMC_APROM_BANK0_END);
 
     if ((bank1_info->magic_num1 == s_cl_info.magic_num1) &&
-            (bank1_info->magic_num2 == s_cl_info.magic_num2) &&
-            (bank1_info->fw_ver > s_cl_info.fw_ver))
+        (bank1_info->magic_num2 == s_cl_info.magic_num2) &&
+        (bank1_info->fw_ver > s_cl_info.fw_ver))
     {
         /* Swap to Bank #1 */
         cur_bank_no = custom_loader_swapbank();

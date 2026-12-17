@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
- /* Includes ------------------------------------------------------------------*/
+/* Includes ------------------------------------------------------------------*/
 #include "msh.h"
 #include "drv_sys.h"
 #include "glue_nuvoton.h"
@@ -52,7 +52,6 @@ static void cherryusb_init(void)
     int swotg_init(void);
     swotg_init();
 #endif
-
 }
 MSH_CMD_EXPORT(cherryusb_init, start cherryusb stack);
 

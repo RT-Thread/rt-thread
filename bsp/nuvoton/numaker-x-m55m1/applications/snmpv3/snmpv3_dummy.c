@@ -48,15 +48,14 @@
 
 struct user_table_entry
 {
-    char               username[32];
+    char username[32];
     snmpv3_auth_algo_t auth_algo;
-    u8_t               auth_key[20];
+    u8_t auth_key[20];
     snmpv3_priv_algo_t priv_algo;
-    u8_t               priv_key[20];
+    u8_t priv_key[20];
 };
 
-static struct user_table_entry user_table[] =
-{
+static struct user_table_entry user_table[] = {
     { "lwip", SNMP_V3_AUTH_ALGO_INVAL, "", SNMP_V3_PRIV_ALGO_INVAL, "" },
     { "piwl", SNMP_V3_AUTH_ALGO_INVAL, "", SNMP_V3_PRIV_ALGO_INVAL, "" },
     { "test", SNMP_V3_AUTH_ALGO_INVAL, "", SNMP_V3_PRIV_ALGO_INVAL, "" }
@@ -98,8 +97,7 @@ get_user(const char *username)
     return NULL;
 }
 
-u8_t
-snmpv3_get_amount_of_users(void)
+u8_t snmpv3_get_amount_of_users(void)
 {
     return LWIP_ARRAYSIZE(user_table);
 }
@@ -110,8 +108,7 @@ snmpv3_get_amount_of_users(void)
  * @param index is the user index.
  * @return ERR_OK if user is found, ERR_VAL is user is not found.
  */
-err_t
-snmpv3_get_username(char *username, u8_t index)
+err_t snmpv3_get_username(char *username, u8_t index)
 {
     if ((username != NULL) && (index < LWIP_ARRAYSIZE(user_table)))
     {
@@ -141,8 +138,7 @@ snmpv3_enginetime_timer(void *arg)
     sys_timeout(1000, snmpv3_enginetime_timer, NULL);
 }
 
-err_t
-snmpv3_set_user_auth_algo(const char *username, snmpv3_auth_algo_t algo)
+err_t snmpv3_set_user_auth_algo(const char *username, snmpv3_auth_algo_t algo)
 {
     struct user_table_entry *p = get_user(username);
 
@@ -175,8 +171,7 @@ snmpv3_set_user_auth_algo(const char *username, snmpv3_auth_algo_t algo)
     return ERR_VAL;
 }
 
-err_t
-snmpv3_set_user_priv_algo(const char *username, snmpv3_priv_algo_t algo)
+err_t snmpv3_set_user_priv_algo(const char *username, snmpv3_priv_algo_t algo)
 {
     struct user_table_entry *p = get_user(username);
 
@@ -209,8 +204,7 @@ snmpv3_set_user_priv_algo(const char *username, snmpv3_priv_algo_t algo)
     return ERR_VAL;
 }
 
-err_t
-snmpv3_set_user_auth_key(const char *username, const char *password)
+err_t snmpv3_set_user_auth_key(const char *username, const char *password)
 {
     struct user_table_entry *p = get_user(username);
     const char *engineid;
@@ -244,8 +238,7 @@ snmpv3_set_user_auth_key(const char *username, const char *password)
     return ERR_VAL;
 }
 
-err_t
-snmpv3_set_user_priv_key(const char *username, const char *password)
+err_t snmpv3_set_user_priv_key(const char *username, const char *password)
 {
     struct user_table_entry *p = get_user(username);
     const char *engineid;
@@ -287,8 +280,7 @@ snmpv3_set_user_priv_key(const char *username, const char *password)
  *
  * @return              ERR_OK if the user was found, ERR_VAL if not.
  */
-err_t
-snmpv3_get_user_storagetype(const char *username, snmpv3_user_storagetype_t *type)
+err_t snmpv3_get_user_storagetype(const char *username, snmpv3_user_storagetype_t *type)
 {
     if ((type != NULL) && (get_user(username) != NULL))
     {
@@ -309,8 +301,7 @@ snmpv3_get_user_storagetype(const char *username, snmpv3_user_storagetype_t *typ
  * @param priv_algo is a pointer to u8_t. The implementation has to set this if user was found.
  * @param priv_key is a pointer to a pointer to a string. Implementation has to set this if user was found.
  */
-err_t
-snmpv3_get_user(const char *username, snmpv3_auth_algo_t *auth_algo, u8_t *auth_key, snmpv3_priv_algo_t *priv_algo, u8_t *priv_key)
+err_t snmpv3_get_user(const char *username, snmpv3_auth_algo_t *auth_algo, u8_t *auth_key, snmpv3_priv_algo_t *priv_algo, u8_t *priv_key)
 {
     const struct user_table_entry *p;
 
@@ -356,8 +347,7 @@ snmpv3_get_user(const char *username, snmpv3_auth_algo_t *auth_algo, u8_t *auth_
 /**
  * Get engine ID from persistence
  */
-void
-snmpv3_get_engine_id(const char **id, u8_t *len)
+void snmpv3_get_engine_id(const char **id, u8_t *len)
 {
     *id = snmpv3_engineid;
     *len = snmpv3_engineid_len;
@@ -366,8 +356,7 @@ snmpv3_get_engine_id(const char **id, u8_t *len)
 /**
  * Store engine ID in persistence
  */
-err_t
-snmpv3_set_engine_id(const char *id, u8_t len)
+err_t snmpv3_set_engine_id(const char *id, u8_t len)
 {
     if ((id == NULL) || (len > sizeof(snmpv3_engineid)))
     {
@@ -382,8 +371,7 @@ snmpv3_set_engine_id(const char *id, u8_t len)
 /**
  * Get engine boots from persistence. Must be increased on each boot.
  */
-u32_t
-snmpv3_get_engine_boots(void)
+u32_t snmpv3_get_engine_boots(void)
 {
     return engineboots;
 }
@@ -391,8 +379,7 @@ snmpv3_get_engine_boots(void)
 /**
  * Store engine boots in persistence
  */
-void
-snmpv3_set_engine_boots(u32_t boots)
+void snmpv3_set_engine_boots(u32_t boots)
 {
     engineboots = boots;
 }
@@ -402,8 +389,7 @@ snmpv3_set_engine_boots(u32_t boots)
  * Once the timer reaches 2147483647 it gets reset to zero and the
  * engine boot ups get incremented.
  */
-u32_t
-snmpv3_get_engine_time(void)
+u32_t snmpv3_get_engine_time(void)
 {
     return enginetime;
 }
@@ -411,8 +397,7 @@ snmpv3_get_engine_time(void)
 /**
  * Reset current engine time to 0
  */
-void
-snmpv3_reset_engine_time(void)
+void snmpv3_reset_engine_time(void)
 {
     enginetime = 0;
 }

@@ -9,7 +9,7 @@
 #include <rtdevice.h>
 
 /* defined the LEDR pin: PC.14 */
-#define LEDR   "PC.14"
+#define LEDR "PC.14"
 
 int main(void)
 {

@@ -30,8 +30,8 @@ struct nu_dac
 {
     struct rt_dac_device dev;
     const struct nu_module m_module;
-    rt_uint32_t  chn_msk;
-    rt_uint32_t  max_chn_num;
+    rt_uint32_t chn_msk;
+    rt_uint32_t max_chn_num;
 };
 typedef struct nu_dac *nu_dac_t;
 
@@ -45,16 +45,19 @@ int rt_hw_dac_init(void);
 
 /* Static Variables ----------------------------------------------------------*/
 
-static struct nu_dac nu_dac_arr [] =
-{
+static struct nu_dac nu_dac_arr[] = {
 #if defined(BSP_USING_DAC0)
     {
-        .m_module = { .name = "dac0", .base = DAC0 }, .chn_msk = 0, .max_chn_num = 1,
+        .m_module = { .name = "dac0", .base = DAC0 },
+        .chn_msk = 0,
+        .max_chn_num = 1,
     },
 #endif
 #if defined(BSP_USING_DAC1)
     {
-        .m_module = { .name = "dac1", .base = DAC1 }, .chn_msk = 0, .max_chn_num = 1,
+        .m_module = { .name = "dac1", .base = DAC1 },
+        .chn_msk = 0,
+        .max_chn_num = 1,
     },
 #endif
 };
@@ -69,7 +72,9 @@ static rt_err_t nu_dac_enabled(struct rt_dac_device *device, rt_uint32_t channel
     RT_ASSERT(device);
 
     if (channel >= psNuDAC->max_chn_num)
+    {
         return -(RT_EINVAL);
+    }
 
     if (!(psNuDAC->chn_msk & (0x1 << channel)))
     {
@@ -93,7 +98,9 @@ static rt_err_t nu_dac_disabled(struct rt_dac_device *device, rt_uint32_t channe
     RT_ASSERT(device);
 
     if (channel >= psNuDAC->max_chn_num)
+    {
         return -(RT_EINVAL);
+    }
 
     if (psNuDAC->chn_msk & (0x1 << channel))
     {
@@ -137,11 +144,10 @@ exit_nu_dac_convert:
     return ret;
 }
 
-static const struct rt_dac_ops nu_dac_ops =
-{
+static const struct rt_dac_ops nu_dac_ops = {
     .disabled = nu_dac_disabled,
-    .enabled  = nu_dac_enabled,
-    .convert  = nu_dac_convert,
+    .enabled = nu_dac_enabled,
+    .convert = nu_dac_convert,
 };
 
 int rt_hw_dac_init(void)

@@ -15,10 +15,10 @@
 #if defined(RT_USING_PIN)
 
 /* defined the BTN0 pin: PB.0 */
-#define BTN0   NU_GET_PININDEX(NU_PB, 0)
+#define BTN0 NU_GET_PININDEX(NU_PB, 0)
 
 /* defined the BTN1 pin: PB.1 */
-#define BTN1   NU_GET_PININDEX(NU_PB, 1)
+#define BTN1 NU_GET_PININDEX(NU_PB, 1)
 
 static volatile rt_int32_t s_btn_press_count = 0;
 
@@ -43,7 +43,7 @@ static int pm_cko_enable(void)
 
     return RT_EOK;
 }
-MSH_CMD_EXPORT(pm_cko_enable, enable CLKO HCLK/4 output);
+MSH_CMD_EXPORT(pm_cko_enable, enable CLKO HCLK / 4 output);
 
 #if defined(BOARD_USING_NUFUN_BUTTON)
 static int pm_test_pin_init(void)
@@ -85,17 +85,17 @@ MSH_CMD_EXPORT(pm_test_pin_init, init PM test wakeup buttons);
 
 #if defined(RT_USING_ALARM)
 
-#define ENCODE_TM(tm, year, mon, mday, hour, min, sec)      \
-do                                                          \
-{                                                           \
-    rt_memset(&(tm), 0, sizeof(tm));                        \
-    (tm).tm_year = (year) - 1900;                           \
-    (tm).tm_mon  = (mon) - 1;                               \
-    (tm).tm_mday = (mday);                                  \
-    (tm).tm_hour = (hour);                                  \
-    (tm).tm_min  = (min);                                   \
-    (tm).tm_sec  = (sec);                                   \
-} while (0)
+#define ENCODE_TM(tm, year, mon, mday, hour, min, sec) \
+    do                                                 \
+    {                                                  \
+        rt_memset(&(tm), 0, sizeof(tm));               \
+        (tm).tm_year = (year) - 1900;                  \
+        (tm).tm_mon = (mon) - 1;                       \
+        (tm).tm_mday = (mday);                         \
+        (tm).tm_hour = (hour);                         \
+        (tm).tm_min = (min);                           \
+        (tm).tm_sec = (sec);                           \
+    } while (0)
 
 static struct rt_semaphore s_alarm_sem;
 static rt_bool_t s_alarm_sem_inited = RT_FALSE;

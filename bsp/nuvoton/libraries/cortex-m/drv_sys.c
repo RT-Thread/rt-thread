@@ -37,13 +37,13 @@ void nu_pin_func(rt_base_t pin, int data)
         return;
     }
 
-    pin_index  = NU_GET_PINS(pin);
+    pin_index = NU_GET_PINS(pin);
     port_index = NU_GET_PORT(pin);
-    GPx_MFPx   = ((__IO rt_uint32_t *) &SYS->GPA_MFPL + (port_index * 2) + (pin_index / 8));
-    MFP_Msk    = NU_MFP_MSK(pin_index);
+    GPx_MFPx = ((__IO rt_uint32_t *)&SYS->GPA_MFPL + (port_index * 2) + (pin_index / 8));
+    MFP_Msk = NU_MFP_MSK(pin_index);
 
     level = rt_hw_interrupt_disable();
-    *GPx_MFPx  = (*GPx_MFPx & (~MFP_Msk)) | data;
+    *GPx_MFPx = (*GPx_MFPx & (~MFP_Msk)) | data;
     rt_hw_interrupt_enable(level);
 }
 
@@ -64,14 +64,14 @@ void nu_pin_func(rt_base_t pin, int data)
         return;
     }
 
-    pin_index  = NU_GET_PINS(pin);
+    pin_index = NU_GET_PINS(pin);
     port_index = NU_GET_PORT(pin);
-    GPx_MFPx   = ((__IO rt_uint32_t *) &SYS->GPA_MFP0) + port_index * 4 + (pin_index / 4);
-    MFP_Msk    = NU_MFP_MSK(pin_index);
+    GPx_MFPx = ((__IO rt_uint32_t *)&SYS->GPA_MFP0) + port_index * 4 + (pin_index / 4);
+    MFP_Msk = NU_MFP_MSK(pin_index);
 
     level = rt_hw_interrupt_disable();
     GPx_MFPx_org = *GPx_MFPx;
-    *GPx_MFPx    = (GPx_MFPx_org & (~MFP_Msk)) | data;
+    *GPx_MFPx = (GPx_MFPx_org & (~MFP_Msk)) | data;
     rt_hw_interrupt_enable(level);
 }
 
@@ -143,14 +143,20 @@ void devmem(int argc, char *argv[])
     if (argc == 3)
     {
         if (rt_sscanf(argv[2], "0x%x", &value) != 1)
+        {
             goto exit_devmem;
+        }
         mode = 1; /*Write*/
     }
 
     if (rt_sscanf(argv[1], "0x%x", &u32Addr) != 1)
+    {
         goto exit_devmem;
+    }
     else if (!u32Addr || u32Addr & (4 - 1))
+    {
         goto exit_devmem;
+    }
 
     if (mode)
     {
@@ -193,14 +199,20 @@ void devmem2(int argc, char *argv[])
     if (argc == 3)
     {
         if (rt_sscanf(argv[2], "%u", &value) != 1)
+        {
             goto exit_devmem;
+        }
         word_count = value;
     }
 
     if (rt_sscanf(argv[1], "0x%x", &u32Addr) != 1)
+    {
         goto exit_devmem;
+    }
     else if (!u32Addr || u32Addr & (4 - 1))
+    {
         goto exit_devmem;
+    }
 
     if (word_count > 0)
     {
@@ -254,7 +266,7 @@ rt_err_t rt_hw_spi_device_attach(const char *bus_name, const char *device_name, 
     rt_pin_write(cs, PIN_HIGH);
 
     result = rt_spi_bus_attach_device(spi_device, device_name, bus_name, (void *)cs_pin);
-    if(result != RT_EOK)
+    if (result != RT_EOK)
     {
         LOG_E("spi bus attach device failed!");
     }
@@ -273,7 +285,7 @@ __exit:
         }
     }
 
-    return  result;
+    return result;
 }
 #endif
 
@@ -315,6 +327,6 @@ __exit:
         }
     }
 
-    return  result;
+    return result;
 }
 #endif

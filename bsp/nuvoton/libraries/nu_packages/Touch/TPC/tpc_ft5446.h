@@ -13,12 +13,12 @@
 
 #include <rtdevice.h>
 
-#define FT_REGITER_LEN           1
-#define FT_MAX_TOUCH             5
-#define FT5446_ADDRESS           0x38
+#define FT_REGITER_LEN 1
+#define FT_MAX_TOUCH   5
+#define FT5446_ADDRESS 0x38
 
-#if defined(__CC_ARM)   /* ARMCC compiler */
-    #pragma anon_unions
+#if defined(__CC_ARM) /* ARMCC compiler */
+#pragma anon_unions
 #endif
 
 typedef struct
@@ -29,13 +29,13 @@ typedef struct
         uint8_t m_u8XH;
         struct
         {
-            uint8_t u8X_11_8: 4;
-            uint8_t : 2;
-            uint8_t u8EvtFlag: 2;
-#define FT_EVENTFLAG_PRESS_DOWN   0x0
-#define FT_EVENTFLAG_LIFT_UP      0x1
-#define FT_EVENTFLAG_CONTACT      0x2
-#define FT_EVENTFLAG_NONE         0x3
+            uint8_t u8X_11_8  : 4;
+            uint8_t           : 2;
+            uint8_t u8EvtFlag : 2;
+#define FT_EVENTFLAG_PRESS_DOWN 0x0
+#define FT_EVENTFLAG_LIFT_UP    0x1
+#define FT_EVENTFLAG_CONTACT    0x2
+#define FT_EVENTFLAG_NONE       0x3
         };
     };
 
@@ -55,8 +55,8 @@ typedef struct
         uint8_t m_u8YH;
         struct
         {
-            uint8_t u8Y_11_8: 4;
-            uint8_t u8TouchID: 4;     /* Touch ID of Touch Point, this value is 0x0F when the ID is invalid */
+            uint8_t u8Y_11_8  : 4;
+            uint8_t u8TouchID : 4; /* Touch ID of Touch Point, this value is 0x0F when the ID is invalid */
         };
     };
 
@@ -71,7 +71,7 @@ typedef struct
     };
 
     //07H
-    uint8_t m_u8Weight;  /* Touch pressure value */
+    uint8_t m_u8Weight; /* Touch pressure value */
 
     //08H
     union
@@ -79,14 +79,14 @@ typedef struct
         uint8_t m_u8Misc;
         struct
         {
-            uint8_t : 4;
-            uint8_t u8TouchArea: 4;  /* Touch area value */
+            uint8_t             : 4;
+            uint8_t u8TouchArea : 4; /* Touch area value */
         };
     };
 
 } S_FT_TP;
 
-#if defined(__CC_ARM)   /* ARMCC compiler */
+#if defined(__CC_ARM) /* ARMCC compiler */
 #pragma pack(push)
 #pragma pack(4)
 #endif
@@ -96,25 +96,25 @@ typedef struct
     union
     {
         uint8_t m_u8ModeSwitch;
-#define FT_DEVICE_MODE_WORKING   0x0
-#define FT_DEVICE_MODE_TEST      0x4
+#define FT_DEVICE_MODE_WORKING 0x0
+#define FT_DEVICE_MODE_TEST    0x4
 
         struct
         {
-            uint8_t : 4;
-            uint8_t u8DevMode: 3;
-            uint8_t : 1;
+            uint8_t           : 4;
+            uint8_t u8DevMode : 3;
+            uint8_t           : 1;
         };
     };
 
     uint8_t m_u8Guesture;
-#define FT_GESTURE_ID_MOVE_UP       0x10
-#define FT_GESTURE_ID_MOVE_RIGHT    0x14
-#define FT_GESTURE_ID_MOVE_DOWN     0x18
-#define FT_GESTURE_ID_MOVE_LEFT     0x1C
-#define FT_GESTURE_ID_MOVE_IN       0x48
-#define FT_GESTURE_ID_MOVE_OUT      0x49
-#define FT_GESTURE_ID_MOVE_NONE     0x00
+#define FT_GESTURE_ID_MOVE_UP    0x10
+#define FT_GESTURE_ID_MOVE_RIGHT 0x14
+#define FT_GESTURE_ID_MOVE_DOWN  0x18
+#define FT_GESTURE_ID_MOVE_LEFT  0x1C
+#define FT_GESTURE_ID_MOVE_IN    0x48
+#define FT_GESTURE_ID_MOVE_OUT   0x49
+#define FT_GESTURE_ID_MOVE_NONE  0x00
 
     union
     {
@@ -122,8 +122,8 @@ typedef struct
 
         struct
         {
-            uint8_t u8TDStatus: 4;
-            uint8_t : 4;
+            uint8_t u8TDStatus : 4;
+            uint8_t            : 4;
         };
     };
 
@@ -131,7 +131,7 @@ typedef struct
 
 } S_FT_REGMAP;
 
-#if defined(__CC_ARM)   /* ARMCC compiler */
+#if defined(__CC_ARM) /* ARMCC compiler */
 #pragma pack(pop)
 #endif
 

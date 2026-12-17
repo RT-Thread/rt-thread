@@ -10,12 +10,12 @@
 #include "sensor_tmp112.h"
 
 #define DBG_ENABLE
-#define DBG_LEVEL DBG_LOG
-#define DBG_SECTION_NAME  "sensor.tmp112"
+#define DBG_LEVEL        DBG_LOG
+#define DBG_SECTION_NAME "sensor.tmp112"
 #define DBG_COLOR
 #include <rtdbg.h>
 
-#define TMP112_I2C_SLAVE_ADDR          0x48
+#define TMP112_I2C_SLAVE_ADDR 0x48
 
 #define TMP112_REG_TEMP 0x00
 #define TMP112_REG_CONF 0x01
@@ -23,23 +23,23 @@
 #define TMP112_REG_MAX  0x03
 
 #define TMP112_RESOLUTION 12
-#define TMP112_SHIFT1 (16 - TMP112_RESOLUTION)
-#define TMP112_SHIFT2 (TMP112_RESOLUTION - 8)
+#define TMP112_SHIFT1     (16 - TMP112_RESOLUTION)
+#define TMP112_SHIFT2     (TMP112_RESOLUTION - 8)
 
 static rt_err_t tmp112_i2c_read_reg(struct rt_i2c_bus_device *i2c_bus_dev, const uint8_t u8Reg, uint16_t *pu16Data)
 {
     struct rt_i2c_msg msgs[2];
     uint8_t buf[2];
 
-    msgs[0].addr  = TMP112_I2C_SLAVE_ADDR;        /* Slave address */
-    msgs[0].flags = RT_I2C_WR;                      /* Write flag */
-    msgs[0].buf   = (rt_uint8_t *)&u8Reg;              /* Slave register address */
-    msgs[0].len   = 1;                     /* Number of bytes sent */
+    msgs[0].addr = TMP112_I2C_SLAVE_ADDR; /* Slave address */
+    msgs[0].flags = RT_I2C_WR;            /* Write flag */
+    msgs[0].buf = (rt_uint8_t *)&u8Reg;   /* Slave register address */
+    msgs[0].len = 1;                      /* Number of bytes sent */
 
-    msgs[1].addr  = TMP112_I2C_SLAVE_ADDR;        /* Slave address */
-    msgs[1].flags = RT_I2C_RD;                      /* Read flag without READ_ACK */
-    msgs[1].buf   = (rt_uint8_t *)&buf[0];             /* Read data pointer */
-    msgs[1].len   = 2;                         /* Number of bytes read */
+    msgs[1].addr = TMP112_I2C_SLAVE_ADDR; /* Slave address */
+    msgs[1].flags = RT_I2C_RD;            /* Read flag without READ_ACK */
+    msgs[1].buf = (rt_uint8_t *)&buf[0];  /* Read data pointer */
+    msgs[1].len = 2;                      /* Number of bytes read */
 
     if (rt_i2c_transfer(i2c_bus_dev, &msgs[0], 2) != 2)
     {
@@ -54,16 +54,16 @@ static rt_err_t tmp112_i2c_read_reg(struct rt_i2c_bus_device *i2c_bus_dev, const
 static rt_err_t tmp112_i2c_write_reg(struct rt_i2c_bus_device *i2c_bus_dev, uint8_t u8Reg, uint16_t u16Data)
 {
     struct rt_i2c_msg msg;
-    uint8_t reg_buf[3] = {0};
+    uint8_t reg_buf[3] = { 0 };
 
     reg_buf[0] = u8Reg;
     reg_buf[1] = (uint8_t)(u16Data >> 8);
     reg_buf[2] = (uint8_t)(u16Data & 0xFF);
 
-    msg.addr  = TMP112_I2C_SLAVE_ADDR;        /* Slave address */
-    msg.flags = RT_I2C_WR;                    /* Write flag */
-    msg.buf   = (rt_uint8_t *)reg_buf;        /* Slave register address */
-    msg.len   = 1 + 2;                        /* Number of bytes sent */
+    msg.addr = TMP112_I2C_SLAVE_ADDR; /* Slave address */
+    msg.flags = RT_I2C_WR;            /* Write flag */
+    msg.buf = (rt_uint8_t *)reg_buf;  /* Slave register address */
+    msg.len = 1 + 2;                  /* Number of bytes sent */
 
     if (rt_i2c_transfer(i2c_bus_dev, &msg, 1) != 1)
     {
@@ -80,7 +80,9 @@ static inline rt_err_t tmp112_get_temp(struct rt_i2c_bus_device *i2c_bus_dev, in
 
     ret = tmp112_i2c_read_reg(i2c_bus_dev, TMP112_REG_TEMP, &raw16);
     if (ret != RT_EOK)
+    {
         return ret;
+    }
 
     // TMP112 default: 12-bit, left-justified in 16-bit register (bits 15:4 valid)
     int16_t tmp = (int16_t)raw16;
@@ -131,8 +133,7 @@ static rt_err_t tmp112_control(struct rt_sensor_device *sensor, int cmd, void *a
     return RT_EOK;
 }
 
-static struct rt_sensor_ops sensor_ops =
-{
+static struct rt_sensor_ops sensor_ops = {
     tmp112_fetch_data,
     tmp112_control
 };
@@ -144,15 +145,17 @@ int rt_hw_tmp112_temp_init(const char *name, struct rt_sensor_config *cfg)
 
     sensor = rt_calloc(1, sizeof(struct rt_sensor_device));
     if (sensor == RT_NULL)
+    {
         return -(RT_ENOMEM);
+    }
 
-    sensor->info.type       = RT_SENSOR_CLASS_TEMP;
-    sensor->info.vendor     = RT_SENSOR_VENDOR_TI;
-    sensor->info.model      = "tmp112_temp";
-    sensor->info.unit       = RT_SENSOR_UNIT_DCELSIUS;
-    sensor->info.intf_type  = RT_SENSOR_INTF_I2C;
-    sensor->info.range_max  = 127;
-    sensor->info.range_min  = -128;
+    sensor->info.type = RT_SENSOR_CLASS_TEMP;
+    sensor->info.vendor = RT_SENSOR_VENDOR_TI;
+    sensor->info.model = "tmp112_temp";
+    sensor->info.unit = RT_SENSOR_UNIT_DCELSIUS;
+    sensor->info.intf_type = RT_SENSOR_INTF_I2C;
+    sensor->info.range_max = 127;
+    sensor->info.range_min = -128;
     sensor->info.period_min = 100; //100ms
 
     rt_memcpy(&sensor->config, cfg, sizeof(struct rt_sensor_config));

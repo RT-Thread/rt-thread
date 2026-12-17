@@ -7,23 +7,23 @@
 /* Includes ------------------------------------------------------------------*/
 #include "drv_sys.h"
 #if defined(BSP_USING_SPI_PDMA)
-    #include "drv_pdma.h"
+#include "drv_pdma.h"
 #endif
 
 /* Defines / Macros ----------------------------------------------------------*/
 #undef LOG_TAG
-#define LOG_TAG                 "drv.lpspi"
-#define DBG_TAG                 LOG_TAG
+#define LOG_TAG "drv.lpspi"
+#define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
 #ifndef NU_SPI_USE_PDMA_MIN_THRESHOLD
-    #define NU_SPI_USE_PDMA_MIN_THRESHOLD (128)
+#define NU_SPI_USE_PDMA_MIN_THRESHOLD (128)
 #endif
 
 #if defined(SYS_LPSPI0RST)
-    #define NU_LPSPI_RST(_idx)  SYS_LPSPI##_idx##RST
+#define NU_LPSPI_RST(_idx) SYS_LPSPI##_idx##RST
 #else
-    #define NU_LPSPI_RST(_idx)  LPSPI##_idx##_RST
+#define NU_LPSPI_RST(_idx) LPSPI##_idx##_RST
 #endif
 
 /* Types / Structures ---------------------------------------------------------*/
@@ -59,14 +59,12 @@ static rt_err_t nu_lpspi_bus_configure(struct rt_spi_device *device, struct rt_s
 static rt_ssize_t nu_lpspi_bus_xfer(struct rt_spi_device *device, struct rt_spi_message *message);
 
 /* Static Variables ----------------------------------------------------------*/
-static const struct rt_spi_ops nu_lpspi_ops =
-{
+static const struct rt_spi_ops nu_lpspi_ops = {
     .configure = nu_lpspi_bus_configure,
-    .xfer      = nu_lpspi_bus_xfer,
+    .xfer = nu_lpspi_bus_xfer,
 };
 
-static struct nu_lpspi nu_lpspi_arr[] =
-{
+static struct nu_lpspi nu_lpspi_arr[] = {
 #if defined(BSP_USING_LPSPI0)
     {
         .name = "lpspi0",
@@ -90,7 +88,7 @@ static struct nu_lpspi nu_lpspi_arr[] =
 #endif
 };
 
-#define NU_LPSPI_POLL_TIMEOUT    (0x100000UL)
+#define NU_LPSPI_POLL_TIMEOUT (0x100000UL)
 
 /* Functions Implementation --------------------------------------------------*/
 static void nu_lpspi_drain_rxfifo(LPSPI_T *spi_base)

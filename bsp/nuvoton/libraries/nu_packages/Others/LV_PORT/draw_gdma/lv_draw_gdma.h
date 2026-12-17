@@ -7,7 +7,8 @@
 #define LV_DRAW_GDMA_H
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
 /*********************
@@ -47,7 +48,6 @@ typedef struct
     uint32_t idx;
 } lv_draw_gdma_unit_t;
 
-
 /**********************
  * GLOBAL PROTOTYPES
  **********************/
@@ -83,7 +83,7 @@ void lv_draw_gdma_layer(lv_draw_task_t *t);
 /***********************
  * GLOBAL VARIABLES
  ***********************/
-extern struct dma350_ch_dev_t *const GDMA_CH_DEV_S[];
+extern struct dma350_ch_dev_t * const GDMA_CH_DEV_S[];
 /**********************
  *      MACROS
  **********************/

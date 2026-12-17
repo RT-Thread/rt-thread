@@ -10,7 +10,7 @@
 #define DBG_LVL DBG_INFO
 #include <rtdbg.h>
 
-static struct rt_i2c_client displib_client = {0};
+static struct rt_i2c_client displib_client = { 0 };
 
 rt_err_t displib_i2c_write(rt_uint8_t reg, rt_uint8_t value)
 {
@@ -21,10 +21,10 @@ rt_err_t displib_i2c_write(rt_uint8_t reg, rt_uint8_t value)
     buf[0] = reg;
     buf[1] = value;
 
-    msgs.addr  = dev->client_addr;
+    msgs.addr = dev->client_addr;
     msgs.flags = RT_I2C_WR;
-    msgs.buf   = buf;
-    msgs.len   = sizeof(buf);
+    msgs.buf = buf;
+    msgs.len = sizeof(buf);
 
     if (rt_i2c_transfer(dev->bus, &msgs, 1) == 1)
     {
@@ -40,18 +40,18 @@ rt_uint8_t displib_i2c_read(rt_uint8_t reg)
     struct rt_i2c_msg msgs[2];
     rt_uint8_t data;
 
-    msgs[0].addr  = dev->client_addr;
+    msgs[0].addr = dev->client_addr;
     msgs[0].flags = RT_I2C_WR;
-    msgs[0].buf   = &reg;
-    msgs[0].len   = 1;
+    msgs[0].buf = &reg;
+    msgs[0].len = 1;
 
-    msgs[1].addr  = dev->client_addr;
+    msgs[1].addr = dev->client_addr;
     msgs[1].flags = RT_I2C_RD;
-    msgs[1].buf   = &data;
-    msgs[1].len   = 1;
+    msgs[1].buf = &data;
+    msgs[1].len = 1;
 
     if ((rt_i2c_transfer(dev->bus, &msgs[0], 1) == 1) &&
-            (rt_i2c_transfer(dev->bus, &msgs[1], 1) == 1))
+        (rt_i2c_transfer(dev->bus, &msgs[1], 1) == 1))
     {
         return data;
     }

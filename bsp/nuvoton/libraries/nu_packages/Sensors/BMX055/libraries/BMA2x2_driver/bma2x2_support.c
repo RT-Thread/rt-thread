@@ -88,7 +88,7 @@
 *   sensor data using I2C or SPI communication
 *----------------------------------------------------------------------------*/
 #ifdef BMA2x2_API
-    /* \Brief: The function is used as I2C bus read
+/* \Brief: The function is used as I2C bus read
     *  \Return : Status of the I2C read
     *  \param dev_addr : The device address of the sensor
     *  \param reg_addr : Address of the first register,
@@ -97,8 +97,8 @@
     *               which is hold in an array
     *  \param cnt : The no of byte of data to be read
     */
-    s8 BMA2x2_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /* \Brief: The function is used as I2C bus write
+s8 BMA2x2_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/* \Brief: The function is used as I2C bus write
     *  \Return : Status of the I2C write
     *  \param dev_addr : The device address of the sensor
     *  \param reg_addr : Address of the first register,
@@ -107,8 +107,8 @@
     *      will be used for write the value into the register
     *  \param cnt : The no of byte of data to be write
     */
-    s8 BMA2x2_I2C_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /* \Brief: The function is used as SPI bus write
+s8 BMA2x2_I2C_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/* \Brief: The function is used as SPI bus write
     * \Return : Status of the SPI write
     * \param dev_addr : The device address of the sensor
     * \param reg_addr : Address of the first register,
@@ -117,20 +117,20 @@
     *  will be used for write the value into the register
     * \param cnt : The no of byte of data to be write
     */
-    s8 BMA2x2_SPI_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /* \Brief: The function is used as SPI bus read
+s8 BMA2x2_SPI_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/* \Brief: The function is used as SPI bus read
     * \Return : Status of the SPI read
     * \param dev_addr : The device address of the sensor
     * \param reg_addr : Address of the first register,
     *   will data is going to be read
     * \param reg_data : This data read from the sensor, which is hold in an array
     * \param cnt : The no of byte of data to be read */
-    s8 BMA2x2_SPI_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /*
+s8 BMA2x2_SPI_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/*
     * \Brief: SPI/I2C init routine
     */
-    s8 I2C_routine(void);
-    s8 SPI_routine(void);
+s8 I2C_routine(void);
+s8 SPI_routine(void);
 #endif
 /********************End of I2C/SPI function declarations*******************/
 /*  Brief : The delay routine
@@ -182,7 +182,6 @@ s32 bma2x2_data_readout_template(void)
     /* status of communication*/
     s32 com_rslt = ERROR;
 
-
     /*********************** START INITIALIZATION ************************
       * Based on the user need configure I2C or SPI interface.
       * It is example code to explain how to use the bma2x2 API*/
@@ -225,7 +224,7 @@ s32 bma2x2_data_readout_template(void)
     /* This API used to Write the bandwidth of the sensor input
     value have to be given
     bandwidth is set from the register 0x10 bits from 1 to 4*/
-    bw_value_u8 = 0x08;/* set bandwidth of 7.81Hz*/
+    bw_value_u8 = 0x08; /* set bandwidth of 7.81Hz*/
     com_rslt += bma2x2_set_bw(bw_value_u8);
 
     /* This API used to read back the written value of bandwidth*/
@@ -316,11 +315,11 @@ s8 SPI_routine(void)
 }
 
 /************** I2C/SPI buffer length ******/
-#define I2C_BUFFER_LEN 8
-#define SPI_BUFFER_LEN 5
-#define BMA2x2_BUS_READ_WRITE_ARRAY_INDEX   1
-#define BMA2x2_SPI_BUS_WRITE_CONTROL_BYTE   0x7F
-#define BMA2x2_SPI_BUS_READ_CONTROL_BYTE    0x80
+#define I2C_BUFFER_LEN                    8
+#define SPI_BUFFER_LEN                    5
+#define BMA2x2_BUS_READ_WRITE_ARRAY_INDEX 1
+#define BMA2x2_SPI_BUS_WRITE_CONTROL_BYTE 0x7F
+#define BMA2x2_SPI_BUS_READ_CONTROL_BYTE  0x80
 
 /*-------------------------------------------------------------------*
 *   This is a sample code for read and write the data by using I2C/SPI
@@ -404,7 +403,7 @@ s8 BMA2x2_I2C_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 s8 BMA2x2_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 {
     s32 iError = BMA2x2_INIT_VALUE;
-    u8 array[I2C_BUFFER_LEN] = {BMA2x2_INIT_VALUE};
+    u8 array[I2C_BUFFER_LEN] = { BMA2x2_INIT_VALUE };
     u8 stringpos = BMA2x2_INIT_VALUE;
 
     array[BMA2x2_INIT_VALUE] = reg_addr;
@@ -418,7 +417,9 @@ s8 BMA2x2_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
      * and FAILURE defined as -1
      */
     for (stringpos = BMA2x2_INIT_VALUE; stringpos < cnt; stringpos++)
+    {
         *(reg_data + stringpos) = array[stringpos];
+    }
     return (s8)iError;
 }
 
@@ -433,7 +434,7 @@ s8 BMA2x2_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 s8 BMA2x2_SPI_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 {
     s32 iError = BMA2x2_INIT_VALUE;
-    u8 array[SPI_BUFFER_LEN] = {0xFF};
+    u8 array[SPI_BUFFER_LEN] = { 0xFF };
     u8 stringpos;
     /*  For the SPI mode only 7 bits of register addresses are used.
     The MSB of register address is declared the bit what functionality it is
@@ -459,7 +460,7 @@ s8 BMA2x2_SPI_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
     for (stringpos = BMA2x2_INIT_VALUE; stringpos < cnt; stringpos++)
     {
         *(reg_data + stringpos) = array[stringpos +
-                                                  BMA2x2_BUS_READ_WRITE_ARRAY_INDEX];
+                                        BMA2x2_BUS_READ_WRITE_ARRAY_INDEX];
     }
     return (s8)iError;
 }

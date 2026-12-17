@@ -11,8 +11,8 @@
 #include "st_lps22hh_sensor_v1.h"
 
 #define DBG_ENABLE
-#define DBG_LEVEL DBG_LOG
-#define DBG_SECTION_NAME  "sensor.st.lps22hh"
+#define DBG_LEVEL        DBG_LOG
+#define DBG_SECTION_NAME "sensor.st.lps22hh"
 #define DBG_COLOR
 #include <rtdbg.h>
 
@@ -86,7 +86,7 @@ int32_t nu_i3c_read_reg(uint16_t address, uint16_t reg, uint8_t *data, uint16_t 
 
 static rt_err_t _lps22hh_init(struct rt_sensor_intf *intf)
 {
-    rt_uint8_t  id;
+    rt_uint8_t id;
     LPS22HH_IO_t io_ctx;
 
     if (RT_EOK != nu_i3c_init())
@@ -96,13 +96,13 @@ static rt_err_t _lps22hh_init(struct rt_sensor_intf *intf)
     }
 
     /* Configure the accelero driver */
-    io_ctx.BusType     = LPS22HH_I3C_BUS; /* I3C */
-    io_ctx.Address     = 0x5D;          //SA0 pin is connected to VDD.
-    io_ctx.Init        = rt_func_ok;
-    io_ctx.DeInit      = rt_func_ok;
-    io_ctx.ReadReg     = nu_i3c_read_reg;
-    io_ctx.WriteReg    = nu_i3c_write_reg;
-    io_ctx.GetTick     = get_tick;
+    io_ctx.BusType = LPS22HH_I3C_BUS; /* I3C */
+    io_ctx.Address = 0x5D;            //SA0 pin is connected to VDD.
+    io_ctx.Init = rt_func_ok;
+    io_ctx.DeInit = rt_func_ok;
+    io_ctx.ReadReg = nu_i3c_read_reg;
+    io_ctx.WriteReg = nu_i3c_write_reg;
+    io_ctx.GetTick = get_tick;
 
     if (LPS22HH_RegisterBusIO(&lps22hh_obj, &io_ctx) != LPS22HH_OK)
     {
@@ -214,7 +214,9 @@ static RT_SIZE_TYPE _lps22hh_fifo_get_data(rt_sensor_t sensor, struct rt_sensor_
             data[i].timestamp = rt_sensor_get_ts();
         }
         else
+        {
             break;
+        }
     }
 
     return i;
@@ -257,7 +259,9 @@ static rt_ssize_t lps22hh_fetch_data(struct rt_sensor_device *sensor, void *buf,
         return _lps22hh_fifo_get_data(sensor, buf, len);
     }
     else
+    {
         return 0;
+    }
 }
 
 static rt_err_t lps22hh_control(struct rt_sensor_device *sensor, int cmd, void *args)
@@ -286,8 +290,7 @@ static rt_err_t lps22hh_control(struct rt_sensor_device *sensor, int cmd, void *
     return result;
 }
 
-static struct rt_sensor_ops sensor_ops =
-{
+static struct rt_sensor_ops sensor_ops = {
     lps22hh_fetch_data,
     lps22hh_control
 };
@@ -301,13 +304,15 @@ int rt_hw_lps22hh_init(const char *name, struct rt_sensor_config *cfg)
     {
         sensor_baro = rt_calloc(1, sizeof(struct rt_sensor_device));
         if (sensor_baro == RT_NULL)
+        {
             return -1;
+        }
 
-        sensor_baro->info.type       = RT_SENSOR_CLASS_BARO;
-        sensor_baro->info.vendor     = RT_SENSOR_VENDOR_STM;
-        sensor_baro->info.model      = "lps22hh";
-        sensor_baro->info.unit       = RT_SENSOR_UNIT_PA;
-        sensor_baro->info.intf_type  = RT_SENSOR_INTF_I2C;
+        sensor_baro->info.type = RT_SENSOR_CLASS_BARO;
+        sensor_baro->info.vendor = RT_SENSOR_VENDOR_STM;
+        sensor_baro->info.model = "lps22hh";
+        sensor_baro->info.unit = RT_SENSOR_UNIT_PA;
+        sensor_baro->info.intf_type = RT_SENSOR_INTF_I2C;
         //sensor_baro->info.range_max  = SENSOR_ACC_RANGE_16G;
         //sensor_baro->info.range_min  = SENSOR_ACC_RANGE_2G;
         sensor_baro->info.period_min = 5;
@@ -335,7 +340,9 @@ int rt_hw_lps22hh_init(const char *name, struct rt_sensor_config *cfg)
 
 __exit:
     if (sensor_baro != RT_NULL)
+    {
         rt_free(sensor_baro);
+    }
 
     return -RT_ERROR;
 }

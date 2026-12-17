@@ -13,8 +13,8 @@
 #include "da9062_reg.h"
 
 #define DBG_ENABLE
-#define DBG_LEVEL DBG_LOG
-#define DBG_SECTION_NAME  "da9062"
+#define DBG_LEVEL        DBG_LOG
+#define DBG_SECTION_NAME "da9062"
 #define DBG_COLOR
 #include <rtdbg.h>
 
@@ -23,27 +23,28 @@ struct regmap_range
     uint32_t range_min;
     uint32_t range_max;
 };
-#define regmap_reg_range(low, high) { .range_min = low, .range_max = high, }
-#define ARRAY_SIZE(arr)    (sizeof(arr) / sizeof((arr)[0]))
+#define regmap_reg_range(low, high) { \
+    .range_min = low,                 \
+    .range_max = high,                \
+}
+#define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
 
 #define BYTE_TO_BINARY_PATTERN "%c %c %c %c %c %c %c %c"
-#define BYTE_TO_BINARY(byte)  \
-  (byte & 0x80 ? '1' : '0'), \
-  (byte & 0x40 ? '1' : '0'), \
-  (byte & 0x20 ? '1' : '0'), \
-  (byte & 0x10 ? '1' : '0'), \
-  (byte & 0x08 ? '1' : '0'), \
-  (byte & 0x04 ? '1' : '0'), \
-  (byte & 0x02 ? '1' : '0'), \
-  (byte & 0x01 ? '1' : '0')
+#define BYTE_TO_BINARY(byte)       \
+    (byte & 0x80 ? '1' : '0'),     \
+        (byte & 0x40 ? '1' : '0'), \
+        (byte & 0x20 ? '1' : '0'), \
+        (byte & 0x10 ? '1' : '0'), \
+        (byte & 0x08 ? '1' : '0'), \
+        (byte & 0x04 ? '1' : '0'), \
+        (byte & 0x02 ? '1' : '0'), \
+        (byte & 0x01 ? '1' : '0')
 
-
-#define DEF_DA9062_PAGE0_SLAVEADDR    (0xB0>>1)
+#define DEF_DA9062_PAGE0_SLAVEADDR (0xB0 >> 1)
 
 static struct rt_i2c_bus_device *g_psNuDA9062 = RT_NULL;
 
-static const struct regmap_range da9062_aa_readable_ranges[] =
-{
+static const struct regmap_range da9062_aa_readable_ranges[] = {
     regmap_reg_range(DA9062AA_PAGE_CON, DA9062AA_STATUS_B),
     regmap_reg_range(DA9062AA_STATUS_D, DA9062AA_EVENT_C),
     regmap_reg_range(DA9062AA_IRQ_MASK_A, DA9062AA_IRQ_MASK_C),
@@ -73,8 +74,7 @@ static const struct regmap_range da9062_aa_readable_ranges[] =
 #endif
 };
 
-static const struct regmap_range da9062_aa_writeable_ranges[] =
-{
+static const struct regmap_range da9062_aa_writeable_ranges[] = {
     regmap_reg_range(DA9062AA_PAGE_CON, DA9062AA_PAGE_CON),
     regmap_reg_range(DA9062AA_FAULT_LOG, DA9062AA_EVENT_C),
     regmap_reg_range(DA9062AA_IRQ_MASK_A, DA9062AA_IRQ_MASK_C),
@@ -98,8 +98,7 @@ static const struct regmap_range da9062_aa_writeable_ranges[] =
     regmap_reg_range(DA9062AA_GP_ID_0, DA9062AA_GP_ID_19),
 };
 
-static const struct regmap_range da9062_aa_volatile_ranges[] =
-{
+static const struct regmap_range da9062_aa_volatile_ranges[] = {
     regmap_reg_range(DA9062AA_PAGE_CON, DA9062AA_STATUS_B),
     regmap_reg_range(DA9062AA_STATUS_D, DA9062AA_EVENT_C),
     regmap_reg_range(DA9062AA_CONTROL_A, DA9062AA_CONTROL_B),
@@ -119,137 +118,136 @@ struct da9062_reg_label
     const char *name;
 };
 
-static const struct da9062_reg_label da9062_reg_labels[] =
-{
-    {DA9062AA_PAGE_CON,       "PAGE_CON"},
-    {DA9062AA_STATUS_A,       "STATUS_A"},
-    {DA9062AA_STATUS_B,       "STATUS_B"},
-    {DA9062AA_STATUS_D,       "STATUS_D"},
-    {DA9062AA_FAULT_LOG,      "FAULT_LOG"},
-    {DA9062AA_EVENT_A,        "EVENT_A"},
-    {DA9062AA_EVENT_B,        "EVENT_B"},
-    {DA9062AA_EVENT_C,        "EVENT_C"},
-    {DA9062AA_IRQ_MASK_A,     "IRQ_MASK_A"},
-    {DA9062AA_IRQ_MASK_B,     "IRQ_MASK_B"},
-    {DA9062AA_IRQ_MASK_C,     "IRQ_MASK_C"},
-    {DA9062AA_CONTROL_A,      "CONTROL_A"},
-    {DA9062AA_CONTROL_B,      "CONTROL_B"},
-    {DA9062AA_CONTROL_C,      "CONTROL_C"},
-    {DA9062AA_CONTROL_D,      "CONTROL_D"},
-    {DA9062AA_CONTROL_E,      "CONTROL_E"},
-    {DA9062AA_CONTROL_F,      "CONTROL_F"},
-    {DA9062AA_PD_DIS,         "PD_DIS"},
-    {DA9062AA_GPIO_0_1,       "GPIO_0_1"},
-    {DA9062AA_GPIO_2_3,       "GPIO_2_3"},
-    {DA9062AA_GPIO_4,         "GPIO_4"},
-    {DA9062AA_GPIO_WKUP_MODE, "GPIO_WKUP_MODE"},
-    {DA9062AA_GPIO_MODE0_4,   "GPIO_MODE0_4"},
-    {DA9062AA_GPIO_OUT0_2,    "GPIO_OUT0_2"},
-    {DA9062AA_GPIO_OUT3_4,    "GPIO_OUT3_4"},
-    {DA9062AA_BUCK2_CONT,     "BUCK2_CONT"},
-    {DA9062AA_BUCK1_CONT,     "BUCK1_CONT"},
-    {DA9062AA_BUCK4_CONT,     "BUCK4_CONT"},
-    {DA9062AA_BUCK3_CONT,     "BUCK3_CONT"},
-    {DA9062AA_LDO1_CONT,      "LDO1_CONT"},
-    {DA9062AA_LDO2_CONT,      "LDO2_CONT"},
-    {DA9062AA_LDO3_CONT,      "LDO3_CONT"},
-    {DA9062AA_LDO4_CONT,      "LDO4_CONT"},
-    {DA9062AA_DVC_1,          "DVC_1"},
-    {DA9062AA_COUNT_S,        "COUNT_S"},
-    {DA9062AA_COUNT_MI,       "COUNT_MI"},
-    {DA9062AA_COUNT_H,        "COUNT_H"},
-    {DA9062AA_COUNT_D,        "COUNT_D"},
-    {DA9062AA_COUNT_MO,       "COUNT_MO"},
-    {DA9062AA_COUNT_Y,        "COUNT_Y"},
-    {DA9062AA_ALARM_S,        "ALARM_S"},
-    {DA9062AA_ALARM_MI,       "ALARM_MI"},
-    {DA9062AA_ALARM_H,        "ALARM_H"},
-    {DA9062AA_ALARM_D,        "ALARM_D"},
-    {DA9062AA_ALARM_MO,       "ALARM_MO"},
-    {DA9062AA_ALARM_Y,        "ALARM_Y"},
-    {DA9062AA_SECOND_A,       "SECOND_A"},
-    {DA9062AA_SECOND_B,       "SECOND_B"},
-    {DA9062AA_SECOND_C,       "SECOND_C"},
-    {DA9062AA_SECOND_D,       "SECOND_D"},
-    {DA9062AA_SEQ,            "SEQ"},
-    {DA9062AA_SEQ_TIMER,      "SEQ_TIMER"},
-    {DA9062AA_ID_2_1,         "ID_2_1"},
-    {DA9062AA_ID_4_3,         "ID_4_3"},
-    {DA9062AA_ID_12_11,       "ID_12_11"},
-    {DA9062AA_ID_14_13,       "ID_14_13"},
-    {DA9062AA_ID_16_15,       "ID_16_15"},
-    {DA9062AA_ID_22_21,       "ID_22_21"},
-    {DA9062AA_ID_24_23,       "ID_24_23"},
-    {DA9062AA_ID_26_25,       "ID_26_25"},
-    {DA9062AA_ID_28_27,       "ID_28_27"},
-    {DA9062AA_ID_30_29,       "ID_30_29"},
-    {DA9062AA_ID_32_31,       "ID_32_31"},
-    {DA9062AA_SEQ_A,          "SEQ_A"},
-    {DA9062AA_SEQ_B,          "SEQ_B"},
-    {DA9062AA_WAIT,           "WAIT"},
-    {DA9062AA_EN_32K,         "EN_32K"},
-    {DA9062AA_RESET,          "RESET"},
-    {DA9062AA_BUCK_ILIM_A,    "BUCK_ILIM_A"},
-    {DA9062AA_BUCK_ILIM_B,    "BUCK_ILIM_B"},
-    {DA9062AA_BUCK_ILIM_C,    "BUCK_ILIM_C"},
-    {DA9062AA_BUCK2_CFG,      "BUCK2_CFG"},
-    {DA9062AA_BUCK1_CFG,      "BUCK1_CFG"},
-    {DA9062AA_BUCK4_CFG,      "BUCK4_CFG"},
-    {DA9062AA_BUCK3_CFG,      "BUCK3_CFG"},
-    {DA9062AA_VBUCK2_A,       "VBUCK2_A"},
-    {DA9062AA_VBUCK1_A,       "VBUCK1_A"},
-    {DA9062AA_VBUCK4_A,       "VBUCK4_A"},
-    {DA9062AA_VBUCK3_A,       "VBUCK3_A"},
-    {DA9062AA_VLDO1_A,        "VLDO1_A"},
-    {DA9062AA_VLDO2_A,        "VLDO2_A"},
-    {DA9062AA_VLDO3_A,        "VLDO3_A"},
-    {DA9062AA_VLDO4_A,        "VLDO4_A"},
-    {DA9062AA_VBUCK2_B,       "VBUCK2_B"},
-    {DA9062AA_VBUCK1_B,       "VBUCK1_B"},
-    {DA9062AA_VBUCK4_B,       "VBUCK4_B"},
-    {DA9062AA_VBUCK3_B,       "VBUCK3_B"},
-    {DA9062AA_VLDO1_B,        "VLDO1_B"},
-    {DA9062AA_VLDO2_B,        "VLDO2_B"},
-    {DA9062AA_VLDO3_B,        "VLDO3_B"},
-    {DA9062AA_VLDO4_B,        "VLDO4_B"},
-    {DA9062AA_BBAT_CONT,      "BBAT_CONT"},
-    {DA9062AA_INTERFACE,      "INTERFACE"},
-    {DA9062AA_CONFIG_A,       "CONFIG_A"},
-    {DA9062AA_CONFIG_B,       "CONFIG_B"},
-    {DA9062AA_CONFIG_C,       "CONFIG_C"},
-    {DA9062AA_CONFIG_D,       "CONFIG_D"},
-    {DA9062AA_CONFIG_E,       "CONFIG_E"},
-    {DA9062AA_CONFIG_G,       "CONFIG_G"},
-    {DA9062AA_CONFIG_H,       "CONFIG_H"},
-    {DA9062AA_CONFIG_I,       "CONFIG_I"},
-    {DA9062AA_CONFIG_J,       "CONFIG_J"},
-    {DA9062AA_CONFIG_K,       "CONFIG_K"},
-    {DA9062AA_CONFIG_M,       "CONFIG_M"},
-    {DA9062AA_TRIM_CLDR,      "TRIM_CLDR"},
-    {DA9062AA_GP_ID_0,        "GP_ID_0"},
-    {DA9062AA_GP_ID_1,        "GP_ID_1"},
-    {DA9062AA_GP_ID_2,        "GP_ID_2"},
-    {DA9062AA_GP_ID_3,        "GP_ID_3"},
-    {DA9062AA_GP_ID_4,        "GP_ID_4"},
-    {DA9062AA_GP_ID_5,        "GP_ID_5"},
-    {DA9062AA_GP_ID_6,        "GP_ID_6"},
-    {DA9062AA_GP_ID_7,        "GP_ID_7"},
-    {DA9062AA_GP_ID_8,        "GP_ID_8"},
-    {DA9062AA_GP_ID_9,        "GP_ID_9"},
-    {DA9062AA_GP_ID_10,       "GP_ID_10"},
-    {DA9062AA_GP_ID_11,       "GP_ID_11"},
-    {DA9062AA_GP_ID_12,       "GP_ID_12"},
-    {DA9062AA_GP_ID_13,       "GP_ID_13"},
-    {DA9062AA_GP_ID_14,       "GP_ID_14"},
-    {DA9062AA_GP_ID_15,       "GP_ID_15"},
-    {DA9062AA_GP_ID_16,       "GP_ID_16"},
-    {DA9062AA_GP_ID_17,       "GP_ID_17"},
-    {DA9062AA_GP_ID_18,       "GP_ID_18"},
-    {DA9062AA_GP_ID_19,       "GP_ID_19"},
-    {DA9062AA_DEVICE_ID,      "DEVICE_ID"},
-    {DA9062AA_VARIANT_ID,     "VARIANT_ID"},
-    {DA9062AA_CUSTOMER_ID,    "CUSTOMER_ID"},
-    {DA9062AA_CONFIG_ID,      "CONFIG_ID"},
+static const struct da9062_reg_label da9062_reg_labels[] = {
+    { DA9062AA_PAGE_CON, "PAGE_CON" },
+    { DA9062AA_STATUS_A, "STATUS_A" },
+    { DA9062AA_STATUS_B, "STATUS_B" },
+    { DA9062AA_STATUS_D, "STATUS_D" },
+    { DA9062AA_FAULT_LOG, "FAULT_LOG" },
+    { DA9062AA_EVENT_A, "EVENT_A" },
+    { DA9062AA_EVENT_B, "EVENT_B" },
+    { DA9062AA_EVENT_C, "EVENT_C" },
+    { DA9062AA_IRQ_MASK_A, "IRQ_MASK_A" },
+    { DA9062AA_IRQ_MASK_B, "IRQ_MASK_B" },
+    { DA9062AA_IRQ_MASK_C, "IRQ_MASK_C" },
+    { DA9062AA_CONTROL_A, "CONTROL_A" },
+    { DA9062AA_CONTROL_B, "CONTROL_B" },
+    { DA9062AA_CONTROL_C, "CONTROL_C" },
+    { DA9062AA_CONTROL_D, "CONTROL_D" },
+    { DA9062AA_CONTROL_E, "CONTROL_E" },
+    { DA9062AA_CONTROL_F, "CONTROL_F" },
+    { DA9062AA_PD_DIS, "PD_DIS" },
+    { DA9062AA_GPIO_0_1, "GPIO_0_1" },
+    { DA9062AA_GPIO_2_3, "GPIO_2_3" },
+    { DA9062AA_GPIO_4, "GPIO_4" },
+    { DA9062AA_GPIO_WKUP_MODE, "GPIO_WKUP_MODE" },
+    { DA9062AA_GPIO_MODE0_4, "GPIO_MODE0_4" },
+    { DA9062AA_GPIO_OUT0_2, "GPIO_OUT0_2" },
+    { DA9062AA_GPIO_OUT3_4, "GPIO_OUT3_4" },
+    { DA9062AA_BUCK2_CONT, "BUCK2_CONT" },
+    { DA9062AA_BUCK1_CONT, "BUCK1_CONT" },
+    { DA9062AA_BUCK4_CONT, "BUCK4_CONT" },
+    { DA9062AA_BUCK3_CONT, "BUCK3_CONT" },
+    { DA9062AA_LDO1_CONT, "LDO1_CONT" },
+    { DA9062AA_LDO2_CONT, "LDO2_CONT" },
+    { DA9062AA_LDO3_CONT, "LDO3_CONT" },
+    { DA9062AA_LDO4_CONT, "LDO4_CONT" },
+    { DA9062AA_DVC_1, "DVC_1" },
+    { DA9062AA_COUNT_S, "COUNT_S" },
+    { DA9062AA_COUNT_MI, "COUNT_MI" },
+    { DA9062AA_COUNT_H, "COUNT_H" },
+    { DA9062AA_COUNT_D, "COUNT_D" },
+    { DA9062AA_COUNT_MO, "COUNT_MO" },
+    { DA9062AA_COUNT_Y, "COUNT_Y" },
+    { DA9062AA_ALARM_S, "ALARM_S" },
+    { DA9062AA_ALARM_MI, "ALARM_MI" },
+    { DA9062AA_ALARM_H, "ALARM_H" },
+    { DA9062AA_ALARM_D, "ALARM_D" },
+    { DA9062AA_ALARM_MO, "ALARM_MO" },
+    { DA9062AA_ALARM_Y, "ALARM_Y" },
+    { DA9062AA_SECOND_A, "SECOND_A" },
+    { DA9062AA_SECOND_B, "SECOND_B" },
+    { DA9062AA_SECOND_C, "SECOND_C" },
+    { DA9062AA_SECOND_D, "SECOND_D" },
+    { DA9062AA_SEQ, "SEQ" },
+    { DA9062AA_SEQ_TIMER, "SEQ_TIMER" },
+    { DA9062AA_ID_2_1, "ID_2_1" },
+    { DA9062AA_ID_4_3, "ID_4_3" },
+    { DA9062AA_ID_12_11, "ID_12_11" },
+    { DA9062AA_ID_14_13, "ID_14_13" },
+    { DA9062AA_ID_16_15, "ID_16_15" },
+    { DA9062AA_ID_22_21, "ID_22_21" },
+    { DA9062AA_ID_24_23, "ID_24_23" },
+    { DA9062AA_ID_26_25, "ID_26_25" },
+    { DA9062AA_ID_28_27, "ID_28_27" },
+    { DA9062AA_ID_30_29, "ID_30_29" },
+    { DA9062AA_ID_32_31, "ID_32_31" },
+    { DA9062AA_SEQ_A, "SEQ_A" },
+    { DA9062AA_SEQ_B, "SEQ_B" },
+    { DA9062AA_WAIT, "WAIT" },
+    { DA9062AA_EN_32K, "EN_32K" },
+    { DA9062AA_RESET, "RESET" },
+    { DA9062AA_BUCK_ILIM_A, "BUCK_ILIM_A" },
+    { DA9062AA_BUCK_ILIM_B, "BUCK_ILIM_B" },
+    { DA9062AA_BUCK_ILIM_C, "BUCK_ILIM_C" },
+    { DA9062AA_BUCK2_CFG, "BUCK2_CFG" },
+    { DA9062AA_BUCK1_CFG, "BUCK1_CFG" },
+    { DA9062AA_BUCK4_CFG, "BUCK4_CFG" },
+    { DA9062AA_BUCK3_CFG, "BUCK3_CFG" },
+    { DA9062AA_VBUCK2_A, "VBUCK2_A" },
+    { DA9062AA_VBUCK1_A, "VBUCK1_A" },
+    { DA9062AA_VBUCK4_A, "VBUCK4_A" },
+    { DA9062AA_VBUCK3_A, "VBUCK3_A" },
+    { DA9062AA_VLDO1_A, "VLDO1_A" },
+    { DA9062AA_VLDO2_A, "VLDO2_A" },
+    { DA9062AA_VLDO3_A, "VLDO3_A" },
+    { DA9062AA_VLDO4_A, "VLDO4_A" },
+    { DA9062AA_VBUCK2_B, "VBUCK2_B" },
+    { DA9062AA_VBUCK1_B, "VBUCK1_B" },
+    { DA9062AA_VBUCK4_B, "VBUCK4_B" },
+    { DA9062AA_VBUCK3_B, "VBUCK3_B" },
+    { DA9062AA_VLDO1_B, "VLDO1_B" },
+    { DA9062AA_VLDO2_B, "VLDO2_B" },
+    { DA9062AA_VLDO3_B, "VLDO3_B" },
+    { DA9062AA_VLDO4_B, "VLDO4_B" },
+    { DA9062AA_BBAT_CONT, "BBAT_CONT" },
+    { DA9062AA_INTERFACE, "INTERFACE" },
+    { DA9062AA_CONFIG_A, "CONFIG_A" },
+    { DA9062AA_CONFIG_B, "CONFIG_B" },
+    { DA9062AA_CONFIG_C, "CONFIG_C" },
+    { DA9062AA_CONFIG_D, "CONFIG_D" },
+    { DA9062AA_CONFIG_E, "CONFIG_E" },
+    { DA9062AA_CONFIG_G, "CONFIG_G" },
+    { DA9062AA_CONFIG_H, "CONFIG_H" },
+    { DA9062AA_CONFIG_I, "CONFIG_I" },
+    { DA9062AA_CONFIG_J, "CONFIG_J" },
+    { DA9062AA_CONFIG_K, "CONFIG_K" },
+    { DA9062AA_CONFIG_M, "CONFIG_M" },
+    { DA9062AA_TRIM_CLDR, "TRIM_CLDR" },
+    { DA9062AA_GP_ID_0, "GP_ID_0" },
+    { DA9062AA_GP_ID_1, "GP_ID_1" },
+    { DA9062AA_GP_ID_2, "GP_ID_2" },
+    { DA9062AA_GP_ID_3, "GP_ID_3" },
+    { DA9062AA_GP_ID_4, "GP_ID_4" },
+    { DA9062AA_GP_ID_5, "GP_ID_5" },
+    { DA9062AA_GP_ID_6, "GP_ID_6" },
+    { DA9062AA_GP_ID_7, "GP_ID_7" },
+    { DA9062AA_GP_ID_8, "GP_ID_8" },
+    { DA9062AA_GP_ID_9, "GP_ID_9" },
+    { DA9062AA_GP_ID_10, "GP_ID_10" },
+    { DA9062AA_GP_ID_11, "GP_ID_11" },
+    { DA9062AA_GP_ID_12, "GP_ID_12" },
+    { DA9062AA_GP_ID_13, "GP_ID_13" },
+    { DA9062AA_GP_ID_14, "GP_ID_14" },
+    { DA9062AA_GP_ID_15, "GP_ID_15" },
+    { DA9062AA_GP_ID_16, "GP_ID_16" },
+    { DA9062AA_GP_ID_17, "GP_ID_17" },
+    { DA9062AA_GP_ID_18, "GP_ID_18" },
+    { DA9062AA_GP_ID_19, "GP_ID_19" },
+    { DA9062AA_DEVICE_ID, "DEVICE_ID" },
+    { DA9062AA_VARIANT_ID, "VARIANT_ID" },
+    { DA9062AA_CUSTOMER_ID, "CUSTOMER_ID" },
+    { DA9062AA_CONFIG_ID, "CONFIG_ID" },
 };
 
 static const char *da9062_reg_name(uint16_t addr)
@@ -257,7 +255,9 @@ static const char *da9062_reg_name(uint16_t addr)
     for (int i = 0; i < (int)ARRAY_SIZE(da9062_reg_labels); i++)
     {
         if (da9062_reg_labels[i].addr == addr)
+        {
             return da9062_reg_labels[i].name;
+        }
     }
     return "UNKNOWN";
 }
@@ -902,13 +902,13 @@ static int da9062_i2c_write(uint8_t u8addr, uint8_t u8data)
 
     RT_ASSERT(g_psNuDA9062 != NULL);
 
-    au8TxData[0] = u8addr;          //addr [ 7:0]
-    au8TxData[1] = u8data;          //data [ 7:0]
+    au8TxData[0] = u8addr; //addr [ 7:0]
+    au8TxData[1] = u8data; //data [ 7:0]
 
-    msg.addr  = DEF_DA9062_PAGE0_SLAVEADDR;      /* Slave address */
-    msg.flags = RT_I2C_WR;                       /* Write flag */
-    msg.buf   = (rt_uint8_t *)&au8TxData[0];     /* Slave register address */
-    msg.len   = sizeof(au8TxData);               /* Number of bytes sent */
+    msg.addr = DEF_DA9062_PAGE0_SLAVEADDR; /* Slave address */
+    msg.flags = RT_I2C_WR;                 /* Write flag */
+    msg.buf = (rt_uint8_t *)&au8TxData[0]; /* Slave register address */
+    msg.len = sizeof(au8TxData);           /* Number of bytes sent */
 
     if (g_psNuDA9062 && rt_i2c_transfer(g_psNuDA9062, &msg, 1) != 1)
     {
@@ -927,17 +927,17 @@ static int da9062_i2c_read(uint8_t u8addr, uint8_t *pu8data)
     RT_ASSERT(g_psNuDA9062 != NULL);
     RT_ASSERT(pu8data != NULL);
 
-    u8TxData      = u8addr;        //addr [ 7:0]
+    u8TxData = u8addr; //addr [ 7:0]
 
-    msgs[0].addr  = DEF_DA9062_PAGE0_SLAVEADDR;  /* Slave address */
-    msgs[0].flags = RT_I2C_WR;                   /* Write flag */
-    msgs[0].buf   = (rt_uint8_t *)&u8TxData;     /* Number of bytes sent */
-    msgs[0].len   = sizeof(u8TxData);            /* Number of bytes read */
+    msgs[0].addr = DEF_DA9062_PAGE0_SLAVEADDR; /* Slave address */
+    msgs[0].flags = RT_I2C_WR;                 /* Write flag */
+    msgs[0].buf = (rt_uint8_t *)&u8TxData;     /* Number of bytes sent */
+    msgs[0].len = sizeof(u8TxData);            /* Number of bytes read */
 
-    msgs[1].addr  = DEF_DA9062_PAGE0_SLAVEADDR;  /* Slave address */
-    msgs[1].flags = RT_I2C_RD;                   /* Read flag */
-    msgs[1].buf   = (rt_uint8_t *)pu8data ;      /* Read data pointer */
-    msgs[1].len   = 1;                           /* Number of bytes read */
+    msgs[1].addr = DEF_DA9062_PAGE0_SLAVEADDR; /* Slave address */
+    msgs[1].flags = RT_I2C_RD;                 /* Read flag */
+    msgs[1].buf = (rt_uint8_t *)pu8data;       /* Read data pointer */
+    msgs[1].len = 1;                           /* Number of bytes read */
 
     if (rt_i2c_transfer(g_psNuDA9062, &msgs[0], 2) != 2)
     {
@@ -974,7 +974,7 @@ int da9062_regs_dump(void)
 
             da9062_decode_reg((uint16_t)start, u8Value, desc, sizeof(desc));
 
-            rt_kprintf("| 0x%03X | 0x%02X | %-15s | "BYTE_TO_BINARY_PATTERN" | %s\n",
+            rt_kprintf("| 0x%03X | 0x%02X | %-15s | " BYTE_TO_BINARY_PATTERN " | %s\n",
                        start,
                        u8Value,
                        name,

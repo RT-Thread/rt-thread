@@ -73,8 +73,6 @@ static void I3C_ControllerRoleEx(I3C_DEVICE_T *dev, uint32_t u32IsInit)
 
         rt_thread_mdelay(10);
     }
-
-
 }
 
 int32_t nu_i3c_init(void)
@@ -85,12 +83,11 @@ int32_t nu_i3c_init(void)
     return RT_EOK;
 }
 
-
 int32_t nu_i3c_write_reg(uint16_t address, uint16_t reg, uint8_t *data, uint16_t len)
 {
     int i = 0;
     int32_t iRet = I3C_STS_NO_ERR;
-    uint8_t write_buf[16] = {0};
+    uint8_t write_buf[16] = { 0 };
 
     write_buf[0] = (uint8_t)reg;
     rt_memcpy(&write_buf[1], data, len);

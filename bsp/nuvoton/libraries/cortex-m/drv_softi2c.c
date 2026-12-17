@@ -14,9 +14,9 @@
 #include "drv_log.h"
 
 #define DEFINE_NU_SOFT_I2C_BUS_CONFIG(_idx, _scl, _sda) \
-    {                                                    \
-        .scl = _scl,                                     \
-        .sda = _sda,                                     \
+    {                                                   \
+        .scl = _scl,                                    \
+        .sda = _sda,                                    \
         .bus_name = "softi2c" #_idx,                    \
     }
 
@@ -31,9 +31,8 @@
 #endif
 
 #if (!defined(BSP_USING_SOFT_I2C0) && !defined(BSP_USING_SOFT_I2C1))
-    #error "Please define at least one BSP_USING_SOFT_I2Cx"
+#error "Please define at least one BSP_USING_SOFT_I2Cx"
 #endif
-
 
 /* Types / Structures ---------------------------------------------------------*/
 struct nu_soft_i2c_config
@@ -57,8 +56,7 @@ static rt_int32_t nu_soft_i2c_get_sda(void *data);
 static rt_int32_t nu_soft_i2c_get_scl(void *data);
 
 /* Static Variables ----------------------------------------------------------*/
-static const struct nu_soft_i2c_config nu_soft_i2c_cfg[] =
-{
+static const struct nu_soft_i2c_config nu_soft_i2c_cfg[] = {
 #if defined(BSP_USING_SOFT_I2C0)
     NU_SOFT_I2C0_BUS_CONFIG,
 #endif
@@ -69,16 +67,15 @@ static const struct nu_soft_i2c_config nu_soft_i2c_cfg[] =
 
 static struct nu_soft_i2c nu_soft_i2c_obj[sizeof(nu_soft_i2c_cfg) / sizeof(nu_soft_i2c_cfg[0])];
 
-static const struct rt_i2c_bit_ops nu_soft_i2c_bit_ops =
-{
-    .data     = RT_NULL,
-    .set_sda  = nu_soft_i2c_set_sda,
-    .set_scl  = nu_soft_i2c_set_scl,
-    .get_sda  = nu_soft_i2c_get_sda,
-    .get_scl  = nu_soft_i2c_get_scl,
-    .udelay   = nu_soft_i2c_udelay,
+static const struct rt_i2c_bit_ops nu_soft_i2c_bit_ops = {
+    .data = RT_NULL,
+    .set_sda = nu_soft_i2c_set_sda,
+    .set_scl = nu_soft_i2c_set_scl,
+    .get_sda = nu_soft_i2c_get_sda,
+    .get_scl = nu_soft_i2c_get_scl,
+    .udelay = nu_soft_i2c_udelay,
     .delay_us = 1,
-    .timeout  = 100
+    .timeout = 100
 };
 
 /* Functions Implementation --------------------------------------------------*/

@@ -9,18 +9,18 @@
 
 /* Defines / Macros ----------------------------------------------------------*/
 #undef LOG_TAG
-#define LOG_TAG                 "drv.lpi2c"
-#define DBG_TAG                 LOG_TAG
+#define LOG_TAG "drv.lpi2c"
+#define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define NU_LPI2C_MASTER_STATUS_START                       0x08UL
-#define NU_LPI2C_MASTER_STATUS_REPEAT_START                0x10UL
-#define NU_LPI2C_MASTER_STATUS_TRANSMIT_ADDRESS_ACK        0x18UL
-#define NU_LPI2C_MASTER_STATUS_TRANSMIT_DATA_ACK           0x28UL
-#define NU_LPI2C_MASTER_STATUS_RECEIVE_ADDRESS_ACK         0x40UL
-#define NU_LPI2C_MASTER_STATUS_RECEIVE_DATA_ACK            0x50UL
-#define NU_LPI2C_MASTER_STATUS_RECEIVE_DATA_NACK           0x58UL
-#define NU_LPI2C_MASTER_STATUS_BUS_RELEASED                0xF8UL
+#define NU_LPI2C_MASTER_STATUS_START                0x08UL
+#define NU_LPI2C_MASTER_STATUS_REPEAT_START         0x10UL
+#define NU_LPI2C_MASTER_STATUS_TRANSMIT_ADDRESS_ACK 0x18UL
+#define NU_LPI2C_MASTER_STATUS_TRANSMIT_DATA_ACK    0x28UL
+#define NU_LPI2C_MASTER_STATUS_RECEIVE_ADDRESS_ACK  0x40UL
+#define NU_LPI2C_MASTER_STATUS_RECEIVE_DATA_ACK     0x50UL
+#define NU_LPI2C_MASTER_STATUS_RECEIVE_DATA_NACK    0x58UL
+#define NU_LPI2C_MASTER_STATUS_BUS_RELEASED         0xF8UL
 
 /* Types / Structures ---------------------------------------------------------*/
 enum
@@ -49,17 +49,18 @@ static rt_err_t nu_lpi2c_bus_control(struct rt_i2c_bus_device *bus,
                                      void *pvArg);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_lpi2c_bus nu_lpi2c_arr[] =
-{
+static struct nu_lpi2c_bus nu_lpi2c_arr[] = {
 #if defined(BSP_USING_LPI2C0)
-    { .base = LPI2C0, .name = "lpi2c0", },
+    {
+        .base = LPI2C0,
+        .name = "lpi2c0",
+    },
 #endif
 };
 
-static const struct rt_i2c_bus_device_ops nu_lpi2c_ops =
-{
-    .master_xfer     = nu_lpi2c_mst_xfer,
-    .slave_xfer      = RT_NULL,
+static const struct rt_i2c_bus_device_ops nu_lpi2c_ops = {
+    .master_xfer = nu_lpi2c_mst_xfer,
+    .slave_xfer = RT_NULL,
     .i2c_bus_control = nu_lpi2c_bus_control
 };
 

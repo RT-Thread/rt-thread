@@ -13,12 +13,12 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define DEFINE_NU_I2C(_idx)    \
-    {                          \
-        .m_module = {          \
-            .base = I2C##_idx, \
+#define DEFINE_NU_I2C(_idx)      \
+    {                            \
+        .m_module = {            \
+            .base = I2C##_idx,   \
             .name = "i2c" #_idx, \
-        },                     \
+        },                       \
     }
 
 #define NU_I2C_MASTER_STATUS_START                        0x08UL
@@ -50,7 +50,7 @@
 #define NU_I2C_SLAVE_GC_ADDRESS_TRANSMIT_ARBITRATION_LOST 0xB0UL
 #define NU_I2C_STATUS_BUS_RELEASED                        0xF8UL
 #define NU_I2C_MASTER_STATUS_BUS_RELEASED                 NU_I2C_STATUS_BUS_RELEASED
-#define NU_I2C_SLAVE_STATUS_BUS_RELEASED              NU_I2C_STATUS_BUS_RELEASED
+#define NU_I2C_SLAVE_STATUS_BUS_RELEASED                  NU_I2C_STATUS_BUS_RELEASED
 
 /* Types / Structures ---------------------------------------------------------*/
 enum
@@ -86,8 +86,7 @@ static rt_ssize_t nu_i2c_mst_xfer(struct rt_i2c_bus_device *bus, struct rt_i2c_m
 static rt_err_t nu_i2c_bus_control(struct rt_i2c_bus_device *bus, int i32Cmd, void *pvArg);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_i2c_bus nu_i2c_arr [ ] =
-{
+static struct nu_i2c_bus nu_i2c_arr[] = {
 #if defined(BSP_USING_I2C0)
     DEFINE_NU_I2C(0),
 #endif
@@ -106,11 +105,10 @@ static struct nu_i2c_bus nu_i2c_arr [ ] =
 };
 
 #if defined(BSP_USING_I2C)
-static const struct rt_i2c_bus_device_ops nu_i2c_ops =
-{
-    .master_xfer        = nu_i2c_mst_xfer,
-    .slave_xfer         = RT_NULL,
-    .i2c_bus_control    = nu_i2c_bus_control
+static const struct rt_i2c_bus_device_ops nu_i2c_ops = {
+    .master_xfer = nu_i2c_mst_xfer,
+    .slave_xfer = RT_NULL,
+    .i2c_bus_control = nu_i2c_bus_control
 };
 #endif
 
@@ -121,7 +119,7 @@ static rt_err_t nu_i2c_bus_control(struct rt_i2c_bus_device *bus, int i32Cmd, vo
     rt_ubase_t uctrl_arg = (rt_ubase_t)pvArg;
 
     RT_ASSERT(bus);
-    nu_i2c = (nu_i2c_bus_t) bus;
+    nu_i2c = (nu_i2c_bus_t)bus;
 
     switch (i32Cmd)
     {
@@ -159,7 +157,7 @@ static inline rt_err_t nu_i2c_send_data(nu_i2c_bus_t nu_i2c, rt_uint8_t data)
 }
 
 static rt_err_t nu_i2c_send_address(nu_i2c_bus_t nu_i2c,
-                                    struct rt_i2c_msg  *msg)
+                                    struct rt_i2c_msg *msg)
 {
     rt_uint16_t flags = msg->flags;
     rt_uint16_t ignore_nack = msg->flags & RT_I2C_IGNORE_NACK;
@@ -176,7 +174,9 @@ static rt_err_t nu_i2c_send_address(nu_i2c_bus_t nu_i2c,
 
         ret = nu_i2c_send_data(nu_i2c, addr1);
         if (ret != RT_EOK) /* for timeout condition */
+        {
             return -RT_EIO;
+        }
 
         if ((I2C_GET_STATUS((I2C_T *)nu_i2c->m_module.base) != NU_I2C_MASTER_STATUS_TRANSMIT_ADDRESS_ACK) && !ignore_nack)
         {
@@ -185,9 +185,11 @@ static rt_err_t nu_i2c_send_address(nu_i2c_bus_t nu_i2c,
             return -RT_EIO;
         }
 
-        ret = nu_i2c_send_data(nu_i2c,  addr2);
+        ret = nu_i2c_send_data(nu_i2c, addr2);
         if (ret != RT_EOK) /* for timeout condition */
+        {
             return -RT_EIO;
+        }
 
         if ((I2C_GET_STATUS((I2C_T *)nu_i2c->m_module.base) != NU_I2C_MASTER_STATUS_TRANSMIT_ADDRESS_ACK) && !ignore_nack)
         {
@@ -203,7 +205,9 @@ static rt_err_t nu_i2c_send_address(nu_i2c_bus_t nu_i2c,
             I2C_SET_CONTROL_REG((I2C_T *)nu_i2c->m_module.base, I2C_CTL_STA_SI);
             ret = nu_i2c_wait_ready_with_timeout(nu_i2c);
             if (ret != RT_EOK) /* for timeout condition */
+            {
                 return -RT_EIO;
+            }
 
             if ((I2C_GET_STATUS((I2C_T *)nu_i2c->m_module.base) != NU_I2C_MASTER_STATUS_REPEAT_START) && !ignore_nack)
             {
@@ -214,9 +218,11 @@ static rt_err_t nu_i2c_send_address(nu_i2c_bus_t nu_i2c,
 
             addr1 |= 0x01;
 
-            ret = nu_i2c_send_data(nu_i2c,  addr1);
+            ret = nu_i2c_send_data(nu_i2c, addr1);
             if (ret != RT_EOK) /* for timeout condition */
+            {
                 return -RT_EIO;
+            }
 
             if ((I2C_GET_STATUS((I2C_T *)nu_i2c->m_module.base) != NU_I2C_MASTER_STATUS_RECEIVE_ADDRESS_ACK) && !ignore_nack)
             {
@@ -231,16 +237,18 @@ static rt_err_t nu_i2c_send_address(nu_i2c_bus_t nu_i2c,
         /* 7-bit addr */
         addr1 = msg->addr << 1;
         if (flags & RT_I2C_RD)
+        {
             addr1 |= 1;
+        }
 
         /* Send device address */
-        ret = nu_i2c_send_data(nu_i2c,  addr1); /* Send Address */
-        if (ret != RT_EOK) /* for timeout condition */
+        ret = nu_i2c_send_data(nu_i2c, addr1); /* Send Address */
+        if (ret != RT_EOK)                     /* for timeout condition */
+        {
             return -RT_EIO;
+        }
 
-        if ((I2C_GET_STATUS((I2C_T *)nu_i2c->m_module.base)
-                != ((flags & RT_I2C_RD) ? NU_I2C_MASTER_STATUS_RECEIVE_ADDRESS_ACK : NU_I2C_MASTER_STATUS_TRANSMIT_ADDRESS_ACK))
-                && !ignore_nack)
+        if ((I2C_GET_STATUS((I2C_T *)nu_i2c->m_module.base) != ((flags & RT_I2C_RD) ? NU_I2C_MASTER_STATUS_RECEIVE_ADDRESS_ACK : NU_I2C_MASTER_STATUS_TRANSMIT_ADDRESS_ACK)) && !ignore_nack)
         {
             //LOG_E("sending address failed");
             return -RT_EIO;

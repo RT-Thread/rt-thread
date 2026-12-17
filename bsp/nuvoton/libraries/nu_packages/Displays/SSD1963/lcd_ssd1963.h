@@ -11,21 +11,21 @@
 #include <rtdevice.h>
 
 #if defined(BOARD_USING_SSD1963_PIN_DC)
-    #define SET_RS              rt_pin_write(BOARD_USING_SSD1963_PIN_DC, 1)
-    #define CLR_RS              rt_pin_write(BOARD_USING_SSD1963_PIN_DC, 0)
+#define SET_RS rt_pin_write(BOARD_USING_SSD1963_PIN_DC, 1)
+#define CLR_RS rt_pin_write(BOARD_USING_SSD1963_PIN_DC, 0)
 #else
-    #define SET_RS
-    #define CLR_RS
+#define SET_RS
+#define CLR_RS
 #endif
 
-#define SET_RST             rt_pin_write(BOARD_USING_SSD1963_PIN_RESET, 1)
-#define CLR_RST             rt_pin_write(BOARD_USING_SSD1963_PIN_RESET, 0)
+#define SET_RST rt_pin_write(BOARD_USING_SSD1963_PIN_RESET, 1)
+#define CLR_RST rt_pin_write(BOARD_USING_SSD1963_PIN_RESET, 0)
 
-#define SET_BACKLIGHT_ON    rt_pin_write(BOARD_USING_SSD1963_PIN_BACKLIGHT, 1)
-#define SET_BACKLIGHT_OFF   rt_pin_write(BOARD_USING_SSD1963_PIN_BACKLIGHT, 0)
+#define SET_BACKLIGHT_ON  rt_pin_write(BOARD_USING_SSD1963_PIN_BACKLIGHT, 1)
+#define SET_BACKLIGHT_OFF rt_pin_write(BOARD_USING_SSD1963_PIN_BACKLIGHT, 0)
 
-#define SET_DISP_ON         rt_pin_write(BOARD_USING_SSD1963_PIN_DISPLAY, 1)
-#define SET_DISP_OFF        rt_pin_write(BOARD_USING_SSD1963_PIN_DISPLAY, 0)
+#define SET_DISP_ON  rt_pin_write(BOARD_USING_SSD1963_PIN_DISPLAY, 1)
+#define SET_DISP_OFF rt_pin_write(BOARD_USING_SSD1963_PIN_DISPLAY, 0)
 
 //
 // Physical display size
@@ -48,7 +48,7 @@ void ssd1963_lcd_get_pixel(char *color, int x, int y);
 void ssd1963_send_pixels(rt_uint16_t *pixels, int len);
 
 #if defined(NU_PKG_USING_SSD1963_EBI)
-    rt_err_t rt_hw_lcd_ssd1963_ebi_init(rt_uint32_t ebi_base);
+rt_err_t rt_hw_lcd_ssd1963_ebi_init(rt_uint32_t ebi_base);
 #endif
 
 #endif /* __LCD_SSD1963_H__ */

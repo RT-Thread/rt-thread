@@ -18,10 +18,10 @@
 
 /* ---------------- RMC ---------------- */
 #if defined(BSP_USING_RMC)
-#define IFDEF_BOARD_USING_RMC   &g_falRMC_AP, &g_falRMC_LD,
-#define FAL_PART_RMC  \
-            {FAL_PART_MAGIC_WORD, "LDROM",     "RMC_LD",  0x0,    RMC_LDROM_SIZE, 0},  \
-            {FAL_PART_MAGIC_WORD, "APROM",     "RMC_AP",  0x0,    RMC_APROM_SIZE, 0},
+#define IFDEF_BOARD_USING_RMC &g_falRMC_AP, &g_falRMC_LD,
+#define FAL_PART_RMC                                                    \
+    { FAL_PART_MAGIC_WORD, "LDROM", "RMC_LD", 0x0, RMC_LDROM_SIZE, 0 }, \
+        { FAL_PART_MAGIC_WORD, "APROM", "RMC_AP", 0x0, RMC_APROM_SIZE, 0 },
 #else
 #define IFDEF_BOARD_USING_RMC
 #define FAL_PART_RMC
@@ -29,10 +29,10 @@
 
 /* ---------------- QSPI ---------------- */
 #if defined(BOARD_USING_QSPI_FLASH) && defined(FAL_USING_SFUD_PORT)
-extern struct fal_flash_dev        nor_flash0;
-#define IFDEF_BOARD_USING_QSPI     &nor_flash0,
+extern struct fal_flash_dev nor_flash0;
+#define IFDEF_BOARD_USING_QSPI &nor_flash0,
 #define FAL_PART_QSPI \
-            {FAL_PART_MAGIC_WORD, "sf", FAL_USING_NOR_FLASH_DEV_NAME, 0, (2 * 1024 * 1024), 0},
+    { FAL_PART_MAGIC_WORD, "sf", FAL_USING_NOR_FLASH_DEV_NAME, 0, (2 * 1024 * 1024), 0 },
 #else
 #define IFDEF_BOARD_USING_QSPI
 #define FAL_PART_QSPI
@@ -40,30 +40,38 @@ extern struct fal_flash_dev        nor_flash0;
 
 /* ---------------- Device Table ---------------- */
 #if defined(BSP_USING_RMC) || (defined(BOARD_USING_QSPI_FLASH) && defined(FAL_USING_SFUD_PORT))
-#define FAL_FLASH_DEV_TABLE     \
-        {                               \
-            IFDEF_BOARD_USING_RMC       \
-            IFDEF_BOARD_USING_QSPI      \
-        }
+#define FAL_FLASH_DEV_TABLE        \
+    {                              \
+        IFDEF_BOARD_USING_RMC      \
+            IFDEF_BOARD_USING_QSPI \
+    }
 #else
-#define FAL_FLASH_DEV_TABLE { }
+#define FAL_FLASH_DEV_TABLE \
+    {                       \
+    }
 #endif
 
 /* ---------------- Partition Table ---------------- */
 #if defined(BSP_USING_RMC) || (defined(BOARD_USING_QSPI_FLASH) && defined(FAL_USING_SFUD_PORT))
-#define FAL_PART_TABLE          \
-        {                               \
-            FAL_PART_RMC                \
-            FAL_PART_QSPI               \
-        }
+#define FAL_PART_TABLE    \
+    {                     \
+        FAL_PART_RMC      \
+            FAL_PART_QSPI \
+    }
 #else
-#define FAL_PART_TABLE { }
+#define FAL_PART_TABLE \
+    {                  \
+    }
 #endif
 
-#else   /* !FAL_PART_HAS_TABLE_CFG */
+#else /* !FAL_PART_HAS_TABLE_CFG */
 
-#define FAL_FLASH_DEV_TABLE  { }
-#define FAL_PART_TABLE  { }
+#define FAL_FLASH_DEV_TABLE \
+    {                       \
+    }
+#define FAL_PART_TABLE \
+    {                  \
+    }
 
 #endif /* FAL_PART_HAS_TABLE_CFG */
 

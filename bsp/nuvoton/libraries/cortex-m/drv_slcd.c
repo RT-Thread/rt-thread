@@ -36,29 +36,27 @@ typedef struct nu_slcd *nu_slcd_t;
 static rt_err_t nu_slcd_open(struct rt_device *dev, rt_uint16_t oflag);
 static rt_err_t nu_slcd_close(struct rt_device *dev);
 static rt_ssize_t nu_slcd_write(struct rt_device *dev,
-                                rt_off_t          pos,
-                                const void       *buffer,
-                                rt_size_t         size);
+                                rt_off_t pos,
+                                const void *buffer,
+                                rt_size_t size);
 static rt_err_t nu_slcd_control(struct rt_device *dev,
-                                int              cmd,
-                                void             *args);
+                                int cmd,
+                                void *args);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_slcd nu_slcd_arr[] =
-{
+static struct nu_slcd nu_slcd_arr[] = {
 #if defined(BSP_USING_SLCD)
     {
         .m_module = {
-            .name  = "slcd",
-            .base  = (void *)LCD,
+            .name = "slcd",
+            .base = (void *)LCD,
             .RstId = LCD_RST,
         },
     },
 #endif
 };
 
-static const S_LCD_CFG_T s_slcd_default_cfg =
-{
+static const S_LCD_CFG_T s_slcd_default_cfg = {
     __LXT,                      /*!< LCD clock source frequency */
     LCD_COM_DUTY_1_8,           /*!< COM duty */
     LCD_BIAS_LV_1_4,            /*!< Bias level */
@@ -70,13 +68,12 @@ static const S_LCD_CFG_T s_slcd_default_cfg =
 };
 
 #if defined(RT_USING_DEVICE_OPS)
-static const struct rt_device_ops slcd_ops =
-{
-    .init    = RT_NULL,
-    .open    = nu_slcd_open,
-    .close   = nu_slcd_close,
-    .read    = RT_NULL,
-    .write   = nu_slcd_write,
+static const struct rt_device_ops slcd_ops = {
+    .init = RT_NULL,
+    .open = nu_slcd_open,
+    .close = nu_slcd_close,
+    .read = RT_NULL,
+    .write = nu_slcd_write,
     .control = nu_slcd_control,
 };
 #endif
@@ -138,9 +135,9 @@ static rt_err_t nu_slcd_close(struct rt_device *dev)
 }
 
 static rt_ssize_t nu_slcd_write(struct rt_device *dev,
-                                rt_off_t          pos,
-                                const void       *buffer,
-                                rt_size_t         size)
+                                rt_off_t pos,
+                                const void *buffer,
+                                rt_size_t size)
 {
     nu_slcd_pixel_t psSlcdPixel;
     nu_slcd_t psNuSLcd = (nu_slcd_t)dev;
@@ -167,8 +164,8 @@ static rt_ssize_t nu_slcd_write(struct rt_device *dev,
 }
 
 static rt_err_t nu_slcd_control(struct rt_device *dev,
-                                int              cmd,
-                                void             *args)
+                                int cmd,
+                                void *args)
 {
     rt_err_t ret = RT_EOK;
     nu_slcd_t psNuSLcd = (nu_slcd_t)dev;
@@ -227,27 +224,27 @@ static rt_err_t nu_slcd_control(struct rt_device *dev,
 }
 
 rt_err_t rt_hw_slcd_register(struct rt_device *device,
-                             const char       *name,
-                             rt_uint32_t       flag,
-                             void             *data)
+                             const char *name,
+                             rt_uint32_t flag,
+                             void *data)
 {
     RT_ASSERT(device != RT_NULL);
 
-    device->type        = RT_Device_Class_Char;
+    device->type = RT_Device_Class_Char;
     device->rx_indicate = RT_NULL;
     device->tx_complete = RT_NULL;
 
 #if defined(RT_USING_DEVICE_OPS)
-    device->ops         = &slcd_ops;
+    device->ops = &slcd_ops;
 #else
-    device->init        = RT_NULL;
-    device->open        = nu_slcd_open;
-    device->close       = nu_slcd_close;
-    device->read        = RT_NULL;
-    device->write       = nu_slcd_write;
-    device->control     = nu_slcd_control;
+    device->init = RT_NULL;
+    device->open = nu_slcd_open;
+    device->close = nu_slcd_close;
+    device->read = RT_NULL;
+    device->write = nu_slcd_write;
+    device->control = nu_slcd_control;
 #endif
-    device->user_data   = data;
+    device->user_data = data;
 
     /* register a character device */
     return rt_device_register(device, name, flag);

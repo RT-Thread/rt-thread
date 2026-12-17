@@ -14,52 +14,52 @@
 #include "drv_log.h"
 
 #if defined(WDT0)
-    #ifndef WDT
-        #define WDT                     WDT0
-    #endif
-    #define WDT_IRQn                    WDT0_IRQn
+#ifndef WDT
+#define WDT WDT0
+#endif
+#define WDT_IRQn WDT0_IRQn
 #endif
 
 #if !defined(WDT_MODULE) && defined(WDT0_MODULE)
-    #define WDT_MODULE                  WDT0_MODULE
+#define WDT_MODULE WDT0_MODULE
 #endif
 
 #if defined(CLK_CLKSEL1_WDTSEL_Pos)
-    #define DRV_WDT_WDTSEL_Pos      CLK_CLKSEL1_WDTSEL_Pos
+#define DRV_WDT_WDTSEL_Pos CLK_CLKSEL1_WDTSEL_Pos
 #elif defined(CLK_CLKSEL1_WDT0SEL_Pos)
-    #define DRV_WDT_WDTSEL_Pos      CLK_CLKSEL1_WDT0SEL_Pos
+#define DRV_WDT_WDTSEL_Pos CLK_CLKSEL1_WDT0SEL_Pos
 #elif defined(CLK_WDTSEL_WDT0SEL_Pos)
-    #define DRV_WDT_WDTSEL_Pos      CLK_WDTSEL_WDT0SEL_Pos
+#define DRV_WDT_WDTSEL_Pos CLK_WDTSEL_WDT0SEL_Pos
 #elif defined(LPSCC_CLKSEL0_WDTSEL_Pos)
-    #define DRV_WDT_WDTSEL_Pos      LPSCC_CLKSEL0_WDTSEL_Pos
+#define DRV_WDT_WDTSEL_Pos LPSCC_CLKSEL0_WDTSEL_Pos
 #endif
 
 #if defined(CLK_CLKSEL1_WDTSEL_LXT)
-    #define DRV_WDT_WDTSEL_LXT      CLK_CLKSEL1_WDTSEL_LXT
+#define DRV_WDT_WDTSEL_LXT CLK_CLKSEL1_WDTSEL_LXT
 #elif defined(CLK_CLKSEL1_WDT0SEL_LXT)
-    #define DRV_WDT_WDTSEL_LXT      CLK_CLKSEL1_WDT0SEL_LXT
+#define DRV_WDT_WDTSEL_LXT CLK_CLKSEL1_WDT0SEL_LXT
 #elif defined(CLK_WDTSEL_WDT0SEL_LXT)
-    #define DRV_WDT_WDTSEL_LXT      CLK_WDTSEL_WDT0SEL_LXT
+#define DRV_WDT_WDTSEL_LXT CLK_WDTSEL_WDT0SEL_LXT
 #elif defined(LPSCC_CLKSEL0_WDTSEL_LXT)
-    #define DRV_WDT_WDTSEL_LXT      LPSCC_CLKSEL0_WDTSEL_LXT
+#define DRV_WDT_WDTSEL_LXT LPSCC_CLKSEL0_WDTSEL_LXT
 #endif
 
 #if defined(CLK_CLKSEL1_WDTSEL_LIRC)
-    #define DRV_WDT_WDTSEL_LIRC      CLK_CLKSEL1_WDTSEL_LIRC
+#define DRV_WDT_WDTSEL_LIRC CLK_CLKSEL1_WDTSEL_LIRC
 #elif defined(CLK_CLKSEL1_WDT0SEL_LIRC)
-    #define DRV_WDT_WDTSEL_LIRC      CLK_CLKSEL1_WDT0SEL_LIRC
+#define DRV_WDT_WDTSEL_LIRC CLK_CLKSEL1_WDT0SEL_LIRC
 #elif defined(CLK_WDTSEL_WDT0SEL_LIRC)
-    #define DRV_WDT_WDTSEL_LIRC      CLK_WDTSEL_WDT0SEL_LIRC
+#define DRV_WDT_WDTSEL_LIRC CLK_WDTSEL_WDT0SEL_LIRC
 #elif defined(LPSCC_CLKSEL0_WDTSEL_LIRC)
-    #define DRV_WDT_WDTSEL_LIRC      LPSCC_CLKSEL0_WDTSEL_LIRC
+#define DRV_WDT_WDTSEL_LIRC LPSCC_CLKSEL0_WDTSEL_LIRC
 #endif
 
 #if defined(CLK_CLKSEL1_WDTSEL_HCLK_DIV2048)
-    #define DRV_WDT_WDTSEL_HCLK_DIV2048      CLK_CLKSEL1_WDTSEL_HCLK_DIV2048
+#define DRV_WDT_WDTSEL_HCLK_DIV2048 CLK_CLKSEL1_WDTSEL_HCLK_DIV2048
 #elif defined(CLK_CLKSEL1_WDT0SEL_HCLK_DIV2048)
-    #define DRV_WDT_WDTSEL_HCLK_DIV2048      CLK_CLKSEL1_WDT0SEL_HCLK_DIV2048
+#define DRV_WDT_WDTSEL_HCLK_DIV2048 CLK_CLKSEL1_WDT0SEL_HCLK_DIV2048
 #elif defined(LPSCC_CLKSEL0_WDTSEL_HCLK1_DIV2048)
-    #define DRV_WDT_WDTSEL_HCLK_DIV2048      LPSCC_CLKSEL0_WDTSEL_HCLK1_DIV2048
+#define DRV_WDT_WDTSEL_HCLK_DIV2048 LPSCC_CLKSEL0_WDTSEL_HCLK1_DIV2048
 #endif
 
 /* watchdog timer timeout look up table                                          */
@@ -91,13 +91,13 @@
    consideration of timeout accuracy and the system performance. The MIN_CYCLES
    parameter is a numerical value of the toutsel setting, and it must be set to
    a correct one which matches to the literal meaning of MIN_TOUTSEL. */
-#define MIN_TOUTSEL                 (WDT_TIMEOUT_2POW10)
-#define MIN_CYCLES                  (1024)
+#define MIN_TOUTSEL (WDT_TIMEOUT_2POW10)
+#define MIN_CYCLES  (1024)
 
 /* Macros to convert the value between the timeout interval and the soft time iterations. */
-#define ROUND_TO_INTEGER(value)         ((int)(((value) * 10 + 5) / 10))
-#define CONV_SEC_TO_IT(hz, secs)        (ROUND_TO_INTEGER((float)((secs) * (hz)) / (float)(MIN_CYCLES)))
-#define CONV_IT_TO_SEC(hz, iterations)  (ROUND_TO_INTEGER((float)((iterations) * (MIN_CYCLES)) / (float)(hz)))
+#define ROUND_TO_INTEGER(value)        ((int)(((value) * 10 + 5) / 10))
+#define CONV_SEC_TO_IT(hz, secs)       (ROUND_TO_INTEGER((float)((secs) * (hz)) / (float)(MIN_CYCLES)))
+#define CONV_IT_TO_SEC(hz, iterations) (ROUND_TO_INTEGER((float)((iterations) * (MIN_CYCLES)) / (float)(hz)))
 
 /* Types / Structures ---------------------------------------------------------*/
 struct soft_time_handle
@@ -118,29 +118,27 @@ static rt_err_t wdt_init(rt_watchdog_t *dev);
 static rt_err_t wdt_control(rt_watchdog_t *dev, int cmd, void *args);
 static rt_uint32_t wdt_get_module_clock(void);
 static rt_uint32_t wdt_get_working_hz(void);
-static void soft_time_init(soft_time_handle_t *const soft_time);
-static void soft_time_setup(rt_uint32_t wanted_sec, rt_uint32_t hz, soft_time_handle_t *const soft_time);
-static void soft_time_feed_dog(soft_time_handle_t *const soft_time);
+static void soft_time_init(soft_time_handle_t * const soft_time);
+static void soft_time_setup(rt_uint32_t wanted_sec, rt_uint32_t hz, soft_time_handle_t * const soft_time);
+static void soft_time_feed_dog(soft_time_handle_t * const soft_time);
 #if defined(RT_USING_PM)
-    static rt_err_t wdt_pm_suspend(const struct rt_device *device, rt_uint8_t mode);
-    static void wdt_pm_resume(const struct rt_device *device, rt_uint8_t mode);
-    static rt_err_t wdt_pm_frequency_change(const struct rt_device *device, rt_uint8_t mode);
-    static void soft_time_frequency_change(rt_uint32_t new_hz, soft_time_handle_t *const soft_time);
+static rt_err_t wdt_pm_suspend(const struct rt_device *device, rt_uint8_t mode);
+static void wdt_pm_resume(const struct rt_device *device, rt_uint8_t mode);
+static rt_err_t wdt_pm_frequency_change(const struct rt_device *device, rt_uint8_t mode);
+static void soft_time_frequency_change(rt_uint32_t new_hz, soft_time_handle_t * const soft_time);
 #endif
 
 /* Static Variables ----------------------------------------------------------*/
 static soft_time_handle_t soft_time;
 static struct rt_watchdog_device device_wdt;
-static struct rt_watchdog_ops ops_wdt =
-{
+static struct rt_watchdog_ops ops_wdt = {
     .init = wdt_init,
     .control = wdt_control,
 };
 #if defined(RT_USING_PM)
 static rt_bool_t s_wdt_was_enabled = RT_FALSE;
 
-static struct rt_device_pm_ops device_pm_ops =
-{
+static struct rt_device_pm_ops device_pm_ops = {
     .suspend = wdt_pm_suspend,
     .resume = wdt_pm_resume,
     .frequency_change = wdt_pm_frequency_change
@@ -210,7 +208,9 @@ static rt_err_t wdt_pm_frequency_change(const struct rt_device *device, rt_uint8
     if (clk == DRV_WDT_WDTSEL_HCLK_DIV2048)
     {
         if (new_hz == soft_time.clock_hz)
+        {
             return (int)(RT_EOK);
+        }
 
         /* frequency change occurs in critical section */
         soft_time_frequency_change(new_hz, &soft_time);
@@ -220,7 +220,7 @@ static rt_err_t wdt_pm_frequency_change(const struct rt_device *device, rt_uint8
     return (int)(RT_EOK);
 }
 
-static void soft_time_frequency_change(rt_uint32_t new_hz, soft_time_handle_t *const soft_time)
+static void soft_time_frequency_change(rt_uint32_t new_hz, soft_time_handle_t * const soft_time)
 {
     rt_base_t level;
     soft_time_handle_t new_time;
@@ -242,11 +242,12 @@ static void soft_time_frequency_change(rt_uint32_t new_hz, soft_time_handle_t *c
     new_time.report_sec = CONV_IT_TO_SEC(new_hz, new_time.full_iterations);
 
     new_time.left_iterations = ROUND_TO_INTEGER((float)soft_time->left_iterations *
-                               (float)new_hz / (float)soft_time->clock_hz);
+                                                (float)new_hz / (float)soft_time->clock_hz);
 
     if ((new_time.left_iterations == 0) && (soft_time->left_iterations > 0))
     {
-        new_time.left_iterations++;;
+        new_time.left_iterations++;
+        ;
         corner_case = RT_TRUE;
     }
 
@@ -312,7 +313,6 @@ static rt_uint32_t wdt_get_working_hz(void)
 
     switch (clk)
     {
-
     case DRV_WDT_WDTSEL_LIRC:
         hz = __LIRC;
         break;
@@ -334,12 +334,12 @@ static rt_uint32_t wdt_get_working_hz(void)
     return hz;
 }
 
-static void soft_time_init(soft_time_handle_t *const soft_time)
+static void soft_time_init(soft_time_handle_t * const soft_time)
 {
     rt_memset((void *)soft_time, 0, sizeof(struct soft_time_handle));
 }
 
-static void soft_time_setup(rt_uint32_t wanted_sec, rt_uint32_t hz, soft_time_handle_t *const soft_time)
+static void soft_time_setup(rt_uint32_t wanted_sec, rt_uint32_t hz, soft_time_handle_t * const soft_time)
 {
     rt_base_t level;
 
@@ -356,7 +356,7 @@ static void soft_time_setup(rt_uint32_t wanted_sec, rt_uint32_t hz, soft_time_ha
     rt_hw_interrupt_enable(level);
 }
 
-static void soft_time_feed_dog(soft_time_handle_t *const soft_time)
+static void soft_time_feed_dog(soft_time_handle_t * const soft_time)
 {
     soft_time->feed_dog = RT_TRUE;
 }
@@ -367,7 +367,9 @@ static rt_err_t wdt_control(rt_watchdog_t *dev, int cmd, void *args)
     rt_err_t ret = RT_EOK;
 
     if (dev == RT_NULL)
+    {
         return -(RT_EINVAL);
+    }
 
     hz = wdt_get_working_hz();
 
@@ -488,7 +490,7 @@ void WDT_IRQHandler(void)
         if ((soft_time.feed_dog) && (!soft_time.expired))
         {
             WDT_RESET_COUNTER(WDT);
-            soft_time.feed_dog =  RT_FALSE;
+            soft_time.feed_dog = RT_FALSE;
             soft_time.left_iterations = soft_time.full_iterations;
         }
         else

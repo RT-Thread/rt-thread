@@ -10,11 +10,11 @@
 #include <rtthread.h>
 
 #if defined(RT_USING_FAL)
-    #include <fal.h>
-    extern const struct fal_flash_dev g_falDFMC_DF;
-    #if defined(BSP_USING_DFMC_EEPROM)
-        extern const struct fal_flash_dev g_falDFMC_EEPROM;
-    #endif
+#include <fal.h>
+extern const struct fal_flash_dev g_falDFMC_DF;
+#if defined(BSP_USING_DFMC_EEPROM)
+extern const struct fal_flash_dev g_falDFMC_EEPROM;
+#endif
 #endif
 
 int nu_dfmc_read(long offset, rt_uint8_t *buf, size_t size);

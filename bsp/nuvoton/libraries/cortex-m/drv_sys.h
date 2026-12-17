@@ -15,21 +15,21 @@
 
 struct nu_module
 {
-    char      *name;
-    void      *base;
-    rt_uint32_t   RstId;
-    rt_uint64_t   ModId;
-    IRQn_Type  eIRQn;
-    IRQn_Type  eIRQn1;
+    char *name;
+    void *base;
+    rt_uint32_t RstId;
+    rt_uint64_t ModId;
+    IRQn_Type eIRQn;
+    IRQn_Type eIRQn1;
 };
-typedef struct nu_module* nu_module_t;
+typedef struct nu_module *nu_module_t;
 
 #if defined(SYS_GPA_MFPL_PA0MFP_Pos)
-#define NU_MFP_POS(PIN)   (((PIN) % 8) * 4)
-#define NU_MFP_MSK(PIN)   (0xful << NU_MFP_POS(PIN))
+#define NU_MFP_POS(PIN) (((PIN) % 8) * 4)
+#define NU_MFP_MSK(PIN) (0xful << NU_MFP_POS(PIN))
 #else
-#define NU_MFP_POS(PIN)   (((PIN) % 4) * 8)
-#define NU_MFP_MSK(PIN)   (0x1ful << NU_MFP_POS(PIN))
+#define NU_MFP_POS(PIN) (((PIN) % 4) * 8)
+#define NU_MFP_MSK(PIN) (0x1ful << NU_MFP_POS(PIN))
 #endif
 
 struct rt_qspi_device;

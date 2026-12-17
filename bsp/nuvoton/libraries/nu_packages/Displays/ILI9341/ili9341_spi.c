@@ -12,12 +12,11 @@
 #include <lcd_ili9341.h>
 
 #if !defined(NU_PKG_USING_ILI9341_SPI_CLK_FREQ)
-    #define NU_PKG_USING_ILI9341_SPI_CLK_FREQ   48000000
+#define NU_PKG_USING_ILI9341_SPI_CLK_FREQ 48000000
 #endif
 
 static struct rt_spi_device ili9341_spi_device;
-static struct rt_spi_configuration ili9341_cfg =
-{
+static struct rt_spi_configuration ili9341_cfg = {
     .mode = RT_SPI_MODE_0 | RT_SPI_MSB,
     .data_width = 8,
     .max_hz = NU_PKG_USING_ILI9341_SPI_CLK_FREQ,
@@ -70,10 +69,10 @@ void ili9341_send_pixels_byte(rt_uint8_t *pixels, int len)
 }
 
 static rt_err_t ili9341_spi_send_then_recv(struct rt_spi_device *device,
-        const void           *send_buf,
-        rt_size_t             send_length,
-        void                 *recv_buf,
-        rt_size_t             recv_length)
+                                           const void *send_buf,
+                                           rt_size_t send_length,
+                                           void *recv_buf,
+                                           rt_size_t recv_length)
 {
     rt_err_t result;
     struct rt_spi_message message;
@@ -103,12 +102,12 @@ static rt_err_t ili9341_spi_send_then_recv(struct rt_spi_device *device,
         }
 
         /* send data */
-        message.send_buf   = send_buf;
-        message.recv_buf   = RT_NULL;
-        message.length     = send_length;
-        message.cs_take    = 1;
+        message.send_buf = send_buf;
+        message.recv_buf = RT_NULL;
+        message.length = send_length;
+        message.cs_take = 1;
         message.cs_release = 0;
-        message.next       = RT_NULL;
+        message.next = RT_NULL;
 
         CLR_RS;
         result = device->bus->ops->xfer(device, &message);
@@ -120,12 +119,12 @@ static rt_err_t ili9341_spi_send_then_recv(struct rt_spi_device *device,
         }
 
         /* recv data */
-        message.send_buf   = RT_NULL;
-        message.recv_buf   = recv_buf;
-        message.length     = recv_length;
-        message.cs_take    = 0;
+        message.send_buf = RT_NULL;
+        message.recv_buf = recv_buf;
+        message.length = recv_length;
+        message.cs_take = 0;
         message.cs_release = 1;
-        message.next       = RT_NULL;
+        message.next = RT_NULL;
 
         result = device->bus->ops->xfer(device, &message);
         if (result == 0)
@@ -186,7 +185,7 @@ void ili9341_lcd_get_pixel(char *color, int x, int y)
     ili9341_set_column(x, x);
     ili9341_set_page(y, y);
 
-    cmd  = 0x2E;
+    cmd = 0x2E;
     ili9341_spi_send_then_recv(&ili9341_spi_device, &cmd, 1, &bgrx, 4);
     //rt_kprintf("%08x.\n", bgrx);
 
@@ -197,7 +196,9 @@ void ili9341_lcd_get_pixel(char *color, int x, int y)
 rt_err_t rt_hw_lcd_ili9341_spi_init(const char *spibusname, void *pvUserData)
 {
     if (rt_spi_bus_attach_device(&ili9341_spi_device, "lcd_ili9341", spibusname, pvUserData) != RT_EOK)
+    {
         return -RT_ERROR;
+    }
 
     if (pvUserData != RT_NULL)
     {

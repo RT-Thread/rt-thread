@@ -15,7 +15,7 @@
 #define THREAD_STACK_SIZE 2048
 #define THREAD_TIMESLICE  5
 
-static rt_sem_t  tpc_sem = RT_NULL;
+static rt_sem_t tpc_sem = RT_NULL;
 
 rt_weak void nu_touch_inputevent_cb(rt_int16_t x, rt_int16_t y, rt_uint8_t state)
 {
@@ -31,7 +31,7 @@ static void tpc_entry(void *parameter)
 {
     struct rt_touch_data *read_data;
     struct rt_touch_info info;
-    rt_device_t  dev = RT_NULL;
+    rt_device_t dev = RT_NULL;
 
     const char *name = (const char *)parameter;
     rt_uint32_t x_range = BSP_LCD_WIDTH;
@@ -51,7 +51,7 @@ static void tpc_entry(void *parameter)
     }
     rt_kprintf("[%s] x: %d, y: %d\n", __func__, x_range, y_range);
 
-    rt_device_control(dev, RT_TOUCH_CTRL_SET_X_RANGE, &x_range);  /* if possible you can set your x y coordinate*/
+    rt_device_control(dev, RT_TOUCH_CTRL_SET_X_RANGE, &x_range); /* if possible you can set your x y coordinate*/
     rt_device_control(dev, RT_TOUCH_CTRL_SET_Y_RANGE, &y_range);
 
     tpc_sem = rt_sem_create("dsem", 0, RT_IPC_FLAG_FIFO);
@@ -82,11 +82,9 @@ static void tpc_entry(void *parameter)
         {
             for (rt_uint8_t i = 0; i < 1; i++) // Only report one point.
             {
-                if (read_data[i].event == RT_TOUCH_EVENT_DOWN
-                        || read_data[i].event == RT_TOUCH_EVENT_UP
-                        || read_data[i].event == RT_TOUCH_EVENT_MOVE)
+                if (read_data[i].event == RT_TOUCH_EVENT_DOWN || read_data[i].event == RT_TOUCH_EVENT_UP || read_data[i].event == RT_TOUCH_EVENT_MOVE)
                 {
-                    rt_uint16_t  u16X, u16Y;
+                    rt_uint16_t u16X, u16Y;
 
                     u16X = read_data[i].x_coordinate;
                     u16Y = read_data[i].y_coordinate;
@@ -106,11 +104,10 @@ static void tpc_entry(void *parameter)
     }
 }
 
-
 /* Test function */
 int tpc_sample(const char *tpc_name)
 {
-    rt_thread_t  tpc_thread;
+    rt_thread_t tpc_thread;
     tpc_thread = rt_thread_create("tpc",
                                   tpc_entry,
                                   (void *)tpc_name,
@@ -119,7 +116,9 @@ int tpc_sample(const char *tpc_name)
                                   THREAD_TIMESLICE);
 
     if (tpc_thread != RT_NULL)
+    {
         rt_thread_startup(tpc_thread);
+    }
 
     return 0;
 }

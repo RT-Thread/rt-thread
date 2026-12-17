@@ -9,10 +9,10 @@
 
 #include "ccap_sensor.h"
 
-#define NU_CCAP_FRAME_END       (1<<0)
-#define NU_CCAP_ADDRESS_MATCH   (1<<1)
-#define NU_CCAP_MEMORY_ERROR    (1<<2)
-#define NU_CCAP_MOTION_DETECT   (1<<3)
+#define NU_CCAP_FRAME_END     (1 << 0)
+#define NU_CCAP_ADDRESS_MATCH (1 << 1)
+#define NU_CCAP_MEMORY_ERROR  (1 << 2)
+#define NU_CCAP_MOTION_DETECT (1 << 3)
 
 typedef void (*nu_ccap_event_handler_t)(void *pvData, rt_uint32_t u32EvtMask);
 
@@ -46,8 +46,8 @@ typedef struct
     rt_uint32_t u32Stride_Packet;
     rt_uint32_t u32Stride_Planar;
 
-    nu_ccap_event_handler_t   pfnEvHndler;  // Callback function in ISR
-    void *pvData;    // For ISR callback argument.
+    nu_ccap_event_handler_t pfnEvHndler; // Callback function in ISR
+    void *pvData;                        // For ISR callback argument.
 } ccap_config;
 typedef ccap_config *ccap_config_t;
 

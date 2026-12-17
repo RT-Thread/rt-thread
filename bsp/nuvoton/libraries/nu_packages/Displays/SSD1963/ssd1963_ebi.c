@@ -14,9 +14,9 @@
 #define SSD1963_ADDR_CMD  NU_PKG_EBI_I80_CMD
 #define SSD1963_ADDR_DATA NU_PKG_EBI_I80_DATA
 
-#define ssd1963_reg_write(u32RegAddr)   (*((volatile unsigned short *)(g_uint32_ssd1963_base+(SSD1963_ADDR_CMD))) = (u32RegAddr))
-#define ssd1963_read_data()             (*((volatile unsigned short *)(g_uint32_ssd1963_base+(SSD1963_ADDR_DATA))))
-#define ssd1963_write_data(u32Data)     (*((volatile unsigned short *)(g_uint32_ssd1963_base+(SSD1963_ADDR_DATA))) = (u32Data))
+#define ssd1963_reg_write(u32RegAddr) (*((volatile unsigned short *)(g_uint32_ssd1963_base + (SSD1963_ADDR_CMD))) = (u32RegAddr))
+#define ssd1963_read_data()           (*((volatile unsigned short *)(g_uint32_ssd1963_base + (SSD1963_ADDR_DATA))))
+#define ssd1963_write_data(u32Data)   (*((volatile unsigned short *)(g_uint32_ssd1963_base + (SSD1963_ADDR_DATA))) = (u32Data))
 
 static rt_uint32_t g_uint32_ssd1963_base = 0;
 
@@ -89,10 +89,10 @@ void ssd1963_lcd_get_pixel(char *color, int x, int y)
     ssd1963_set_page(y, y);
     ssd1963_send_cmd(0x2E);
 
-    ssd1963_read_data();           // Dummy
-    red = ssd1963_read_data();     // Red[4:0]@D15~D11
-    blue = ssd1963_read_data();    // Blue[4:0]@D15~D11
-    green = ssd1963_read_data();   // Green[5:0]@D15~D10
+    ssd1963_read_data();         // Dummy
+    red = ssd1963_read_data();   // Red[4:0]@D15~D11
+    blue = ssd1963_read_data();  // Blue[4:0]@D15~D11
+    green = ssd1963_read_data(); // Green[5:0]@D15~D10
 
     //BGR565: B in High byte, R in low byte
     //*(rt_uint16_t *)color = (((blue >> 11) << 11) | ((green >> 10) << 5) | (red >> 11));

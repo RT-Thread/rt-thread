@@ -10,18 +10,18 @@
 #include <rtdevice.h>
 #include <lvgl.h>
 
-#define LOG_TAG             "lvgl.disp"
+#define LOG_TAG "lvgl.disp"
 #define DBG_ENABLE
-#define DBG_SECTION_NAME   LOG_TAG
-#define DBG_LEVEL DBG_ERROR
+#define DBG_SECTION_NAME LOG_TAG
+#define DBG_LEVEL        DBG_ERROR
 #define DBG_COLOR
 #include <rtdbg.h>
 
 #if !defined(NU_PKG_LVGL_RENDERING_LAYER)
-    #define NU_PKG_LVGL_RENDERING_LAYER "lcd"
+#define NU_PKG_LVGL_RENDERING_LAYER "lcd"
 #endif
 
-#if defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR==8)
+#if defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR == 8)
 
 static void lv_port_disp_partial(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv_color_t *color_p)
 {

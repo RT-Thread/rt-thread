@@ -16,112 +16,112 @@
 #if defined(BSP_USING_SPI_PDMA)
 
 #if defined(BSP_USING_SPI0_PDMA)
-#define SPI0_PDMA_INIT                  \
-    .pdma_perp_tx = PDMA_SPI0_TX,       \
+#define SPI0_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_SPI0_TX, \
     .pdma_perp_rx = PDMA_SPI0_RX,
 #else
-#define SPI0_PDMA_INIT                  \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define SPI0_PDMA_INIT              \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_SPI1_PDMA)
-#define SPI1_PDMA_INIT                  \
-    .pdma_perp_tx = PDMA_SPI1_TX,       \
+#define SPI1_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_SPI1_TX, \
     .pdma_perp_rx = PDMA_SPI1_RX,
 #else
-#define SPI1_PDMA_INIT                  \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define SPI1_PDMA_INIT              \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_SPI2_PDMA)
-#define SPI2_PDMA_INIT                  \
-    .pdma_perp_tx = PDMA_SPI2_TX,       \
+#define SPI2_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_SPI2_TX, \
     .pdma_perp_rx = PDMA_SPI2_RX,
 #else
-#define SPI2_PDMA_INIT                  \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define SPI2_PDMA_INIT              \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_SPI3_PDMA)
-#define SPI3_PDMA_INIT                  \
-    .pdma_perp_tx = PDMA_SPI3_TX,       \
+#define SPI3_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_SPI3_TX, \
     .pdma_perp_rx = PDMA_SPI3_RX,
 #else
-#define SPI3_PDMA_INIT                  \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define SPI3_PDMA_INIT              \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_SPI4_PDMA)
-#define SPI4_PDMA_INIT                  \
-    .pdma_perp_tx = PDMA_SPI4_TX,       \
+#define SPI4_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_SPI4_TX, \
     .pdma_perp_rx = PDMA_SPI4_RX,
 #else
-#define SPI4_PDMA_INIT                  \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define SPI4_PDMA_INIT              \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_SPI5_PDMA)
-#define SPI5_PDMA_INIT                  \
-    .pdma_perp_tx = PDMA_SPI5_TX,       \
+#define SPI5_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_SPI5_TX, \
     .pdma_perp_rx = PDMA_SPI5_RX,
 #else
-#define SPI5_PDMA_INIT                  \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define SPI5_PDMA_INIT              \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_SPI6_PDMA)
-#define SPI6_PDMA_INIT                  \
-    .pdma_perp_tx = PDMA_SPI6_TX,       \
+#define SPI6_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_SPI6_TX, \
     .pdma_perp_rx = PDMA_SPI6_RX,
 #else
-#define SPI6_PDMA_INIT                  \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define SPI6_PDMA_INIT              \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_SPI7_PDMA)
-#define SPI7_PDMA_INIT                  \
-    .pdma_perp_tx = PDMA_SPI7_TX,       \
+#define SPI7_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_SPI7_TX, \
     .pdma_perp_rx = PDMA_SPI7_RX,
 #else
-#define SPI7_PDMA_INIT                  \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define SPI7_PDMA_INIT              \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_SPI8_PDMA)
-#define SPI8_PDMA_INIT                  \
-    .pdma_perp_tx = PDMA_SPI8_TX,       \
+#define SPI8_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_SPI8_TX, \
     .pdma_perp_rx = PDMA_SPI8_RX,
 #else
-#define SPI8_PDMA_INIT                  \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define SPI8_PDMA_INIT              \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_SPI9_PDMA)
-#define SPI9_PDMA_INIT                  \
-    .pdma_perp_tx = PDMA_SPI9_TX,       \
+#define SPI9_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_SPI9_TX, \
     .pdma_perp_rx = PDMA_SPI9_RX,
 #else
-#define SPI9_PDMA_INIT                  \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define SPI9_PDMA_INIT              \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
 #if defined(BSP_USING_SPI10_PDMA)
-#define SPI10_PDMA_INIT                 \
-    .pdma_perp_tx = PDMA_SPI10_TX,      \
+#define SPI10_PDMA_INIT            \
+    .pdma_perp_tx = PDMA_SPI10_TX, \
     .pdma_perp_rx = PDMA_SPI10_RX,
 #else
-#define SPI10_PDMA_INIT                 \
-    .pdma_perp_tx = NU_PDMA_UNUSED,     \
+#define SPI10_PDMA_INIT             \
+    .pdma_perp_tx = NU_PDMA_UNUSED, \
     .pdma_perp_rx = NU_PDMA_UNUSED,
 #endif
 
@@ -144,7 +144,7 @@
 #define DEFINE_NU_SPI(_idx, _pdma_init) \
     {                                   \
         .m_module = {                   \
-            .name = "spi" #_idx,       \
+            .name = "spi" #_idx,        \
             .base = SPI##_idx,          \
             .RstId = SPI##_idx##_RST,   \
         },                              \
@@ -192,25 +192,23 @@ enum
 };
 /* Static Function Prototypes ------------------------------------------------*/
 static void nu_spi_transmission_with_poll(struct nu_spi *spi_bus,
-        rt_uint8_t *send_addr, rt_uint8_t *recv_addr, int length, rt_uint8_t bytes_per_word);
+                                          rt_uint8_t *send_addr, rt_uint8_t *recv_addr, int length, rt_uint8_t bytes_per_word);
 static int nu_spi_register_bus(struct nu_spi *spi_bus, const char *name);
 static rt_ssize_t nu_spi_bus_xfer(struct rt_spi_device *device, struct rt_spi_message *message);
 static rt_err_t nu_spi_bus_configure(struct rt_spi_device *device, struct rt_spi_configuration *configuration);
 #if defined(BSP_USING_SPI_PDMA)
-    static void nu_pdma_spi_rx_cb_event(void *pvUserData, rt_uint32_t u32EventFilter);
-    static rt_err_t nu_pdma_spi_rx_config(struct nu_spi *spi_bus, rt_uint8_t *pu8Buf, rt_int32_t i32RcvLen, rt_uint8_t bytes_per_word);
-    static rt_err_t nu_pdma_spi_tx_config(struct nu_spi *spi_bus, const rt_uint8_t *pu8Buf, rt_int32_t i32SndLen, rt_uint8_t bytes_per_word);
-    static rt_size_t nu_spi_pdma_transmit(struct nu_spi *spi_bus, const rt_uint8_t *send_addr, rt_uint8_t *recv_addr, int length, rt_uint8_t bytes_per_word);
+static void nu_pdma_spi_rx_cb_event(void *pvUserData, rt_uint32_t u32EventFilter);
+static rt_err_t nu_pdma_spi_rx_config(struct nu_spi *spi_bus, rt_uint8_t *pu8Buf, rt_int32_t i32RcvLen, rt_uint8_t bytes_per_word);
+static rt_err_t nu_pdma_spi_tx_config(struct nu_spi *spi_bus, const rt_uint8_t *pu8Buf, rt_int32_t i32SndLen, rt_uint8_t bytes_per_word);
+static rt_size_t nu_spi_pdma_transmit(struct nu_spi *spi_bus, const rt_uint8_t *send_addr, rt_uint8_t *recv_addr, int length, rt_uint8_t bytes_per_word);
 #endif
 /* Static Variables ----------------------------------------------------------*/
-static const struct rt_spi_ops nu_spi_poll_ops =
-{
+static const struct rt_spi_ops nu_spi_poll_ops = {
     .configure = nu_spi_bus_configure,
-    .xfer      = nu_spi_bus_xfer,
+    .xfer = nu_spi_bus_xfer,
 };
 
-static struct nu_spi nu_spi_arr [] =
-{
+static struct nu_spi nu_spi_arr[] = {
 #if defined(BSP_USING_SPI0)
     DEFINE_NU_SPI(0, SPI0_PDMA_INIT),
 #endif
@@ -277,7 +275,7 @@ static rt_err_t nu_spi_bus_configure(struct rt_spi_device *device,
     RT_ASSERT(device);
     RT_ASSERT(configuration);
 
-    spi_bus = (struct nu_spi *) device->bus;
+    spi_bus = (struct nu_spi *)device->bus;
     pvUserData = device->parent.user_data;
 
     /* Check mode */
@@ -300,10 +298,10 @@ static rt_err_t nu_spi_bus_configure(struct rt_spi_device *device,
         goto exit_nu_spi_bus_configure;
     }
 
-    if (!(configuration->data_width == 8  ||
-            configuration->data_width == 16 ||
-            configuration->data_width == 24 ||
-            configuration->data_width == 32))
+    if (!(configuration->data_width == 8 ||
+          configuration->data_width == 16 ||
+          configuration->data_width == 24 ||
+          configuration->data_width == 32))
     {
         ret = -RT_EINVAL;
         goto exit_nu_spi_bus_configure;
@@ -439,12 +437,12 @@ static rt_err_t nu_pdma_spi_rx_config(struct nu_spi *spi_bus, rt_uint8_t *pu8Buf
 
     if (pu8Buf == RT_NULL)
     {
-        memctrl  = eMemCtl_SrcFix_DstFix;
-        dst_addr = (rt_uint8_t *) &spi_bus->dummy[0];
+        memctrl = eMemCtl_SrcFix_DstFix;
+        dst_addr = (rt_uint8_t *)&spi_bus->dummy[0];
     }
     else
     {
-        memctrl  = eMemCtl_SrcFix_DstInc;
+        memctrl = eMemCtl_SrcFix_DstInc;
         dst_addr = pu8Buf;
     }
 
@@ -583,7 +581,7 @@ exit_nu_hw_spi_pdma_allocate:
 }
 #endif /* #if defined(BSP_USING_SPI_PDMA) */
 
-#define NU_SPI_POLL_TIMEOUT    (0x100000UL)
+#define NU_SPI_POLL_TIMEOUT (0x100000UL)
 
 void nu_spi_drain_rxfifo(SPI_T *spi_base)
 {
@@ -680,7 +678,7 @@ static int nu_spi_write(SPI_T *spi_base, const rt_uint8_t *send_addr, rt_uint8_t
  * @param length    : Data length
  */
 static void nu_spi_transmission_with_poll(struct nu_spi *spi_bus,
-        rt_uint8_t *send_addr, rt_uint8_t *recv_addr, int length, rt_uint8_t bytes_per_word)
+                                          rt_uint8_t *send_addr, rt_uint8_t *recv_addr, int length, rt_uint8_t bytes_per_word)
 {
     SPI_T *spi_base = (SPI_T *)spi_bus->m_module.base;
 
@@ -767,18 +765,18 @@ static void nu_spi_transmission_with_poll(struct nu_spi *spi_bus,
     }
 }
 
-void nu_spi_transfer(struct nu_spi *spi_bus, 
-         rt_uint8_t *tx, rt_uint8_t *rx, int length, rt_uint8_t bytes_per_word)
+void nu_spi_transfer(struct nu_spi *spi_bus,
+                     rt_uint8_t *tx, rt_uint8_t *rx, int length, rt_uint8_t bytes_per_word)
 {
     RT_ASSERT(spi_bus != RT_NULL);
 #if defined(BSP_USING_SPI_PDMA)
     /* Slave role, always use PDMA to get higher performance. */
     if ((spi_bus->pdma_chanid_rx >= 0) &&
-            !((rt_uint32_t)tx % bytes_per_word) &&
-            !((rt_uint32_t)rx % bytes_per_word) &&
-            (bytes_per_word != 3) &&
-            ((((SPI_T *)spi_bus->m_module.base)->CTL & SPI_CTL_SLAVE_Msk) ||
-               (length >= NU_SPI_USE_PDMA_MIN_THRESHOLD)))
+        !((rt_uint32_t)tx % bytes_per_word) &&
+        !((rt_uint32_t)rx % bytes_per_word) &&
+        (bytes_per_word != 3) &&
+        ((((SPI_T *)spi_bus->m_module.base)->CTL & SPI_CTL_SLAVE_Msk) ||
+         (length >= NU_SPI_USE_PDMA_MIN_THRESHOLD)))
     {
         nu_spi_pdma_transmit(spi_bus, tx, rx, length, bytes_per_word);
     }
@@ -825,7 +823,7 @@ static rt_ssize_t nu_spi_bus_xfer(struct rt_spi_device *device, struct rt_spi_me
     RT_ASSERT(device->bus != RT_NULL);
     RT_ASSERT(message != RT_NULL);
 
-    spi_bus = (struct nu_spi *) device->bus;
+    spi_bus = (struct nu_spi *)device->bus;
     configuration = (struct rt_spi_configuration *)&device->config;
     bytes_per_word = SPI_GetDataWidth(spi_bus->m_module.base) / 8;
     pvUserData = device->parent.user_data;

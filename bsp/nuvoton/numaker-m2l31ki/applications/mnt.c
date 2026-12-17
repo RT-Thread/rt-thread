@@ -26,15 +26,13 @@ static const rt_uint8_t _romfs_readme_txt[] =
     "RT-Thread ROMFS root.\r\n"
     "Writable paths are mounted separately on /sf and /udisk.\r\n";
 
-static const struct romfs_dirent _romfs_root_dirent[] =
-{
-    {ROMFS_DIRENT_DIR, "udisk", RT_NULL, 0},
-    {ROMFS_DIRENT_DIR, "sf", RT_NULL, 0},
-    {ROMFS_DIRENT_FILE, "readme.txt", _romfs_readme_txt, sizeof(_romfs_readme_txt) - 1},
+static const struct romfs_dirent _romfs_root_dirent[] = {
+    { ROMFS_DIRENT_DIR, "udisk", RT_NULL, 0 },
+    { ROMFS_DIRENT_DIR, "sf", RT_NULL, 0 },
+    { ROMFS_DIRENT_FILE, "readme.txt", _romfs_readme_txt, sizeof(_romfs_readme_txt) - 1 },
 };
 
-const struct romfs_dirent romfs_root =
-{
+const struct romfs_dirent romfs_root = {
     ROMFS_DIRENT_DIR,
     "/",
     (const rt_uint8_t *)_romfs_root_dirent,
@@ -43,12 +41,11 @@ const struct romfs_dirent romfs_root =
 #endif
 
 #ifdef RT_USING_DFS_MNTTABLE
-const struct dfs_mount_tbl mount_table[] =
-{
+const struct dfs_mount_tbl mount_table[] = {
 #if defined(RT_USING_DFS_ROMFS)
-    {RT_NULL, "/", "rom", 0, (const void *)&romfs_root},
+    { RT_NULL, "/", "rom", 0, (const void *)&romfs_root },
 #endif
-    {RT_NULL},
+    { RT_NULL },
 };
 #endif
 

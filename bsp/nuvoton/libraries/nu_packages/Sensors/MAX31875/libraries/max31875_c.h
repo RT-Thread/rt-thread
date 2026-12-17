@@ -67,4 +67,4 @@ int max31875_write_trip_high(float temperature, S_MAX31875 *psObj);
 
 float max31875_celsius_to_fahrenheit(float temp_c);
 
-#endif/* MAX31875_C_H */
+#endif /* MAX31875_C_H */

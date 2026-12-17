@@ -14,13 +14,13 @@
 #include "drv_log.h"
 
 #define SLV_10BIT_ADDR (0x1E << 2)
-#define DEFINE_NU_UI2C(_idx, _rst)    \
-    {                                 \
-        .m_module = {                 \
-            .base = UI2C##_idx,       \
-            .name = "ui2c" #_idx,    \
-            .RstId = _rst,            \
-        },                            \
+#define DEFINE_NU_UI2C(_idx, _rst) \
+    {                              \
+        .m_module = {              \
+            .base = UI2C##_idx,    \
+            .name = "ui2c" #_idx,  \
+            .RstId = _rst,         \
+        },                         \
     }
 
 /* Types / Structures ---------------------------------------------------------*/
@@ -48,8 +48,7 @@ static rt_ssize_t nu_ui2c_mst_xfer(struct rt_i2c_bus_device *bus, struct rt_i2c_
 static rt_err_t nu_ui2c_control(struct rt_i2c_bus_device *bus, int cmd, void *args);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_ui2c nu_ui2c_arr [ ] =
-{
+static struct nu_ui2c nu_ui2c_arr[] = {
 #if defined(BSP_USING_UI2C0)
     DEFINE_NU_UI2C(0, USCI0_RST),
 #endif
@@ -58,17 +57,16 @@ static struct nu_ui2c nu_ui2c_arr [ ] =
 #endif
 };
 
-static const struct rt_i2c_bus_device_ops nu_ui2c_ops =
-{
-    .master_xfer        = nu_ui2c_mst_xfer,
-    .slave_xfer         = RT_NULL,
-    .i2c_bus_control    = nu_ui2c_control,
+static const struct rt_i2c_bus_device_ops nu_ui2c_ops = {
+    .master_xfer = nu_ui2c_mst_xfer,
+    .slave_xfer = RT_NULL,
+    .i2c_bus_control = nu_ui2c_control,
 };
 
 /* Functions Implementation --------------------------------------------------*/
 static rt_err_t nu_ui2c_control(struct rt_i2c_bus_device *bus, int cmd, void *args)
 {
-    nu_ui2c_t psNuUi2c = (nu_ui2c_t) bus;
+    nu_ui2c_t psNuUi2c = (nu_ui2c_t)bus;
     RT_ASSERT(bus);
 
     switch (cmd)
@@ -95,7 +93,7 @@ static rt_err_t nu_ui2c_wait_ready_with_timeout(nu_ui2c_t psNuUi2c)
     {
         if ((rt_tick_get() - start) > psNuUi2c->parent.timeout)
         {
-            LOG_E("timeout! (%d - %d > %d) ProtSts=0x%08x",  rt_tick_get(), start, psNuUi2c->parent.timeout, u32ProtSts);
+            LOG_E("timeout! (%d - %d > %d) ProtSts=0x%08x", rt_tick_get(), start, psNuUi2c->parent.timeout, u32ProtSts);
             return -RT_ETIMEOUT;
         }
     }
@@ -112,7 +110,7 @@ static rt_err_t nu_ui2c_send_data(nu_ui2c_t psNuUi2c, rt_uint8_t data)
 }
 
 static rt_err_t nu_ui2c_send_address(nu_ui2c_t psNuUi2c,
-                                     struct rt_i2c_msg  *msg)
+                                     struct rt_i2c_msg *msg)
 {
     rt_uint16_t flags = msg->flags;
     rt_uint16_t ignore_nack = msg->flags & RT_I2C_IGNORE_NACK;
@@ -130,7 +128,9 @@ static rt_err_t nu_ui2c_send_address(nu_ui2c_t psNuUi2c,
 
         ret = nu_ui2c_send_data(psNuUi2c, addr1);
         if (ret != RT_EOK) //for timeout condition
+        {
             return -RT_EIO;
+        }
 
         if (((UI2C_GET_PROT_STATUS((UI2C_T *)psNuUi2c->m_module.base) & UI2C_PROTSTS_ACKIF_Msk) != UI2C_PROTSTS_ACKIF_Msk) && !ignore_nack)
         {
@@ -140,9 +140,11 @@ static rt_err_t nu_ui2c_send_address(nu_ui2c_t psNuUi2c,
         }
         UI2C_CLR_PROT_INT_FLAG((UI2C_T *)psNuUi2c->m_module.base, UI2C_PROTSTS_ACKIF_Msk | UI2C_PROTSTS_NACKIF_Msk);
 
-        ret = nu_ui2c_send_data(psNuUi2c,  addr2);
+        ret = nu_ui2c_send_data(psNuUi2c, addr2);
         if (ret != RT_EOK) //for timeout condition
+        {
             return -RT_EIO;
+        }
 
         if (((UI2C_GET_PROT_STATUS((UI2C_T *)psNuUi2c->m_module.base) & UI2C_PROTSTS_ACKIF_Msk) != UI2C_PROTSTS_ACKIF_Msk) && !ignore_nack)
         {
@@ -159,7 +161,9 @@ static rt_err_t nu_ui2c_send_address(nu_ui2c_t psNuUi2c,
             UI2C_SET_CONTROL_REG((UI2C_T *)psNuUi2c->m_module.base, (UI2C_CTL_PTRG | UI2C_CTL_STA));
             ret = nu_ui2c_wait_ready_with_timeout(psNuUi2c);
             if (ret != RT_EOK) //for timeout condition
+            {
                 return -RT_EIO;
+            }
 
             if (((UI2C_GET_PROT_STATUS((UI2C_T *)psNuUi2c->m_module.base) & UI2C_PROTSTS_STARIF_Msk) != UI2C_PROTSTS_STARIF_Msk) && !ignore_nack)
             {
@@ -171,9 +175,11 @@ static rt_err_t nu_ui2c_send_address(nu_ui2c_t psNuUi2c,
 
             addr1 |= RT_I2C_RD;
 
-            ret = nu_ui2c_send_data(psNuUi2c,  addr1);
+            ret = nu_ui2c_send_data(psNuUi2c, addr1);
             if (ret != RT_EOK) //for timeout condition
+            {
                 return -RT_EIO;
+            }
 
             if (((UI2C_GET_PROT_STATUS((UI2C_T *)psNuUi2c->m_module.base) & UI2C_PROTSTS_ACKIF_Msk) != UI2C_PROTSTS_ACKIF_Msk) && !ignore_nack)
             {
@@ -188,15 +194,18 @@ static rt_err_t nu_ui2c_send_address(nu_ui2c_t psNuUi2c,
         /* 7-bit addr */
         addr1 = msg->addr << 1;
         if (flags & RT_I2C_RD)
+        {
             addr1 |= RT_I2C_RD;
+        }
 
         /* Send device address */
-        ret = nu_ui2c_send_data(psNuUi2c,  addr1); /* Send Address */
-        if (ret != RT_EOK) //for timeout condition
+        ret = nu_ui2c_send_data(psNuUi2c, addr1); /* Send Address */
+        if (ret != RT_EOK)                        //for timeout condition
+        {
             return -RT_EIO;
+        }
 
-        if (((UI2C_GET_PROT_STATUS((UI2C_T *)psNuUi2c->m_module.base) & UI2C_PROTSTS_ACKIF_Msk) != UI2C_PROTSTS_ACKIF_Msk)
-                && !ignore_nack)
+        if (((UI2C_GET_PROT_STATUS((UI2C_T *)psNuUi2c->m_module.base) & UI2C_PROTSTS_ACKIF_Msk) != UI2C_PROTSTS_ACKIF_Msk) && !ignore_nack)
         {
             LOG_E("sending addr fail");
             return -RT_EIO;

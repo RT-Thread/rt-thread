@@ -8,7 +8,7 @@
 #include <rtdevice.h>
 
 /* defined the LEDR pin: PD.3 */
-#define LEDR   "PD.3"
+#define LEDR "PD.3"
 
 int main(void)
 {

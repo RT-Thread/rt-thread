@@ -6,11 +6,9 @@
 
 #include "glue_nuvoton.h"
 
-const S_USBD_CB g_usbd_cb[CONFIG_USBDEV_MAX_BUS] = 
-{
+const S_USBD_CB g_usbd_cb[CONFIG_USBDEV_MAX_BUS] = {
 #if defined(BSP_USING_USBD)
-    [DEF_DC_USBID_FS] =
-    {
+    [DEF_DC_USBID_FS] = {
         .usb_dc_init_cb = usb_fs_dc_init,
         .usb_dc_deinit_cb = usb_fs_dc_deinit,
         .usbd_set_address_cb = usbd_fs_set_address,
@@ -26,8 +24,7 @@ const S_USBD_CB g_usbd_cb[CONFIG_USBDEV_MAX_BUS] =
     },
 #endif
 #if defined(BSP_USING_HSUSBD)
-    [DEF_DC_USBID_HS] =
-    {
+    [DEF_DC_USBID_HS] = {
         .usb_dc_init_cb = usb_hs_dc_init,
         .usb_dc_deinit_cb = usb_hs_dc_deinit,
         .usbd_set_address_cb = usbd_hs_set_address,

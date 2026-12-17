@@ -162,11 +162,11 @@
 #define CONFIG_USBHOST_MAX_INTF_ALTSETTINGS 2
 #define CONFIG_USBHOST_MAX_ENDPOINTS        4
 
-#define CONFIG_USBHOST_MAX_SERIAL_CLASS  4
-#define CONFIG_USBHOST_MAX_HID_CLASS     4
-#define CONFIG_USBHOST_MAX_MSC_CLASS     2
-#define CONFIG_USBHOST_MAX_AUDIO_CLASS   1
-#define CONFIG_USBHOST_MAX_VIDEO_CLASS   1
+#define CONFIG_USBHOST_MAX_SERIAL_CLASS 4
+#define CONFIG_USBHOST_MAX_HID_CLASS    4
+#define CONFIG_USBHOST_MAX_MSC_CLASS    2
+#define CONFIG_USBHOST_MAX_AUDIO_CLASS  1
+#define CONFIG_USBHOST_MAX_VIDEO_CLASS  1
 
 #define CONFIG_USBHOST_DEV_NAMELEN 16
 
@@ -258,7 +258,7 @@
 
 /* ================= USB Device Port Configuration ================ */
 #if defined(BSP_USING_USBD) && defined(BSP_USING_HSUSBD)
-    #define CONFIG_USBDEV_MAX_BUS 2
+#define CONFIG_USBDEV_MAX_BUS 2
 #endif
 
 #ifndef CONFIG_USBDEV_MAX_BUS
@@ -300,8 +300,8 @@
 
 /* ---------------- OHCI Configuration ---------------- */
 #define CONFIG_USB_OHCI_HCOR_OFFSET (0x0)
-#define CONFIG_USB_OHCI_ED_NUM 10
-#define CONFIG_USB_OHCI_TD_NUM 3
+#define CONFIG_USB_OHCI_ED_NUM      10
+#define CONFIG_USB_OHCI_TD_NUM      3
 // #define CONFIG_USB_OHCI_DESC_DCACHE_ENABLE
 
 /* ---------------- XHCI Configuration ---------------- */

@@ -14,16 +14,14 @@ int displib_lt8618_fini(const S_DISPLIB_CTX *psDispCtx);
 int displib_lt8718_fini(const S_DISPLIB_CTX *psDispCtx);
 int displib_lt8918_fini(const S_DISPLIB_CTX *psDispCtx);
 
-static const S_DISPLIB_CTX sDispCtx =
-{
+static const S_DISPLIB_CTX sDispCtx = {
     .szI2CBusName = NU_PKG_USING_DISPLIB_I2C_DEVNAME,
-    .RstPinIdx    = NU_PKG_USING_DISPLIB_RST_IDXNUM,
-    .bRstActLow   = RT_TRUE,
+    .RstPinIdx = NU_PKG_USING_DISPLIB_RST_IDXNUM,
+    .bRstActLow = RT_TRUE,
 };
 
 int disp_converter_init(void)
 {
-
 #if defined(NU_PKG_USING_DISPLIB_LT8918)
     rt_kprintf("%s: Use LT8918 driver.\n", __func__);
     return displib_lt8918_init(&sDispCtx);
@@ -40,7 +38,6 @@ int disp_converter_init(void)
 
 int disp_converter_fini(void)
 {
-
 #if defined(NU_PKG_USING_DISPLIB_LT8918)
     rt_kprintf("%s: Use LT8918 driver.\n", __func__);
     return displib_lt8918_fini(&sDispCtx);

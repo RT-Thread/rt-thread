@@ -37,7 +37,7 @@ enum
 
 struct nu_emac_lwip_pbuf
 {
-    struct pbuf_custom p;  // lwip pbuf
+    struct pbuf_custom p;           // lwip pbuf
     PKT_FRAME_T *psPktFrameDataBuf; // emac descriptor
     synopGMACdevice *emacdev;
     const struct memp_desc *pool;
@@ -47,10 +47,10 @@ typedef struct nu_emac_lwip_pbuf *nu_emac_lwip_pbuf_t;
 
 struct nu_emac
 {
-    struct eth_device   eth;
+    struct eth_device eth;
     const struct nu_module m_module;
-    rt_timer_t         link_timer;
-    rt_uint8_t         mac_addr[8];
+    rt_timer_t link_timer;
+    rt_uint8_t mac_addr[8];
     synopGMACNetworkAdapter *adapter;
     const struct memp_desc *memp_rx_pool;
 };
@@ -64,27 +64,22 @@ LWIP_MEMPOOL_DECLARE(emac0_rx, RECEIVE_DESC_SIZE, sizeof(struct nu_emac_lwip_pbu
 LWIP_MEMPOOL_DECLARE(emac1_rx, RECEIVE_DESC_SIZE, sizeof(struct nu_emac_lwip_pbuf), "GMAC1 RX PBUF pool");
 #endif
 
-static struct nu_emac nu_emac_arr[] =
-{
+static struct nu_emac nu_emac_arr[] = {
 #if defined(BSP_USING_EMAC0)
-    {
-        .m_module        =  {
-            .name        =  "e0",
-            .base        =  (void *)EMAC0_BASE,
-            .eIRQn       =  EMAC0_IRQn,
-        },
-        .memp_rx_pool    =  &memp_emac0_rx
-    },
+    { .m_module = {
+          .name = "e0",
+          .base = (void *)EMAC0_BASE,
+          .eIRQn = EMAC0_IRQn,
+      },
+      .memp_rx_pool = &memp_emac0_rx },
 #endif
 #if defined(BSP_USING_EMAC1)
-    {
-        .m_module        =  {
-            .name        =  "e1",
-            .base        =  (void *)EMAC1_BASE,
-            .eIRQn       =  EMAC1_IRQn,
-        },
-        .memp_rx_pool    =  &memp_emac1_rx
-    },
+    { .m_module = {
+          .name = "e1",
+          .base = (void *)EMAC1_BASE,
+          .eIRQn = EMAC1_IRQn,
+      },
+      .memp_rx_pool = &memp_emac1_rx },
 #endif
 };
 
@@ -110,19 +105,25 @@ s32 synopGMAC_check_phy_init(synopGMACNetworkAdapter *adapter)
     if (!mii_link_ok(&adapter->m_mii))
     {
         emacdev->DuplexMode = FULLDUPLEX;
-        emacdev->Speed      =   SPEED100;
+        emacdev->Speed = SPEED100;
         return 0;
     }
     else
     {
         mii_ethtool_gset(&adapter->m_mii, &cmd);
-        emacdev->DuplexMode = (cmd.duplex == DUPLEX_FULL)  ? FULLDUPLEX : HALFDUPLEX ;
+        emacdev->DuplexMode = (cmd.duplex == DUPLEX_FULL) ? FULLDUPLEX : HALFDUPLEX;
         if (cmd.speed == SPEED_1000)
+        {
             emacdev->Speed = SPEED1000;
+        }
         else if (cmd.speed == SPEED_100)
+        {
             emacdev->Speed = SPEED100;
+        }
         else
+        {
             emacdev->Speed = SPEED10;
+        }
     }
 
     return emacdev->Speed | (emacdev->DuplexMode << 4);
@@ -192,18 +193,17 @@ static void nu_emac_isr(int irqno, void *param)
         synopGMAC_reset(emacdev);
 
         synopGMAC_set_mac_addr(emacdev, GmacAddr0High, GmacAddr0Low, &psNuEMAC->mac_addr[0]);
-        synopGMAC_dma_bus_mode_init(emacdev, DmaBurstLength32 | DmaDescriptorSkip0/*DmaDescriptorSkip2*/ | DmaDescriptor8Words);
+        synopGMAC_dma_bus_mode_init(emacdev, DmaBurstLength32 | DmaDescriptorSkip0 /*DmaDescriptorSkip2*/ | DmaDescriptor8Words);
         synopGMAC_dma_control_init(emacdev, DmaStoreAndForward | DmaTxSecondFrame | DmaRxThreshCtrl128);
         synopGMAC_init_rx_desc_base(emacdev);
         synopGMAC_init_tx_desc_base(emacdev);
         synopGMAC_mac_init(emacdev);
         synopGMAC_enable_dma_rx(emacdev);
         synopGMAC_enable_dma_tx(emacdev);
-
     }
 
     if ((interrupt & synopGMACDmaRxNormal) ||
-            (interrupt & synopGMACDmaRxAbnormal))
+        (interrupt & synopGMACDmaRxAbnormal))
     {
         if (interrupt & synopGMACDmaRxNormal)
         {
@@ -227,7 +227,7 @@ static void nu_emac_isr(int irqno, void *param)
     if (interrupt & synopGMACDmaRxStopped)
     {
         LOG_W("Receiver stopped seeing Rx interrupts"); //Receiver gone in to stopped state
-        if (emacdev->GMAC_Power_down == 0)   // If Mac is not in powerdown
+        if (emacdev->GMAC_Power_down == 0)              // If Mac is not in powerdown
         {
             emacdev->synopGMACNetStats.rx_over_errors++;
             synopGMAC_enable_dma_rx(emacdev);
@@ -237,13 +237,13 @@ static void nu_emac_isr(int irqno, void *param)
     if (interrupt & synopGMACDmaTxNormal)
     {
         LOG_D("Finished Normal Transmission");
-        synop_handle_transmit_over(emacdev);//Do whatever you want after the transmission is over
+        synop_handle_transmit_over(emacdev); //Do whatever you want after the transmission is over
     }
 
     if (interrupt & synopGMACDmaTxAbnormal)
     {
         LOG_W("Abnormal Tx Interrupt Seen");
-        if (emacdev->GMAC_Power_down == 0)   // If Mac is not in powerdown
+        if (emacdev->GMAC_Power_down == 0) // If Mac is not in powerdown
         {
             synop_handle_transmit_over(emacdev);
         }
@@ -252,7 +252,7 @@ static void nu_emac_isr(int irqno, void *param)
     if (interrupt & synopGMACDmaTxStopped)
     {
         LOG_W("Transmitter stopped sending the packets");
-        if (emacdev->GMAC_Power_down == 0)    // If Mac is not in powerdown
+        if (emacdev->GMAC_Power_down == 0) // If Mac is not in powerdown
         {
             synopGMAC_disable_dma_tx(emacdev);
             synopGMAC_take_desc_ownership_tx(emacdev);
@@ -280,7 +280,7 @@ void nu_emac_link_monitor(void *pvData)
     nu_emac_t psNuEMAC = (nu_emac_t)pvData;
 
     synopGMACNetworkAdapter *adapter = psNuEMAC->adapter;
-    synopGMACdevice         *emacdev = adapter->m_gmacdev;
+    synopGMACdevice *emacdev = adapter->m_gmacdev;
     if (!mii_link_ok(&adapter->m_mii))
     {
         if (emacdev->LinkState)
@@ -326,18 +326,18 @@ static void nu_memmgr_init(GMAC_MEMMGR_T *psMemMgr)
     psMemMgr->u32TxDescSize = TRANSMIT_DESC_SIZE;
     psMemMgr->u32RxDescSize = RECEIVE_DESC_SIZE;
 
-    psMemMgr->psTXDescs = (DmaDesc *) rt_malloc_align(sizeof(DmaDesc) * psMemMgr->u32TxDescSize, 32);
+    psMemMgr->psTXDescs = (DmaDesc *)rt_malloc_align(sizeof(DmaDesc) * psMemMgr->u32TxDescSize, 32);
     RT_ASSERT(psMemMgr->psTXDescs != RT_NULL);
     LOG_D("First TXDescAddr= %08x", psMemMgr->psTXDescs);
 
-    psMemMgr->psRXDescs = (DmaDesc *) rt_malloc_align(sizeof(DmaDesc) * psMemMgr->u32RxDescSize, 32);
+    psMemMgr->psRXDescs = (DmaDesc *)rt_malloc_align(sizeof(DmaDesc) * psMemMgr->u32RxDescSize, 32);
     RT_ASSERT(psMemMgr->psRXDescs != RT_NULL);
     LOG_D("First RXDescAddr= %08x", psMemMgr->psRXDescs);
-    psMemMgr->psTXFrames = (PKT_FRAME_T *) rt_malloc_align(sizeof(PKT_FRAME_T) * psMemMgr->u32TxDescSize, 32);
+    psMemMgr->psTXFrames = (PKT_FRAME_T *)rt_malloc_align(sizeof(PKT_FRAME_T) * psMemMgr->u32TxDescSize, 32);
     RT_ASSERT(psMemMgr->psTXFrames != RT_NULL);
     LOG_D("First TXFrameAddr= %08x", psMemMgr->psTXFrames);
 
-    psMemMgr->psRXFrames = (PKT_FRAME_T *) rt_malloc_align(sizeof(PKT_FRAME_T) * psMemMgr->u32RxDescSize, 32);
+    psMemMgr->psRXFrames = (PKT_FRAME_T *)rt_malloc_align(sizeof(PKT_FRAME_T) * psMemMgr->u32RxDescSize, 32);
     RT_ASSERT(psMemMgr->psRXFrames != RT_NULL);
     LOG_D("First RXFrameAddr= %08x", psMemMgr->psRXFrames);
 }
@@ -345,12 +345,12 @@ static void nu_memmgr_init(GMAC_MEMMGR_T *psMemMgr)
 static void nu_mii_init(synopGMACNetworkAdapter *adapter)
 {
     /* MII setup */
-    adapter->m_mii.phy_id_mask   = 0x1F;
-    adapter->m_mii.reg_num_mask  = 0x1F;
-    adapter->m_mii.adapter       = (void *)adapter;
-    adapter->m_mii.mdio_read     = nu_emac_mdio_read;
-    adapter->m_mii.mdio_write    = nu_emac_mdio_write;
-    adapter->m_mii.phy_id        = adapter->m_gmacdev->PhyBase;
+    adapter->m_mii.phy_id_mask = 0x1F;
+    adapter->m_mii.reg_num_mask = 0x1F;
+    adapter->m_mii.adapter = (void *)adapter;
+    adapter->m_mii.mdio_read = nu_emac_mdio_read;
+    adapter->m_mii.mdio_write = nu_emac_mdio_write;
+    adapter->m_mii.phy_id = adapter->m_gmacdev->PhyBase;
     adapter->m_mii.supports_gmii = mii_check_gmii_support(&adapter->m_mii);
 }
 
@@ -400,7 +400,7 @@ static rt_err_t nu_emac_init(rt_device_t device)
     LOG_D("DmaRxBaseAddr = %08x", synopGMACReadReg(emacdev->DmaBase, DmaRxBaseAddr));
 
     /*Initialize the dma interface*/
-    synopGMAC_dma_bus_mode_init(emacdev, DmaBurstLength32 | DmaDescriptorSkip0/*DmaDescriptorSkip2*/ | DmaDescriptor8Words);
+    synopGMAC_dma_bus_mode_init(emacdev, DmaBurstLength32 | DmaDescriptorSkip0 /*DmaDescriptorSkip2*/ | DmaDescriptor8Words);
     synopGMAC_dma_control_init(emacdev, DmaStoreAndForward | DmaTxSecondFrame | DmaRxThreshCtrl128);
 
     /*Initialize the mac interface*/
@@ -434,8 +434,7 @@ static rt_err_t nu_emac_init(rt_device_t device)
             break;
         }
         count++;
-    }
-    while (count < RECEIVE_DESC_SIZE);
+    } while (count < RECEIVE_DESC_SIZE);
 
     synopGMAC_clear_interrupt(emacdev);
 
@@ -500,11 +499,17 @@ static rt_err_t nu_emac_control(rt_device_t device, int cmd, void *args)
     switch (cmd)
     {
     case NIOCTL_GADDR:
-        if (args) rt_memcpy(args, &psNuEMAC->mac_addr[0], 6);
-        else return -RT_ERROR;
+        if (args)
+        {
+            rt_memcpy(args, &psNuEMAC->mac_addr[0], 6);
+        }
+        else
+        {
+            return -RT_ERROR;
+        }
         break;
 
-    default :
+    default:
         break;
     }
 
@@ -523,10 +528,10 @@ rt_err_t nu_emac_tx(rt_device_t device, struct pbuf *p)
 
     RT_ASSERT(device);
 
-    adapter = (synopGMACNetworkAdapter *) psNuEMAC->adapter;
+    adapter = (synopGMACNetworkAdapter *)psNuEMAC->adapter;
     RT_ASSERT(adapter);
 
-    emacdev = (synopGMACdevice *) adapter->m_gmacdev;
+    emacdev = (synopGMACdevice *)adapter->m_gmacdev;
     RT_ASSERT(emacdev);
 
     psemacmemmgr = (GMAC_MEMMGR_T *)adapter->m_gmacmemmgr;
@@ -612,14 +617,14 @@ struct pbuf *nu_emac_rx(rt_device_t device)
     synopGMACdevice *emacdev;
     struct pbuf *pbuf = RT_NULL;
     PKT_FRAME_T *psPktFrame;
-    s32  s32PktLen;
+    s32 s32PktLen;
 
     RT_ASSERT(device);
 
     adapter = psNuEMAC->adapter;
     RT_ASSERT(adapter);
 
-    emacdev = (synopGMACdevice *) adapter->m_gmacdev;
+    emacdev = (synopGMACdevice *)adapter->m_gmacdev;
     RT_ASSERT(emacdev);
 
     if ((s32PktLen = synop_handle_received_data(emacdev, &psPktFrame)) > 0)
@@ -627,13 +632,13 @@ struct pbuf *nu_emac_rx(rt_device_t device)
 #if defined(RT_USING_CACHE)
         rt_hw_cpu_dcache_ops(RT_HW_CACHE_INVALIDATE, (void *)psPktFrame, s32PktLen);
 #endif
-        nu_emac_lwip_pbuf_t my_pbuf  = (nu_emac_lwip_pbuf_t)memp_malloc_pool(psNuEMAC->memp_rx_pool);
+        nu_emac_lwip_pbuf_t my_pbuf = (nu_emac_lwip_pbuf_t)memp_malloc_pool(psNuEMAC->memp_rx_pool);
         if (my_pbuf != RT_NULL)
         {
             my_pbuf->p.custom_free_function = nu_emac_pbuf_free;
-            my_pbuf->psPktFrameDataBuf      = psPktFrame;
-            my_pbuf->emacdev                = emacdev;
-            my_pbuf->pool                   = psNuEMAC->memp_rx_pool;
+            my_pbuf->psPktFrameDataBuf = psPktFrame;
+            my_pbuf->emacdev = emacdev;
+            my_pbuf->pool = psNuEMAC->memp_rx_pool;
 
             pbuf = pbuf_alloced_custom(PBUF_RAW,
                                        s32PktLen,
@@ -665,7 +670,7 @@ exit_nu_emac_rx:
 static void nu_emac_assign_macaddr(nu_emac_t psNuEMAC)
 {
     static rt_uint32_t value = 0x94539452;
-    uint32_t uid[4] = {0};
+    uint32_t uid[4] = { 0 };
 
     /* Read UID from FMC for unique MAC address. */
     void nu_read_uid(uint32_t *id);
@@ -683,12 +688,12 @@ static void nu_emac_assign_macaddr(nu_emac_t psNuEMAC)
     psNuEMAC->mac_addr[4] = (value >> 8) & 0xff;
     psNuEMAC->mac_addr[5] = (value) & 0xff;
 
-    LOG_I("MAC address: %02X:%02X:%02X:%02X:%02X:%02X", \
-          psNuEMAC->mac_addr[0], \
-          psNuEMAC->mac_addr[1], \
-          psNuEMAC->mac_addr[2], \
-          psNuEMAC->mac_addr[3], \
-          psNuEMAC->mac_addr[4], \
+    LOG_I("MAC address: %02X:%02X:%02X:%02X:%02X:%02X",
+          psNuEMAC->mac_addr[0],
+          psNuEMAC->mac_addr[1],
+          psNuEMAC->mac_addr[2],
+          psNuEMAC->mac_addr[3],
+          psNuEMAC->mac_addr[4],
           psNuEMAC->mac_addr[5]);
     value++;
 }
@@ -699,19 +704,18 @@ int32_t nu_emac_adapter_init(nu_emac_t psNuEMAC)
 
     RT_ASSERT(psNuEMAC != RT_NULL);
 
-
     /* Allocate net adapter */
     adapter = (synopGMACNetworkAdapter *)rt_malloc_align(sizeof(synopGMACNetworkAdapter), 4);
     RT_ASSERT(adapter != RT_NULL);
     rt_memset((void *)adapter, 0, sizeof(synopGMACNetworkAdapter));
 
     /* Allocate device */
-    adapter->m_gmacdev = (synopGMACdevice *) rt_malloc_align(sizeof(synopGMACdevice), 4);
+    adapter->m_gmacdev = (synopGMACdevice *)rt_malloc_align(sizeof(synopGMACdevice), 4);
     RT_ASSERT(adapter->m_gmacdev != RT_NULL);
     rt_memset((char *)adapter->m_gmacdev, 0, sizeof(synopGMACdevice));
 
     /* Allocate memory management */
-    adapter->m_gmacmemmgr = (GMAC_MEMMGR_T *) rt_malloc_align(sizeof(GMAC_MEMMGR_T), 4);
+    adapter->m_gmacmemmgr = (GMAC_MEMMGR_T *)rt_malloc_align(sizeof(GMAC_MEMMGR_T), 4);
     RT_ASSERT(adapter->m_gmacmemmgr != RT_NULL);
     nu_memmgr_init(adapter->m_gmacmemmgr);
 
@@ -731,16 +735,16 @@ int rt_hw_emac_init(void)
         nu_emac_t psNuEMAC = (nu_emac_t)&nu_emac_arr[i];
 
         /* Register member functions */
-        psNuEMAC->eth.parent.type       = RT_Device_Class_NetIf;
-        psNuEMAC->eth.parent.init       = nu_emac_init;
-        psNuEMAC->eth.parent.open       = nu_emac_open;
-        psNuEMAC->eth.parent.close      = nu_emac_close;
-        psNuEMAC->eth.parent.read       = nu_emac_read;
-        psNuEMAC->eth.parent.write      = nu_emac_write;
-        psNuEMAC->eth.parent.control    = nu_emac_control;
-        psNuEMAC->eth.parent.user_data  = psNuEMAC;
-        psNuEMAC->eth.eth_rx            = nu_emac_rx;
-        psNuEMAC->eth.eth_tx            = nu_emac_tx;
+        psNuEMAC->eth.parent.type = RT_Device_Class_NetIf;
+        psNuEMAC->eth.parent.init = nu_emac_init;
+        psNuEMAC->eth.parent.open = nu_emac_open;
+        psNuEMAC->eth.parent.close = nu_emac_close;
+        psNuEMAC->eth.parent.read = nu_emac_read;
+        psNuEMAC->eth.parent.write = nu_emac_write;
+        psNuEMAC->eth.parent.control = nu_emac_control;
+        psNuEMAC->eth.parent.user_data = psNuEMAC;
+        psNuEMAC->eth.eth_rx = nu_emac_rx;
+        psNuEMAC->eth.eth_tx = nu_emac_tx;
 
         /* Set MAC address */
         nu_emac_assign_macaddr(psNuEMAC);

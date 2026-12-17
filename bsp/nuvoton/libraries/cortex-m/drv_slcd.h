@@ -10,7 +10,8 @@
 #include "drv_sys.h"
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
 struct nu_slcd_pixel
@@ -23,17 +24,17 @@ typedef struct nu_slcd_pixel *nu_slcd_pixel_t;
 
 typedef enum
 {
-    NU_SLCD_CMD_SET_LCD_CFG,       /* SLCD configuration */
-    NU_SLCD_CMD_SET_CP_VOLTAGE,    /* Internal charge pump voltage */
+    NU_SLCD_CMD_SET_LCD_CFG,    /* SLCD configuration */
+    NU_SLCD_CMD_SET_CP_VOLTAGE, /* Internal charge pump voltage */
     NU_SLCD_CMD_CNT
 } NU_SLCD_CMD;
 
 int rt_hw_slcd_init(void);
 
 rt_err_t rt_hw_slcd_register(struct rt_device *device,
-                             const char       *name,
-                             rt_uint32_t       flag,
-                             void             *data);
+                             const char *name,
+                             rt_uint32_t flag,
+                             void *data);
 
 #ifdef __cplusplus
 }

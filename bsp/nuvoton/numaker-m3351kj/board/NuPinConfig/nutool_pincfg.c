@@ -58,7 +58,6 @@ void expansion_nutft_pin_init(void)
     /* Enable digital path on button pins */
     GPIO_ENABLE_DIGITAL_PATH(PB, BIT0 | BIT1);
 #endif
-
 }
 #endif
 
@@ -101,7 +100,6 @@ void nutool_pincfg_deinit_i3c0(void)
     return;
 }
 
-
 void nutool_pincfg_init(void)
 {
     /* Vref connect to internal */
@@ -113,14 +111,14 @@ void nutool_pincfg_init(void)
     expansion_nutft_pin_init();
 #endif
 
-//    nutool_pincfg_init_i3c0();
-//    SET_LLSI0_OUT_PB15();
-//    SET_PWM0_CH0_PA5();
-//    SET_PWM1_CH0_PC5();
-//    SET_TM0_PB5();
+    //    nutool_pincfg_init_i3c0();
+    //    SET_LLSI0_OUT_PB15();
+    //    SET_PWM0_CH0_PA5();
+    //    SET_PWM1_CH0_PC5();
+    //    SET_TM0_PB5();
 
-//    SET_CANFD0_RXD_PC4();
-//    SET_CANFD0_TXD_PC5();
+    //    SET_CANFD0_RXD_PC4();
+    //    SET_CANFD0_TXD_PC5();
 
     return;
 }

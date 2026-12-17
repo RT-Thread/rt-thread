@@ -9,8 +9,8 @@
 
 /* Defines / Macros ----------------------------------------------------------*/
 #undef LOG_TAG
-#define LOG_TAG                 "drv.scuart"
-#define DBG_TAG                 LOG_TAG
+#define LOG_TAG "drv.scuart"
+#define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
 enum
@@ -46,8 +46,7 @@ static int nu_scuart_receive(struct rt_serial_device *serial);
 static void nu_scuart_isr(nu_scuart_t psNuSCUart);
 
 /* Static Variables ----------------------------------------------------------*/
-static const struct rt_uart_ops nu_scuart_ops =
-{
+static const struct rt_uart_ops nu_scuart_ops = {
     .configure = nu_scuart_configure,
     .control = nu_scuart_control,
     .putc = nu_scuart_send,
@@ -56,35 +55,52 @@ static const struct rt_uart_ops nu_scuart_ops =
 };
 
 static const struct serial_configure nu_scuart_default_config =
-        RT_SERIAL_CONFIG_DEFAULT;
+    RT_SERIAL_CONFIG_DEFAULT;
 
-static struct nu_scuart nu_scuart_arr[] =
-{
+static struct nu_scuart nu_scuart_arr[] = {
 #if defined(BSP_USING_SCUART0)
     {
-        .m_module = { .name = "scuart0", .base = SC0, .eIRQn = SC0_IRQn, .RstId = SC0_RST, .ModId = SC0_MODULE, },
+        .m_module = {
+            .name = "scuart0",
+            .base = SC0,
+            .eIRQn = SC0_IRQn,
+            .RstId = SC0_RST,
+            .ModId = SC0_MODULE,
+        },
     },
 #endif
 #if defined(BSP_USING_SCUART1)
     {
-        .m_module = { .name = "scuart1", .base = SC1, .eIRQn = SC1_IRQn, .RstId = SC1_RST, .ModId = SC1_MODULE, },
+        .m_module = {
+            .name = "scuart1",
+            .base = SC1,
+            .eIRQn = SC1_IRQn,
+            .RstId = SC1_RST,
+            .ModId = SC1_MODULE,
+        },
     },
 #endif
 #if defined(BSP_USING_SCUART2)
     {
-        .m_module = { .name = "scuart2", .base = SC2, .eIRQn = SC2_IRQn, .RstId = SC2_RST, .ModId = SC2_MODULE, },
+        .m_module = {
+            .name = "scuart2",
+            .base = SC2,
+            .eIRQn = SC2_IRQn,
+            .RstId = SC2_RST,
+            .ModId = SC2_MODULE,
+        },
     },
 #endif
 }; /* scuart nu_scuart */
 
 /* Functions Implementation --------------------------------------------------*/
-#define DEFINE_SCUART_IRQ_HANDLER(_idx)                         \
-void SC##_idx##_IRQHandler(void)                                \
-{                                                               \
-    rt_interrupt_enter();                                       \
-    nu_scuart_isr(&nu_scuart_arr[SCUART##_idx##_IDX]);          \
-    rt_interrupt_leave();                                       \
-}
+#define DEFINE_SCUART_IRQ_HANDLER(_idx)                    \
+    void SC##_idx##_IRQHandler(void)                       \
+    {                                                      \
+        rt_interrupt_enter();                              \
+        nu_scuart_isr(&nu_scuart_arr[SCUART##_idx##_IDX]); \
+        rt_interrupt_leave();                              \
+    }
 
 #if defined(BSP_USING_SCUART0)
 DEFINE_SCUART_IRQ_HANDLER(0)
@@ -102,8 +118,8 @@ DEFINE_SCUART_IRQ_HANDLER(2)
 static void nu_scuart_isr(nu_scuart_t psNuSCUart)
 {
     /* Handle RX event */
-        if (SCUART_GET_INT_FLAG((SC_T *)psNuSCUart->m_module.base, SC_INTSTS_RXTOIF_Msk) ||
-            SCUART_GET_INT_FLAG((SC_T *)psNuSCUart->m_module.base, SC_INTSTS_RDAIF_Msk))
+    if (SCUART_GET_INT_FLAG((SC_T *)psNuSCUart->m_module.base, SC_INTSTS_RXTOIF_Msk) ||
+        SCUART_GET_INT_FLAG((SC_T *)psNuSCUart->m_module.base, SC_INTSTS_RDAIF_Msk))
     {
         rt_hw_serial_isr(&psNuSCUart->dev, RT_SERIAL_EVENT_RX_IND);
 
@@ -208,7 +224,9 @@ static rt_err_t nu_scuart_configure(struct rt_serial_device *serial,
 exit_nu_scuart_configure:
 
     if (ret != RT_EOK)
+    {
         SCUART_Close((SC_T *)psNuSCUart->m_module.base);
+    }
 
     return ret;
 }
@@ -272,7 +290,7 @@ static int nu_scuart_send(struct rt_serial_device *serial, char c)
     RT_ASSERT(psNuSCUart != RT_NULL);
 
     /* Waiting if TX-FIFO is full. */
-    while (SCUART_IS_TX_FULL((SC_T *)psNuSCUart->m_module.base)) ;
+    while (SCUART_IS_TX_FULL((SC_T *)psNuSCUart->m_module.base));
 
     /* Put char into TX-FIFO */
     SCUART_WRITE((SC_T *)psNuSCUart->m_module.base, c);

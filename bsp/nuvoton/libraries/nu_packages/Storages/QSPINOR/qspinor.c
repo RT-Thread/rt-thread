@@ -6,19 +6,19 @@
 
 #include "qspinor.h"
 
-#define W25X_REG_READSTATUS    (0x05)
-#define W25X_REG_READSTATUS2   (0x35)
-#define W25X_REG_WRITEENABLE   (0x06)
-#define W25X_REG_WRITEDISABLE  (0x04)
-#define W25X_REG_WRITESTATUS   (0x01)
-#define W25X_REG_QUADENABLE    (0x02)
+#define W25X_REG_READSTATUS   (0x05)
+#define W25X_REG_READSTATUS2  (0x35)
+#define W25X_REG_WRITEENABLE  (0x06)
+#define W25X_REG_WRITEDISABLE (0x04)
+#define W25X_REG_WRITESTATUS  (0x01)
+#define W25X_REG_QUADENABLE   (0x02)
 
-#define W25X_SR_WIP            (1U << 0)
-#define W25X_SR_WEL            (1U << 1)
-#define W25X_SR_BP0            (1U << 2)
-#define W25X_SR_BP1            (1U << 3)
-#define W25X_SR_BP2            (1U << 4)
-#define W25X_SR_SRWD           (1U << 7)
+#define W25X_SR_WIP  (1U << 0)
+#define W25X_SR_WEL  (1U << 1)
+#define W25X_SR_BP0  (1U << 2)
+#define W25X_SR_BP1  (1U << 3)
+#define W25X_SR_BP2  (1U << 4)
+#define W25X_SR_SRWD (1U << 7)
 
 static rt_uint8_t SpiFlash_ReadStatusReg(struct rt_qspi_device *qspi_device)
 {
@@ -65,7 +65,7 @@ static rt_err_t SpiFlash_WriteStatusReg(struct rt_qspi_device *qspi_device, uint
 {
     rt_uint8_t au8Val[2];
     rt_err_t result;
-    struct rt_qspi_message qspi_message = {0};
+    struct rt_qspi_message qspi_message = { 0 };
 
     result = SpiFlash_WriteEnable(qspi_device);
     if (result != RT_EOK)
@@ -81,12 +81,12 @@ static rt_err_t SpiFlash_WriteStatusReg(struct rt_qspi_device *qspi_device, uint
     qspi_message.instruction.content = W25X_REG_WRITESTATUS;
     qspi_message.instruction.qspi_lines = 1;
 
-    qspi_message.qspi_data_lines   = 1;
-    qspi_message.parent.cs_take    = 1;
+    qspi_message.qspi_data_lines = 1;
+    qspi_message.parent.cs_take = 1;
     qspi_message.parent.cs_release = 1;
-    qspi_message.parent.send_buf   = &au8Val[0];
-    qspi_message.parent.length     = sizeof(au8Val);
-    qspi_message.parent.next       = RT_NULL;
+    qspi_message.parent.send_buf = &au8Val[0];
+    qspi_message.parent.length = sizeof(au8Val);
+    qspi_message.parent.next = RT_NULL;
 
     if (rt_qspi_transfer_message(qspi_device, &qspi_message) != sizeof(au8Val))
     {
@@ -94,7 +94,7 @@ static rt_err_t SpiFlash_WriteStatusReg(struct rt_qspi_device *qspi_device, uint
         goto exit_SpiFlash_WriteStatusReg;
     }
 
-    result  = RT_EOK;
+    result = RT_EOK;
 
 exit_SpiFlash_WriteStatusReg:
 
@@ -131,8 +131,7 @@ static void SpiFlash_WaitReady(struct rt_qspi_device *qspi_device)
     {
         u8ReturnValue = SpiFlash_ReadStatusReg(qspi_device);
         u8ReturnValue = u8ReturnValue & 1;
-    }
-    while (u8ReturnValue != 0);   // check the BUSY bit
+    } while (u8ReturnValue != 0); // check the BUSY bit
 }
 
 void SpiFlash_EnterQspiMode(struct rt_qspi_device *qspi_device)

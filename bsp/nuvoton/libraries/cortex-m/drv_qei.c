@@ -14,24 +14,24 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define DEFINE_NU_QEI(_idx)         \
-    {                               \
-        .name = "qei" #_idx,        \
-        .qei_base = QEI##_idx,      \
-        .max_cntval = 1000,         \
-        .cmp_val = 100,             \
-        .IRQn = QEI##_idx##_IRQn,   \
+#define DEFINE_NU_QEI(_idx)                 \
+    {                                       \
+        .name = "qei" #_idx,                \
+        .qei_base = QEI##_idx,              \
+        .max_cntval = 1000,                 \
+        .cmp_val = 100,                     \
+        .IRQn = QEI##_idx##_IRQn,           \
         .qei_type = AB_PHASE_PULSE_ENCODER, \
-        .qei_flag = 0,              \
+        .qei_flag = 0,                      \
     }
 
-#define DEFINE_QEI_IRQ_HANDLER(_idx)        \
-void QEI##_idx##_IRQHandler(void)           \
-{                                           \
-    rt_interrupt_enter();                   \
-    nu_qei_isr(&nu_qei_arr[QEI##_idx##_IDX]); \
-    rt_interrupt_leave();                   \
-}
+#define DEFINE_QEI_IRQ_HANDLER(_idx)              \
+    void QEI##_idx##_IRQHandler(void)             \
+    {                                             \
+        rt_interrupt_enter();                     \
+        nu_qei_isr(&nu_qei_arr[QEI##_idx##_IDX]); \
+        rt_interrupt_leave();                     \
+    }
 
 /* Types / Structures ---------------------------------------------------------*/
 enum
@@ -69,8 +69,7 @@ static void nu_qei_isr(nu_qei_t psNuQEI);
 static int rt_hw_qei_init(void);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_qei nu_qei_arr[] =
-{
+static struct nu_qei nu_qei_arr[] = {
 #if defined(BSP_USING_QEI0)
     DEFINE_NU_QEI(0),
 #endif
@@ -79,8 +78,7 @@ static struct nu_qei nu_qei_arr[] =
 #endif
 };
 
-static const struct rt_pulse_encoder_ops nu_qei_ops =
-{
+static const struct rt_pulse_encoder_ops nu_qei_ops = {
     .init = nu_qei_init,
     .get_count = nu_qei_get_count,
     .clear_count = nu_qei_clear_count,
@@ -89,11 +87,11 @@ static const struct rt_pulse_encoder_ops nu_qei_ops =
 
 /* Functions Implementation --------------------------------------------------*/
 #if defined(BSP_USING_QEI0)
-    DEFINE_QEI_IRQ_HANDLER(0)
+DEFINE_QEI_IRQ_HANDLER(0)
 #endif
 
 #if defined(BSP_USING_QEI1)
-    DEFINE_QEI_IRQ_HANDLER(1)
+DEFINE_QEI_IRQ_HANDLER(1)
 #endif
 
 static void nu_qei_isr(nu_qei_t psNuQEI)

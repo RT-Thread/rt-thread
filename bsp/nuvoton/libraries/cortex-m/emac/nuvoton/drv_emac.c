@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-
 #include "drv_sys.h"
 
 #include "lwipopts.h"
@@ -41,21 +40,21 @@ enum
  */
 struct nu_emac
 {
-    struct eth_device   eth;              /* RT-Thread ethernet device, must be first */
-    char               *name;             /* Device name (e.g. "e0", "e1") */
-    EMAC_MEMMGR_T       memmgr;           /* DMA descriptor & frame buffer manager */
-    IRQn_Type           irqn_tx;          /* TX interrupt number */
-    IRQn_Type           irqn_rx;          /* RX interrupt number */
-    rt_timer_t          link_timer;       /* Periodic timer for PHY link monitoring */
-    rt_uint8_t          mac_addr[8];      /* MAC address (6 bytes used) */
-    uint32_t            link_status_last; /* Last known PHY link status */
-    rt_bool_t           phy_inited;       /* PHY initialization flag */
+    struct eth_device eth;     /* RT-Thread ethernet device, must be first */
+    char *name;                /* Device name (e.g. "e0", "e1") */
+    EMAC_MEMMGR_T memmgr;      /* DMA descriptor & frame buffer manager */
+    IRQn_Type irqn_tx;         /* TX interrupt number */
+    IRQn_Type irqn_rx;         /* RX interrupt number */
+    rt_timer_t link_timer;     /* Periodic timer for PHY link monitoring */
+    rt_uint8_t mac_addr[8];    /* MAC address (6 bytes used) */
+    uint32_t link_status_last; /* Last known PHY link status */
+    rt_bool_t phy_inited;      /* PHY initialization flag */
 };
 typedef struct nu_emac *nu_emac_t;
 
 /* Private functions ------------------------------------------------------------*/
 #if LWIP_IPV4 && LWIP_IGMP
-    static err_t nu_igmp_mac_filter(struct netif *netif, const ip4_addr_t *ip4_addr, enum netif_mac_filter_action action);
+static err_t nu_igmp_mac_filter(struct netif *netif, const ip4_addr_t *ip4_addr, enum netif_mac_filter_action action);
 #endif
 static void nu_emac_halt(nu_emac_t);
 static void nu_emac_reinit(nu_emac_t);
@@ -73,24 +72,23 @@ static void nu_emac_tx_isr(void *param);
 static void nu_emac_rx_isr(void *param);
 
 /* Private variables ------------------------------------------------------------*/
-static struct nu_emac nu_emac_arr[EMAC_CNT] =
-{
+static struct nu_emac nu_emac_arr[EMAC_CNT] = {
 #if defined(BSP_USING_EMAC0)
     {
-        .name            =  "e0",
-        .memmgr.psEmac   = (EMAC_T *)EMAC0_BASE,
-        .irqn_tx         =  EMAC0_TX_IRQn,
-        .irqn_rx         =  EMAC0_RX_IRQn,
-        .mac_addr        = {0x82, 0x06, 0x21, 0x94, 0x53, 0x01},
+        .name = "e0",
+        .memmgr.psEmac = (EMAC_T *)EMAC0_BASE,
+        .irqn_tx = EMAC0_TX_IRQn,
+        .irqn_rx = EMAC0_RX_IRQn,
+        .mac_addr = { 0x82, 0x06, 0x21, 0x94, 0x53, 0x01 },
     },
 #endif
 #if defined(BSP_USING_EMAC1)
     {
-        .name            =  "e1",
-        .memmgr.psEmac   = (EMAC_T *)EMAC1_BASE,
-        .irqn_tx         =  EMAC1_TX_IRQn,
-        .irqn_rx         =  EMAC1_RX_IRQn,
-        .mac_addr        = {0x82, 0x06, 0x21, 0x94, 0x53, 0x02},
+        .name = "e1",
+        .memmgr.psEmac = (EMAC_T *)EMAC1_BASE,
+        .irqn_tx = EMAC1_TX_IRQn,
+        .irqn_rx = EMAC1_RX_IRQn,
+        .mac_addr = { 0x82, 0x06, 0x21, 0x94, 0x53, 0x02 },
     },
 #endif
 };
@@ -163,7 +161,7 @@ static void nu_emac_reinit(nu_emac_t psNuEMAC)
 
     // Backup MAC address.
     EMAC_CAMEN = emac->CAMEN;
-    for (rt_uint8_t index = 0 ; index < EMAC_CAMENTRY_NB; index ++)
+    for (rt_uint8_t index = 0; index < EMAC_CAMENTRY_NB; index++)
     {
         rt_uint32_t *CAMxM = (rt_uint32_t *)((rt_uint32_t)&emac->CAM0M + (index * 8));
         rt_uint32_t *CAMxL = (rt_uint32_t *)((rt_uint32_t)&emac->CAM0L + (index * 8));
@@ -183,7 +181,7 @@ static void nu_emac_reinit(nu_emac_t psNuEMAC)
     EMAC_ENABLE_RX(emac);
 
     // Restore MAC address.
-    for (rt_uint8_t index = 0 ; index < EMAC_CAMENTRY_NB; index ++)
+    for (rt_uint8_t index = 0; index < EMAC_CAMENTRY_NB; index++)
     {
         rt_uint32_t *CAMxM = (rt_uint32_t *)((rt_uint32_t)&emac->CAM0M + (index * 8));
         rt_uint32_t *CAMxL = (rt_uint32_t *)((rt_uint32_t)&emac->CAM0L + (index * 8));
@@ -246,7 +244,6 @@ static void nu_emac_link_monitor(void *param)
     /* linkchange */
     if (psNuEMAC->link_status_last != LinkStatus_Current)
     {
-
         switch (LinkStatus_Current)
         {
         case EMAC_LINK_DOWN:
@@ -295,19 +292,19 @@ static void nu_memmgr_init(EMAC_MEMMGR_T *psMemMgr)
     psMemMgr->u32RxDescSize = EMAC_RX_DESC_SIZE;
 
     /* Allocate a 32-byte aligned TX descriptor ring for the DMA */
-    psMemMgr->psTXDescs = (EMAC_DESCRIPTOR_T *) rt_malloc_align(sizeof(EMAC_DESCRIPTOR_T) * psMemMgr->u32TxDescSize, 32);
+    psMemMgr->psTXDescs = (EMAC_DESCRIPTOR_T *)rt_malloc_align(sizeof(EMAC_DESCRIPTOR_T) * psMemMgr->u32TxDescSize, 32);
     RT_ASSERT(psMemMgr->psTXDescs != RT_NULL);
 
     /* Allocate a 32-byte aligned RX descriptor ring for the DMA */
-    psMemMgr->psRXDescs = (EMAC_DESCRIPTOR_T *) rt_malloc_align(sizeof(EMAC_DESCRIPTOR_T) * psMemMgr->u32RxDescSize, 32);
+    psMemMgr->psRXDescs = (EMAC_DESCRIPTOR_T *)rt_malloc_align(sizeof(EMAC_DESCRIPTOR_T) * psMemMgr->u32RxDescSize, 32);
     RT_ASSERT(psMemMgr->psRXDescs != RT_NULL);
 
     /* Allocate 32-byte aligned TX frame buffers */
-    psMemMgr->psTXFrames = (EMAC_FRAME_T *) rt_malloc_align(sizeof(EMAC_FRAME_T) * psMemMgr->u32TxDescSize, 32);
+    psMemMgr->psTXFrames = (EMAC_FRAME_T *)rt_malloc_align(sizeof(EMAC_FRAME_T) * psMemMgr->u32TxDescSize, 32);
     RT_ASSERT(psMemMgr->psTXFrames != RT_NULL);
 
     /* Allocate 32-byte aligned RX frame buffers */
-    psMemMgr->psRXFrames = (EMAC_FRAME_T *) rt_malloc_align(sizeof(EMAC_FRAME_T) * psMemMgr->u32RxDescSize, 32);
+    psMemMgr->psRXFrames = (EMAC_FRAME_T *)rt_malloc_align(sizeof(EMAC_FRAME_T) * psMemMgr->u32RxDescSize, 32);
     RT_ASSERT(psMemMgr->psRXFrames != RT_NULL);
 
     LOG_I("TxDesc num: %d, RxDesc num: %d", EMAC_TX_DESC_SIZE, EMAC_RX_DESC_SIZE);
@@ -413,13 +410,17 @@ static rt_err_t nu_emac_control(rt_device_t dev, int cmd, void *args)
     case NIOCTL_GADDR:
         /* Get MAC address */
         if (args)
+        {
             rt_memcpy(args, &psNuEMAC->mac_addr[0], NETIF_MAX_HWADDR_LEN);
+        }
         else
+        {
             return -RT_ERROR;
+        }
 
         break;
 
-    default :
+    default:
         break;
     }
 
@@ -440,7 +441,9 @@ static rt_err_t nu_emac_tx(rt_device_t dev, struct pbuf *p)
     buf = (rt_uint8_t *)EMAC_ClaimFreeTXBuf(&psNuEMAC->memmgr);
     /* Get free TX buffer */
     if (buf == RT_NULL)
+    {
         return -RT_ERROR;
+    }
 
     for (q = p; q != NULL; q = q->next)
     {
@@ -458,13 +461,15 @@ static rt_err_t nu_emac_tx(rt_device_t dev, struct pbuf *p)
 
     /* Hand the buffer to the DMA and start transmission */
     if (!EMAC_SendPktWoCopy(&psNuEMAC->memmgr, offset))
+    {
         return -RT_ERROR;
+    }
 
     /* Advance the TX descriptor and release the slot */
     EMAC_SendPktDone(&psNuEMAC->memmgr);
 
     /* Return SUCCESS? */
-    return  RT_EOK;
+    return RT_EOK;
 }
 
 /**
@@ -627,24 +632,24 @@ static rt_err_t rt_hw_emac_register(nu_emac_t psNuEMAC)
     psNuEMAC->mac_addr[4] = (value >> 8) & 0xff;
     psNuEMAC->mac_addr[5] = ((value) & 0xff) + (psNuEMAC - &nu_emac_arr[0]);
 
-    LOG_I("MAC address: %02X:%02X:%02X:%02X:%02X:%02X", \
-          psNuEMAC->mac_addr[0], \
-          psNuEMAC->mac_addr[1], \
-          psNuEMAC->mac_addr[2], \
-          psNuEMAC->mac_addr[3], \
-          psNuEMAC->mac_addr[4], \
+    LOG_I("MAC address: %02X:%02X:%02X:%02X:%02X:%02X",
+          psNuEMAC->mac_addr[0],
+          psNuEMAC->mac_addr[1],
+          psNuEMAC->mac_addr[2],
+          psNuEMAC->mac_addr[3],
+          psNuEMAC->mac_addr[4],
           psNuEMAC->mac_addr[5]);
 
     /* Register member functions */
-    psNuEMAC->eth.parent.init       = nu_emac_init;
-    psNuEMAC->eth.parent.open       = nu_emac_open;
-    psNuEMAC->eth.parent.close      = nu_emac_close;
-    psNuEMAC->eth.parent.read       = nu_emac_read;
-    psNuEMAC->eth.parent.write      = nu_emac_write;
-    psNuEMAC->eth.parent.control    = nu_emac_control;
-    psNuEMAC->eth.parent.user_data  = RT_NULL;
-    psNuEMAC->eth.eth_rx            = nu_emac_rx;
-    psNuEMAC->eth.eth_tx            = nu_emac_tx;
+    psNuEMAC->eth.parent.init = nu_emac_init;
+    psNuEMAC->eth.parent.open = nu_emac_open;
+    psNuEMAC->eth.parent.close = nu_emac_close;
+    psNuEMAC->eth.parent.read = nu_emac_read;
+    psNuEMAC->eth.parent.write = nu_emac_write;
+    psNuEMAC->eth.parent.control = nu_emac_control;
+    psNuEMAC->eth.parent.user_data = RT_NULL;
+    psNuEMAC->eth.eth_rx = nu_emac_rx;
+    psNuEMAC->eth.eth_tx = nu_emac_tx;
 
     /* Configure and enable the TX interrupt */
     NVIC_SetPriority(psNuEMAC->irqn_tx, 1);

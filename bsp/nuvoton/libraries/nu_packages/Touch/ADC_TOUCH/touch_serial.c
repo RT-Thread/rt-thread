@@ -13,15 +13,15 @@
 #include "touch.h"
 
 /* Private define ---------------------------------------------------------------*/
-#define DEF_ADC_TOUCH_SMPL_TICK  40
-#define TOUCH_MQ_LENGTH   32
+#define DEF_ADC_TOUCH_SMPL_TICK 40
+#define TOUCH_MQ_LENGTH         32
 
-#define SERIO_SERTH 0x3f
-#define SERTH_FORMAT_MAX_LENGTH 6
+#define SERIO_SERTH               0x3f
+#define SERTH_FORMAT_MAX_LENGTH   6
 #define SERTH_RESPONSE_BEGIN_BYTE 0x80
 #define SERTH_FORMAT_PRESSURE_BIT 0x40
-#define SERTH_FORMAT_TOUCH_BIT 0x01
-#define SERTH_FORMAT_RESOLUTION 0x06
+#define SERTH_FORMAT_TOUCH_BIT    0x01
+#define SERTH_FORMAT_RESOLUTION   0x06
 
 #define SERTH_MIN_XC 0
 #define SERTH_MAX_XC 0x4000
@@ -30,16 +30,16 @@
 
 #define SERTH_GET_XC(data, resbits, shift) (((data[2] & (resbits)) << 7) + (data[1] & 0x7f))
 #define SERTH_GET_YC(data, resbits, shift) (((data[4] & (resbits)) << 7) + (data[3] & 0x7f))
-#define SERTH_GET_PRESSURED(data) (SERTH_FORMAT_PRESSURE_BIT & data[0])
-#define SERTH_GET_TOUCHED(data) (SERTH_FORMAT_TOUCH_BIT & data[0])
+#define SERTH_GET_PRESSURED(data)          (SERTH_FORMAT_PRESSURE_BIT & data[0])
+#define SERTH_GET_TOUCHED(data)            (SERTH_FORMAT_TOUCH_BIT & data[0])
 
 /* Private Typedef --------------------------------------------------------------*/
 struct nu_adc_touch_data
 {
-    uint32_t    u32X;
-    uint32_t    u32Y;
-    uint32_t    u32Z0;
-    uint32_t    u32Z1;
+    uint32_t u32X;
+    uint32_t u32Y;
+    uint32_t u32Z0;
+    uint32_t u32Z1;
 };
 typedef struct nu_adc_touch_data *nu_adc_touch_data_t;
 
@@ -47,7 +47,7 @@ struct nu_serial_touch
 {
     struct rt_touch_device dev;
     rt_device_t serial;
-    rt_touch_t  touch;
+    rt_touch_t touch;
 
     int32_t x_range;
     int32_t y_range;
@@ -61,8 +61,8 @@ struct nu_serial_touch
 };
 typedef struct nu_serial_touch *nu_serial_touch_t;
 
-static rt_mq_t    g_pmqTouchXYZ;
-static struct nu_serial_touch s_NuSerialTouch = {0};
+static rt_mq_t g_pmqTouchXYZ;
+static struct nu_serial_touch s_NuSerialTouch = { 0 };
 static struct serial_configure sSerialTouchConfig = RT_SERIAL_CONFIG_DEFAULT;
 static rt_sem_t serial_touch_sem = RT_NULL;
 
@@ -84,8 +84,8 @@ static rt_err_t serial_touch_process(uint8_t *buffer, int len)
             {
                 struct nu_adc_touch_data *pTPData = &s_NuSerialTouch.tp_data;
 
-                pTPData->u32X  = (uint16_t)SERTH_GET_XC(s_NuSerialTouch.data, 0x1f, 0);
-                pTPData->u32Y  = (uint16_t)SERTH_GET_YC(s_NuSerialTouch.data, 0x1f, 0);
+                pTPData->u32X = (uint16_t)SERTH_GET_XC(s_NuSerialTouch.data, 0x1f, 0);
+                pTPData->u32Y = (uint16_t)SERTH_GET_YC(s_NuSerialTouch.data, 0x1f, 0);
                 pTPData->u32Z0 = (SERTH_GET_TOUCHED(s_NuSerialTouch.data) || SERTH_GET_PRESSURED(s_NuSerialTouch.data)) ? 1000 : 0;
                 pTPData->u32Z1 = pTPData->u32Z0;
 
@@ -97,17 +97,23 @@ static rt_err_t serial_touch_process(uint8_t *buffer, int len)
                     s_NuSerialTouch.last_point = rt_tick_get();
 
                     if (pTPData->u32Z0 == 0)
+                    {
                         s_NuSerialTouch.last_up = rt_tick_get();
+                    }
 
                     if (s_NuSerialTouch.touch != RT_NULL)
+                    {
                         rt_hw_touch_isr(s_NuSerialTouch.touch);
+                    }
                 }
 
                 s_NuSerialTouch.idx = 0;
             }
         }
         else
+        {
             rt_kprintf("unknown data: %02x\n", s_NuSerialTouch.data[0]);
+        }
 
         i++;
     }
@@ -145,7 +151,7 @@ static void serial_touch_entry(void *parameter)
 
     while (1)
     {
-#define DEF_UART_POLLING_T    200
+#define DEF_UART_POLLING_T 200
         if ((ret = rt_sem_take(serial_touch_sem, DEF_UART_POLLING_T)) == RT_EOK)
         {
             if ((len = rt_device_read(serial, 0, &read_buf[0], sizeof(read_buf))) > 0)
@@ -166,7 +172,9 @@ static void serial_touch_entry(void *parameter)
             if (rt_mq_send(g_pmqTouchXYZ, (const void *)pTPData, sizeof(struct nu_adc_touch_data)) == RT_EOK)
             {
                 if (s_NuSerialTouch.touch != RT_NULL)
+                {
                     rt_hw_touch_isr(s_NuSerialTouch.touch);
+                }
             }
 
             s_NuSerialTouch.last_up = s_NuSerialTouch.last_point;
@@ -184,19 +192,20 @@ int32_t nu_adc_touch_read_xyz(uint32_t *bufX, uint32_t *bufY, uint32_t *bufZ0, u
     int i;
     struct nu_adc_touch_data value;
 
-    for (i = 0 ; i < dataCnt; i++)
+    for (i = 0; i < dataCnt; i++)
     {
         if (rt_mq_recv(g_pmqTouchXYZ, (void *)&value, sizeof(struct nu_adc_touch_data), 0) == -RT_ETIMEOUT)
+        {
             break;
+        }
 
-        bufX[i]  = value.u32X;
-        bufY[i]  = value.u32Y;
+        bufX[i] = value.u32X;
+        bufY[i] = value.u32Y;
         bufZ0[i] = value.u32Z0;
         bufZ1[i] = value.u32Z1;
     }
     return i;
 }
-
 
 void nu_adc_touch_detect(rt_bool_t bStartDetect)
 {
@@ -218,7 +227,7 @@ rt_err_t nu_adc_touch_disable(void)
 
 int nu_adc_touch_serial_register(void)
 {
-    rt_thread_t  serial_touch_thread;
+    rt_thread_t serial_touch_thread;
     int ret;
 
     s_NuSerialTouch.serial = rt_device_find(NU_PKG_SERIAL_TOUCH_DEVNAME);
@@ -237,7 +246,9 @@ int nu_adc_touch_serial_register(void)
                                            5,
                                            5);
     if (serial_touch_thread != RT_NULL)
+    {
         rt_thread_startup(serial_touch_thread);
+    }
 
     return RT_EOK;
 }

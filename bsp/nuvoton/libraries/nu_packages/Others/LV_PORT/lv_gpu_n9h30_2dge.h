@@ -11,7 +11,8 @@
 #define LV_GPU_N9H30_2DGE_H
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
 /*********************

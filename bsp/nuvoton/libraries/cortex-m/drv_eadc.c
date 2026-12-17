@@ -14,18 +14,18 @@
 #include "drv_log.h"
 
 #if !defined(EADC0) && defined(EADC)
-    #define EADC0 EADC
+#define EADC0 EADC
 #endif
 
-#define CONFIG_MAX_CHN_NUM  EADC_CH_NUM
-#define DEFINE_NU_EADC(_idx)             \
-    {                                    \
-        .m_module = {                    \
-            .name = "eadc" #_idx,       \
-            .base = EADC##_idx,          \
-        },                               \
-        .conv_power = 1,                 \
-        .chn_msk = 0,                    \
+#define CONFIG_MAX_CHN_NUM EADC_CH_NUM
+#define DEFINE_NU_EADC(_idx)               \
+    {                                      \
+        .m_module = {                      \
+            .name = "eadc" #_idx,          \
+            .base = EADC##_idx,            \
+        },                                 \
+        .conv_power = 1,                   \
+        .chn_msk = 0,                      \
         .max_chn_num = CONFIG_MAX_CHN_NUM, \
     }
 
@@ -63,10 +63,10 @@ enum
     EADC_CH_13,
     EADC_CH_14,
     EADC_CH_15,
-    EADC_CH_VBG,        // 16, Band-gap voltage
-    EADC_CH_VTEMP,      // 17, Internal Temperature sensor
-#if defined(SYS_IVSCTL_AVDDDIV4EN_Msk) 
-    EADC_CH_AVDD_DIV4,  // 18, AVDD/4
+    EADC_CH_VBG,   // 16, Band-gap voltage
+    EADC_CH_VTEMP, // 17, Internal Temperature sensor
+#if defined(SYS_IVSCTL_AVDDDIV4EN_Msk)
+    EADC_CH_AVDD_DIV4, // 18, AVDD/4
 #endif
     EADC_CH_NUM
 };
@@ -76,9 +76,9 @@ struct nu_eadc
     struct rt_adc_device dev;
     const struct nu_module m_module;
     struct rt_mutex lock;
-    rt_uint32_t    conv_power;
-    rt_uint32_t    chn_msk;
-    rt_uint32_t    max_chn_num;
+    rt_uint32_t conv_power;
+    rt_uint32_t chn_msk;
+    rt_uint32_t max_chn_num;
 };
 typedef struct nu_eadc *nu_eadc_t;
 
@@ -89,8 +89,7 @@ static rt_uint8_t nu_eadc_get_resolution(struct rt_adc_device *device);
 static rt_int16_t nu_eadc_get_vref(struct rt_adc_device *device);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_eadc nu_eadc_arr [] =
-{
+static struct nu_eadc nu_eadc_arr[] = {
 #if defined(BSP_USING_EADC0)
     DEFINE_NU_EADC(0),
 #endif
@@ -102,8 +101,7 @@ static struct nu_eadc nu_eadc_arr [] =
 #endif
 };
 
-static const struct rt_adc_ops nu_adc_ops =
-{
+static const struct rt_adc_ops nu_adc_ops = {
     .enabled = nu_eadc_enabled,
     .convert = nu_eadc_convert,
     .get_resolution = nu_eadc_get_resolution,
@@ -126,7 +124,9 @@ static rt_err_t nu_eadc_enabled(struct rt_adc_device *device, rt_int8_t channel,
     RT_ASSERT(device);
 
     if (channel < 0 || (rt_uint32_t)channel >= psNuEADC->max_chn_num)
+    {
         return -RT_EINVAL;
+    }
 
     if (enabled)
     {
@@ -137,19 +137,19 @@ static rt_err_t nu_eadc_enabled(struct rt_adc_device *device, rt_int8_t channel,
 
         switch (channel)
         {
-        #if defined(SYS_IVSCTL_AVDDDIV4EN_Msk) 
+#if defined(SYS_IVSCTL_AVDDDIV4EN_Msk)
         case EADC_CH_AVDD_DIV4:
             /* Enable AVDD/4 */
             SYS->IVSCTL |= SYS_IVSCTL_AVDDDIV4EN_Msk;
             break;
-        #endif
+#endif
 
-        #if defined(SYS_VREFCTL_VBGFEN_Msk) 
+#if defined(SYS_VREFCTL_VBGFEN_Msk)
         case EADC_CH_VBG:
             /* Force to enable internal voltage band-gap. */
             SYS->VREFCTL |= SYS_VREFCTL_VBGFEN_Msk;
             break;
-        #endif
+#endif
 
         case EADC_CH_VTEMP:
             /* Enable temperature sensor */
@@ -168,19 +168,19 @@ static rt_err_t nu_eadc_enabled(struct rt_adc_device *device, rt_int8_t channel,
 
         switch (channel)
         {
-        #if defined(SYS_IVSCTL_AVDDDIV4EN_Msk) 
+#if defined(SYS_IVSCTL_AVDDDIV4EN_Msk)
         case EADC_CH_AVDD_DIV4:
             /* Disable AVDD/4 */
             SYS->IVSCTL &= ~SYS_IVSCTL_AVDDDIV4EN_Msk;
             break;
-        #endif
+#endif
 
-        #if defined(SYS_VREFCTL_VBGFEN_Msk) 
+#if defined(SYS_VREFCTL_VBGFEN_Msk)
         case EADC_CH_VBG:
             /* Force to enable internal voltage band-gap. */
             SYS->VREFCTL &= ~SYS_VREFCTL_VBGFEN_Msk;
             break;
-        #endif
+#endif
 
         case EADC_CH_VTEMP:
             /* Disable temperature sensor */
@@ -202,11 +202,11 @@ static rt_err_t nu_eadc_enabled(struct rt_adc_device *device, rt_int8_t channel,
 
 static rt_uint32_t _eadc_convert(nu_eadc_t psNuEADC, rt_uint32_t channel)
 {
-#define CONFIG_CONV_INTSEL             0
-#define CONFIG_EXT_SMPL_TIME           0xff
+#define CONFIG_CONV_INTSEL   0
+#define CONFIG_EXT_SMPL_TIME 0xff
 
 #if defined(EADC_MCTL1_ACU_Pos)
-    #define CONFIG_SMPL_MODULE_ACU_TIMES   (psNuEADC->conv_power << EADC_MCTL1_ACU_Pos)
+#define CONFIG_SMPL_MODULE_ACU_TIMES (psNuEADC->conv_power << EADC_MCTL1_ACU_Pos)
 #endif
 
     rt_uint32_t u32ConvValue = 0xFFFFFFFFU, u32ModuleNum;
@@ -225,13 +225,13 @@ static rt_uint32_t _eadc_convert(nu_eadc_t psNuEADC, rt_uint32_t channel)
     /* Set sample module external sampling time to 0xFF */
     EADC_SetExtendSampleTime((EADC_T *)psNuEADC->m_module.base, u32ModuleNum, CONFIG_EXT_SMPL_TIME);
 
-    #if defined(CONFIG_SMPL_MODULE_ACU_TIMES)
+#if defined(CONFIG_SMPL_MODULE_ACU_TIMES)
     /* Enable Accumulate feature */
     EADC_ENABLE_ACU((EADC_T *)psNuEADC->m_module.base, u32ModuleNum, CONFIG_SMPL_MODULE_ACU_TIMES);
 
     /* Enable Average feature */
     EADC_ENABLE_AVG((EADC_T *)psNuEADC->m_module.base, u32ModuleNum);
-    #endif
+#endif
 
     /* Clear the A/D ADINT0 interrupt flag for safe */
     EADC_CLR_INT_FLAG((EADC_T *)psNuEADC->m_module.base, EADC_STATUS2_ADIF0_Msk);
@@ -254,13 +254,13 @@ static rt_uint32_t _eadc_convert(nu_eadc_t psNuEADC, rt_uint32_t channel)
     EADC_DISABLE_INT((EADC_T *)psNuEADC->m_module.base, (1U << CONFIG_CONV_INTSEL));
     EADC_CLR_INT_FLAG((EADC_T *)psNuEADC->m_module.base, EADC_STATUS2_ADIF0_Msk);
 
-    #if defined(CONFIG_SMPL_MODULE_ACU_TIMES)
+#if defined(CONFIG_SMPL_MODULE_ACU_TIMES)
     /* Disable Average feature */
     EADC_DISABLE_AVG((EADC_T *)psNuEADC->m_module.base, u32ModuleNum);
 
     /* Disable Accumulate feature */
     EADC_DISABLE_ACU((EADC_T *)psNuEADC->m_module.base, u32ModuleNum);
-    #endif
+#endif
 
     if (timeout > 0U)
     {

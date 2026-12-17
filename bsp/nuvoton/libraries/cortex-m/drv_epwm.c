@@ -13,15 +13,15 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define MAKE_EPWM_NAME(x)         #x
-#define MAKE_EPWM_INSTANCE(x) \
-    { \
-        .m_module = { \
-            .name  = MAKE_EPWM_NAME(epwm##x), \
-            .base  = EPWM##x, \
-            .RstId = EPWM##x##_RST, \
-            .ModId = EPWM##x##_MODULE, \
-        }, \
+#define MAKE_EPWM_NAME(x) #x
+#define MAKE_EPWM_INSTANCE(x)                \
+    {                                        \
+        .m_module = {                        \
+            .name = MAKE_EPWM_NAME(epwm##x), \
+            .base = EPWM##x,                 \
+            .RstId = EPWM##x##_RST,          \
+            .ModId = EPWM##x##_MODULE,       \
+        },                                   \
     },
 
 /* Types / Structures ---------------------------------------------------------*/
@@ -50,18 +50,16 @@ static int rt_hw_epwm_init(void);
 
 /* Static Variables ----------------------------------------------------------*/
 
-static struct nu_epwm nu_epwm_arr [] =
-{
+static struct nu_epwm nu_epwm_arr[] = {
 #if defined(BSP_USING_EPWM0)
     MAKE_EPWM_INSTANCE(0)
 #endif
 #if defined(BSP_USING_EPWM1)
-    MAKE_EPWM_INSTANCE(1)
+        MAKE_EPWM_INSTANCE(1)
 #endif
 }; /* epwm nu_epwm */
 
-static struct rt_pwm_ops nu_epwm_ops =
-{
+static struct rt_pwm_ops nu_epwm_ops = {
     .control = nu_epwm_control
 };
 
@@ -90,7 +88,7 @@ static rt_err_t nu_epwm_enable(struct rt_device_pwm *device, struct rt_pwm_confi
 
 static rt_err_t nu_epwm_set(struct rt_device_pwm *device, struct rt_pwm_configuration *configuration)
 {
-    rt_uint8_t  pwm_channel_pair;
+    rt_uint8_t pwm_channel_pair;
     rt_uint32_t pwm_freq, pwm_dutycycle;
     EPWM_T *pwm_base = (EPWM_T *)((nu_epwm_t)device)->m_module.base;
     rt_uint8_t pwm_channel = (rt_uint8_t)configuration->channel;
@@ -104,9 +102,13 @@ static rt_err_t nu_epwm_set(struct rt_device_pwm *device, struct rt_pwm_configur
     }
 
     if ((pwm_channel % 2) == 0)
+    {
         pwm_channel_pair = pwm_channel + 1;
+    }
     else
+    {
         pwm_channel_pair = pwm_channel - 1;
+    }
 
     pwm_freq = 1000000000U / pwm_period;
     pwm_dutycycle = (rt_uint32_t)(((rt_uint64_t)pwm_pulse * 100ULL) / pwm_period);
@@ -181,7 +183,9 @@ static rt_err_t nu_epwm_control(struct rt_device_pwm *device, int cmd, void *arg
     RT_ASSERT(configuration);
 
     if ((rt_uint32_t)configuration->channel >= EPWM_CHANNEL_NUM)
+    {
         return -RT_EINVAL;
+    }
 
     switch (cmd)
     {
@@ -204,7 +208,6 @@ static int rt_hw_epwm_init(void)
 
     for (i = (EPWM_START + 1); i < EPWM_CNT; i++)
     {
-
         CLK_EnableModuleClock(nu_epwm_arr[i].m_module.ModId);
 
         SYS_ResetModule(nu_epwm_arr[i].m_module.RstId);

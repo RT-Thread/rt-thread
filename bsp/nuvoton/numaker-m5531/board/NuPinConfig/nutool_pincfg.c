@@ -147,7 +147,6 @@ void nutool_pincfg_deinit_xt1(void)
     return;
 }
 
-
 #if defined(BOARD_USING_NUTFT)
 void expansion_nutft_pin_init(void)
 {

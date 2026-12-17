@@ -159,7 +159,7 @@ static void unpack_accel_xyz(union fifo_frame *accel_frame, u8 *data_index,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_burst_read(u8 addr_u8,
-        u8 *data_u8, u32 len_u32)
+                                              u8 *data_u8, u32 len_u32)
 {
     /* Variable used to return value of
     communication routine*/
@@ -173,8 +173,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_burst_read(u8 addr_u8,
     else
     {
         /* Read the data from the register*/
-        com_rslt = p_bma2x2->BMA2x2_BURST_READ_FUNC
-                   (p_bma2x2->dev_addr, addr_u8, data_u8, len_u32);
+        com_rslt = p_bma2x2->BMA2x2_BURST_READ_FUNC(p_bma2x2->dev_addr, addr_u8, data_u8, len_u32);
     }
     return com_rslt;
 }
@@ -218,10 +217,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_init(struct bma2x2_t *bma2x2)
     else
     {
         /* read Chip Id */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_CHIP_ID_REG, &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        p_bma2x2->chip_id = data_u8;    /* get bit slice */
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_CHIP_ID_REG, &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        p_bma2x2->chip_id = data_u8; /* get bit slice */
         /* read the fifo config register and update
         the value to the fifo_config*/
         com_rslt += bma2x2_read_reg(BMA2x2_FIFO_MODE_REG,
@@ -249,7 +247,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_init(struct bma2x2_t *bma2x2)
  *
 */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_write_reg(u8 adr_u8,
-        u8 *data_u8, u8 len_u8)
+                                             u8 *data_u8, u8 len_u8)
 {
     /*  Variable used to return value of
     communication routine*/
@@ -263,8 +261,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_write_reg(u8 adr_u8,
     else
     {
         /* Write the data to the register*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_WRITE_FUNC
-                   (p_bma2x2->dev_addr, adr_u8, data_u8, len_u8);
+        com_rslt = p_bma2x2->BMA2x2_BUS_WRITE_FUNC(p_bma2x2->dev_addr, adr_u8, data_u8, len_u8);
 
         if (p_bma2x2->power_mode_u8 != BMA2x2_MODE_NORMAL)
         {
@@ -293,7 +290,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_write_reg(u8 adr_u8,
  *
 */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_reg(u8 adr_u8,
-        u8 *data_u8, u8 len_u8)
+                                            u8 *data_u8, u8 len_u8)
 {
     /*  Variable used to return value of
     communication routine*/
@@ -307,8 +304,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_reg(u8 adr_u8,
     else
     {
         /*Read the data from the register*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, adr_u8, data_u8, len_u8);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, adr_u8, data_u8, len_u8);
     }
     return com_rslt;
 }
@@ -341,8 +337,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_x(s16 *accel_x_s16)
     data_u8[0] - x->LSB
     data_u8[1] - x->MSB
     */
-    u8  data_u8[BMA2x2_ACCEL_DATA_SIZE] =
-    {
+    u8 data_u8[BMA2x2_ACCEL_DATA_SIZE] = {
         BMA2x2_INIT_VALUE, BMA2x2_INIT_VALUE
     };
     if (p_bma2x2 == BMA2x2_NULL)
@@ -356,12 +351,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_x(s16 *accel_x_s16)
         {
         /* This case used for the resolution bit 12*/
         case BMA2x2_12_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ACCEL_X12_LSB_REG, data_u8,
-                        BMA2x2_LSB_MSB_READ_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ACCEL_X12_LSB_REG, data_u8,
+                                                      BMA2x2_LSB_MSB_READ_LENGTH);
             *accel_x_s16 = (s16)((((s32)((s8)
-                                         data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
+                                             data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
                                   << BMA2x2_SHIFT_EIGHT_BITS) |
                                  (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB] &
                                   BMA2x2_RESOLUTION_12_MASK));
@@ -370,12 +364,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_x(s16 *accel_x_s16)
             break;
         /* This case used for the resolution bit 10*/
         case BMA2x2_10_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ACCEL_X10_LSB_REG, data_u8,
-                        BMA2x2_LSB_MSB_READ_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ACCEL_X10_LSB_REG, data_u8,
+                                                      BMA2x2_LSB_MSB_READ_LENGTH);
             *accel_x_s16 = (s16)((((s32)((s8)
-                                         data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
+                                             data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
                                   << BMA2x2_SHIFT_EIGHT_BITS) |
                                  (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB] &
                                   BMA2x2_RESOLUTION_10_MASK));
@@ -384,12 +377,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_x(s16 *accel_x_s16)
             break;
         /* This case used for the resolution bit 14*/
         case BMA2x2_14_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ACCEL_X14_LSB_REG, data_u8,
-                        BMA2x2_LSB_MSB_READ_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ACCEL_X14_LSB_REG, data_u8,
+                                                      BMA2x2_LSB_MSB_READ_LENGTH);
             *accel_x_s16 = (s16)((((s32)((s8)
-                                         data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
+                                             data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
                                   << BMA2x2_SHIFT_EIGHT_BITS) |
                                  (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB] &
                                   BMA2x2_RESOLUTION_14_MASK));
@@ -424,7 +416,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_eight_resolution_x(
     /*  Variable used to return value of
     communication routine*/
     BMA2x2_RETURN_FUNCTION_TYPE com_rslt = ERROR;
-    u8  data = BMA2x2_INIT_VALUE;
+    u8 data = BMA2x2_INIT_VALUE;
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
@@ -434,10 +426,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_eight_resolution_x(
     else
     {
         /* Read the sensor X data*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_X_AXIS_MSB_ADDR, &data,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_X_AXIS_MSB_ADDR, &data,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         *accel_x_s8 = BMA2x2_GET_BITSLICE(data,
                                           BMA2x2_ACCEL_X_MSB);
     }
@@ -471,9 +462,8 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_y(s16 *accel_y_s16)
     data_u8[0] - y->LSB
     data_u8[1] - y->MSB
     */
-    u8 data_u8[BMA2x2_ACCEL_DATA_SIZE] = {BMA2x2_INIT_VALUE,
-                                          BMA2x2_INIT_VALUE
-                                         };
+    u8 data_u8[BMA2x2_ACCEL_DATA_SIZE] = { BMA2x2_INIT_VALUE,
+                                           BMA2x2_INIT_VALUE };
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
@@ -486,12 +476,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_y(s16 *accel_y_s16)
         {
         /* This case used for the resolution bit 12*/
         case BMA2x2_12_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ACCEL_Y12_LSB_REG, data_u8,
-                        BMA2x2_LSB_MSB_READ_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ACCEL_Y12_LSB_REG, data_u8,
+                                                      BMA2x2_LSB_MSB_READ_LENGTH);
             *accel_y_s16 = (s16)((((s32)((s8)
-                                         data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
+                                             data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
                                   << BMA2x2_SHIFT_EIGHT_BITS) |
                                  (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB] &
                                   BMA2x2_12_BIT_SHIFT));
@@ -500,12 +489,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_y(s16 *accel_y_s16)
             break;
         /* This case used for the resolution bit 10*/
         case BMA2x2_10_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ACCEL_Y10_LSB_REG, data_u8,
-                        BMA2x2_LSB_MSB_READ_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ACCEL_Y10_LSB_REG, data_u8,
+                                                      BMA2x2_LSB_MSB_READ_LENGTH);
             *accel_y_s16 = (s16)((((s32)((s8)
-                                         data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
+                                             data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
                                   << BMA2x2_SHIFT_EIGHT_BITS) |
                                  (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB] &
                                   BMA2x2_10_BIT_SHIFT));
@@ -514,12 +502,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_y(s16 *accel_y_s16)
             break;
         /* This case used for the resolution bit 14*/
         case BMA2x2_14_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ACCEL_Y14_LSB_REG, data_u8,
-                        BMA2x2_LSB_MSB_READ_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ACCEL_Y14_LSB_REG, data_u8,
+                                                      BMA2x2_LSB_MSB_READ_LENGTH);
             *accel_y_s16 = (s16)((((s32)((s8)
-                                         data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
+                                             data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
                                   << BMA2x2_SHIFT_EIGHT_BITS) |
                                  (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB] &
                                   BMA2x2_14_BIT_SHIFT));
@@ -555,7 +542,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_eight_resolution_y(
     /*  Variable used to return value of
     communication routine*/
     BMA2x2_RETURN_FUNCTION_TYPE com_rslt = ERROR;
-    u8  data = BMA2x2_INIT_VALUE;
+    u8 data = BMA2x2_INIT_VALUE;
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
@@ -564,10 +551,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_eight_resolution_y(
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_Y_AXIS_MSB_ADDR, &data,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_Y_AXIS_MSB_ADDR, &data,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         *accel_y_s8 = BMA2x2_GET_BITSLICE(data,
                                           BMA2x2_ACCEL_Y_MSB);
     }
@@ -601,9 +587,8 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_z(s16 *accel_z_s16)
     data_u8[0] - z->LSB
     data_u8[1] - z->MSB
     */
-    u8 data_u8[BMA2x2_ACCEL_DATA_SIZE] = {BMA2x2_INIT_VALUE,
-                                          BMA2x2_INIT_VALUE
-                                         };
+    u8 data_u8[BMA2x2_ACCEL_DATA_SIZE] = { BMA2x2_INIT_VALUE,
+                                           BMA2x2_INIT_VALUE };
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
@@ -616,43 +601,37 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_z(s16 *accel_z_s16)
         {
         case BMA2x2_12_RESOLUTION:
             /* This case used for the resolution bit 12*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ACCEL_Z12_LSB_REG, data_u8,
-                        BMA2x2_LSB_MSB_READ_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ACCEL_Z12_LSB_REG, data_u8,
+                                                      BMA2x2_LSB_MSB_READ_LENGTH);
             *accel_z_s16 = (s16)((((s32)((s8)
-                                         data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
+                                             data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
                                   << BMA2x2_SHIFT_EIGHT_BITS) |
-                                 (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB]
-                                  & BMA2x2_12_BIT_SHIFT));
+                                 (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB] & BMA2x2_12_BIT_SHIFT));
             *accel_z_s16 = *accel_z_s16 >>
                            BMA2x2_SHIFT_FOUR_BITS;
             break;
         /* This case used for the resolution bit 10*/
         case BMA2x2_10_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ACCEL_Z10_LSB_REG, data_u8,
-                        BMA2x2_LSB_MSB_READ_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ACCEL_Z10_LSB_REG, data_u8,
+                                                      BMA2x2_LSB_MSB_READ_LENGTH);
             *accel_z_s16 = (s16)((((s32)((s8)
-                                         data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
+                                             data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
                                   << BMA2x2_SHIFT_EIGHT_BITS) |
-                                 (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB]
-                                  & BMA2x2_10_BIT_SHIFT));
+                                 (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB] & BMA2x2_10_BIT_SHIFT));
             *accel_z_s16 = *accel_z_s16 >>
                            BMA2x2_SHIFT_SIX_BITS;
             break;
         /* This case used for the resolution bit 14*/
         case BMA2x2_14_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ACCEL_Z14_LSB_REG, data_u8,
-                        BMA2x2_LSB_MSB_READ_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ACCEL_Z14_LSB_REG, data_u8,
+                                                      BMA2x2_LSB_MSB_READ_LENGTH);
             *accel_z_s16 = (s16)((((s32)((s8)
-                                         data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
+                                             data_u8[BMA2x2_SENSOR_DATA_ACCEL_MSB]))
                                   << BMA2x2_SHIFT_EIGHT_BITS) |
-                                 (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB]
-                                  & BMA2x2_14_BIT_SHIFT));
+                                 (data_u8[BMA2x2_SENSOR_DATA_ACCEL_LSB] & BMA2x2_14_BIT_SHIFT));
             *accel_z_s16 = *accel_z_s16 >>
                            BMA2x2_SHIFT_TWO_BITS;
             break;
@@ -685,7 +664,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_eight_resolution_z(
     /*  Variable used to return value of
     communication routine*/
     BMA2x2_RETURN_FUNCTION_TYPE com_rslt = ERROR;
-    u8  data = BMA2x2_INIT_VALUE;
+    u8 data = BMA2x2_INIT_VALUE;
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
@@ -694,10 +673,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_eight_resolution_z(
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_Z_AXIS_MSB_ADDR, &data,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_Z_AXIS_MSB_ADDR, &data,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         *accel_z_s8 = BMA2x2_GET_BITSLICE(data,
                                           BMA2x2_ACCEL_Z_MSB);
     }
@@ -734,8 +712,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_xyz(
     data_u8[4] - z->MSB
     data_u8[5] - z->MSB
     */
-    u8 data_u8[BMA2x2_ACCEL_XYZ_DATA_SIZE] =
-    {
+    u8 data_u8[BMA2x2_ACCEL_XYZ_DATA_SIZE] = {
         BMA2x2_INIT_VALUE, BMA2x2_INIT_VALUE,
         BMA2x2_INIT_VALUE, BMA2x2_INIT_VALUE,
         BMA2x2_INIT_VALUE, BMA2x2_INIT_VALUE
@@ -752,12 +729,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_xyz(
         {
         /* This case used for the resolution bit 12*/
         case BMA2x2_12_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_ACCEL_X12_LSB_REG,
-                        data_u8, BMA2x2_SHIFT_SIX_BITS);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_ACCEL_X12_LSB_REG,
+                                                      data_u8, BMA2x2_SHIFT_SIX_BITS);
             /* read the x data_u8*/
             accel->x = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB]))
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB]))
                               << BMA2x2_SHIFT_EIGHT_BITS) |
                              (data_u8[BMA2x2_SENSOR_DATA_XYZ_X_LSB] &
                               BMA2x2_12_BIT_SHIFT));
@@ -765,7 +741,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_xyz(
 
             /* read the y data_u8*/
             accel->y = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB]))
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB]))
                               << BMA2x2_SHIFT_EIGHT_BITS) |
                              (data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_LSB] &
                               BMA2x2_12_BIT_SHIFT));
@@ -773,7 +749,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_xyz(
 
             /* read the z data_u8*/
             accel->z = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB]))
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB]))
                               << BMA2x2_SHIFT_EIGHT_BITS) |
                              (data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_LSB] &
                               BMA2x2_12_BIT_SHIFT));
@@ -782,12 +758,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_xyz(
             break;
         case BMA2x2_10_RESOLUTION:
             /* This case used for the resolution bit 10*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_ACCEL_X10_LSB_REG,
-                        data_u8, BMA2x2_SHIFT_SIX_BITS);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_ACCEL_X10_LSB_REG,
+                                                      data_u8, BMA2x2_SHIFT_SIX_BITS);
             /* read the x data_u8*/
             accel->x = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB]))
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB]))
                               << BMA2x2_SHIFT_EIGHT_BITS) |
                              (data_u8[BMA2x2_SENSOR_DATA_XYZ_X_LSB] &
                               BMA2x2_10_BIT_SHIFT));
@@ -795,7 +770,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_xyz(
 
             /* read the y data_u8*/
             accel->y = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB]))
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB]))
                               << BMA2x2_SHIFT_EIGHT_BITS) |
                              (data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_LSB] &
                               BMA2x2_10_BIT_SHIFT));
@@ -803,40 +778,35 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_xyz(
 
             /* read the z data_u8*/
             accel->z = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB]))
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB]))
                               << BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_LSB]
-                              & BMA2x2_10_BIT_SHIFT));
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_LSB] & BMA2x2_10_BIT_SHIFT));
             accel->z = accel->z >> BMA2x2_SHIFT_SIX_BITS;
             break;
         /* This case used for the resolution bit 14*/
         case BMA2x2_14_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_ACCEL_X14_LSB_REG,
-                        data_u8, BMA2x2_SHIFT_SIX_BITS);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_ACCEL_X14_LSB_REG,
+                                                      data_u8, BMA2x2_SHIFT_SIX_BITS);
 
             /* read the x data_u8*/
             accel->x = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB])) <<
-                              BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_X_LSB]
-                              & BMA2x2_14_BIT_SHIFT));
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB]))
+                              << BMA2x2_SHIFT_EIGHT_BITS) |
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_X_LSB] & BMA2x2_14_BIT_SHIFT));
             accel->x = accel->x >> BMA2x2_SHIFT_TWO_BITS;
 
             /* read the y data_u8*/
             accel->y = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB])) <<
-                              BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_LSB]
-                              & BMA2x2_14_BIT_SHIFT));
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB]))
+                              << BMA2x2_SHIFT_EIGHT_BITS) |
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_LSB] & BMA2x2_14_BIT_SHIFT));
             accel->y = accel->y >> BMA2x2_SHIFT_TWO_BITS;
 
             /* read the z data_u8*/
             accel->z = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB])) <<
-                              BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_LSB]
-                              & BMA2x2_14_BIT_SHIFT));
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB]))
+                              << BMA2x2_SHIFT_EIGHT_BITS) |
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_LSB] & BMA2x2_14_BIT_SHIFT));
             accel->z = accel->z >> BMA2x2_SHIFT_TWO_BITS;
             break;
         default:
@@ -869,7 +839,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_eight_resolution_xyz(
     /*  Variable used to return value of
     communication routine*/
     BMA2x2_RETURN_FUNCTION_TYPE com_rslt = ERROR;
-    u8  data_u8 = BMA2x2_INIT_VALUE;
+    u8 data_u8 = BMA2x2_INIT_VALUE;
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
@@ -878,24 +848,21 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_eight_resolution_xyz(
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_X_AXIS_MSB_ADDR, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_X_AXIS_MSB_ADDR, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         accel->x = BMA2x2_GET_BITSLICE(data_u8,
                                        BMA2x2_ACCEL_X_MSB);
 
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_Y_AXIS_MSB_ADDR, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_Y_AXIS_MSB_ADDR, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         accel->y = BMA2x2_GET_BITSLICE(data_u8,
                                        BMA2x2_ACCEL_Y_MSB);
 
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_Z_AXIS_MSB_ADDR, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_Z_AXIS_MSB_ADDR, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         accel->z = BMA2x2_GET_BITSLICE(data_u8,
                                        BMA2x2_ACCEL_Z_MSB);
     }
@@ -931,9 +898,8 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_tap_stat(
     else
     {
         /* Read the interrupt status register 0x0B*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_STAT_TAP_SLOPE_ADDR,
-                    stat_tap_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_STAT_TAP_SLOPE_ADDR,
+                                                  stat_tap_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -967,9 +933,8 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_orient_stat(
     else
     {
         /* Read the interrupt status register 0x0C*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_STAT_ORIENT_HIGH_ADDR,
-                    stat_orient_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_STAT_ORIENT_HIGH_ADDR,
+                                                  stat_orient_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -1003,9 +968,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_fifo_stat(
     {
         /* Read the interrupt status register 0x0E*/
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(
-                       p_bma2x2->dev_addr,
-                       BMA2x2_STAT_FIFO_ADDR,
-                       stat_fifo_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            p_bma2x2->dev_addr,
+            BMA2x2_STAT_FIFO_ADDR,
+            stat_fifo_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -1041,9 +1006,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_fifo_frame_count(
     {
         /* Read the FIFO frame count*/
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(
-                       p_bma2x2->dev_addr,
-                       BMA2x2_FIFO_FRAME_COUNT_STAT_REG,
-                       &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            p_bma2x2->dev_addr,
+            BMA2x2_FIFO_FRAME_COUNT_STAT_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         *frame_count_u8 = BMA2x2_GET_BITSLICE(data_u8,
                                               BMA2x2_FIFO_FRAME_COUNT_STAT);
     }
@@ -1081,9 +1046,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_fifo_overrun(
     {
         /* Read the status of fifo over run*/
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(
-                       p_bma2x2->dev_addr,
-                       BMA2x2_FIFO_OVERRUN_STAT_REG,
-                       &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            p_bma2x2->dev_addr,
+            BMA2x2_FIFO_OVERRUN_STAT_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         *fifo_overrun_u8 = BMA2x2_GET_BITSLICE(data_u8,
                                                BMA2x2_FIFO_OVERRUN_STAT);
     }
@@ -1121,9 +1086,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_stat(
     {
         /* Read the interrupt status register 0x09*/
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(
-                       p_bma2x2->dev_addr,
-                       BMA2x2_STAT1_ADDR, intr_stat_u8,
-                       BMA2x2_SHIFT_FOUR_BITS);
+            p_bma2x2->dev_addr,
+            BMA2x2_STAT1_ADDR, intr_stat_u8,
+            BMA2x2_SHIFT_FOUR_BITS);
     }
     return com_rslt;
 }
@@ -1164,8 +1129,8 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_range(u8 *range_u8)
     {
         /* Read the range register 0x0F*/
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
-                   BMA2x2_RANGE_SELECT_REG, &data_u8,
-                   BMA2x2_GEN_READ_WRITE_LENGTH);
+                                                  BMA2x2_RANGE_SELECT_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         data_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_RANGE_SELECT);
         *range_u8 = data_u8;
     }
@@ -1207,35 +1172,34 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_range(u8 range_u8)
     else
     {
         if ((range_u8 == BMA2x2_RANGE_2G) ||
-                (range_u8 == BMA2x2_RANGE_4G) ||
-                (range_u8 == BMA2x2_RANGE_8G) ||
-                (range_u8 == BMA2x2_RANGE_16G))
+            (range_u8 == BMA2x2_RANGE_4G) ||
+            (range_u8 == BMA2x2_RANGE_8G) ||
+            (range_u8 == BMA2x2_RANGE_16G))
         {
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_RANGE_SELECT_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_RANGE_SELECT_REG, &data_u8,
+                                                      BMA2x2_GEN_READ_WRITE_LENGTH);
             switch (range_u8)
             {
             case BMA2x2_RANGE_2G:
-                data_u8  = BMA2x2_SET_BITSLICE(data_u8,
-                                               BMA2x2_RANGE_SELECT,
-                                               BMA2x2_RANGE_2G);
+                data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                              BMA2x2_RANGE_SELECT,
+                                              BMA2x2_RANGE_2G);
                 break;
             case BMA2x2_RANGE_4G:
-                data_u8  = BMA2x2_SET_BITSLICE(data_u8,
-                                               BMA2x2_RANGE_SELECT,
-                                               BMA2x2_RANGE_4G);
+                data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                              BMA2x2_RANGE_SELECT,
+                                              BMA2x2_RANGE_4G);
                 break;
             case BMA2x2_RANGE_8G:
-                data_u8  = BMA2x2_SET_BITSLICE(data_u8,
-                                               BMA2x2_RANGE_SELECT,
-                                               BMA2x2_RANGE_8G);
+                data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                              BMA2x2_RANGE_SELECT,
+                                              BMA2x2_RANGE_8G);
                 break;
             case BMA2x2_RANGE_16G:
-                data_u8  = BMA2x2_SET_BITSLICE(data_u8,
-                                               BMA2x2_RANGE_SELECT,
-                                               BMA2x2_RANGE_16G);
+                data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                              BMA2x2_RANGE_SELECT,
+                                              BMA2x2_RANGE_16G);
                 break;
             default:
                 break;
@@ -1291,10 +1255,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_bw(u8 *bw_u8)
     else
     {
         /* Read the bandwidth register 0x10*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_BW_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_BW_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         data_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_BW);
         *bw_u8 = data_u8;
     }
@@ -1344,7 +1307,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_bw(u8 bw_u8)
         if (p_bma2x2->chip_id == BANDWIDTH_DEFINE)
         {
             if (bw_u8 > BMA2x2_ACCEL_BW_MIN_RANGE &&
-                    bw_u8 < BMA2x2_ACCEL_BW_1000HZ_RANGE)
+                bw_u8 < BMA2x2_ACCEL_BW_1000HZ_RANGE)
             {
                 switch (bw_u8)
                 {
@@ -1387,15 +1350,13 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_bw(u8 bw_u8)
                     break;
                 }
                 /* Write the bandwidth register */
-                com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                           (p_bma2x2->dev_addr,
-                            BMA2x2_BW_REG, &data_u8,
-                            BMA2x2_GEN_READ_WRITE_LENGTH);
+                com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                          BMA2x2_BW_REG, &data_u8,
+                                                          BMA2x2_GEN_READ_WRITE_LENGTH);
                 data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                               BMA2x2_BW, data_bw_u8);
-                com_rslt += bma2x2_write_reg
-                            (BMA2x2_BW_REG, &data_u8,
-                             BMA2x2_GEN_READ_WRITE_LENGTH);
+                com_rslt += bma2x2_write_reg(BMA2x2_BW_REG, &data_u8,
+                                             BMA2x2_GEN_READ_WRITE_LENGTH);
             }
             else
             {
@@ -1405,7 +1366,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_bw(u8 bw_u8)
         else
         {
             if (bw_u8 > BMA2x2_ACCEL_BW_MIN_RANGE &&
-                    bw_u8 < BMA2x2_ACCEL_BW_MAX_RANGE)
+                bw_u8 < BMA2x2_ACCEL_BW_MAX_RANGE)
             {
                 switch (bw_u8)
                 {
@@ -1453,15 +1414,13 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_bw(u8 bw_u8)
                     break;
                 }
                 /* Write the bandwidth register */
-                com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                           (p_bma2x2->dev_addr,
-                            BMA2x2_BW_REG, &data_u8,
-                            BMA2x2_GEN_READ_WRITE_LENGTH);
-                data_u8 = BMA2x2_SET_BITSLICE
-                          (data_u8, BMA2x2_BW, data_bw_u8);
+                com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                          BMA2x2_BW_REG, &data_u8,
+                                                          BMA2x2_GEN_READ_WRITE_LENGTH);
+                data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_BW, data_bw_u8);
                 com_rslt += bma2x2_write_reg(
-                                BMA2x2_BW_REG, &data_u8,
-                                BMA2x2_GEN_READ_WRITE_LENGTH);
+                    BMA2x2_BW_REG, &data_u8,
+                    BMA2x2_GEN_READ_WRITE_LENGTH);
             }
             else
             {
@@ -1511,79 +1470,80 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_power_mode(
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_MODE_CTRL_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        com_rslt += p_bma2x2->BMA2x2_BUS_READ_FUNC
-                    (p_bma2x2->dev_addr, BMA2x2_LOW_NOISE_CTRL_ADDR,
-                     &data2_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_MODE_CTRL_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt += p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_LOW_NOISE_CTRL_ADDR,
+                                                   &data2_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
 
-        data_u8  = (data_u8 &
-                    BMA2x2_POWER_MODE_HEX_E_ZERO_MASK) >>
-                   BMA2x2_SHIFT_FIVE_BITS;
-        data2_u8  = (data2_u8 &
-                     BMA2x2_POWER_MODE_HEX_4_ZERO_MASK) >>
-                    BMA2x2_SHIFT_SIX_BITS;
+        data_u8 = (data_u8 &
+                   BMA2x2_POWER_MODE_HEX_E_ZERO_MASK) >>
+                  BMA2x2_SHIFT_FIVE_BITS;
+        data2_u8 = (data2_u8 &
+                    BMA2x2_POWER_MODE_HEX_4_ZERO_MASK) >>
+                   BMA2x2_SHIFT_SIX_BITS;
 
         if ((data_u8 ==
-                BMA2x2_POWER_MODE_HEX_ZERO_ZERO_MASK) &&
-                (data2_u8 ==
-                 BMA2x2_POWER_MODE_HEX_ZERO_ZERO_MASK))
+             BMA2x2_POWER_MODE_HEX_ZERO_ZERO_MASK) &&
+            (data2_u8 ==
+             BMA2x2_POWER_MODE_HEX_ZERO_ZERO_MASK))
         {
-            *power_mode_u8  = BMA2x2_MODE_NORMAL;
+            *power_mode_u8 = BMA2x2_MODE_NORMAL;
         }
         else
         {
             if ((data_u8 ==
-                    BMA2x2_POWER_MODE_HEX_ZERO_TWO_MASK) &&
-                    (data2_u8 ==
-                     BMA2x2_POWER_MODE_HEX_ZERO_ZERO_MASK))
+                 BMA2x2_POWER_MODE_HEX_ZERO_TWO_MASK) &&
+                (data2_u8 ==
+                 BMA2x2_POWER_MODE_HEX_ZERO_ZERO_MASK))
             {
-                *power_mode_u8  =
+                *power_mode_u8 =
                     BMA2x2_MODE_LOWPOWER1;
             }
             else
             {
                 if ((data_u8 ==
-                        BMA2x2_POWER_MODE_HEX_ZERO_FOUR_MASK
-                        || data_u8 ==
-                        BMA2x2_POWER_MODE_HEX_ZERO_SIX_MASK) &&
-                        (data2_u8 ==
-                         BMA2x2_POWER_MODE_HEX_ZERO_ZERO_MASK))
+                         BMA2x2_POWER_MODE_HEX_ZERO_FOUR_MASK ||
+                     data_u8 ==
+                         BMA2x2_POWER_MODE_HEX_ZERO_SIX_MASK) &&
+                    (data2_u8 ==
+                     BMA2x2_POWER_MODE_HEX_ZERO_ZERO_MASK))
                 {
-                    *power_mode_u8  =
+                    *power_mode_u8 =
                         BMA2x2_MODE_SUSPEND;
                 }
                 else
                 {
                     if (((data_u8 &
-                            BMA2x2_POWER_MODE_HEX_ZERO_ONE_MASK)
-                            == BMA2x2_POWER_MODE_HEX_ZERO_ONE_MASK))
+                          BMA2x2_POWER_MODE_HEX_ZERO_ONE_MASK) == BMA2x2_POWER_MODE_HEX_ZERO_ONE_MASK))
                     {
-                        *power_mode_u8  =
+                        *power_mode_u8 =
                             BMA2x2_MODE_DEEP_SUSPEND;
                     }
                     else
                     {
                         if ((data_u8 ==
-                                BMA2x2_POWER_MODE_HEX_ZERO_TWO_MASK)
-                                && (data2_u8 ==
-                                    BMA2x2_POWER_MODE_HEX_ZERO_ONE_MASK))
+                             BMA2x2_POWER_MODE_HEX_ZERO_TWO_MASK) &&
+                            (data2_u8 ==
+                             BMA2x2_POWER_MODE_HEX_ZERO_ONE_MASK))
                         {
-                            *power_mode_u8  =
+                            *power_mode_u8 =
                                 BMA2x2_MODE_LOWPOWER2;
                         }
                         else
                         {
                             if ((data_u8 ==
-                                    BMA2x2_POWER_MODE_HEX_ZERO_FOUR_MASK) &&
-                                    (data2_u8 ==
-                                     BMA2x2_POWER_MODE_HEX_ZERO_ONE_MASK))
-                                *power_mode_u8  =
+                                 BMA2x2_POWER_MODE_HEX_ZERO_FOUR_MASK) &&
+                                (data2_u8 ==
+                                 BMA2x2_POWER_MODE_HEX_ZERO_ONE_MASK))
+                            {
+                                *power_mode_u8 =
                                     BMA2x2_MODE_STANDBY;
+                            }
                             else
+                            {
                                 *power_mode_u8 =
                                     BMA2x2_MODE_DEEP_SUSPEND;
+                            }
                         }
                     }
                 }
@@ -1637,9 +1597,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_power_mode(u8 power_mode_u8)
     else
     {
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
-                   BMA2x2_MODE_CTRL_REG, &data_u8, 1);
+                                                  BMA2x2_MODE_CTRL_REG, &data_u8, 1);
         com_rslt += p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
-                    BMA2x2_LOW_POWER_MODE_REG, &data2_u8, 1);
+                                                   BMA2x2_LOW_POWER_MODE_REG, &data2_u8, 1);
 
         /* write the previous FIFO mode and data select*/
         pre_fifo_config_data = p_bma2x2->fifo_config;
@@ -1647,11 +1607,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_power_mode(u8 power_mode_u8)
 
         com_rslt += bma2x2_set_mode_value(power_mode_u8);
         mode_ctr_eleven_reg = p_bma2x2->ctrl_mode_reg;
-        mode_ctr_twel_reg =  p_bma2x2->low_mode_reg;
+        mode_ctr_twel_reg = p_bma2x2->low_mode_reg;
 
         /* write the power mode to the register 0x12*/
-        data2_u8  = BMA2x2_SET_BITSLICE(data2_u8, BMA2x2_LOW_POWER_MODE,
-                                        mode_ctr_twel_reg);
+        data2_u8 = BMA2x2_SET_BITSLICE(data2_u8, BMA2x2_LOW_POWER_MODE,
+                                       mode_ctr_twel_reg);
         com_rslt += bma2x2_write_reg(BMA2x2_LOW_POWER_MODE_REG,
                                      &data2_u8, 1);
 
@@ -1660,24 +1620,24 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_power_mode(u8 power_mode_u8)
         p_bma2x2->delay_msec(BMA2x2_INTERFACE_IDLE_TIME_DELAY);
 
         if (((p_bma2x2->power_mode_u8 == BMA2x2_MODE_LOWPOWER1) ||
-                (p_bma2x2->power_mode_u8 == BMA2x2_MODE_LOWPOWER2)) &&
-                (power_mode_u8 == BMA2x2_MODE_NORMAL))
+             (p_bma2x2->power_mode_u8 == BMA2x2_MODE_LOWPOWER2)) &&
+            (power_mode_u8 == BMA2x2_MODE_NORMAL))
         {
             /* Enter the power mode to suspend*/
-            data_u8  = BMA2x2_SET_BITSLICE(data_u8,
-                                           BMA2x2_MODE_CTRL, BMA2x2_SHIFT_FOUR_BITS);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_MODE_CTRL, BMA2x2_SHIFT_FOUR_BITS);
             /* write the power mode to suspend*/
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_MODE_CTRL_REG, &data_u8,
-                            BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_MODE_CTRL_REG, &data_u8,
+                BMA2x2_GEN_READ_WRITE_LENGTH);
             /*re-write FIFO_CONFIG_0 register*/
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_FIFO_MODE_REG, &pre_fifo_config_data, 1);
+                BMA2x2_FIFO_MODE_REG, &pre_fifo_config_data, 1);
         }
 
         /* write the power mode to 0x11 register*/
-        data_u8  = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_MODE_CTRL,
-                                       mode_ctr_eleven_reg);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_MODE_CTRL,
+                                      mode_ctr_eleven_reg);
         com_rslt += bma2x2_write_reg(BMA2x2_MODE_CTRL_REG, &data_u8, 1);
         /*A minimum delay of atleast 450us is required for
         the low power modes, as per the data sheet.*/
@@ -1818,11 +1778,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_sleep_durn(u8 *sleep_durn_u8)
     else
     {
         /* read the sleep duration */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_SLEEP_DURN_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *sleep_durn_u8 = BMA2x2_GET_BITSLICE
-                         (data_u8, BMA2x2_SLEEP_DURN);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_SLEEP_DURN_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *sleep_durn_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_SLEEP_DURN);
     }
     return com_rslt;
 }
@@ -1873,7 +1831,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_sleep_durn(u8 sleep_durn_u8)
     else
     {
         if (sleep_durn_u8 > BMA2x2_SLEEP_DURN_MIN_RANGE &&
-                sleep_durn_u8 < BMA2x2_SLEEP_DURN_MAX_RANGE)
+            sleep_durn_u8 < BMA2x2_SLEEP_DURN_MAX_RANGE)
         {
             switch (sleep_durn_u8)
             {
@@ -1936,11 +1894,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_sleep_durn(u8 sleep_durn_u8)
                 break;
             }
             /* write the sleep duration */
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_SLEEP_DURN_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_SLEEP_DURN, data_sleep_durn_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_SLEEP_DURN_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_SLEEP_DURN, data_sleep_durn_u8);
             com_rslt += bma2x2_write_reg(BMA2x2_SLEEP_DURN_REG,
                                          &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         }
@@ -1987,11 +1943,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_sleep_timer_mode(
     else
     {
         /*Read the SLEEP TIMER MODE*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_SLEEP_TIMER_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *sleep_timer_u8 = BMA2x2_GET_BITSLICE
-                          (data_u8, BMA2x2_SLEEP_TIMER);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_SLEEP_TIMER_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *sleep_timer_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_SLEEP_TIMER);
     }
     return com_rslt;
 }
@@ -2032,11 +1986,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_sleep_timer_mode(u8 sleep_timer_u8)
         if (sleep_timer_u8 < BMA2x2_SLEEP_TIMER_MODE_RANGE)
         {
             /* write the SLEEP TIMER MODE*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_SLEEP_TIMER_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_SLEEP_TIMER, sleep_timer_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_SLEEP_TIMER_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_SLEEP_TIMER, sleep_timer_u8);
             com_rslt += bma2x2_write_reg(BMA2x2_SLEEP_TIMER_REG,
                                          &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         }
@@ -2073,16 +2025,14 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_high_bw(u8 *high_bw_u8)
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
-        return  E_BMA2x2_NULL_PTR;
+        return E_BMA2x2_NULL_PTR;
     }
     else
     {
         /* Read the high bandwidth*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_ENABLE_DATA_HIGH_BW_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *high_bw_u8 = BMA2x2_GET_BITSLICE
-                      (data_u8, BMA2x2_ENABLE_DATA_HIGH_BW);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_ENABLE_DATA_HIGH_BW_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *high_bw_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_DATA_HIGH_BW);
     }
     return com_rslt;
 }
@@ -2112,19 +2062,18 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_high_bw(u8 high_bw_u8)
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
-        return  E_BMA2x2_NULL_PTR;
+        return E_BMA2x2_NULL_PTR;
     }
     else
     {
         /* Write the high bandwidth*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_ENABLE_DATA_HIGH_BW_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_ENABLE_DATA_HIGH_BW_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                       BMA2x2_ENABLE_DATA_HIGH_BW, high_bw_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_ENABLE_DATA_HIGH_BW_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_ENABLE_DATA_HIGH_BW_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -2155,17 +2104,15 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_shadow_dis(u8 *shadow_dis_u8)
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
-        return  E_BMA2x2_NULL_PTR;
+        return E_BMA2x2_NULL_PTR;
     }
     else
     {
         /*Read the shadow dis*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_DIS_SHADOW_PROC_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *shadow_dis_u8 = BMA2x2_GET_BITSLICE
-                         (data_u8, BMA2x2_DIS_SHADOW_PROC);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_DIS_SHADOW_PROC_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *shadow_dis_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_DIS_SHADOW_PROC);
     }
     return com_rslt;
 }
@@ -2196,16 +2143,14 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_shadow_dis(u8 shadow_dis_u8)
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
-        return  E_BMA2x2_NULL_PTR;
+        return E_BMA2x2_NULL_PTR;
     }
     else
     {
         /* Write the shadow dis*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_DIS_SHADOW_PROC_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_DIS_SHADOW_PROC, shadow_dis_u8);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_DIS_SHADOW_PROC_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_DIS_SHADOW_PROC, shadow_dis_u8);
         com_rslt += bma2x2_write_reg(BMA2x2_DIS_SHADOW_PROC_REG,
                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
@@ -2272,17 +2217,15 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_update_image(void)
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
-        return  E_BMA2x2_NULL_PTR;
+        return E_BMA2x2_NULL_PTR;
     }
     else
     {
         /* Write the update image*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_UPDATE_IMAGE_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_UPDATE_IMAGE,
-                   BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_UPDATE_IMAGE_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_UPDATE_IMAGE,
+                                      BMA2x2_GEN_READ_WRITE_LENGTH);
         com_rslt += bma2x2_write_reg(BMA2x2_UPDATE_IMAGE_REG,
                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
@@ -2333,7 +2276,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_update_image(void)
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_enable(u8 intr_type_u8,
-        u8 *value_u8)
+                                                   u8 *value_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -2350,100 +2293,76 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_enable(u8 intr_type_u8,
         switch (intr_type_u8)
         {
         case BMA2x2_LOW_G_INTR:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_LOW_G_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_LOW_G_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_LOW_G_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_LOW_G_INTR);
             break;
         case BMA2x2_HIGH_G_X_INTR:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_HIGH_G_X_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_HIGH_G_X_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_HIGH_G_X_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_HIGH_G_X_INTR);
             break;
         case BMA2x2_HIGH_G_Y_INTR:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_HIGH_G_Y_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_HIGH_G_Y_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_HIGH_G_Y_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_HIGH_G_Y_INTR);
             break;
         case BMA2x2_HIGH_G_Z_INTR:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_HIGH_G_Z_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_HIGH_G_Z_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_HIGH_G_Z_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_HIGH_G_Z_INTR);
             break;
         case BMA2x2_DATA_ENABLE:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_NEW_DATA_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_NEW_DATA_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_NEW_DATA_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_NEW_DATA_INTR);
             break;
         case BMA2x2_SLOPE_X_INTR:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_SLOPE_X_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_SLOPE_X_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_SLOPE_X_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_SLOPE_X_INTR);
             break;
         case BMA2x2_SLOPE_Y_INTR:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_SLOPE_Y_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_SLOPE_Y_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_SLOPE_Y_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_SLOPE_Y_INTR);
             break;
         case BMA2x2_SLOPE_Z_INTR:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_SLOPE_Z_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_SLOPE_Z_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_SLOPE_Z_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_SLOPE_Z_INTR);
             break;
         case BMA2x2_SINGLE_TAP_INTR:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_SINGLE_TAP_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_SINGLE_TAP_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_SINGLE_TAP_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_SINGLE_TAP_INTR);
             break;
         case BMA2x2_DOUBLE_TAP_INTR:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_DOUBLE_TAP_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_DOUBLE_TAP_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_DOUBLE_TAP_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_DOUBLE_TAP_INTR);
             break;
         case BMA2x2_ORIENT_INTR:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_ORIENT_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_ORIENT_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_ORIENT_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_ORIENT_INTR);
             break;
         case BMA2x2_FLAT_INTR:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_FLAT_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *value_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_ENABLE_FLAT_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_FLAT_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *value_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_FLAT_INTR);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -2497,7 +2416,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_enable(u8 intr_type_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_enable(u8 intr_type_u8,
-        u8 value_u8)
+                                                   u8 value_u8)
 {
     /*  Variable used to return value of
     communication routine*/
@@ -2512,12 +2431,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_enable(u8 intr_type_u8,
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_INTR_ENABLE1_ADDR,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        com_rslt += p_bma2x2->BMA2x2_BUS_READ_FUNC
-                    (p_bma2x2->dev_addr, BMA2x2_INTR_ENABLE2_ADDR,
-                     &data2_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_INTR_ENABLE1_ADDR,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt += p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_INTR_ENABLE2_ADDR,
+                                                   &data2_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         value_u8 = value_u8 & BMA2x2_GEN_READ_WRITE_LENGTH;
         switch (intr_type_u8)
         {
@@ -2586,12 +2503,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_enable(u8 intr_type_u8,
             break;
         }
         /* write the interrupt*/
-        com_rslt += bma2x2_write_reg
-                    (BMA2x2_INTR_ENABLE1_ADDR,
-                     &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        com_rslt += bma2x2_write_reg
-                    (BMA2x2_INTR_ENABLE2_ADDR,
-                     &data2_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt += bma2x2_write_reg(BMA2x2_INTR_ENABLE1_ADDR,
+                                     &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt += bma2x2_write_reg(BMA2x2_INTR_ENABLE2_ADDR,
+                                     &data2_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -2630,10 +2545,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_fifo_full(u8 *fifo_full_u8)
     else
     {
         /* Read fifo full interrupt */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_INTR_FIFO_FULL_ENABLE_INTR_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_INTR_FIFO_FULL_ENABLE_INTR_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         *fifo_full_u8 = BMA2x2_GET_BITSLICE(data_u8,
                                             BMA2x2_INTR_FIFO_FULL_ENABLE_INTR);
     }
@@ -2676,16 +2590,14 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_fifo_full(u8 fifo_full_u8)
         if (fifo_full_u8 < BMA2x2_FIFO_MODE_STATUS_RANGE)
         {
             /* Write fifo full interrupt */
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR_FIFO_FULL_ENABLE_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_INTR_FIFO_FULL_ENABLE_INTR,
-                       fifo_full_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR_FIFO_FULL_ENABLE_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_INTR_FIFO_FULL_ENABLE_INTR,
+                                          fifo_full_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_INTR_FIFO_FULL_ENABLE_INTR_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_INTR_FIFO_FULL_ENABLE_INTR_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         }
         else
         {
@@ -2731,12 +2643,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_fifo_wm(u8 *fifo_wm_u8)
     else
     {
         /* Read the fifo water mark*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_INTR_FIFO_WM_ENABLE_INTR_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *fifo_wm_u8 = BMA2x2_GET_BITSLICE
-                      (data_u8, BMA2x2_INTR_FIFO_WM_ENABLE_INTR);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_INTR_FIFO_WM_ENABLE_INTR_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *fifo_wm_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_INTR_FIFO_WM_ENABLE_INTR);
     }
     return com_rslt;
 }
@@ -2779,16 +2689,14 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_fifo_wm(u8 fifo_wm_u8)
         if (fifo_wm_u8 < BMA2x2_FIFO_MODE_STATUS_RANGE)
         {
             /* Write the fifo water mark interrupt*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR_FIFO_WM_ENABLE_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_INTR_FIFO_WM_ENABLE_INTR,
-                       fifo_wm_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR_FIFO_WM_ENABLE_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_INTR_FIFO_WM_ENABLE_INTR,
+                                          fifo_wm_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_INTR_FIFO_WM_ENABLE_INTR_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_INTR_FIFO_WM_ENABLE_INTR_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         }
         else
         {
@@ -2825,7 +2733,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_fifo_wm(u8 fifo_wm_u8)
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_slow_no_motion(u8 channel_u8,
-        u8 *slow_no_motion_u8)
+                                                      u8 *slow_no_motion_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -2843,37 +2751,29 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_slow_no_motion(u8 channel_u8,
         switch (channel_u8)
         {
         case BMA2x2_SLOW_NO_MOTION_ENABLE_X:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_X_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *slow_no_motion_u8 = BMA2x2_GET_BITSLICE
-                                 (data_u8, BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_X_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_X_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *slow_no_motion_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_X_INTR);
             break;
         case BMA2x2_SLOW_NO_MOTION_ENABLE_Y:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Y_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *slow_no_motion_u8 = BMA2x2_GET_BITSLICE
-                                 (data_u8, BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Y_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Y_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *slow_no_motion_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Y_INTR);
             break;
         case BMA2x2_SLOW_NO_MOTION_ENABLE_Z:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Z_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *slow_no_motion_u8 = BMA2x2_GET_BITSLICE
-                                 (data_u8, BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Z_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Z_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *slow_no_motion_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Z_INTR);
             break;
         case BMA2x2_SLOW_NO_MOTION_ENABLE_SELECT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_SELECT_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *slow_no_motion_u8 = BMA2x2_GET_BITSLICE
-                                 (data_u8,
-                                  BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_SELECT_INTR);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_SELECT_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *slow_no_motion_u8 = BMA2x2_GET_BITSLICE(data_u8,
+                                                     BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_SELECT_INTR);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -2911,7 +2811,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_slow_no_motion(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_slow_no_motion(u8 channel_u8,
-        u8 slow_no_motion_u8)
+                                                      u8 slow_no_motion_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -2929,56 +2829,48 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_slow_no_motion(u8 channel_u8,
         switch (channel_u8)
         {
         case BMA2x2_SLOW_NO_MOTION_ENABLE_X:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_X_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_X_INTR,
-                       slow_no_motion_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_X_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_X_INTR,
+                                          slow_no_motion_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_X_INTR_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_X_INTR_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SLOW_NO_MOTION_ENABLE_Y:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Y_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Y_INTR,
-                       slow_no_motion_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Y_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Y_INTR,
+                                          slow_no_motion_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Y_INTR_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Y_INTR_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SLOW_NO_MOTION_ENABLE_Z:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Z_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Z_INTR,
-                       slow_no_motion_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Z_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Z_INTR,
+                                          slow_no_motion_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Z_INTR_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_Z_INTR_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SLOW_NO_MOTION_ENABLE_SELECT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_SELECT_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_SELECT_INTR,
-                       slow_no_motion_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_SELECT_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_SELECT_INTR,
+                                          slow_no_motion_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_SELECT_INTR_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_INTR_SLOW_NO_MOTION_ENABLE_SELECT_INTR_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3017,7 +2909,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_slow_no_motion(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_low_g(u8 channel_u8,
-        u8 *intr_low_g_u8)
+                                                  u8 *intr_low_g_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3035,20 +2927,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_low_g(u8 channel_u8,
         {
         /* Read the low_g interrupt*/
         case BMA2x2_INTR1_LOW_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_LOW_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_low_g_u8 = BMA2x2_GET_BITSLICE
-                             (data_u8, BMA2x2_ENABLE_INTR1_PAD_LOW_G);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_LOW_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_low_g_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_LOW_G);
             break;
         case BMA2x2_INTR2_LOW_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_LOW_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_low_g_u8 = BMA2x2_GET_BITSLICE
-                             (data_u8, BMA2x2_ENABLE_INTR2_PAD_LOW_G);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_LOW_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_low_g_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_LOW_G);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3087,7 +2975,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_low_g(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_low_g(u8 channel_u8,
-        u8 intr_low_u8)
+                                                  u8 intr_low_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3104,27 +2992,24 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_low_g(u8 channel_u8,
         switch (channel_u8)
         {
         case BMA2x2_INTR1_LOW_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_LOW_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_LOW_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                           BMA2x2_ENABLE_INTR1_PAD_LOW_G, intr_low_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR1_PAD_LOW_G_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR1_PAD_LOW_G_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_INTR2_LOW_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_LOW_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_ENABLE_INTR2_PAD_LOW_G,
-                       intr_low_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_LOW_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_LOW_G,
+                                          intr_low_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR2_PAD_LOW_G_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR2_PAD_LOW_G_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3160,7 +3045,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_low_g(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_high_g(u8 channel_u8,
-        u8 *intr_high_g_u8)
+                                                   u8 *intr_high_g_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3178,20 +3063,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_high_g(u8 channel_u8,
         {
         /* read the high_g interrupt*/
         case BMA2x2_INTR1_HIGH_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_HIGH_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_high_g_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_ENABLE_INTR1_PAD_HIGH_G);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_HIGH_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_high_g_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_HIGH_G);
             break;
         case BMA2x2_INTR2_HIGH_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_HIGH_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_high_g_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_ENABLE_INTR2_PAD_HIGH_G);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_HIGH_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_high_g_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_HIGH_G);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3227,7 +3108,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_high_g(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_high_g(u8 channel_u8,
-        u8 intr_high_g_u8)
+                                                   u8 intr_high_g_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3245,28 +3126,24 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_high_g(u8 channel_u8,
         switch (channel_u8)
         {
         case BMA2x2_INTR1_HIGH_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_HIGH_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_ENABLE_INTR1_PAD_HIGH_G,
-                       intr_high_g_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_HIGH_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_HIGH_G,
+                                          intr_high_g_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR1_PAD_HIGH_G_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR1_PAD_HIGH_G_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_INTR2_HIGH_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_HIGH_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_ENABLE_INTR2_PAD_HIGH_G,
-                       intr_high_g_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_HIGH_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_HIGH_G,
+                                          intr_high_g_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR2_PAD_HIGH_G_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR2_PAD_HIGH_G_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3304,7 +3181,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_high_g(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_slope(u8 channel_u8,
-        u8 *intr_slope_u8)
+                                                  u8 *intr_slope_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3322,20 +3199,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_slope(u8 channel_u8,
         switch (channel_u8)
         {
         case BMA2x2_INTR1_SLOPE:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_SLOPE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_slope_u8 = BMA2x2_GET_BITSLICE
-                             (data_u8, BMA2x2_ENABLE_INTR1_PAD_SLOPE);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_SLOPE_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_slope_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_SLOPE);
             break;
         case BMA2x2_INTR2_SLOPE:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_SLOPE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_slope_u8 = BMA2x2_GET_BITSLICE
-                             (data_u8, BMA2x2_ENABLE_INTR2_PAD_SLOPE);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_SLOPE_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_slope_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_SLOPE);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3373,7 +3246,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_slope(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_slope(u8 channel_u8,
-        u8 intr_slope_u8)
+                                                  u8 intr_slope_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3391,28 +3264,24 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_slope(u8 channel_u8,
         {
         /* Write the slope value */
         case BMA2x2_INTR1_SLOPE:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_SLOPE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_ENABLE_INTR1_PAD_SLOPE,
-                       intr_slope_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_SLOPE_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_SLOPE,
+                                          intr_slope_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR1_PAD_SLOPE_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR1_PAD_SLOPE_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_INTR2_SLOPE:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_SLOPE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_ENABLE_INTR2_PAD_SLOPE,
-                       intr_slope_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_SLOPE_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_SLOPE,
+                                          intr_slope_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR2_PAD_SLOPE_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR2_PAD_SLOPE_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3451,7 +3320,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_slope(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_slow_no_motion(u8 channel_u8,
-        u8 *intr_slow_no_motion_u8)
+                                                           u8 *intr_slow_no_motion_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3469,20 +3338,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_slow_no_motion(u8 channel_u8,
         switch (channel_u8)
         {
         case BMA2x2_INTR1_SLOW_NO_MOTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_SLOW_NO_MOTION_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_slow_no_motion_u8 = BMA2x2_GET_BITSLICE
-                                      (data_u8, BMA2x2_ENABLE_INTR1_PAD_SLOW_NO_MOTION);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_SLOW_NO_MOTION_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_slow_no_motion_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_SLOW_NO_MOTION);
             break;
         case BMA2x2_INTR2_SLOW_NO_MOTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_SLOW_NO_MOTION_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_slow_no_motion_u8 = BMA2x2_GET_BITSLICE
-                                      (data_u8, BMA2x2_ENABLE_INTR2_PAD_SLOW_NO_MOTION);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_SLOW_NO_MOTION_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_slow_no_motion_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_SLOW_NO_MOTION);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3521,7 +3386,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_slow_no_motion(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_slow_no_motion(u8 channel_u8,
-        u8 intr_slow_no_motion_u8)
+                                                           u8 intr_slow_no_motion_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3539,30 +3404,26 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_slow_no_motion(u8 channel_u8,
         {
         /* Write the slow no motion interrupt */
         case BMA2x2_INTR1_SLOW_NO_MOTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_SLOW_NO_MOTION_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR1_PAD_SLOW_NO_MOTION,
-                       intr_slow_no_motion_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_SLOW_NO_MOTION_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR1_PAD_SLOW_NO_MOTION,
+                                          intr_slow_no_motion_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR1_PAD_SLOW_NO_MOTION_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR1_PAD_SLOW_NO_MOTION_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_INTR2_SLOW_NO_MOTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_SLOW_NO_MOTION_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR2_PAD_SLOW_NO_MOTION,
-                       intr_slow_no_motion_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_SLOW_NO_MOTION_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR2_PAD_SLOW_NO_MOTION,
+                                          intr_slow_no_motion_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR2_PAD_SLOW_NO_MOTION_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR2_PAD_SLOW_NO_MOTION_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3600,7 +3461,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_slow_no_motion(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_double_tap(u8 channel_u8,
-        u8 *intr_double_tap_u8)
+                                                       u8 *intr_double_tap_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3618,20 +3479,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_double_tap(u8 channel_u8,
         switch (channel_u8)
         {
         case BMA2x2_INTR1_DOUBLE_TAP:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_DOUBLE_TAP_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_double_tap_u8 = BMA2x2_GET_BITSLICE
-                                  (data_u8, BMA2x2_ENABLE_INTR1_PAD_DOUBLE_TAP);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_DOUBLE_TAP_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_double_tap_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_DOUBLE_TAP);
             break;
         case BMA2x2_INTR2_DOUBLE_TAP:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_DOUBLE_TAP_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_double_tap_u8 = BMA2x2_GET_BITSLICE
-                                  (data_u8, BMA2x2_ENABLE_INTR2_PAD_DOUBLE_TAP);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_DOUBLE_TAP_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_double_tap_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_DOUBLE_TAP);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3669,7 +3526,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_double_tap(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_double_tap(u8 channel_u8,
-        u8 intr_double_tap_u8)
+                                                       u8 intr_double_tap_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3687,30 +3544,26 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_double_tap(u8 channel_u8,
         {
         /* write the double tap*/
         case BMA2x2_INTR1_DOUBLE_TAP:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_DOUBLE_TAP_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR1_PAD_DOUBLE_TAP,
-                       intr_double_tap_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_DOUBLE_TAP_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR1_PAD_DOUBLE_TAP,
+                                          intr_double_tap_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR1_PAD_DOUBLE_TAP_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR1_PAD_DOUBLE_TAP_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_INTR2_DOUBLE_TAP:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_DOUBLE_TAP_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR2_PAD_DOUBLE_TAP,
-                       intr_double_tap_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_DOUBLE_TAP_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR2_PAD_DOUBLE_TAP,
+                                          intr_double_tap_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR2_PAD_DOUBLE_TAP_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR2_PAD_DOUBLE_TAP_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3747,7 +3600,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_double_tap(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_single_tap(u8 channel_u8,
-        u8 *intr_single_tap_u8)
+                                                       u8 *intr_single_tap_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3765,20 +3618,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_single_tap(u8 channel_u8,
         {
         /* Read the single tap value*/
         case BMA2x2_INTR1_SINGLE_TAP:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_SINGLE_TAP_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_single_tap_u8 = BMA2x2_GET_BITSLICE
-                                  (data_u8, BMA2x2_ENABLE_INTR1_PAD_SINGLE_TAP);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_SINGLE_TAP_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_single_tap_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_SINGLE_TAP);
             break;
         case BMA2x2_INTR2_SINGLE_TAP:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_SINGLE_TAP_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_single_tap_u8 = BMA2x2_GET_BITSLICE
-                                  (data_u8, BMA2x2_ENABLE_INTR2_PAD_SINGLE_TAP);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_SINGLE_TAP_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_single_tap_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_SINGLE_TAP);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3815,7 +3664,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_single_tap(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_single_tap(u8 channel_u8,
-        u8 intr_single_tap_u8)
+                                                       u8 intr_single_tap_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3833,29 +3682,26 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_single_tap(u8 channel_u8,
         {
         /* write the single tap value*/
         case BMA2x2_INTR1_SINGLE_TAP:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_SINGLE_TAP_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_SINGLE_TAP_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                           BMA2x2_ENABLE_INTR1_PAD_SINGLE_TAP,
                                           intr_single_tap_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR1_PAD_SINGLE_TAP_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR1_PAD_SINGLE_TAP_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_INTR2_SINGLE_TAP:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_SINGLE_TAP_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR2_PAD_SINGLE_TAP,
-                       intr_single_tap_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_SINGLE_TAP_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR2_PAD_SINGLE_TAP,
+                                          intr_single_tap_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR2_PAD_SINGLE_TAP_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR2_PAD_SINGLE_TAP_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3891,7 +3737,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_single_tap(u8 channel_u8,
  *
 */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_orient(u8 channel_u8,
-        u8 *intr_orient_u8)
+                                                   u8 *intr_orient_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3909,20 +3755,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_orient(u8 channel_u8,
         {
         /* Read orient interrupt*/
         case BMA2x2_INTR1_ORIENT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_ORIENT_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_orient_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_ENABLE_INTR1_PAD_ORIENT);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_ORIENT_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_orient_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_ORIENT);
             break;
         case BMA2x2_INTR2_ORIENT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_ORIENT_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_orient_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_ENABLE_INTR2_PAD_ORIENT);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_ORIENT_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_orient_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_ORIENT);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -3958,7 +3800,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_orient(u8 channel_u8,
  *
 */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_orient(u8 channel_u8,
-        u8 intr_orient_u8)
+                                                   u8 intr_orient_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -3976,28 +3818,24 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_orient(u8 channel_u8,
         {
         /* Write orient interrupt */
         case BMA2x2_INTR1_ORIENT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_ORIENT_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR1_PAD_ORIENT, intr_orient_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_ORIENT_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR1_PAD_ORIENT, intr_orient_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR1_PAD_ORIENT_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR1_PAD_ORIENT_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_INTR2_ORIENT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_ORIENT_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR2_PAD_ORIENT, intr_orient_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_ORIENT_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR2_PAD_ORIENT, intr_orient_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR2_PAD_ORIENT_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR2_PAD_ORIENT_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -4035,7 +3873,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_orient(u8 channel_u8,
  *
 */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_flat(u8 channel_u8,
-        u8 *intr_flat_u8)
+                                                 u8 *intr_flat_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -4053,20 +3891,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_flat(u8 channel_u8,
         {
         /* Read flat interrupt */
         case BMA2x2_INTR1_FLAT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_FLAT_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_flat_u8 = BMA2x2_GET_BITSLICE
-                            (data_u8, BMA2x2_ENABLE_INTR1_PAD_FLAT);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_FLAT_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_flat_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_FLAT);
             break;
         case BMA2x2_INTR2_FLAT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_FLAT_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_flat_u8 = BMA2x2_GET_BITSLICE
-                            (data_u8, BMA2x2_ENABLE_INTR2_PAD_FLAT);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_FLAT_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_flat_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_FLAT);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -4104,7 +3938,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_flat(u8 channel_u8,
  *
 */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_flat(u8 channel_u8,
-        u8 intr_flat_u8)
+                                                 u8 intr_flat_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -4122,28 +3956,24 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_flat(u8 channel_u8,
         {
         /* write flat interrupt */
         case BMA2x2_INTR1_FLAT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_FLAT_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR1_PAD_FLAT, intr_flat_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_FLAT_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR1_PAD_FLAT, intr_flat_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR1_PAD_FLAT_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR1_PAD_FLAT_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_INTR2_FLAT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_FLAT_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR2_PAD_FLAT, intr_flat_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_FLAT_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR2_PAD_FLAT, intr_flat_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR2_PAD_FLAT_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR2_PAD_FLAT_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -4180,7 +4010,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_flat(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_new_data(u8 channel_u8,
-        u8 *intr_newdata_u8)
+                                                u8 *intr_newdata_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -4198,20 +4028,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_new_data(u8 channel_u8,
         {
         /* Read the data interrupt*/
         case BMA2x2_INTR1_NEWDATA:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_NEWDATA_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_newdata_u8 = BMA2x2_GET_BITSLICE
-                               (data_u8, BMA2x2_ENABLE_INTR1_PAD_NEWDATA);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_NEWDATA_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_newdata_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_NEWDATA);
             break;
         case BMA2x2_INTR2_NEWDATA:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_NEWDATA_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_newdata_u8 = BMA2x2_GET_BITSLICE
-                               (data_u8, BMA2x2_ENABLE_INTR2_PAD_NEWDATA);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_NEWDATA_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_newdata_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_NEWDATA);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -4248,7 +4074,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_new_data(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_new_data(u8 channel_u8,
-        u8 intr_newdata_u8)
+                                                u8 intr_newdata_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -4266,28 +4092,24 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_new_data(u8 channel_u8,
         {
         /* write the new data interrupt */
         case BMA2x2_INTR1_NEWDATA:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_NEWDATA_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR1_PAD_NEWDATA, intr_newdata_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_NEWDATA_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR1_PAD_NEWDATA, intr_newdata_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR1_PAD_NEWDATA_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR1_PAD_NEWDATA_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_INTR2_NEWDATA:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_NEWDATA_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR2_PAD_NEWDATA, intr_newdata_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_NEWDATA_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR2_PAD_NEWDATA, intr_newdata_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR2_PAD_NEWDATA_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR2_PAD_NEWDATA_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -4329,12 +4151,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr1_fifo_wm(u8 *intr1_fifo_wm_u8)
     else
     {
         /* read the fifo watermark interrupt */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ENABLE_INTR1_PAD_FIFO_WM_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *intr1_fifo_wm_u8 = BMA2x2_GET_BITSLICE
-                            (data_u8, BMA2x2_ENABLE_INTR1_PAD_FIFO_WM);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ENABLE_INTR1_PAD_FIFO_WM_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *intr1_fifo_wm_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_FIFO_WM);
     }
     return com_rslt;
 }
@@ -4371,19 +4191,17 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr1_fifo_wm(u8 intr1_fifo_wm_u8)
     else
     {
         if (intr1_fifo_wm_u8 <
-                BMA2x2_FIFO_MODE_STATUS_RANGE)
+            BMA2x2_FIFO_MODE_STATUS_RANGE)
         {
             /* write the fifo watermark interrupt */
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_FIFO_WM_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR1_PAD_FIFO_WM, intr1_fifo_wm_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_FIFO_WM_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR1_PAD_FIFO_WM, intr1_fifo_wm_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR1_PAD_FIFO_WM_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR1_PAD_FIFO_WM_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         }
         else
         {
@@ -4425,12 +4243,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr2_fifo_wm(u8 *intr2_fifo_wm_u8)
     else
     {
         /* read the fifo watermark interrupt2*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ENABLE_INTR2_PAD_FIFO_WM_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *intr2_fifo_wm_u8 = BMA2x2_GET_BITSLICE
-                            (data_u8, BMA2x2_ENABLE_INTR2_PAD_FIFO_WM);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ENABLE_INTR2_PAD_FIFO_WM_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *intr2_fifo_wm_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_FIFO_WM);
     }
     return com_rslt;
 }
@@ -4467,19 +4283,17 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr2_fifo_wm(u8 intr2_fifo_wm_u8)
     else
     {
         if (intr2_fifo_wm_u8 <
-                BMA2x2_FIFO_MODE_STATUS_RANGE)
+            BMA2x2_FIFO_MODE_STATUS_RANGE)
         {
             /* write the fifo watermark interrupt2*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_FIFO_WM_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR2_PAD_FIFO_WM, intr2_fifo_wm_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_FIFO_WM_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR2_PAD_FIFO_WM, intr2_fifo_wm_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR2_PAD_FIFO_WM_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR2_PAD_FIFO_WM_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         }
         else
         {
@@ -4523,12 +4337,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr1_fifo_full(u8 *intr1_fifo_full_u8)
     else
     {
         /* read the fifo full interrupt1*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ENABLE_INTR1_PAD_FIFO_FULL_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *intr1_fifo_full_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_ENABLE_INTR1_PAD_FIFO_FULL);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ENABLE_INTR1_PAD_FIFO_FULL_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *intr1_fifo_full_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_FIFO_FULL);
     }
     return com_rslt;
 }
@@ -4567,19 +4379,17 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr1_fifo_full(u8 intr1_fifo_full_u8)
     else
     {
         if (intr1_fifo_full_u8 <
-                BMA2x2_FIFO_MODE_STATUS_RANGE)
+            BMA2x2_FIFO_MODE_STATUS_RANGE)
         {
             /* write the fifo full interrupt1*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR1_PAD_FIFO_FULL_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_ENABLE_INTR1_PAD_FIFO_FULL,
-                       intr1_fifo_full_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR1_PAD_FIFO_FULL_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR1_PAD_FIFO_FULL,
+                                          intr1_fifo_full_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR1_PAD_FIFO_FULL_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR1_PAD_FIFO_FULL_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         }
         else
         {
@@ -4624,12 +4434,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr2_fifo_full(u8 *intr2_fifo_full_u8)
     else
     {
         /* read the fifo full interrupt2*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ENABLE_INTR2_PAD_FIFO_FULL_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *intr2_fifo_full_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_ENABLE_INTR2_PAD_FIFO_FULL);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ENABLE_INTR2_PAD_FIFO_FULL_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *intr2_fifo_full_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_INTR2_PAD_FIFO_FULL);
     }
     return com_rslt;
 }
@@ -4669,20 +4477,18 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr2_fifo_full(u8 intr2_fifo_full_u8)
     else
     {
         if (intr2_fifo_full_u8 <
-                BMA2x2_FIFO_MODE_STATUS_RANGE)
+            BMA2x2_FIFO_MODE_STATUS_RANGE)
         {
             /* write the fifo full interrupt2*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_INTR2_PAD_FIFO_FULL_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_INTR2_PAD_FIFO_FULL,
-                       intr2_fifo_full_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_INTR2_PAD_FIFO_FULL_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_INTR2_PAD_FIFO_FULL,
+                                          intr2_fifo_full_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_INTR2_PAD_FIFO_FULL_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_INTR2_PAD_FIFO_FULL_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         }
         else
         {
@@ -4721,7 +4527,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr2_fifo_full(u8 intr2_fifo_full_u8)
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_source(u8 channel_u8,
-        u8 *intr_source_u8)
+                                              u8 *intr_source_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -4730,7 +4536,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_source(u8 channel_u8,
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
-        return  E_BMA2x2_NULL_PTR;
+        return E_BMA2x2_NULL_PTR;
     }
     else
     {
@@ -4738,52 +4544,40 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_source(u8 channel_u8,
         switch (channel_u8)
         {
         case BMA2x2_SOURCE_LOW_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_LOW_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_source_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_UNFILT_INTR_SOURCE_LOW_G);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_LOW_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_source_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_UNFILT_INTR_SOURCE_LOW_G);
             break;
         case BMA2x2_SOURCE_HIGH_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_HIGH_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_source_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_UNFILT_INTR_SOURCE_HIGH_G);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_HIGH_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_source_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_UNFILT_INTR_SOURCE_HIGH_G);
             break;
         case BMA2x2_SOURCE_SLOPE:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_SLOPE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_source_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_UNFILT_INTR_SOURCE_SLOPE);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_SLOPE_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_source_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_UNFILT_INTR_SOURCE_SLOPE);
             break;
         case BMA2x2_SOURCE_SLOW_NO_MOTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_SLOW_NO_MOTION_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_source_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_UNFILT_INTR_SOURCE_SLOW_NO_MOTION);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_SLOW_NO_MOTION_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_source_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_UNFILT_INTR_SOURCE_SLOW_NO_MOTION);
             break;
         case BMA2x2_SOURCE_TAP:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_TAP_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_source_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_UNFILT_INTR_SOURCE_TAP);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_TAP_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_source_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_UNFILT_INTR_SOURCE_TAP);
             break;
         case BMA2x2_SOURCE_DATA:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_DATA_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_source_u8 = BMA2x2_GET_BITSLICE
-                              (data_u8, BMA2x2_UNFILT_INTR_SOURCE_DATA);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_DATA_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_source_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_UNFILT_INTR_SOURCE_DATA);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -4822,7 +4616,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_source(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_source(u8 channel_u8,
-        u8 intr_source_u8)
+                                              u8 intr_source_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -4838,77 +4632,65 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_source(u8 channel_u8,
         {
         /* write the source interrupt register*/
         case BMA2x2_SOURCE_LOW_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_LOW_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_UNFILT_INTR_SOURCE_LOW_G, intr_source_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_LOW_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_UNFILT_INTR_SOURCE_LOW_G, intr_source_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_UNFILT_INTR_SOURCE_LOW_G_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_UNFILT_INTR_SOURCE_LOW_G_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SOURCE_HIGH_G:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_HIGH_G_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_UNFILT_INTR_SOURCE_HIGH_G, intr_source_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_HIGH_G_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_UNFILT_INTR_SOURCE_HIGH_G, intr_source_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_UNFILT_INTR_SOURCE_HIGH_G_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_UNFILT_INTR_SOURCE_HIGH_G_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SOURCE_SLOPE:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_SLOPE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_UNFILT_INTR_SOURCE_SLOPE, intr_source_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_SLOPE_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_UNFILT_INTR_SOURCE_SLOPE, intr_source_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_UNFILT_INTR_SOURCE_SLOPE_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_UNFILT_INTR_SOURCE_SLOPE_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SOURCE_SLOW_NO_MOTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_SLOW_NO_MOTION_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_UNFILT_INTR_SOURCE_SLOW_NO_MOTION,
-                       intr_source_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_SLOW_NO_MOTION_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_UNFILT_INTR_SOURCE_SLOW_NO_MOTION,
+                                          intr_source_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_UNFILT_INTR_SOURCE_SLOW_NO_MOTION_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_UNFILT_INTR_SOURCE_SLOW_NO_MOTION_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SOURCE_TAP:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_TAP_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_UNFILT_INTR_SOURCE_TAP,
-                       intr_source_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_TAP_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_UNFILT_INTR_SOURCE_TAP,
+                                          intr_source_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_UNFILT_INTR_SOURCE_TAP_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_UNFILT_INTR_SOURCE_TAP_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SOURCE_DATA:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_UNFILT_INTR_SOURCE_DATA_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_UNFILT_INTR_SOURCE_DATA,
-                       intr_source_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_UNFILT_INTR_SOURCE_DATA_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_UNFILT_INTR_SOURCE_DATA,
+                                          intr_source_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_UNFILT_INTR_SOURCE_DATA_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_UNFILT_INTR_SOURCE_DATA_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -4944,7 +4726,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_source(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_output_type(u8 channel_u8,
-        u8 *intr_output_type_u8)
+                                                        u8 *intr_output_type_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -4961,20 +4743,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_output_type(u8 channel_u8,
         {
         /* read the output type */
         case BMA2x2_INTR1_OUTPUT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR1_PAD_OUTPUT_TYPE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_output_type_u8 = BMA2x2_GET_BITSLICE
-                                   (data_u8, BMA2x2_INTR1_PAD_OUTPUT_TYPE);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR1_PAD_OUTPUT_TYPE_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_output_type_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_INTR1_PAD_OUTPUT_TYPE);
             break;
         case BMA2x2_INTR2_OUTPUT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR2_PAD_OUTPUT_TYPE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_output_type_u8 = BMA2x2_GET_BITSLICE
-                                   (data_u8, BMA2x2_INTR2_PAD_OUTPUT_TYPE);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR2_PAD_OUTPUT_TYPE_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_output_type_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_INTR2_PAD_OUTPUT_TYPE);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -5010,7 +4788,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_output_type(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_output_type(u8 channel_u8,
-        u8 intr_output_type_u8)
+                                                        u8 intr_output_type_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -5027,28 +4805,24 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_output_type(u8 channel_u8,
         {
         /* write the output type*/
         case BMA2x2_INTR1_OUTPUT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR1_PAD_OUTPUT_TYPE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_INTR1_PAD_OUTPUT_TYPE, intr_output_type_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR1_PAD_OUTPUT_TYPE_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_INTR1_PAD_OUTPUT_TYPE, intr_output_type_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_INTR1_PAD_OUTPUT_TYPE_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_INTR1_PAD_OUTPUT_TYPE_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_INTR2_OUTPUT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR2_PAD_OUTPUT_TYPE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_INTR2_PAD_OUTPUT_TYPE, intr_output_type_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR2_PAD_OUTPUT_TYPE_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_INTR2_PAD_OUTPUT_TYPE, intr_output_type_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_INTR2_PAD_OUTPUT_TYPE_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_INTR2_PAD_OUTPUT_TYPE_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -5083,7 +4857,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_output_type(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_level(u8 channel_u8,
-        u8 *intr_level_u8)
+                                                  u8 *intr_level_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -5100,20 +4874,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_level(u8 channel_u8,
         {
         /* read the active level*/
         case BMA2x2_INTR1_LEVEL:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR1_PAD_ACTIVE_LEVEL_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_level_u8 = BMA2x2_GET_BITSLICE
-                             (data_u8, BMA2x2_INTR1_PAD_ACTIVE_LEVEL);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR1_PAD_ACTIVE_LEVEL_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_level_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_INTR1_PAD_ACTIVE_LEVEL);
             break;
         case BMA2x2_INTR2_LEVEL:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR2_PAD_ACTIVE_LEVEL_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *intr_level_u8 = BMA2x2_GET_BITSLICE
-                             (data_u8, BMA2x2_INTR2_PAD_ACTIVE_LEVEL);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR2_PAD_ACTIVE_LEVEL_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *intr_level_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_INTR2_PAD_ACTIVE_LEVEL);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -5148,7 +4918,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_intr_level(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_level(u8 channel_u8,
-        u8 intr_level_u8)
+                                                  u8 intr_level_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -5165,28 +4935,24 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_intr_level(u8 channel_u8,
         {
         /* write the active level */
         case BMA2x2_INTR1_LEVEL:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR1_PAD_ACTIVE_LEVEL_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_INTR1_PAD_ACTIVE_LEVEL, intr_level_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR1_PAD_ACTIVE_LEVEL_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_INTR1_PAD_ACTIVE_LEVEL, intr_level_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_INTR1_PAD_ACTIVE_LEVEL_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_INTR1_PAD_ACTIVE_LEVEL_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_INTR2_LEVEL:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_INTR2_PAD_ACTIVE_LEVEL_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_INTR2_PAD_ACTIVE_LEVEL, intr_level_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_INTR2_PAD_ACTIVE_LEVEL_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_INTR2_PAD_ACTIVE_LEVEL, intr_level_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_INTR2_PAD_ACTIVE_LEVEL_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_INTR2_PAD_ACTIVE_LEVEL_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -5228,11 +4994,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_rst_intr(u8 rst_intr_u8)
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_RESET_INTR_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_RESET_INTR, rst_intr_u8);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_RESET_INTR_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_RESET_INTR, rst_intr_u8);
         com_rslt += bma2x2_write_reg(BMA2x2_RESET_INTR_REG,
                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
@@ -5285,11 +5049,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_latch_intr(u8 *latch_intr_u8)
     else
     {
         /* read the latch duration */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_LATCH_INTR_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *latch_intr_u8 = BMA2x2_GET_BITSLICE
-                         (data_u8, BMA2x2_LATCH_INTR);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_LATCH_INTR_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *latch_intr_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_LATCH_INTR);
     }
     return com_rslt;
 }
@@ -5427,11 +5189,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_latch_intr(u8 latch_intr_u8)
                 break;
             }
             /* write the latch duration */
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_LATCH_INTR_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_LATCH_INTR, latch_durn_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_LATCH_INTR_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_LATCH_INTR, latch_durn_u8);
             com_rslt += bma2x2_write_reg(BMA2x2_LATCH_INTR_REG,
                                          &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         }
@@ -5482,7 +5242,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_latch_intr(u8 latch_intr_u8)
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_durn(u8 channel_u8,
-        u8 *durn_u8)
+                                            u8 *durn_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -5501,34 +5261,28 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_durn(u8 channel_u8,
         {
         case BMA2x2_LOW_DURN:
             /*LOW DURATION*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_LOW_DURN_ADDR,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_LOW_DURN_ADDR,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             *durn_u8 = data_u8;
             break;
         case BMA2x2_HIGH_DURN:
             /*HIGH DURATION*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_HIGH_DURN_ADDR,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_HIGH_DURN_ADDR,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             *durn_u8 = data_u8;
             break;
         case BMA2x2_SLOPE_DURN:
             /*SLOPE DURATION*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_SLOPE_DURN_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *durn_u8 = BMA2x2_GET_BITSLICE
-                       (data_u8, BMA2x2_SLOPE_DURN);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_SLOPE_DURN_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *durn_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_SLOPE_DURN);
             break;
         case BMA2x2_SLOW_NO_MOTION_DURN:
             /*SLO NO MOT DURATION*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_SLOW_NO_MOTION_DURN_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *durn_u8 = BMA2x2_GET_BITSLICE
-                       (data_u8, BMA2x2_SLOW_NO_MOTION_DURN);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_SLOW_NO_MOTION_DURN_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *durn_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_SLOW_NO_MOTION_DURN);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -5577,7 +5331,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_durn(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_durn(u8 channel_u8,
-        u8 durn_u8)
+                                            u8 durn_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -5604,32 +5358,28 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_durn(u8 channel_u8,
             /*HIGH DURATION*/
             data_u8 = durn_u8;
             com_rslt = bma2x2_write_reg(
-                           BMA2x2_HIGH_DURN_ADDR,
-                           &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_HIGH_DURN_ADDR,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SLOPE_DURN:
             /*SLOPE DURATION*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_SLOPE_DURN_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_SLOPE_DURN, durn_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_SLOPE_DURN_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_SLOPE_DURN, durn_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_SLOPE_DURN_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_SLOPE_DURN_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SLOW_NO_MOTION_DURN:
             /*SLO NO MOT DURATION*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_SLOW_NO_MOTION_DURN_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_SLOW_NO_MOTION_DURN, durn_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_SLOW_NO_MOTION_DURN_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_SLOW_NO_MOTION_DURN, durn_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_SLOW_NO_MOTION_DURN_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_SLOW_NO_MOTION_DURN_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -5699,7 +5449,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_durn(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_thres(u8 channel_u8,
-        u8 *thres_u8)
+                                             u8 *thres_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -5718,33 +5468,29 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_thres(u8 channel_u8,
         /* Read the threshold value */
         case BMA2x2_LOW_THRES:
             /*LOW THRESHOLD*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_LOW_THRES_ADDR,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_LOW_THRES_ADDR,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             *thres_u8 = data_u8;
             break;
         case BMA2x2_HIGH_THRES:
             /*HIGH THRESHOLD*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_HIGH_THRES_ADDR,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_HIGH_THRES_ADDR,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             *thres_u8 = data_u8;
             break;
         case BMA2x2_SLOPE_THRES:
             /*SLOPE THRESHOLD*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_SLOPE_THRES_ADDR,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_SLOPE_THRES_ADDR,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             *thres_u8 = data_u8;
             break;
         case BMA2x2_SLOW_NO_MOTION_THRES:
             /*SLO NO MOT THRESHOLD*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_SLOW_NO_MOTION_THRES_ADDR,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_SLOW_NO_MOTION_THRES_ADDR,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             *thres_u8 = data_u8;
             break;
         default:
@@ -5815,7 +5561,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_thres(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_thres(u8 channel_u8,
-        u8 thres_u8)
+                                             u8 thres_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -5836,29 +5582,29 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_thres(u8 channel_u8,
             /*LOW THRESHOLD*/
             data_u8 = thres_u8;
             com_rslt = bma2x2_write_reg(
-                           BMA2x2_LOW_THRES_ADDR, &data_u8,
-                           BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_LOW_THRES_ADDR, &data_u8,
+                BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_HIGH_THRES:
             /*HIGH THRESHOLD*/
             data_u8 = thres_u8;
             com_rslt = bma2x2_write_reg(
-                           BMA2x2_HIGH_THRES_ADDR, &data_u8,
-                           BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_HIGH_THRES_ADDR, &data_u8,
+                BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SLOPE_THRES:
             /*SLOPE THRESHOLD*/
             data_u8 = thres_u8;
             com_rslt = bma2x2_write_reg(
-                           BMA2x2_SLOPE_THRES_ADDR, &data_u8,
-                           BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_SLOPE_THRES_ADDR, &data_u8,
+                BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SLOW_NO_MOTION_THRES:
             /*SLO NO MOT THRESHOLD*/
             data_u8 = thres_u8;
             com_rslt = bma2x2_write_reg(
-                           BMA2x2_SLOW_NO_MOTION_THRES_ADDR,
-                           &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_SLOW_NO_MOTION_THRES_ADDR,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -5900,7 +5646,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_thres(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_low_high_g_hyst(u8 channel_u8,
-        u8 *hyst_u8)
+                                                       u8 *hyst_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -5918,20 +5664,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_low_high_g_hyst(u8 channel_u8,
         {
         /* read the hysteresis data */
         case BMA2x2_LOW_G_HYST:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_LOW_G_HYST_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *hyst_u8 = BMA2x2_GET_BITSLICE
-                       (data_u8, BMA2x2_LOW_G_HYST);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_LOW_G_HYST_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *hyst_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_LOW_G_HYST);
             break;
         case BMA2x2_HIGH_G_HYST:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_HIGH_G_HYST_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *hyst_u8 = BMA2x2_GET_BITSLICE
-                       (data_u8, BMA2x2_HIGH_G_HYST);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_HIGH_G_HYST_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *hyst_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_HIGH_G_HYST);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -5973,7 +5715,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_low_high_g_hyst(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_low_high_g_hyst(u8 channel_u8,
-        u8 hyst_u8)
+                                                       u8 hyst_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -5991,25 +5733,21 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_low_high_g_hyst(u8 channel_u8,
         {
         /* write the hysteresis data  */
         case BMA2x2_LOW_G_HYST:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_LOW_G_HYST_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_LOW_G_HYST, hyst_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_LOW_G_HYST_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_LOW_G_HYST, hyst_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_LOW_G_HYST_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_LOW_G_HYST_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_HIGH_G_HYST:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_HIGH_G_HYST_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_HIGH_G_HYST, hyst_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_HIGH_G_HYST_REG, &data_u8,
+                                                      BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_HIGH_G_HYST, hyst_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_HIGH_G_HYST_REG,
-                            &data_u8,  BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_HIGH_G_HYST_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -6051,9 +5789,8 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_low_g_mode(u8 *low_g_mode_u8)
     else
     {
         /* read the low-g mode*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_LOW_G_INTR_MODE_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_LOW_G_INTR_MODE_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         *low_g_mode_u8 = BMA2x2_GET_BITSLICE(data_u8,
                                              BMA2x2_LOW_G_INTR_MODE);
     }
@@ -6092,15 +5829,13 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_low_g_mode(u8 low_g_mode_u8)
     else
     {
         /* write the low-g mode*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_LOW_G_INTR_MODE_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_LOW_G_INTR_MODE, low_g_mode_u8);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_LOW_G_INTR_MODE_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_LOW_G_INTR_MODE, low_g_mode_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_LOW_G_INTR_MODE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_LOW_G_INTR_MODE_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -6144,12 +5879,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_tap_durn(u8 *tap_durn_u8)
     else
     {
         /* read the tap duration*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_TAP_DURN_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
-        *tap_durn_u8 = BMA2x2_GET_BITSLICE
-                       (data_u8, BMA2x2_TAP_DURN);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_TAP_DURN_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
+        *tap_durn_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_TAP_DURN);
     }
     return com_rslt;
 }
@@ -6194,14 +5927,13 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_tap_durn(u8 tap_durn_u8)
     {
         /* write the tap duration */
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(
-                       p_bma2x2->dev_addr,
-                       BMA2x2_TAP_DURN_REG, &data_u8,
-                       BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_TAP_DURN, tap_durn_u8);
+            p_bma2x2->dev_addr,
+            BMA2x2_TAP_DURN_REG, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_TAP_DURN, tap_durn_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_TAP_DURN_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_TAP_DURN_REG, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -6239,10 +5971,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_tap_shock(u8 *tap_shock_u8)
     else
     {
         /* read tap shock value */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_TAP_SHOCK_DURN_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_TAP_SHOCK_DURN_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         *tap_shock_u8 = BMA2x2_GET_BITSLICE(data_u8,
                                             BMA2x2_TAP_SHOCK_DURN);
     }
@@ -6282,15 +6013,14 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_tap_shock(u8 tap_shock_u8)
     else
     {
         /* write tap shock value*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_TAP_SHOCK_DURN_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_TAP_SHOCK_DURN_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                       BMA2x2_TAP_SHOCK_DURN, tap_shock_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_TAP_SHOCK_DURN_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_TAP_SHOCK_DURN_REG, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -6327,12 +6057,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_tap_quiet(u8 *tap_quiet_u8)
     else
     {
         /* read the tap quiet value*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_TAP_QUIET_DURN_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
-        *tap_quiet_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_TAP_QUIET_DURN);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_TAP_QUIET_DURN_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
+        *tap_quiet_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_TAP_QUIET_DURN);
     }
     return com_rslt;
 }
@@ -6369,15 +6097,14 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_tap_quiet(u8 tap_quiet_u8)
     else
     {
         /* write the tap quiet value*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_TAP_QUIET_DURN_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_TAP_QUIET_DURN_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                       BMA2x2_TAP_QUIET_DURN, tap_quiet_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_TAP_QUIET_DURN_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_TAP_QUIET_DURN_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -6419,12 +6146,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_tap_thres(u8 *tap_thres_u8)
     else
     {
         /* read the tap threshold*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_TAP_THRES_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *tap_thres_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_TAP_THRES);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_TAP_THRES_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *tap_thres_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_TAP_THRES);
     }
     return com_rslt;
 }
@@ -6464,15 +6189,13 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_tap_thres(u8 tap_thres_u8)
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_TAP_THRES_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_TAP_THRES, tap_thres_u8);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_TAP_THRES_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_TAP_THRES, tap_thres_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_TAP_THRES_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_TAP_THRES_REG, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -6512,12 +6235,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_tap_sample(u8 *tap_sample_u8)
     else
     {
         /* read tap samples */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_TAP_SAMPLES_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
-        *tap_sample_u8 = BMA2x2_GET_BITSLICE
-                         (data_u8, BMA2x2_TAP_SAMPLES);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_TAP_SAMPLES_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
+        *tap_sample_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_TAP_SAMPLES);
     }
     return com_rslt;
 }
@@ -6557,14 +6278,12 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_tap_sample(u8 tap_sample_u8)
     else
     {
         /* write tap samples */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr, BMA2x2_TAP_SAMPLES_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_TAP_SAMPLES, tap_sample_u8);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_TAP_SAMPLES_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_TAP_SAMPLES, tap_sample_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_TAP_SAMPLES_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_TAP_SAMPLES_REG, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -6605,11 +6324,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_orient_mode(u8 *orient_mode_u8)
     else
     {
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(
-                       p_bma2x2->dev_addr,
-                       BMA2x2_ORIENT_MODE_REG, &data_u8,
-                       BMA2x2_GEN_READ_WRITE_LENGTH);
+            p_bma2x2->dev_addr,
+            BMA2x2_ORIENT_MODE_REG, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
         *orient_mode_u8 = BMA2x2_GET_BITSLICE(
-                              data_u8, BMA2x2_ORIENT_MODE);
+            data_u8, BMA2x2_ORIENT_MODE);
     }
     return com_rslt;
 }
@@ -6649,15 +6368,14 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_orient_mode(u8 orient_mode_u8)
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ORIENT_MODE_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ORIENT_MODE_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                       BMA2x2_ORIENT_MODE, orient_mode_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_ORIENT_MODE_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_ORIENT_MODE_REG, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -6704,12 +6422,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_orient_block(
     else
     {
         /* Read the orient block data */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ORIENT_BLOCK_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
-        *orient_block_u8 = BMA2x2_GET_BITSLICE
-                           (data_u8, BMA2x2_ORIENT_BLOCK);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ORIENT_BLOCK_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
+        *orient_block_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ORIENT_BLOCK);
     }
     return com_rslt;
 }
@@ -6755,15 +6471,13 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_orient_block(u8 orient_block_u8)
     else
     {
         /* write the orient block data */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ORIENT_BLOCK_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_ORIENT_BLOCK, orient_block_u8);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ORIENT_BLOCK_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_ORIENT_BLOCK, orient_block_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_ORIENT_BLOCK_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_ORIENT_BLOCK_REG, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -6798,12 +6512,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_orient_hyst(u8 *orient_hyst_u8)
     else
     {
         /* read the orient hysteresis data*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ORIENT_HYST_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
-        *orient_hyst_u8 = BMA2x2_GET_BITSLICE
-                          (data_u8, BMA2x2_ORIENT_HYST);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ORIENT_HYST_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
+        *orient_hyst_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ORIENT_HYST);
     }
     return com_rslt;
 }
@@ -6838,15 +6550,14 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_orient_hyst(u8 orient_hyst_u8)
     else
     {
         /* write the orient hysteresis data */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ORIENT_HYST_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ORIENT_HYST_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                       BMA2x2_ORIENT_HYST, orient_hyst_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_ORIENT_HYST_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_ORIENT_HYST_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -6875,7 +6586,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_orient_hyst(u8 orient_hyst_u8)
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_theta(u8 channel_u8,
-        u8 *theta_u8)
+                                             u8 *theta_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -6894,19 +6605,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_theta(u8 channel_u8,
         /* write theta value*/
         case BMA2x2_ORIENT_THETA:
             /*ORIENT THETA*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_THETA_BLOCK_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
-            *theta_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_THETA_BLOCK);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_THETA_BLOCK_REG, &data_u8,
+                                                      BMA2x2_GEN_READ_WRITE_LENGTH);
+            *theta_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_THETA_BLOCK);
             break;
         case BMA2x2_FLAT_THETA:
             /*FLAT THETA*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_THETA_FLAT_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_THETA_FLAT_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             *theta_u8 = data_u8;
             break;
         default:
@@ -6941,7 +6649,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_theta(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_theta(u8 channel_u8,
-        u8 theta_u8)
+                                             u8 theta_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -6960,22 +6668,21 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_theta(u8 channel_u8,
         /* write flat value */
         case BMA2x2_ORIENT_THETA:
             /*ORIENT THETA*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_THETA_BLOCK_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_THETA_BLOCK_REG, &data_u8,
+                                                      BMA2x2_GEN_READ_WRITE_LENGTH);
             data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                           BMA2x2_THETA_BLOCK, theta_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_THETA_BLOCK_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_THETA_BLOCK_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_FLAT_THETA:
             /*FLAT THETA*/
             data_u8 = theta_u8;
             com_rslt = bma2x2_write_reg(
-                           BMA2x2_THETA_FLAT_REG,
-                           &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_THETA_FLAT_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -7017,12 +6724,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_orient_enable(u8 *orient_enable_u8)
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ORIENT_UD_ENABLE_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *orient_enable_u8 = BMA2x2_GET_BITSLICE
-                            (data_u8, BMA2x2_ORIENT_UD_ENABLE);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ORIENT_UD_ENABLE_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *orient_enable_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ORIENT_UD_ENABLE);
     }
     return com_rslt;
 }
@@ -7059,15 +6764,14 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_orient_enable(u8 orient_enable_u8)
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ORIENT_UD_ENABLE_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ORIENT_UD_ENABLE_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                       BMA2x2_ORIENT_UD_ENABLE, orient_enable_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_ORIENT_UD_ENABLE_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_ORIENT_UD_ENABLE_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -7103,12 +6807,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_flat_hyst(u8 *flat_hyst_u8)
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_FLAT_HYST_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
-        *flat_hyst_u8 = BMA2x2_GET_BITSLICE
-                        (data_u8, BMA2x2_FLAT_HYST);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_FLAT_HYST_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
+        *flat_hyst_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_FLAT_HYST);
     }
     return com_rslt;
 }
@@ -7145,14 +6847,13 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_flat_hyst(u8 flat_hyst_u8)
     else
     {
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(
-                       p_bma2x2->dev_addr,
-                       BMA2x2_FLAT_HYST_REG,
-                       &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_FLAT_HYST, flat_hyst_u8);
+            p_bma2x2->dev_addr,
+            BMA2x2_FLAT_HYST_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_FLAT_HYST, flat_hyst_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_FLAT_HYST_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_FLAT_HYST_REG, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -7194,12 +6895,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_flat_hold_time(
     else
     {
         /* read the flat hold time */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_FLAT_HOLD_TIME_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *flat_hold_time_u8 = BMA2x2_GET_BITSLICE
-                             (data_u8, BMA2x2_FLAT_HOLD_TIME);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_FLAT_HOLD_TIME_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *flat_hold_time_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_FLAT_HOLD_TIME);
     }
     return com_rslt;
 }
@@ -7241,15 +6940,13 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_flat_hold_time(
     else
     {
         /* write the flat hold time */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_FLAT_HOLD_TIME_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_FLAT_HOLD_TIME, flat_hold_time_u8);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_FLAT_HOLD_TIME_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_FLAT_HOLD_TIME, flat_hold_time_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_FLAT_HOLD_TIME_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_FLAT_HOLD_TIME_REG, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -7286,12 +6983,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_fifo_wml_trig(
     else
     {
         /* read the fifo water mark trigger */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_FIFO_WML_TRIG_RETAIN_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *fifo_wml_trig = BMA2x2_GET_BITSLICE
-                         (data_u8, BMA2x2_FIFO_WML_TRIG_RETAIN);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_FIFO_WML_TRIG_RETAIN_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *fifo_wml_trig = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_FIFO_WML_TRIG_RETAIN);
     }
     return com_rslt;
 }
@@ -7331,18 +7026,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_fifo_wml_trig(
         if (fifo_wml_trig < BMA2x2_FIFO_WML_RANGE)
         {
             /* write the fifo watermark trigger*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_FIFO_WML_TRIG_RETAIN_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_FIFO_WML_TRIG_RETAIN,
-                       fifo_wml_trig);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_FIFO_WML_TRIG_RETAIN_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_FIFO_WML_TRIG_RETAIN,
+                                          fifo_wml_trig);
             com_rslt += bma2x2_get_power_mode(&power_mode);
             com_rslt += bma2x2_set_power_mode(BMA2x2_MODE_STANDBY);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_FIFO_WML_TRIG_RETAIN_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_FIFO_WML_TRIG_RETAIN_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             com_rslt += bma2x2_set_power_mode(power_mode);
         }
         else
@@ -7389,12 +7082,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_selftest_axis(
     else
     {
         /* read the self test axis*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ENABLE_SELFTEST_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *selftest_axis_u8 = BMA2x2_GET_BITSLICE
-                            (data_u8, BMA2x2_ENABLE_SELFTEST);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ENABLE_SELFTEST_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *selftest_axis_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_SELFTEST);
     }
     return com_rslt;
 }
@@ -7437,15 +7128,13 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_selftest_axis(
         if (selftest_axis_u8 < BMA2x2_SELF_TEST_AXIS_RANGE)
         {
             /* write the self test axis*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_SELFTEST_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_ENABLE_SELFTEST, selftest_axis_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_SELFTEST_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_ENABLE_SELFTEST, selftest_axis_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_SELFTEST_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_SELFTEST_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         }
         else
         {
@@ -7489,12 +7178,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_selftest_sign(
     else
     {
         /* read self test sign */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_NEG_SELFTEST_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *selftest_sign_u8 = BMA2x2_GET_BITSLICE
-                            (data_u8, BMA2x2_NEG_SELFTEST);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_NEG_SELFTEST_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *selftest_sign_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_NEG_SELFTEST);
     }
     return com_rslt;
 }
@@ -7533,18 +7220,16 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_selftest_sign(
     else
     {
         if (selftest_sign_u8 <
-                BMA2x2_SELF_TEST_SIGN_RANGE)
+            BMA2x2_SELF_TEST_SIGN_RANGE)
         {
             /* write self test sign */
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_NEG_SELFTEST_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_NEG_SELFTEST, selftest_sign_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_NEG_SELFTEST_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_NEG_SELFTEST, selftest_sign_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_NEG_SELFTEST_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_NEG_SELFTEST_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         }
         else
         {
@@ -7585,12 +7270,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_nvmprog_mode(
     else
     {
         /* read the nvm program mode*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_UNLOCK_EE_PROG_MODE_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *nvmprog_mode_u8 = BMA2x2_GET_BITSLICE
-                           (data_u8, BMA2x2_UNLOCK_EE_PROG_MODE);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_UNLOCK_EE_PROG_MODE_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *nvmprog_mode_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_UNLOCK_EE_PROG_MODE);
     }
     return com_rslt;
 }
@@ -7626,15 +7309,12 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_nvmprog_mode(u8 nvmprog_mode_u8)
     else
     {
         /* write the nvm program mode*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_UNLOCK_EE_PROG_MODE_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_UNLOCK_EE_PROG_MODE, nvmprog_mode_u8);
-        com_rslt += bma2x2_write_reg
-                    (BMA2x2_UNLOCK_EE_PROG_MODE_REG,
-                     &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_UNLOCK_EE_PROG_MODE_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_UNLOCK_EE_PROG_MODE, nvmprog_mode_u8);
+        com_rslt += bma2x2_write_reg(BMA2x2_UNLOCK_EE_PROG_MODE_REG,
+                                     &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -7673,15 +7353,12 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_nvprog_trig(u8 nvprog_trig_u8)
     else
     {
         /* set the nvm program trigger */
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_START_EE_PROG_TRIG_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_START_EE_PROG_TRIG, nvprog_trig_u8);
-        com_rslt += bma2x2_write_reg
-                    (BMA2x2_START_EE_PROG_TRIG_REG,
-                     &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_START_EE_PROG_TRIG_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_START_EE_PROG_TRIG, nvprog_trig_u8);
+        com_rslt += bma2x2_write_reg(BMA2x2_START_EE_PROG_TRIG_REG,
+                                     &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -7719,12 +7396,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_nvmprog_ready(u8 *nvprog_ready_u8)
     else
     {
         /* read the nvm program ready*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_EE_PROG_READY_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *nvprog_ready_u8 = BMA2x2_GET_BITSLICE
-                           (data_u8, BMA2x2_EE_PROG_READY);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_EE_PROG_READY_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *nvprog_ready_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_EE_PROG_READY);
     }
     return com_rslt;
 }
@@ -7761,12 +7436,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_nvmprog_remain(u8 *nvprog_remain_u8)
     else
     {
         /* write the nvm program ready*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_EE_REMAIN_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
-        *nvprog_remain_u8 = BMA2x2_GET_BITSLICE
-                            (data_u8, BMA2x2_EE_REMAIN);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_EE_REMAIN_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
+        *nvprog_remain_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_EE_REMAIN);
     }
     return com_rslt;
 }
@@ -7805,12 +7478,10 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_spi3(u8 *spi3_u8)
     else
     {
         /* read the spi status*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ENABLE_SPI_MODE_3_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        *spi3_u8 = BMA2x2_GET_BITSLICE
-                   (data_u8, BMA2x2_ENABLE_SPI_MODE_3);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ENABLE_SPI_MODE_3_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        *spi3_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_SPI_MODE_3);
     }
     return com_rslt;
 }
@@ -7849,15 +7520,13 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_spi3(u8 spi3_u8)
     else
     {
         /* write the spi status*/
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_ENABLE_SPI_MODE_3_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_ENABLE_SPI_MODE_3, spi3_u8);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_ENABLE_SPI_MODE_3_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_ENABLE_SPI_MODE_3, spi3_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_ENABLE_SPI_MODE_3_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_ENABLE_SPI_MODE_3_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -7893,7 +7562,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_spi3(u8 spi3_u8)
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_i2c_wdt(u8 channel_u8,
-        u8 *i2c_wdt_u8)
+                                               u8 *i2c_wdt_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -7910,20 +7579,17 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_i2c_wdt(u8 channel_u8,
         switch (channel_u8)
         {
         case BMA2x2_I2C_SELECT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_I2C_WDT_PERIOD_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_I2C_WDT_PERIOD_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             *i2c_wdt_u8 = BMA2x2_GET_BITSLICE(data_u8,
                                               BMA2x2_I2C_WDT_PERIOD);
             break;
         case BMA2x2_I2C_ENABLE:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_I2C_WDT_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *i2c_wdt_u8 = BMA2x2_GET_BITSLICE
-                          (data_u8, BMA2x2_ENABLE_I2C_WDT);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_I2C_WDT_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *i2c_wdt_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_I2C_WDT);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -7964,7 +7630,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_i2c_wdt(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_i2c_wdt(u8 channel_u8,
-        u8 i2c_wdt_u8)
+                                               u8 i2c_wdt_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -7981,28 +7647,24 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_i2c_wdt(u8 channel_u8,
         switch (channel_u8)
         {
         case BMA2x2_I2C_SELECT:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_I2C_WDT_PERIOD_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_I2C_WDT_PERIOD, i2c_wdt_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_I2C_WDT_PERIOD_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_I2C_WDT_PERIOD, i2c_wdt_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_I2C_WDT_PERIOD_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_I2C_WDT_PERIOD_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_I2C_ENABLE:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_I2C_WDT_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_I2C_WDT, i2c_wdt_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_I2C_WDT_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_I2C_WDT, i2c_wdt_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_I2C_WDT_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_I2C_WDT_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -8041,7 +7703,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_i2c_wdt(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_slow_comp(u8 channel_u8,
-        u8 *slow_comp_u8)
+                                                 u8 *slow_comp_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -8059,30 +7721,24 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_slow_comp(u8 channel_u8,
         {
         case BMA2x2_SLOW_COMP_X:
             /*SLOW COMP X*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_SLOW_COMP_X_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *slow_comp_u8 = BMA2x2_GET_BITSLICE
-                            (data_u8, BMA2x2_ENABLE_SLOW_COMP_X);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_SLOW_COMP_X_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *slow_comp_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_SLOW_COMP_X);
             break;
         case BMA2x2_SLOW_COMP_Y:
             /*SLOW COMP Y*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_SLOW_COMP_Y_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *slow_comp_u8 = BMA2x2_GET_BITSLICE
-                            (data_u8, BMA2x2_ENABLE_SLOW_COMP_Y);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_SLOW_COMP_Y_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *slow_comp_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_SLOW_COMP_Y);
             break;
         case BMA2x2_SLOW_COMP_Z:
             /*SLOW COMP Z*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_SLOW_COMP_Z_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *slow_comp_u8 = BMA2x2_GET_BITSLICE
-                            (data_u8, BMA2x2_ENABLE_SLOW_COMP_Z);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_SLOW_COMP_Z_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *slow_comp_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_ENABLE_SLOW_COMP_Z);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -8121,7 +7777,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_slow_comp(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_slow_comp(u8 channel_u8,
-        u8 slow_comp_u8)
+                                                 u8 slow_comp_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -8139,42 +7795,36 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_slow_comp(u8 channel_u8,
         {
         case BMA2x2_SLOW_COMP_X:
             /*SLOW COMP X*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_SLOW_COMP_X_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_SLOW_COMP_X, slow_comp_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_SLOW_COMP_X_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_SLOW_COMP_X, slow_comp_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_SLOW_COMP_X_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_SLOW_COMP_X_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SLOW_COMP_Y:
             /*SLOW COMP Y*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_SLOW_COMP_Y_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_SLOW_COMP_Y, slow_comp_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_SLOW_COMP_Y_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_SLOW_COMP_Y, slow_comp_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_SLOW_COMP_Y_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_SLOW_COMP_Y_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_SLOW_COMP_Z:
             /*SLOW COMP Z*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_ENABLE_SLOW_COMP_Z_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_ENABLE_SLOW_COMP_Z, slow_comp_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_ENABLE_SLOW_COMP_Z_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_ENABLE_SLOW_COMP_Z, slow_comp_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_ENABLE_SLOW_COMP_Z_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_ENABLE_SLOW_COMP_Z_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -8215,10 +7865,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_cal_rdy(u8 *cal_rdy_u8)
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_FAST_CAL_RDY_STAT_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_FAST_CAL_RDY_STAT_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         *cal_rdy_u8 = BMA2x2_GET_BITSLICE(data_u8,
                                           BMA2x2_FAST_CAL_RDY_STAT);
     }
@@ -8256,15 +7905,14 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_cal_trigger(u8 cal_trigger_u8)
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_CAL_TRIGGER_REG, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_CAL_TRIGGER_REG, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                       BMA2x2_CAL_TRIGGER, cal_trigger_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_CAL_TRIGGER_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_CAL_TRIGGER_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -8299,16 +7947,14 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_offset_rst(u8 offset_rst_u8)
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_RST_OFFSET_REG,
-                    &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-        data_u8 = BMA2x2_SET_BITSLICE
-                  (data_u8, BMA2x2_RST_OFFSET,
-                   offset_rst_u8);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_RST_OFFSET_REG,
+                                                  &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+        data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_RST_OFFSET,
+                                      offset_rst_u8);
         com_rslt += bma2x2_write_reg(
-                        BMA2x2_RST_OFFSET_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            BMA2x2_RST_OFFSET_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
     }
     return com_rslt;
 }
@@ -8351,7 +7997,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_offset_rst(u8 offset_rst_u8)
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_offset_target(u8 channel_u8,
-        u8 *offset_u8)
+                                                     u8 *offset_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -8369,39 +8015,34 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_offset_target(u8 channel_u8,
         {
         case BMA2x2_CUT_OFF:
             /*CUT-OFF*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_COMP_CUTOFF_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_COMP_CUTOFF_REG, &data_u8,
+                                                      BMA2x2_GEN_READ_WRITE_LENGTH);
             *offset_u8 = BMA2x2_GET_BITSLICE(data_u8,
                                              BMA2x2_COMP_CUTOFF);
             break;
         case BMA2x2_OFFSET_TRIGGER_X:
             /*OFFSET TRIGGER X*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_COMP_TARGET_OFFSET_X_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_COMP_TARGET_OFFSET_X_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             *offset_u8 = BMA2x2_GET_BITSLICE(data_u8,
                                              BMA2x2_COMP_TARGET_OFFSET_X);
             break;
         case BMA2x2_OFFSET_TRIGGER_Y:
             /*OFFSET TRIGGER Y*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_COMP_TARGET_OFFSET_Y_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_COMP_TARGET_OFFSET_Y_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             *offset_u8 = BMA2x2_GET_BITSLICE(data_u8,
                                              BMA2x2_COMP_TARGET_OFFSET_Y);
             break;
         case BMA2x2_OFFSET_TRIGGER_Z:
             /*OFFSET TRIGGER Z*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_COMP_TARGET_OFFSET_Z_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            *offset_u8 = BMA2x2_GET_BITSLICE
-                         (data_u8, BMA2x2_COMP_TARGET_OFFSET_Z);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_COMP_TARGET_OFFSET_Z_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            *offset_u8 = BMA2x2_GET_BITSLICE(data_u8, BMA2x2_COMP_TARGET_OFFSET_Z);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -8449,7 +8090,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_offset_target(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_offset_target(u8 channel_u8,
-        u8 offset_u8)
+                                                     u8 offset_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -8467,51 +8108,43 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_offset_target(u8 channel_u8,
         {
         case BMA2x2_CUT_OFF:
             /*CUT-OFF*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_COMP_CUTOFF_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_COMP_CUTOFF, offset_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_COMP_CUTOFF_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_COMP_CUTOFF, offset_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_COMP_CUTOFF_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_COMP_CUTOFF_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_OFFSET_TRIGGER_X:
             /*OFFSET TARGET X*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_COMP_TARGET_OFFSET_X_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_COMP_TARGET_OFFSET_X, offset_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_COMP_TARGET_OFFSET_X_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_COMP_TARGET_OFFSET_X, offset_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_COMP_TARGET_OFFSET_X_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_COMP_TARGET_OFFSET_X_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_OFFSET_TRIGGER_Y:
             /*OFFSET TARGET Y*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_COMP_TARGET_OFFSET_Y_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_COMP_TARGET_OFFSET_Y, offset_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_COMP_TARGET_OFFSET_Y_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_COMP_TARGET_OFFSET_Y, offset_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_COMP_TARGET_OFFSET_Y_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_COMP_TARGET_OFFSET_Y_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_OFFSET_TRIGGER_Z:
             /*OFFSET TARGET Z*/
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_COMP_TARGET_OFFSET_Z_REG,
-                        &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8, BMA2x2_COMP_TARGET_OFFSET_Z, offset_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_COMP_TARGET_OFFSET_Z_REG,
+                                                      &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8, BMA2x2_COMP_TARGET_OFFSET_Z, offset_u8);
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_COMP_TARGET_OFFSET_Z_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_COMP_TARGET_OFFSET_Z_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -8546,7 +8179,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_offset_target(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_offset(u8 channel_u8,
-        s8 *offset_u8)
+                                              s8 *offset_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -8563,24 +8196,21 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_offset(u8 channel_u8,
         switch (channel_u8)
         {
         case BMA2x2_X_AXIS:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_OFFSET_X_AXIS_ADDR, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_OFFSET_X_AXIS_ADDR, &data_u8,
+                                                      BMA2x2_GEN_READ_WRITE_LENGTH);
             *offset_u8 = (s8)data_u8;
             break;
         case BMA2x2_Y_AXIS:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_OFFSET_Y_AXIS_ADDR, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_OFFSET_Y_AXIS_ADDR, &data_u8,
+                                                      BMA2x2_GEN_READ_WRITE_LENGTH);
             *offset_u8 = (s8)data_u8;
             break;
         case BMA2x2_Z_AXIS:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_OFFSET_Z_AXIS_ADDR, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_OFFSET_Z_AXIS_ADDR, &data_u8,
+                                                      BMA2x2_GEN_READ_WRITE_LENGTH);
             *offset_u8 = (s8)data_u8;
             break;
         default:
@@ -8616,7 +8246,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_offset(u8 channel_u8,
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_offset(u8 channel_u8,
-        s8 offset_u8)
+                                              s8 offset_u8)
 {
     u8 data_u8 = BMA2x2_INIT_VALUE;
     /*  Variable used to return value of
@@ -8635,20 +8265,20 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_offset(u8 channel_u8,
         case BMA2x2_X_AXIS:
             data_u8 = offset_u8;
             com_rslt = bma2x2_write_reg(
-                           BMA2x2_OFFSET_X_AXIS_ADDR, &data_u8,
-                           BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_OFFSET_X_AXIS_ADDR, &data_u8,
+                BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_Y_AXIS:
             data_u8 = offset_u8;
             com_rslt = bma2x2_write_reg(
-                           BMA2x2_OFFSET_Y_AXIS_ADDR, &data_u8,
-                           BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_OFFSET_Y_AXIS_ADDR, &data_u8,
+                BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         case BMA2x2_Z_AXIS:
             data_u8 = offset_u8;
             com_rslt = bma2x2_write_reg(
-                           BMA2x2_OFFSET_Z_AXIS_ADDR, &data_u8,
-                           BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_OFFSET_Z_AXIS_ADDR, &data_u8,
+                BMA2x2_GEN_READ_WRITE_LENGTH);
             break;
         default:
             com_rslt = E_OUT_OF_RANGE;
@@ -8693,9 +8323,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_fifo_mode(u8 *fifo_mode_u8)
     else
     {
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(
-                       p_bma2x2->dev_addr,
-                       BMA2x2_FIFO_MODE_REG, &data_u8,
-                       BMA2x2_GEN_READ_WRITE_LENGTH);
+            p_bma2x2->dev_addr,
+            BMA2x2_FIFO_MODE_REG, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
         *fifo_mode_u8 = BMA2x2_GET_BITSLICE(data_u8,
                                             BMA2x2_FIFO_MODE);
     }
@@ -8739,10 +8369,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_fifo_mode(u8 fifo_mode_u8)
     {
         if (fifo_mode_u8 < BMA2x2_FIFO_MODE_RANGE)
         {
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_FIFO_MODE_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_FIFO_MODE_REG, &data_u8,
+                                                      BMA2x2_GEN_READ_WRITE_LENGTH);
             data_u8 = BMA2x2_SET_BITSLICE(data_u8,
                                           BMA2x2_FIFO_MODE, fifo_mode_u8);
             data_u8 |= 0x0C;
@@ -8751,8 +8380,8 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_fifo_mode(u8 fifo_mode_u8)
             com_rslt += bma2x2_set_power_mode(BMA2x2_MODE_STANDBY);
             /*Configure the mode in FIFO_CONFIG registers*/
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_FIFO_MODE_REG,
-                            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+                BMA2x2_FIFO_MODE_REG,
+                &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
             if (com_rslt == SUCCESS)
             {
                 /*FIFO config is stored in struct p_bma2x2*/
@@ -8760,7 +8389,6 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_fifo_mode(u8 fifo_mode_u8)
             }
             /*Power mode is reverted to previously set mode */
             com_rslt += bma2x2_set_power_mode(power_mode);
-
         }
         else
         {
@@ -8806,11 +8434,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_get_fifo_data_select(
     else
     {
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(
-                       p_bma2x2->dev_addr,
-                       BMA2x2_FIFO_DATA_SELECT_REG,
-                       &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            p_bma2x2->dev_addr,
+            BMA2x2_FIFO_DATA_SELECT_REG,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         *fifo_data_select_u8 = BMA2x2_GET_BITSLICE(data_u8,
-                               BMA2x2_FIFO_DATA_SELECT);
+                                                   BMA2x2_FIFO_DATA_SELECT);
     }
     return com_rslt;
 }
@@ -8853,13 +8481,11 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_fifo_data_select(
     {
         if (fifo_data_select_u8 < BMA2x2_FIFO_DATA_SELECT_RANGE)
         {
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr,
-                        BMA2x2_FIFO_DATA_SELECT_REG, &data_u8,
-                        BMA2x2_GEN_READ_WRITE_LENGTH);
-            data_u8 = BMA2x2_SET_BITSLICE
-                      (data_u8,
-                       BMA2x2_FIFO_DATA_SELECT, fifo_data_select_u8);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                      BMA2x2_FIFO_DATA_SELECT_REG, &data_u8,
+                                                      BMA2x2_GEN_READ_WRITE_LENGTH);
+            data_u8 = BMA2x2_SET_BITSLICE(data_u8,
+                                          BMA2x2_FIFO_DATA_SELECT, fifo_data_select_u8);
             data_u8 |= 0x0C;
             /*Power mode is switched to Standby power mode*/
             com_rslt += bma2x2_get_power_mode(&power_mode);
@@ -8867,7 +8493,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_set_fifo_data_select(
             /* Configure appropriate (X,Y,Z) axes data to be
             available in FIFO*/
             com_rslt += bma2x2_write_reg(
-                            BMA2x2_FIFO_DATA_SELECT_REG, &data_u8, 1);
+                BMA2x2_FIFO_DATA_SELECT_REG, &data_u8, 1);
             if (com_rslt == SUCCESS)
             {
                 /*FIFO config is stored in struct p_bma2x2*/
@@ -8954,8 +8580,8 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_fifo_data(
         }
         /*Read the FIFO data*/
         com_rslt += p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
-                    BMA2x2_FIFO_DATA_OUTPUT_ADDR, fifo_conf->fifo_data,
-                    fifo_conf->fifo_length);
+                                                   BMA2x2_FIFO_DATA_OUTPUT_ADDR, fifo_conf->fifo_data,
+                                                   fifo_conf->fifo_length);
     }
     return com_rslt;
 }
@@ -8987,7 +8613,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_fifo_data(
  *
  */
 BMA2x2_RETURN_FUNCTION_TYPE bma2x2_extract_accel(union fifo_frame *accel_frame,
-        u8 *accel_frame_count, struct fifo_configuration *fifo_conf)
+                                                 u8 *accel_frame_count, struct fifo_configuration *fifo_conf)
 {
     u8 data_index = 0;
     u8 accel_index = 0;
@@ -9078,7 +8704,6 @@ static void unpack_accel_frame(union fifo_frame *accel_frame, u8 *data_index,
 
     switch (fifo_data_select)
     {
-
     case BMA2x2_FIFO_XYZ_DATA_ENABLED:
         unpack_accel_xyz(&accel_frame[*accel_index], data_index,
                          fifo_conf);
@@ -9249,9 +8874,9 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_temp(s8 *temp_s8)
     else
     {
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(
-                       p_bma2x2->dev_addr,
-                       BMA2x2_TEMP_ADDR,
-                       &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
+            p_bma2x2->dev_addr,
+            BMA2x2_TEMP_ADDR,
+            &data_u8, BMA2x2_GEN_READ_WRITE_LENGTH);
         *temp_s8 = (s8)data_u8;
     }
     return com_rslt;
@@ -9277,8 +8902,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_xyzt(
     /*  Variable used to return value of
     communication routine*/
     BMA2x2_RETURN_FUNCTION_TYPE com_rslt = ERROR;
-    u8 data_u8[BMA2x2_ACCEL_XYZ_TEMP_DATA_SIZE] =
-    {
+    u8 data_u8[BMA2x2_ACCEL_XYZ_TEMP_DATA_SIZE] = {
         BMA2x2_INIT_VALUE, BMA2x2_INIT_VALUE,
         BMA2x2_INIT_VALUE, BMA2x2_INIT_VALUE,
         BMA2x2_INIT_VALUE, BMA2x2_INIT_VALUE,
@@ -9294,63 +8918,55 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_xyzt(
         switch (V_BMA2x2RESOLUTION_U8)
         {
         case BMA2x2_12_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_ACCEL_X12_LSB_REG,
-                        data_u8, BMA2x2_ACCEL_BW_MIN_RANGE);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_ACCEL_X12_LSB_REG,
+                                                      data_u8, BMA2x2_ACCEL_BW_MIN_RANGE);
 
             /* read x data_u8*/
             accel->x = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB]))
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB]))
                               << BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_X_LSB]
-                              & BMA2x2_12_BIT_SHIFT));
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_X_LSB] & BMA2x2_12_BIT_SHIFT));
             accel->x = accel->x >> BMA2x2_SHIFT_FOUR_BITS;
 
             /* read y data_u8*/
             accel->y = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB]))
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB]))
                               << BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_LSB]
-                              & BMA2x2_12_BIT_SHIFT));
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_LSB] & BMA2x2_12_BIT_SHIFT));
             accel->y = accel->y >> BMA2x2_SHIFT_FOUR_BITS;
 
             /* read z data_u8*/
             accel->z = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB]))
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB]))
                               << BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_LSB]
-                              & BMA2x2_12_BIT_SHIFT));
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_LSB] & BMA2x2_12_BIT_SHIFT));
             accel->z = accel->z >> BMA2x2_SHIFT_FOUR_BITS;
             /*Accessing the sixth element of array*/
             accel->temp = (s8)data_u8[BMA2x2_SENSOR_DATA_TEMP];
             break;
         case BMA2x2_10_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_ACCEL_X10_LSB_REG,
-                        data_u8, BMA2x2_ACCEL_BW_MIN_RANGE);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_ACCEL_X10_LSB_REG,
+                                                      data_u8, BMA2x2_ACCEL_BW_MIN_RANGE);
 
             /* read x data_u8*/
             accel->x = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB])) <<
-                              BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_X_LSB]
-                              & BMA2x2_10_BIT_SHIFT));
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB]))
+                              << BMA2x2_SHIFT_EIGHT_BITS) |
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_X_LSB] & BMA2x2_10_BIT_SHIFT));
             accel->x = accel->x >> BMA2x2_SHIFT_SIX_BITS;
 
             /* read y data_u8*/
             accel->y = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB])) <<
-                              BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_LSB]
-                              & BMA2x2_10_BIT_SHIFT));
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB]))
+                              << BMA2x2_SHIFT_EIGHT_BITS) |
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_LSB] & BMA2x2_10_BIT_SHIFT));
             accel->y = accel->y >> BMA2x2_SHIFT_SIX_BITS;
 
             /* read z data_u8*/
             accel->z = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB])) <<
-                              BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_LSB]
-                              & BMA2x2_10_BIT_SHIFT));
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB]))
+                              << BMA2x2_SHIFT_EIGHT_BITS) |
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_LSB] & BMA2x2_10_BIT_SHIFT));
             accel->z = accel->z >> BMA2x2_SHIFT_SIX_BITS;
 
             /* read temp_s8 data_u8*/
@@ -9358,32 +8974,28 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_xyzt(
             accel->temp = (s8)data_u8[BMA2x2_SENSOR_DATA_TEMP];
             break;
         case BMA2x2_14_RESOLUTION:
-            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                       (p_bma2x2->dev_addr, BMA2x2_ACCEL_X14_LSB_REG,
-                        data_u8, BMA2x2_ACCEL_BW_MIN_RANGE);
+            com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr, BMA2x2_ACCEL_X14_LSB_REG,
+                                                      data_u8, BMA2x2_ACCEL_BW_MIN_RANGE);
 
             /* read x data_u8*/
             accel->x = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB])) <<
-                              BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_X_LSB]
-                              & BMA2x2_14_BIT_SHIFT));
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_X_MSB]))
+                              << BMA2x2_SHIFT_EIGHT_BITS) |
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_X_LSB] & BMA2x2_14_BIT_SHIFT));
             accel->x = accel->x >> BMA2x2_SHIFT_TWO_BITS;
 
             /* read y data_u8*/
             accel->y = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB])) <<
-                              BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_LSB]
-                              & BMA2x2_14_BIT_SHIFT));
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_MSB]))
+                              << BMA2x2_SHIFT_EIGHT_BITS) |
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Y_LSB] & BMA2x2_14_BIT_SHIFT));
             accel->y = accel->y >> BMA2x2_SHIFT_TWO_BITS;
 
             /* read z data_u8*/
             accel->z = (s16)((((s32)((s8)
-                                     data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB])) <<
-                              BMA2x2_SHIFT_EIGHT_BITS) |
-                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_LSB]
-                              & BMA2x2_14_BIT_SHIFT));
+                                         data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_MSB]))
+                              << BMA2x2_SHIFT_EIGHT_BITS) |
+                             (data_u8[BMA2x2_SENSOR_DATA_XYZ_Z_LSB] & BMA2x2_14_BIT_SHIFT));
             accel->z = accel->z >> BMA2x2_SHIFT_TWO_BITS;
             /* read temp data_u8*/
             /*Accessing the sixth element of array*/
@@ -9416,7 +9028,7 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_eight_resolution_xyzt(
     /*  Variable used to return value of
     communication routine*/
     BMA2x2_RETURN_FUNCTION_TYPE com_rslt = ERROR;
-    u8  data_u8 = BMA2x2_INIT_VALUE;
+    u8 data_u8 = BMA2x2_INIT_VALUE;
 
     if (p_bma2x2 == BMA2x2_NULL)
     {
@@ -9425,35 +9037,32 @@ BMA2x2_RETURN_FUNCTION_TYPE bma2x2_read_accel_eight_resolution_xyzt(
     }
     else
     {
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_X_AXIS_MSB_ADDR, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_X_AXIS_MSB_ADDR, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         accel->x = BMA2x2_GET_BITSLICE(data_u8,
                                        BMA2x2_ACCEL_X_MSB);
 
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_Y_AXIS_MSB_ADDR, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_Y_AXIS_MSB_ADDR, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         accel->y = BMA2x2_GET_BITSLICE(data_u8,
                                        BMA2x2_ACCEL_Y_MSB);
 
-        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC
-                   (p_bma2x2->dev_addr,
-                    BMA2x2_Z_AXIS_MSB_ADDR, &data_u8,
-                    BMA2x2_GEN_READ_WRITE_LENGTH);
+        com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(p_bma2x2->dev_addr,
+                                                  BMA2x2_Z_AXIS_MSB_ADDR, &data_u8,
+                                                  BMA2x2_GEN_READ_WRITE_LENGTH);
         accel->z = BMA2x2_GET_BITSLICE(data_u8,
                                        BMA2x2_ACCEL_Z_MSB);
 
         com_rslt = p_bma2x2->BMA2x2_BUS_READ_FUNC(
-                       p_bma2x2->dev_addr, BMA2x2_TEMP_ADDR, &data_u8,
-                       BMA2x2_GEN_READ_WRITE_LENGTH);
+            p_bma2x2->dev_addr, BMA2x2_TEMP_ADDR, &data_u8,
+            BMA2x2_GEN_READ_WRITE_LENGTH);
         accel->temp = (s8)data_u8;
     }
     return com_rslt;
 }
-#if 0   // avoid compile wranning
+#if 0 // avoid compile wranning
 /*!
  *  @brief This API is used to get
  *  the fifo data in the register 0x3F bit 0 to 7

@@ -32,7 +32,7 @@ void nu_touch_inputevent_cb(rt_int16_t x, rt_int16_t y, rt_uint8_t state)
     }
 }
 
-#if defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR==8)
+#if defined(LVGL_VERSION_MAJOR) && (LVGL_VERSION_MAJOR == 8)
 
 static void input_read(lv_indev_drv_t *indev_drv, lv_indev_data_t *data)
 {
@@ -58,7 +58,6 @@ rt_weak void lv_port_indev_init(void)
 
 rt_weak void lv_port_other_indev_init(void)
 {
-
 }
 
 static void input_read(lv_indev_t *indev, lv_indev_data_t *data)
@@ -73,7 +72,7 @@ rt_weak void lv_port_indev_init(void)
     lv_indev_t *lv_indev_touch = lv_indev_create();
 
     lv_indev_set_type(lv_indev_touch, LV_INDEV_TYPE_POINTER);
-    lv_indev_set_read_cb(lv_indev_touch,  input_read);
+    lv_indev_set_read_cb(lv_indev_touch, input_read);
 
     lv_port_other_indev_init();
 }

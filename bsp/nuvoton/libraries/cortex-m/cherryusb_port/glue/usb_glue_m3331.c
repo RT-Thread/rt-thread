@@ -36,13 +36,12 @@ void EHCI_IRQHandler(void)
 
 void usb_hc_low_level_init(struct usbh_bus *bus)
 {
-    void *reg_base = (void*)bus->hcd.reg_base;
+    void *reg_base = (void *)bus->hcd.reg_base;
 
 #if defined(BSP_USING_HSUSBH)
-    if (reg_base == (void*)HSUSBH_BASE)
+    if (reg_base == (void *)HSUSBH_BASE)
     {
-
-    #if !defined(BSP_USING_HSOTG)
+#if !defined(BSP_USING_HSOTG)
         /* Enable USBH clock */
         CLK_EnableModuleClock(USBH_MODULE);
 
@@ -52,13 +51,11 @@ void usb_hc_low_level_init(struct usbh_bus *bus)
         rt_thread_mdelay(1);
         SYS->USBPHY |= SYS_USBPHY_HSUSBACT_Msk;
 
-        HSUSBH->USBPCR0 = 0x160;         /* EHCI: CLKSEL=10b, refclk=1b, SUSPEND=1b */
-        //HSUSBH->USBPCR1 = 0x520;         /* OHCI: CLKSEL=10b, NEGTX=1b, SUSPEND=1b */
-    #endif
-
+        HSUSBH->USBPCR0 = 0x160; /* EHCI: CLKSEL=10b, refclk=1b, SUSPEND=1b */
+                                 //HSUSBH->USBPCR1 = 0x520;         /* OHCI: CLKSEL=10b, NEGTX=1b, SUSPEND=1b */
+#endif
     }
 #endif
-
 }
 
 void usb_hc_low_level2_init(struct usbh_bus *bus)
@@ -66,7 +63,7 @@ void usb_hc_low_level2_init(struct usbh_bus *bus)
 #if defined(BSP_USING_HSUSBH)
     if (bus->hcd.reg_base == HSUSBH_BASE)
     {
-        HSUSBH->UPSCR[0] = HSUSBH_UPSCR_PP_Msk;      /* enable port 1 port power               */
+        HSUSBH->UPSCR[0] = HSUSBH_UPSCR_PP_Msk; /* enable port 1 port power               */
 
         USBH->HcMiscControl |= USBH_HcMiscControl_OCAL_Msk; /* Over-current active low  */
         //USBH->HcMiscControl &= ~USBH_HcMiscControl_OCAL_Msk; /* Over-current active high  */
@@ -79,10 +76,10 @@ void usb_hc_low_level2_init(struct usbh_bus *bus)
 
 void usb_hc_low_level_deinit(struct usbh_bus *bus)
 {
-    void *reg_base = (void*)bus->hcd.reg_base;
+    void *reg_base = (void *)bus->hcd.reg_base;
 
 #if defined(BSP_USING_HSUSBH)
-    if (reg_base == (void*)HSUSBH_BASE)
+    if (reg_base == (void *)HSUSBH_BASE)
     {
         /* Disable interrupt */
         NVIC_DisableIRQ(HSUSBH_EHCI_IRQn);
@@ -93,7 +90,6 @@ void usb_hc_low_level_deinit(struct usbh_bus *bus)
         SYS->USBPHY &= ~SYS_USBPHY_HSUSBACT_Msk;
     }
 #endif
-
 }
 
 uint8_t usbh_get_port_speed(struct usbh_bus *bus, const uint8_t port)
@@ -105,9 +101,8 @@ uint8_t usbh_get_port_speed(struct usbh_bus *bus, const uint8_t port)
 #if defined(RT_CHERRYUSB_DEVICE)
 void usb_dc_low_level_init(uint8_t busid)
 {
-
 #if !defined(BSP_USING_HSOTG) && defined(BSP_USING_HSUSBD)
-    if (busid==DEF_DC_USBID_HS)
+    if (busid == DEF_DC_USBID_HS)
     {
         CLK_EnableModuleClock(HSUSBD_MODULE);
         SYS_ResetModule(HSUSBD_RST);
@@ -117,15 +112,14 @@ void usb_dc_low_level_init(uint8_t busid)
         rt_thread_delay(20);
 
         SYS->USBPHY |= SYS_USBPHY_HSUSBACT_Msk;
-     }
+    }
 #endif
 }
 
 void usb_dc_low_level_deinit(uint8_t busid)
 {
-
 #if !defined(BSP_USING_HSOTG) && defined(BSP_USING_HSUSBD)
-    if (busid==DEF_DC_USBID_HS)
+    if (busid == DEF_DC_USBID_HS)
     {
         SYS->USBPHY &= ~(SYS_USBPHY_HSUSBACT_Msk | SYS_USBPHY_HSUSBEN_Msk);
         CLK_DisableModuleClock(HSUSBD_MODULE);
@@ -197,7 +191,7 @@ static int hsotg_init(void)
     rt_thread_mdelay(1);
 
     /* user should keep HSUSB PHY at reset mode at lease 10 us before changing to active mode */
-    SYS->USBPHY |= SYS_USBPHY_HSUSBACT_Msk;//Set HSUSB PHY Active.
+    SYS->USBPHY |= SYS_USBPHY_HSUSBACT_Msk; //Set HSUSB PHY Active.
 
     /* Enable OTG and ID detection function */
     HSOTG_ENABLE_PHY();
@@ -215,13 +209,13 @@ INIT_PREV_EXPORT(hsotg_init);
 
 #if defined(BOARD_USING_USB_SWOTG) && defined(RT_USING_ADC) && defined(RT_USING_PIN)
 
-#define DEF_ADC_DEV_NAME            ("eadc0")   // EADC device name
-#define DEF_ADC_CC1_CHANNEL         (6)         // CC1
-#define DEF_ADC_CC2_CHANNEL         (7)         // CC2
-#define DEF_ADC_SAMPLING_DURATION   (1000)      // in ticks
+#define DEF_ADC_DEV_NAME          ("eadc0") // EADC device name
+#define DEF_ADC_CC1_CHANNEL       (6)       // CC1
+#define DEF_ADC_CC2_CHANNEL       (7)       // CC2
+#define DEF_ADC_SAMPLING_DURATION (1000)    // in ticks
 
 /* defined the PA7 PIN */
-#define DEF_MOS_G_S_PIN             NU_GET_PININDEX(NU_PA, 7)
+#define DEF_MOS_G_S_PIN NU_GET_PININDEX(NU_PA, 7)
 
 #define THREAD_PRIORITY   5
 #define THREAD_STACK_SIZE 2048
@@ -234,11 +228,10 @@ typedef enum
     evUSB_ROLE_NONE
 } E_USB_ROLE;
 
-static const uint16_t s_swotg_ccx_threshold[evUSB_ROLE_NONE][2] =
-{
+static const uint16_t s_swotg_ccx_threshold[evUSB_ROLE_NONE][2] = {
     /* Min / Max CC1+CC2  */
-    {3200,   3800},  /* evUSB_ROLE_DEVICE */
-    {400,    600},   /* evUSB_ROLE_HOST */
+    { 3200, 3800 }, /* evUSB_ROLE_DEVICE */
+    { 400, 600 },   /* evUSB_ROLE_HOST */
 };
 
 static int isConnectedUSBRole(const rt_int16_t *cc_sum)
@@ -248,7 +241,7 @@ static int isConnectedUSBRole(const rt_int16_t *cc_sum)
     {
         /* Check if CC1+CC2 voltage is within the threshold range. */
         if ((cc_sum[role] >= s_swotg_ccx_threshold[role][0]) &&
-                (cc_sum[role] <= s_swotg_ccx_threshold[role][1]))
+            (cc_sum[role] <= s_swotg_ccx_threshold[role][1]))
         {
             /* Found the connected USB role */
             return role;
@@ -285,7 +278,7 @@ static void swotg_worker(void *parameter)
     /* Sample CC1 and CC2 voltages periodically. */
     while (1)
     {
-        rt_int16_t cc_sum[2] = {0};
+        rt_int16_t cc_sum[2] = { 0 };
 
         /* Sample CC1 and CC2 voltages under both USB roles. */
         for (E_USB_ROLE role = evUSB_ROLE_DEVICE; role < evUSB_ROLE_NONE; role++)
@@ -297,8 +290,8 @@ static void swotg_worker(void *parameter)
             rt_thread_mdelay(100);
 
             /* Read CC1 and CC2 voltages */
-            cc1_mv = rt_adc_voltage((rt_adc_device_t)s_swotg_adc_dev, DEF_ADC_CC1_CHANNEL);  // CC1
-            cc2_mv = rt_adc_voltage((rt_adc_device_t)s_swotg_adc_dev, DEF_ADC_CC2_CHANNEL);  // CC2
+            cc1_mv = rt_adc_voltage((rt_adc_device_t)s_swotg_adc_dev, DEF_ADC_CC1_CHANNEL); // CC1
+            cc2_mv = rt_adc_voltage((rt_adc_device_t)s_swotg_adc_dev, DEF_ADC_CC2_CHANNEL); // CC2
 
             /* Sum CC1 and CC2 voltages */
             cc_sum[role] = cc1_mv + cc2_mv;
@@ -315,7 +308,7 @@ static void swotg_worker(void *parameter)
             case evUSB_ROLE_DEVICE:
                 LOG_D("=> Connected to Device. (Will switch USBPHY role to Host.)\n");
 
-                SYS->USBPHY = (SYS->USBPHY & ~SYS_USBPHY_HSUSBROLE_Msk) | (0x1u << SYS_USBPHY_HSUSBROLE_Pos);  // Select HSUSBH
+                SYS->USBPHY = (SYS->USBPHY & ~SYS_USBPHY_HSUSBROLE_Msk) | (0x1u << SYS_USBPHY_HSUSBROLE_Pos); // Select HSUSBH
                 SYS->USBPHY |= SYS_USBPHY_HSUSBEN_Msk | SYS_USBPHY_SBO_Msk;
                 rt_thread_mdelay(1);
                 SYS->USBPHY |= SYS_USBPHY_HSUSBACT_Msk;
@@ -325,7 +318,7 @@ static void swotg_worker(void *parameter)
             case evUSB_ROLE_HOST:
                 LOG_D("=> Connected to Host. (Will switch USBPHY role to Device.)\n");
 
-                SYS->USBPHY  = (SYS->USBPHY & ~(SYS_USBPHY_HSUSBROLE_Msk)) | (0x0u << SYS_USBPHY_HSUSBROLE_Pos);  // Select HSUSBD
+                SYS->USBPHY = (SYS->USBPHY & ~(SYS_USBPHY_HSUSBROLE_Msk)) | (0x0u << SYS_USBPHY_HSUSBROLE_Pos); // Select HSUSBD
                 SYS->USBPHY &= ~SYS_USBPHY_HSUSBACT_Msk;
                 SYS->USBPHY |= (SYS_USBPHY_HSUSBEN_Msk);
                 rt_thread_mdelay(1);
@@ -357,7 +350,6 @@ fail_init:
         rt_adc_disable(s_swotg_adc_dev, DEF_ADC_CC1_CHANNEL);
         rt_adc_disable(s_swotg_adc_dev, DEF_ADC_CC2_CHANNEL);
     }
-
 }
 
 int swotg_init(void)
@@ -375,7 +367,9 @@ int swotg_init(void)
                                         THREAD_TIMESLICE);
 
         if (swotg_thread != RT_NULL)
+        {
             rt_thread_startup(swotg_thread);
+        }
     }
 
     return 0;

@@ -10,7 +10,6 @@
 /*---------------------------------------------------------------------------------------------------------*/
 static void ExecCTROperation(I3C_DEVICE_T *dev);
 
-
 /**
   * @brief  SDR Write and Read Sample Flow.
   */
@@ -28,21 +27,24 @@ static int32_t SDRWRSample(I3C_DEVICE_T *dev, uint8_t tgt)
         return -1;
     }
 
-
     // SDR Write operation
     len = 1;
     g_DevTxData[0] = 0xF;
 
     iRet = I3C_FuncSDRWrite(dev, tgt, (uint8_t *)g_DevTxData, len);
     if (iRet != I3C_STS_NO_ERR)
+    {
         return -1;
+    }
     DGBINT("\n[ SDR Write PASS ] (Tgt: 0x%02x)\n\t", dev->target_da[tgt]);
 
     for (i = 0; i < len; i++)
     {
         DGBINT("%02x ", dev->tx_buf[i]);
         if ((i % 8) == 7)
+        {
             DGBINT("\n\t");
+        }
     }
     sInitVal++;
     DGBINT("\n");
@@ -53,14 +55,18 @@ static int32_t SDRWRSample(I3C_DEVICE_T *dev, uint8_t tgt)
     len = 1;
     iRet = I3C_FuncSDRRead(dev, tgt, (uint8_t *)g_DevRxData, &len);
     if (iRet != I3C_STS_NO_ERR)
+    {
         return -1;
+    }
     DGBINT("\n[ SDR Read PASS ] (Tgt: 0x%02x)\n\t", dev->target_da[tgt]);
 
     for (i = 0; i < len; i++)
     {
         DGBINT("%02x ", g_DevRxData[i]);
         if ((i % 8) == 7)
+        {
             DGBINT("\n\t");
+        }
     }
     DGBINT("\n");
 
@@ -87,18 +93,24 @@ static int32_t HDRDDRWRSample(I3C_DEVICE_T *dev, uint8_t tgt)
     // HDR-DDR Write operation
     len = 16;
     for (i = 0; i < len; i++)
+    {
         g_DevTxData[i] = ((0x10 + i) + sInitVal);
+    }
 
     iRet = I3C_FuncDDRWrite(dev, tgt, (uint8_t *)g_DevTxData, len);
     if (iRet != I3C_STS_NO_ERR)
+    {
         return -1;
+    }
     DGBINT("\n[ HDR-DDR Write PASS ] (Tgt: 0x%02x)\n\t", dev->target_da[tgt]);
 
     for (i = 0; i < len; i++)
     {
         DGBINT("%02x ", dev->tx_buf[i]);
         if ((i % 8) == 7)
+        {
             DGBINT("\n\t");
+        }
     }
     sInitVal++;
     DGBINT("\n");
@@ -109,14 +121,18 @@ static int32_t HDRDDRWRSample(I3C_DEVICE_T *dev, uint8_t tgt)
     len = 16;
     iRet = I3C_FuncDDRRead(dev, tgt, (uint8_t *)g_DevRxData, &len);
     if (iRet != I3C_STS_NO_ERR)
+    {
         return -1;
+    }
     DGBINT("\n[ HDR-DDR Read PASS ] (Tgt: 0x%02x)\n\t", dev->target_da[tgt]);
 
     for (i = 0; i < len; i++)
     {
         DGBINT("%02x ", g_DevRxData[i]);
         if ((i % 8) == 7)
+        {
             DGBINT("\n\t");
+        }
     }
     DGBINT("\n");
 
@@ -140,41 +156,49 @@ static int32_t HDRBTWRSample(I3C_DEVICE_T *dev, uint8_t tgt)
         return -1;
     }
 
-
     // HDR-BT Write operation
     len = 16;
     for (i = 0; i < len; i++)
+    {
         g_DevTxData[i] = ((0x10 + i) + sInitVal);
+    }
 
     iRet = I3C_FuncBTWrite(dev, tgt, (uint8_t *)g_DevTxData, len);
     if (iRet != I3C_STS_NO_ERR)
+    {
         return -1;
+    }
     DGBINT("\n[ HDR-BT Write PASS ] (Tgt: 0x%02x)\n\t", dev->target_da[tgt]);
 
     for (i = 0; i < len; i++)
     {
         DGBINT("%02x ", dev->tx_buf[i]);
         if ((i % 8) == 7)
+        {
             DGBINT("\n\t");
+        }
     }
     sInitVal++;
     DGBINT("\n");
 
     rt_thread_mdelay(10);
 
-
     // HDR-BT Read operation
     len = 16;
     iRet = I3C_FuncBTRead(dev, tgt, (uint8_t *)g_DevRxData, &len);
     if (iRet != I3C_STS_NO_ERR)
+    {
         return -1;
+    }
     DGBINT("\n[ HDR-BT Read PASS ] (Tgt: 0x%02x)\n\t", dev->target_da[tgt]);
 
     for (i = 0; i < len; i++)
     {
         DGBINT("%02x ", g_DevRxData[i]);
         if ((i % 8) == 7)
+        {
             DGBINT("\n\t");
+        }
     }
     DGBINT("\n");
 
@@ -199,23 +223,28 @@ static int32_t I2CFMPWRSample(I3C_DEVICE_T *dev, uint8_t tgt)
         return -1;
     }
 
-
     // I2C FM+ Write operation
     len = 16;
     for (i = 0; i < len; i++)
+    {
         g_DevTxData[i] = ((0x10 + i) + sInitVal);
+    }
 
     dev->speed_mode = I3C_DEVI2C_SPEED_I2CFMPLUS;
     iRet = I3C_FuncSDRWrite(dev, tgt, (uint8_t *)g_DevTxData, len);
     if (iRet != I3C_STS_NO_ERR)
+    {
         return -1;
+    }
     DGBINT("\n[ I2C FM+ Write PASS ] (Tgt: 0x%02x)\n\t", dev->target_sa[tgt]);
 
     for (i = 0; i < len; i++)
     {
         DGBINT("%02x ", dev->tx_buf[i]);
         if ((i % 8) == 7)
+        {
             DGBINT("\n\t");
+        }
     }
     sInitVal++;
     DGBINT("\n");
@@ -227,14 +256,18 @@ static int32_t I2CFMPWRSample(I3C_DEVICE_T *dev, uint8_t tgt)
     dev->speed_mode = I3C_DEVI2C_SPEED_I2CFMPLUS;
     iRet = I3C_FuncSDRRead(dev, tgt, (uint8_t *)g_DevRxData, &len);
     if (iRet != I3C_STS_NO_ERR)
+    {
         return -1;
+    }
     DGBINT("\n[ I2C FM+ Read PASS ] (Tgt: 0x%02x)\n\t", dev->target_sa[tgt]);
 
     for (i = 0; i < len; i++)
     {
         DGBINT("%02x ", g_DevRxData[i]);
         if ((i % 8) == 7)
+        {
             DGBINT("\n\t");
+        }
     }
     DGBINT("\n");
 
@@ -247,76 +280,113 @@ static int32_t I2CFMPWRSample(I3C_DEVICE_T *dev, uint8_t tgt)
 static uint32_t ParseCCCCommand(I3C_DEVICE_T *dev)
 {
     char cInputTemp = 0x00;
-    char strInput[16] = {0};
+    char strInput[16] = { 0 };
     uint32_t loop = 0;
 
     while (cInputTemp != 0x0D)
     {
         if (dev->intsts != 0) // ESC
+        {
             break;
+        }
 
         cInputTemp = (char)finsh_getchar();
         if (cInputTemp == 27) // ESC
+        {
             break;
+        }
 
         strInput[loop] = cInputTemp;
         DGBINT("%c", cInputTemp);
         loop++;
         if (loop == 16)
+        {
             break;
+        }
     }
     DGBINT("\n");
 
     /* For GET CCC */
     if (strncmp(strInput, "GETSTATUS", 9) == 0)
+    {
         return I3C_CCC_GETSTATUS;
+    }
 
     if (strncmp(strInput, "GETPID", 6) == 0)
+    {
         return I3C_CCC_GETPID;
+    }
 
     if (strncmp(strInput, "GETBCR", 6) == 0)
+    {
         return I3C_CCC_GETBCR;
+    }
 
     if (strncmp(strInput, "GETDCR", 6) == 0)
+    {
         return I3C_CCC_GETDCR;
+    }
 
     if (strncmp(strInput, "GETMWL", 6) == 0)
+    {
         return I3C_CCC_GETMWL;
+    }
 
     if (strncmp(strInput, "GETMRL", 6) == 0)
+    {
         return I3C_CCC_GETMRL;
+    }
 
     if (strncmp(strInput, "GETCAPS", 7) == 0)
+    {
         return I3C_CCC_GETCAPS;
+    }
 
     if (strncmp(strInput, "GETMXDS", 7) == 0)
+    {
         return I3C_CCC_GETMXDS;
+    }
 
     if (strncmp(strInput, "GETXTIME", 8) == 0)
+    {
         return I3C_CCC_GETXTIME;
+    }
 
     if (strncmp(strInput, "RSTACT", 6) == 0)
+    {
         return I3C_CCC_RSTACT(0);
-
+    }
 
     /* For SET CCC */
     if (strncmp(strInput, "SETMWL", 6) == 0)
+    {
         return (I3C_CCC_SETMWL(1) | BIT31);
+    }
 
     if (strncmp(strInput, "SETMRL", 6) == 0)
+    {
         return (I3C_CCC_SETMRL(1) | BIT31);
+    }
 
     if (strncmp(strInput, "ENEC", 4) == 0)
+    {
         return (I3C_CCC_ENEC(1) | BIT31);
+    }
 
     if (strncmp(strInput, "DISEC", 5) == 0)
+    {
         return (I3C_CCC_DISEC(1) | BIT31);
+    }
 
     if (strncmp(strInput, "SETGRPA", 7) == 0)
+    {
         return (I3C_CCC_SETGRPA | BIT31);
+    }
 
     if (strncmp(strInput, "RSTGRPA", 7) == 0)
+    {
         return (I3C_CCC_RSTGRPA(1) | BIT31);
+    }
 
     return (uint32_t)I3C_STS_INVALID_INPUT;
 }
@@ -357,17 +427,20 @@ static int32_t CCCFlow(I3C_DEVICE_T *dev, uint8_t tgt)
             {
                 ccc &= 0xFF;
                 if (I3C_FuncGETCCCResp(dev, ccc, 0) != I3C_STS_NO_ERR)
+                {
                     break;
+                }
             }
             else
             {
                 ccc &= 0xFF;
                 if (I3C_FuncSETCCC(dev, ccc, 0) != I3C_STS_NO_ERR)
+                {
                     break;
+                }
             }
         }
-    }
-    while (ccc != (uint32_t)I3C_STS_INVALID_INPUT);
+    } while (ccc != (uint32_t)I3C_STS_INVALID_INPUT);
 
     DGBINT("\nExit Common Command Codes Flow.\n\n");
 
@@ -403,7 +476,9 @@ static void ExecCTROperation(I3C_DEVICE_T *dev)
             // Target at I2C mode
             dev->target_sa[i] = ((dev->port->TGTCFG[i] & I3C_TGTCFG_SADDR_Msk) >> I3C_TGTCFG_SADDR_Pos);
             if (dev->target_sa[i] == 0x0)
+            {
                 continue;
+            }
             DGBINT("\tTarget #%d:\n", i);
             DGBINT("\t - SADDR          = 0x%02x \n", dev->target_sa[i]);
         }
@@ -531,7 +606,9 @@ void I3C_ControllerRole(I3C_DEVICE_T *dev, uint32_t u32IsInit)
         for (i = 0; i < 7; i++)
         {
             if (i >= dev->target_count)
+            {
                 dev->target_da[i] = 0;
+            }
 
             I3C_SetDeviceAddr(dev->port, i, I3C_DEVTYPE_I3C, dev->target_da[i], 0x0);
         }
@@ -547,7 +624,6 @@ void I3C_ControllerRole(I3C_DEVICE_T *dev, uint32_t u32IsInit)
 
     while (1)
     {
-
         if (dev->intsts != 0)
         {
             if (dev->intsts & I3C_INTSTS_IBI_RECEIVED)

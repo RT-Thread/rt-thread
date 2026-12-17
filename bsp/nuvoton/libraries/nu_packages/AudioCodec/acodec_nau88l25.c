@@ -31,15 +31,13 @@ static rt_err_t nau88l25_dsp_control(struct rt_audio_configure *config);
 static rt_err_t nau88l25_mixer_control(rt_uint32_t ui32Units, rt_uint32_t ui32Value);
 static rt_err_t nau88l25_mixer_query(rt_uint32_t ui32Units, rt_uint32_t *ui32Value);
 
-nu_acodec_ops nu_acodec_ops_nau88l25 =
-{
+nu_acodec_ops nu_acodec_ops_nau88l25 = {
     .name = "NAU88L25",
     .role = NU_ACODEC_ROLE_MASTER,
     .config = { /* Default settings. */
-        .samplerate = 48000,
-        .channels = 2,
-        .samplebits = 16
-    },
+                .samplerate = 48000,
+                .channels = 2,
+                .samplebits = 16 },
     .nu_acodec_init = nau88l25_init,
     .nu_acodec_reset = nau88l25_reset,
 
@@ -60,10 +58,10 @@ static int I2C_WriteNAU88L25(uint16_t u16addr, uint16_t u16data)
 
     RT_ASSERT(g_I2cBusDev != NULL);
 
-    au8TxData[0] = (uint8_t)((u16addr >> 8) & 0x00FF);   /* addr [15:8] */
-    au8TxData[1] = (uint8_t)(u16addr & 0x00FF);          /* addr [ 7:0] */
-    au8TxData[2] = (uint8_t)((u16data >> 8) & 0x00FF);   /* data [15:8] */
-    au8TxData[3] = (uint8_t)(u16data & 0x00FF);          /* data [ 7:0] */
+    au8TxData[0] = (uint8_t)((u16addr >> 8) & 0x00FF); /* addr [15:8] */
+    au8TxData[1] = (uint8_t)(u16addr & 0x00FF);        /* addr [ 7:0] */
+    au8TxData[2] = (uint8_t)((u16data >> 8) & 0x00FF); /* data [15:8] */
+    au8TxData[3] = (uint8_t)(u16data & 0x00FF);        /* data [ 7:0] */
 
     msg.addr  = DEF_NAU88L25_ADDR;               /* Slave address */
     msg.flags = RT_I2C_WR;                       /* Write flag */
@@ -87,8 +85,8 @@ static int I2C_ReadNAU88L25(uint16_t u16addr, uint16_t *pu16data)
     RT_ASSERT(g_I2cBusDev != NULL);
     RT_ASSERT(pu16data != NULL);
 
-    au8TxData[0] = (uint8_t)((u16addr >> 8) & 0x00FF);   /* addr [15:8] */
-    au8TxData[1] = (uint8_t)(u16addr & 0x00FF);          /* addr [ 7:0] */
+    au8TxData[0] = (uint8_t)((u16addr >> 8) & 0x00FF); /* addr [15:8] */
+    au8TxData[1] = (uint8_t)(u16addr & 0x00FF);        /* addr [ 7:0] */
 
     msgs[0].addr  = DEF_NAU88L25_ADDR;        /* Slave address */
     msgs[0].flags = RT_I2C_WR;                /* Write flag */
@@ -130,7 +128,7 @@ static rt_err_t nau88l25_probe(void)
 static rt_err_t nau88l25_reset(void)
 {
     I2C_WriteNAU88L25(0,  0x1);
-    I2C_WriteNAU88L25(0,  0);   /* Reset all registers */
+    I2C_WriteNAU88L25(0, 0); /* Reset all registers */
     nau88l25_delay_ms(30);
 
     LOG_I("Software Reset.");
@@ -295,7 +293,7 @@ static rt_err_t nau88l25_init(void)
 
     if (nu_acodec_ops_nau88l25.role == NU_ACODEC_ROLE_MASTER)
     {
-        I2C_WriteNAU88L25(REG_I2S_PCM_CTRL2,  LRC_DIV_DIV32 | ADCDAT0_OE | MS0_MASTER | BLCKDIV_DIV8);   /* 301A:Master 3012:Slave */
+        I2C_WriteNAU88L25(REG_I2S_PCM_CTRL2, LRC_DIV_DIV32 | ADCDAT0_OE | MS0_MASTER | BLCKDIV_DIV8); /* 301A:Master 3012:Slave */
     }
     else
     {
@@ -306,7 +304,7 @@ static rt_err_t nau88l25_init(void)
     I2C_WriteNAU88L25(REG_ADC_RATE,  0x10 | ADC_RATE_128);
     I2C_WriteNAU88L25(REG_DAC_CTRL1,  0x80 | DAC_RATE_128);
 
-    I2C_WriteNAU88L25(REG_MUTE_CTRL,  0x0000); /* 0x10000 */
+    I2C_WriteNAU88L25(REG_MUTE_CTRL, 0x0000); /* 0x10000 */
     I2C_WriteNAU88L25(REG_ADC_DGAIN_CTRL,  DGAINL_ADC0(0xEF));
     I2C_WriteNAU88L25(REG_DACL_CTRL,  DGAINL_DAC(0xAE));
     I2C_WriteNAU88L25(REG_DACR_CTRL,  DGAINR_DAC(0xAE) | DAC_CH_SEL1_RIGHT);

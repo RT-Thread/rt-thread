@@ -9,16 +9,16 @@
 
 /* Defines / Macros ----------------------------------------------------------*/
 #undef LOG_TAG
-#define LOG_TAG                 "drv.lptmr"
-#define DBG_TAG                 LOG_TAG
+#define LOG_TAG "drv.lptmr"
+#define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define NU_LPTMR_DEVICE(timer)  (nu_lptmr_t)(timer)
+#define NU_LPTMR_DEVICE(timer) (nu_lptmr_t)(timer)
 
 #if defined(SYS_LPTMR0RST)
-    #define NU_LPTMR_RST(_idx)  SYS_LPTMR##_idx##RST
+#define NU_LPTMR_RST(_idx) SYS_LPTMR##_idx##RST
 #else
-    #define NU_LPTMR_RST(_idx)  LPTMR##_idx##_RST
+#define NU_LPTMR_RST(_idx) LPTMR##_idx##_RST
 #endif
 
 /* Types / Structures ---------------------------------------------------------*/
@@ -54,8 +54,7 @@ static rt_uint32_t nu_lptmr_count_get(rt_clock_timer_t *timer);
 static rt_err_t nu_lptmr_control(rt_clock_timer_t *timer, rt_uint32_t cmd, void *args);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_lptmr nu_lptmr_arr[] =
-{
+static struct nu_lptmr nu_lptmr_arr[] = {
 #if defined(BSP_USING_LPTMR0)
     { .name = "lptmr0", .base = LPTMR0, .irqn = LPTMR0_IRQn, .rstidx = NU_LPTMR_RST(0), .modid = LPTMR0_MODULE },
 #endif
@@ -64,16 +63,14 @@ static struct nu_lptmr nu_lptmr_arr[] =
 #endif
 };
 
-static const struct rt_clock_timer_info nu_lptmr_info_default =
-{
+static const struct rt_clock_timer_info nu_lptmr_info_default = {
     12000000,               /* maximum count frequency */
     46875,                  /* minimum count frequency */
     0xFFFFFF,               /* the maximum counter value */
     CLOCK_TIMER_CNTMODE_UP, /* Increment count mode */
 };
 
-static const struct rt_clock_timer_ops nu_lptmr_ops =
-{
+static const struct rt_clock_timer_ops nu_lptmr_ops = {
     nu_lptmr_init,
     nu_lptmr_start,
     nu_lptmr_stop,
@@ -228,12 +225,12 @@ static void nu_lptmr_isr(nu_lptmr_t psNuTmr)
 }
 
 #define DEFINE_LPTMR_IRQ_HANDLER(_idx)                  \
-void LPTMR##_idx##_IRQHandler(void)                     \
-{                                                       \
-    rt_interrupt_enter();                               \
-    nu_lptmr_isr(&nu_lptmr_arr[LPTMR##_idx##_IDX]);     \
-    rt_interrupt_leave();                               \
-}
+    void LPTMR##_idx##_IRQHandler(void)                 \
+    {                                                   \
+        rt_interrupt_enter();                           \
+        nu_lptmr_isr(&nu_lptmr_arr[LPTMR##_idx##_IDX]); \
+        rt_interrupt_leave();                           \
+    }
 
 #if defined(BSP_USING_LPTMR0)
 DEFINE_LPTMR_IRQ_HANDLER(0)
@@ -255,7 +252,7 @@ static int rt_hw_lptmr_init(void)
 
         nu_lptmr_arr[i].info = nu_lptmr_info_default;
         nu_lptmr_arr[i].parent.info = &nu_lptmr_arr[i].info;
-        nu_lptmr_arr[i].parent.ops  = &nu_lptmr_ops;
+        nu_lptmr_arr[i].parent.ops = &nu_lptmr_ops;
 
         ret = rt_clock_timer_register(&nu_lptmr_arr[i].parent, nu_lptmr_arr[i].name, &nu_lptmr_arr[i]);
         RT_ASSERT(ret == RT_EOK);

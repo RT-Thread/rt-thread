@@ -26,16 +26,14 @@ static const rt_uint8_t _romfs_readme_txt[] =
     "RT-Thread ROMFS root.\r\n"
     "Writable paths are mounted separately on /sd0 and /sf.\r\n";
 
-static const struct romfs_dirent _romfs_root_dirent[] =
-{
-    {ROMFS_DIRENT_DIR, "sd0", RT_NULL, 0},
-    {ROMFS_DIRENT_DIR, "udisk", RT_NULL, 0},
-    {ROMFS_DIRENT_DIR, "sf", RT_NULL, 0},
-    {ROMFS_DIRENT_FILE, "readme.txt", _romfs_readme_txt, sizeof(_romfs_readme_txt) - 1},
+static const struct romfs_dirent _romfs_root_dirent[] = {
+    { ROMFS_DIRENT_DIR, "sd0", RT_NULL, 0 },
+    { ROMFS_DIRENT_DIR, "udisk", RT_NULL, 0 },
+    { ROMFS_DIRENT_DIR, "sf", RT_NULL, 0 },
+    { ROMFS_DIRENT_FILE, "readme.txt", _romfs_readme_txt, sizeof(_romfs_readme_txt) - 1 },
 };
 
-const struct romfs_dirent romfs_root =
-{
+const struct romfs_dirent romfs_root = {
     ROMFS_DIRENT_DIR,
     "/",
     (const rt_uint8_t *)_romfs_root_dirent,
@@ -44,26 +42,25 @@ const struct romfs_dirent romfs_root =
 #endif
 
 #ifdef RT_USING_DFS_MNTTABLE
-const struct dfs_mount_tbl mount_table[] =
-{
+const struct dfs_mount_tbl mount_table[] = {
 #if defined(RT_USING_DFS_ROMFS)
-    {RT_NULL, "/", "rom", 0, (const void *)&romfs_root},
+    { RT_NULL, "/", "rom", 0, (const void *)&romfs_root },
 #endif
     /* The SD card is mounted dynamically by the automount thread below,
        so it is intentionally not listed here. */
-    {RT_NULL},
+    { RT_NULL },
 };
 #endif
 
 #if defined(BSP_USING_SDH)
 
-#define SD_CARD_DEVICE_NAME    "sd0"
+#define SD_CARD_DEVICE_NAME "sd0"
 #if defined(RT_USING_DFS_ROMFS)
-#define SD_CARD_MOUNT_POINT    "/sd0"
+#define SD_CARD_MOUNT_POINT "/sd0"
 #else
-#define SD_CARD_MOUNT_POINT    "/"
+#define SD_CARD_MOUNT_POINT "/"
 #endif
-#define SD_CARD_CHECK_INTERVAL 1000      /* Card detect poll interval, in ms */
+#define SD_CARD_CHECK_INTERVAL 1000 /* Card detect poll interval, in ms */
 
 /* Automount thread: mount the SD card on insertion and release it on removal.
    The block framework unregisters the "sd0" device and unmounts it when the

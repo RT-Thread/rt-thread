@@ -14,27 +14,26 @@
 #include "drv_log.h"
 
 #define NU_TIMER_DEVICE(timer) (nu_timer_t)(timer)
-#define DEFINE_NU_TIMER(_idx)                   \
-    {                                           \
-        .m_module = {                           \
-            .name = "timer" #_idx,             \
-            .base = TIMER##_idx,                \
-            .eIRQn = TMR##_idx##_IRQn,          \
-            .RstId = TMR##_idx##_RST,           \
-            .ModId = TMR##_idx##_MODULE         \
-        }                                       \
+#define DEFINE_NU_TIMER(_idx)           \
+    {                                   \
+        .m_module = {                   \
+            .name = "timer" #_idx,      \
+            .base = TIMER##_idx,        \
+            .eIRQn = TMR##_idx##_IRQn,  \
+            .RstId = TMR##_idx##_RST,   \
+            .ModId = TMR##_idx##_MODULE \
+        }                               \
     }
 
-#define DEFINE_TIMER_IRQ_HANDLER(_idx)            \
-void TMR##_idx##_IRQHandler(void)                 \
-{                                                 \
-    rt_interrupt_enter();                         \
-                                                  \
-    nu_timer_isr((void *)&nu_timer_arr[TIMER##_idx##_IDX]); \
-                                                  \
-    rt_interrupt_leave();                         \
-}
-
+#define DEFINE_TIMER_IRQ_HANDLER(_idx)                          \
+    void TMR##_idx##_IRQHandler(void)                           \
+    {                                                           \
+        rt_interrupt_enter();                                   \
+                                                                \
+        nu_timer_isr((void *)&nu_timer_arr[TIMER##_idx##_IDX]); \
+                                                                \
+        rt_interrupt_leave();                                   \
+    }
 
 /* Types / Structures ---------------------------------------------------------*/
 enum
@@ -63,7 +62,7 @@ enum
 
 struct nu_timer
 {
-    rt_clock_timer_t  parent;
+    rt_clock_timer_t parent;
     const struct nu_module m_module;
     struct rt_clock_timer_info info;
 };
@@ -77,8 +76,7 @@ static rt_uint32_t nu_timer_count_get(rt_clock_timer_t *timer);
 static rt_err_t nu_timer_control(rt_clock_timer_t *timer, rt_uint32_t cmd, void *args);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_timer nu_timer_arr [] =
-{
+static struct nu_timer nu_timer_arr[] = {
 #if defined(BSP_USING_TIMER0)
     DEFINE_NU_TIMER(0),
 #endif
@@ -99,16 +97,14 @@ static struct nu_timer nu_timer_arr [] =
 #endif
 };
 
-static const struct rt_clock_timer_info nu_timer_info_default =
-{
-    12000000,            /* maximum count frequency */
-    46875,               /* minimum count frequency */
-    0xFFFFFF,            /* the maximum counter value */
-    CLOCK_TIMER_CNTMODE_UP,  /* Increment or Decreasing count mode */
+static const struct rt_clock_timer_info nu_timer_info_default = {
+    12000000,               /* maximum count frequency */
+    46875,                  /* minimum count frequency */
+    0xFFFFFF,               /* the maximum counter value */
+    CLOCK_TIMER_CNTMODE_UP, /* Increment or Decreasing count mode */
 };
 
-static struct rt_clock_timer_ops nu_timer_ops =
-{
+static struct rt_clock_timer_ops nu_timer_ops = {
     nu_timer_init,
     nu_timer_start,
     nu_timer_stop,
@@ -292,25 +288,25 @@ static int rt_hw_timer_init(void)
 
 INIT_BOARD_EXPORT(rt_hw_timer_init);
 #if defined(BSP_USING_TIMER0)
-    DEFINE_TIMER_IRQ_HANDLER(0)
+DEFINE_TIMER_IRQ_HANDLER(0)
 #endif
 
 #if defined(BSP_USING_TIMER1)
-    DEFINE_TIMER_IRQ_HANDLER(1)
+DEFINE_TIMER_IRQ_HANDLER(1)
 #endif
 
 #if defined(BSP_USING_TIMER2)
-    DEFINE_TIMER_IRQ_HANDLER(2)
+DEFINE_TIMER_IRQ_HANDLER(2)
 #endif
 
 #if defined(BSP_USING_TIMER3)
-    DEFINE_TIMER_IRQ_HANDLER(3)
+DEFINE_TIMER_IRQ_HANDLER(3)
 #endif
 
 #if defined(BSP_USING_TIMER4)
-    DEFINE_TIMER_IRQ_HANDLER(4)
+DEFINE_TIMER_IRQ_HANDLER(4)
 #endif
 
 #if defined(BSP_USING_TIMER5)
-    DEFINE_TIMER_IRQ_HANDLER(5)
+DEFINE_TIMER_IRQ_HANDLER(5)
 #endif

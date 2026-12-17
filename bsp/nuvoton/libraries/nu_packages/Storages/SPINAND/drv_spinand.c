@@ -8,18 +8,18 @@
 
 #if defined(NU_PKG_USING_SPINAND) && defined(RT_USING_MTD_NAND)
 
-#define LOG_TAG           "drv_spinand"
-#undef  DBG_ENABLE
-#define DBG_SECTION_NAME  LOG_TAG
-#define DBG_LEVEL         LOG_LVL_INFO
+#define LOG_TAG "drv_spinand"
+#undef DBG_ENABLE
+#define DBG_SECTION_NAME LOG_TAG
+#define DBG_LEVEL        LOG_LVL_INFO
 #define DBG_COLOR
 #include <rtdbg.h>
 
 #include "spinand.h"
 
-struct nu_spinand g_spinandflash_dev = {0};
+struct nu_spinand g_spinandflash_dev = { 0 };
 
-rt_size_t nu_qspi_transfer_message(struct rt_qspi_device  *device, struct rt_qspi_message *message)
+rt_size_t nu_qspi_transfer_message(struct rt_qspi_device *device, struct rt_qspi_message *message)
 {
     rt_err_t result;
     struct rt_spi_message *index;
@@ -80,7 +80,7 @@ __exit:
 
 rt_err_t nu_qspi_send_then_recv(struct rt_qspi_device *device, const void *send_buf, rt_size_t send_length, void *recv_buf, rt_size_t recv_length)
 {
-    struct rt_qspi_message message[2] = {0};
+    struct rt_qspi_message message[2] = { 0 };
 
     RT_ASSERT(send_buf);
     RT_ASSERT(recv_buf);
@@ -114,9 +114,9 @@ rt_err_t nu_qspi_send(struct rt_qspi_device *device, const void *send_buf, rt_si
     RT_ASSERT(send_buf);
     RT_ASSERT(length != 0);
 
-    struct rt_qspi_message message = {0};
+    struct rt_qspi_message message = { 0 };
     char *ptr = (char *)send_buf;
-    rt_size_t  count = 0;
+    rt_size_t count = 0;
 
     message.instruction.content = ptr[0];
     message.instruction.qspi_lines = 1;
@@ -146,7 +146,7 @@ static void spinand_dump_buffer(int page, rt_uint8_t *buf, int len, const char *
 
 static rt_err_t spinand_read_id(struct rt_mtd_nand_device *device)
 {
-    rt_err_t result = RT_EOK ;
+    rt_err_t result = RT_EOK;
     uint32_t id = 0;
 
     result = rt_mutex_take(SPINAND_FLASH_LOCK, RT_WAITING_FOREVER);
@@ -169,7 +169,7 @@ static rt_err_t spinand_read_page(struct rt_mtd_nand_device *device,
                                   rt_uint8_t *spare,
                                   rt_uint32_t spare_len)
 {
-    rt_err_t result = RT_EOK ;
+    rt_err_t result = RT_EOK;
 
     LOG_D("[R-%d]data: 0x%08x %d, spare: 0x%08x, %d", page, data, data_len, spare, spare_len);
 
@@ -187,14 +187,18 @@ static rt_err_t spinand_read_page(struct rt_mtd_nand_device *device,
     /* Data load, Read data from flash to cache */
     result = SPINAND_FLASH_OPS->read_dataload(SPINAND_FLASH_QSPI, (page >> 16) & 0xFF, (page >> 8) & 0xFF, (page & 0xFF));
     if (result != RT_EOK)
+    {
         goto exit_spinand_read_page;
+    }
 
     if (data && data_len)
     {
         /* Read data: 0~data_len, Read cache to data */
         result = SPINAND_FLASH_OPS->read_quadoutput(SPINAND_FLASH_QSPI, 0, 0, data, data_len);
         if (result != RT_EOK)
+        {
             goto exit_spinand_read_page;
+        }
     }
 
     if (spare && spare_len)
@@ -202,7 +206,9 @@ static rt_err_t spinand_read_page(struct rt_mtd_nand_device *device,
         /* Read data: 2048~spare_len, Read cache to spare */
         result = SPINAND_FLASH_OPS->read_quadoutput(SPINAND_FLASH_QSPI, (SPINAND_FLASH_PAGE_SIZE >> 8) & 0xff, SPINAND_FLASH_PAGE_SIZE & 0xff, spare, spare_len);
         if (result != RT_EOK)
+        {
             goto exit_spinand_read_page;
+        }
     }
 
 exit_spinand_read_page:
@@ -219,7 +225,7 @@ static rt_err_t spinand_write_page(struct rt_mtd_nand_device *device,
                                    const rt_uint8_t *spare,
                                    rt_uint32_t spare_len)
 {
-    rt_err_t result = RT_EOK ;
+    rt_err_t result = RT_EOK;
 
     LOG_D("[W-%d]data: 0x%08x %d, spare: 0x%08x, %d", page, data, data_len, spare, spare_len);
 
@@ -238,22 +244,32 @@ static rt_err_t spinand_write_page(struct rt_mtd_nand_device *device,
     {
         /* Select die. */
         if ((result = SPINAND_FLASH_OPS->die_select(SPINAND_FLASH_QSPI, SPINAND_DIE_ID0)) != RT_EOK)
+        {
             goto exit_spinand_write_page;
+        }
     }
 
     /* Read data: 0~2111, to cache */
     if (data && data_len)
+    {
         result = SPINAND_FLASH_OPS->program_dataload(SPINAND_FLASH_QSPI, 0, 0, (uint8_t *)data, data_len, (uint8_t *)spare, spare_len);
+    }
     else
+    {
         result = SPINAND_FLASH_OPS->program_dataload(SPINAND_FLASH_QSPI, (SPINAND_FLASH_PAGE_SIZE >> 8) & 0xff, SPINAND_FLASH_PAGE_SIZE & 0xff, RT_NULL, 0, (uint8_t *)spare, spare_len);
+    }
 
     if (result != RT_EOK)
+    {
         goto exit_spinand_write_page;
+    }
 
     /* Flush data in cache to flash */
     result = SPINAND_FLASH_OPS->program_execute(SPINAND_FLASH_QSPI, (((page) >> 16) & 0xFF), (((page) >> 8) & 0xFF), (page) & 0xFF);
     if (result != RT_EOK)
+    {
         goto exit_spinand_write_page;
+    }
 
     result = RT_EOK;
 
@@ -266,13 +282,13 @@ exit_spinand_write_page:
 
 static rt_err_t spinand_move_page(struct rt_mtd_nand_device *device, rt_off_t src_page, rt_off_t dst_page)
 {
-    rt_err_t result = RT_EOK ;
+    rt_err_t result = RT_EOK;
     uint8_t u8WECmd;
 
     RT_ASSERT(device);
 
     if ((src_page / device->pages_per_block > device->block_end) ||
-            (dst_page / device->pages_per_block > device->block_end))
+        (dst_page / device->pages_per_block > device->block_end))
     {
         LOG_E("EIO src:%08x, dst:%08x!", src_page, dst_page);
         return -RT_MTD_EIO;
@@ -286,17 +302,23 @@ static rt_err_t spinand_move_page(struct rt_mtd_nand_device *device, rt_off_t sr
     /* Data load, Read data from flash to cache */
     result = SPINAND_FLASH_OPS->read_dataload(SPINAND_FLASH_QSPI, (src_page >> 16) & 0xFF, (src_page >> 8) & 0xFF, (src_page & 0xFF));
     if (result != RT_EOK)
+    {
         goto exit_spinand_move_page;
+    }
 
     /* Enable WE before writting. */
     u8WECmd = 0x06;
     if ((result = nu_qspi_send(SPINAND_FLASH_QSPI, &u8WECmd, sizeof(u8WECmd))) != RT_EOK)
+    {
         goto exit_spinand_move_page;
+    }
 
     /* Flush cache to flash */
     result = SPINAND_FLASH_OPS->program_execute(SPINAND_FLASH_QSPI, (((dst_page) >> 16) & 0xFF), (((dst_page) >> 8) & 0xFF), (dst_page) & 0xFF);
     if (result != RT_EOK)
+    {
         goto exit_spinand_move_page;
+    }
 
     result = RT_EOK;
 
@@ -309,7 +331,7 @@ exit_spinand_move_page:
 
 static rt_err_t spinand_erase_block_force(struct rt_mtd_nand_device *device, rt_uint32_t block)
 {
-    rt_err_t result = RT_EOK ;
+    rt_err_t result = RT_EOK;
     uint32_t page;
 
     RT_ASSERT(device);
@@ -329,7 +351,9 @@ static rt_err_t spinand_erase_block_force(struct rt_mtd_nand_device *device, rt_
 
     result = SPINAND_FLASH_OPS->block_erase(SPINAND_FLASH_QSPI, page);
     if (result != RT_EOK)
+    {
         goto exit_spinand_erase_block_force;
+    }
 
     result = RT_EOK;
 
@@ -342,7 +366,7 @@ exit_spinand_erase_block_force:
 
 static rt_err_t spinand_erase_block(struct rt_mtd_nand_device *device, rt_uint32_t block)
 {
-    rt_err_t result = RT_EOK ;
+    rt_err_t result = RT_EOK;
     uint32_t page;
 
     RT_ASSERT(device);
@@ -371,7 +395,9 @@ static rt_err_t spinand_erase_block(struct rt_mtd_nand_device *device, rt_uint32
     {
         result = SPINAND_FLASH_OPS->block_erase(SPINAND_FLASH_QSPI, page);
         if (result != RT_EOK)
+        {
             goto exit_spinand_erase_block;
+        }
     }
 
     result = RT_EOK;
@@ -385,7 +411,7 @@ exit_spinand_erase_block:
 
 static rt_err_t spinand_check_block(struct rt_mtd_nand_device *device, rt_uint32_t block)
 {
-    rt_err_t result = RT_EOK ;
+    rt_err_t result = RT_EOK;
     uint32_t page = 0;
     uint8_t isbad = 0;
 
@@ -409,12 +435,12 @@ static rt_err_t spinand_check_block(struct rt_mtd_nand_device *device, rt_uint32
     result = rt_mutex_release(SPINAND_FLASH_LOCK);
     RT_ASSERT(result == RT_EOK);
 
-    return (isbad == 0) ? RT_EOK : -RT_ERROR ;
+    return (isbad == 0) ? RT_EOK : -RT_ERROR;
 }
 
 static rt_err_t spinand_mark_badblock(struct rt_mtd_nand_device *device, rt_uint32_t block)
 {
-    rt_err_t result = RT_EOK ;
+    rt_err_t result = RT_EOK;
     uint32_t page = 0;
 
     RT_ASSERT(device);
@@ -448,8 +474,7 @@ static rt_err_t spinand_mark_badblock(struct rt_mtd_nand_device *device, rt_uint
     return result;
 }
 
-static struct rt_mtd_nand_driver_ops spinand_ops =
-{
+static struct rt_mtd_nand_driver_ops spinand_ops = {
     spinand_read_id,
     spinand_read_page,
     spinand_write_page,
@@ -467,24 +492,28 @@ rt_err_t rt_hw_mtd_spinand_init(void)
     char szTmp[8];
 
     if (u32IsInited)
+    {
         return RT_EOK;
+    }
 
     result = rt_mutex_init(SPINAND_FLASH_LOCK, "spinand", RT_IPC_FLAG_PRIO);
     RT_ASSERT(result == RT_EOK);
 
     result = spinand_flash_init(SPINAND_FLASH_QSPI);
     if (result != RT_EOK)
+    {
         return -RT_ERROR;
+    }
 
     for (i = 0; i < MTD_SPINAND_PARTITION_NUM; i++)
     {
-        mtd_partitions[i].page_size       =  SPINAND_FLASH_PAGE_SIZE;            /* The Page size in the flash */
-        mtd_partitions[i].pages_per_block =  SPINAND_FLASH_PAGE_PER_BLOCK_NUM;   /* How many page number in a block */
+        mtd_partitions[i].page_size = SPINAND_FLASH_PAGE_SIZE;                /* The Page size in the flash */
+        mtd_partitions[i].pages_per_block = SPINAND_FLASH_PAGE_PER_BLOCK_NUM; /* How many page number in a block */
 
-        mtd_partitions[i].oob_size        =  SPINAND_FLASH_OOB_SIZE;             /* Out of bank size */
-        mtd_partitions[i].oob_free        =  32;                                 /* the free area in oob that flash driver not use */
-        mtd_partitions[i].plane_num       =  SPINAND_FLASH_MCP ;                 /* the number of plane in the NAND Flash */
-        mtd_partitions[i].ops             =  &spinand_ops;
+        mtd_partitions[i].oob_size = SPINAND_FLASH_OOB_SIZE; /* Out of bank size */
+        mtd_partitions[i].oob_free = 32;                     /* the free area in oob that flash driver not use */
+        mtd_partitions[i].plane_num = SPINAND_FLASH_MCP;     /* the number of plane in the NAND Flash */
+        mtd_partitions[i].ops = &spinand_ops;
 
         rt_snprintf(szTmp, sizeof(szTmp), "nand%d", i);
 
@@ -503,7 +532,9 @@ rt_err_t rt_hw_mtd_spinand_register(const char *device_name)
     rt_err_t result;
 
     if ((pDev = rt_device_find(device_name)) == RT_NULL)
+    {
         return -RT_ERROR;
+    }
 
     SPINAND_FLASH_QSPI = (struct rt_qspi_device *)pDev;
 
@@ -529,13 +560,13 @@ void uffs_setup_storage(struct uffs_StorageAttrSt *attr,
 
     rt_memset(attr, 0, sizeof(struct uffs_StorageAttrSt));
 
-    attr->page_data_size = nand->page_size;                /* page data size */
-    attr->pages_per_block = nand->pages_per_block;         /* pages per block */
-    attr->spare_size = nand->oob_size;                     /* page spare size */
-    attr->ecc_opt = RT_CONFIG_UFFS_ECC_MODE;               /* ecc option */
-    attr->ecc_size = nand->oob_size - nand->oob_free;      /* ecc size */
-    attr->block_status_offs = 0;                           /* indicate block bad or good, offset in spare */
-    attr->layout_opt = RT_CONFIG_UFFS_LAYOUT;              /* let UFFS do the spare layout */
+    attr->page_data_size = nand->page_size;           /* page data size */
+    attr->pages_per_block = nand->pages_per_block;    /* pages per block */
+    attr->spare_size = nand->oob_size;                /* page spare size */
+    attr->ecc_opt = RT_CONFIG_UFFS_ECC_MODE;          /* ecc option */
+    attr->ecc_size = nand->oob_size - nand->oob_free; /* ecc size */
+    attr->block_status_offs = 0;                      /* indicate block bad or good, offset in spare */
+    attr->layout_opt = RT_CONFIG_UFFS_LAYOUT;         /* let UFFS do the spare layout */
 
     /* initialize  _uffs_data_layout and _uffs_ecc_layout */
     rt_memcpy(attr->_uffs_data_layout, spinand_flash_data_layout, UFFS_SPARE_LAYOUT_SIZE);
@@ -561,34 +592,38 @@ static int nread(int argc, char **argv)
         goto exit_nread;
     }
 
-    page   = atoi(argv[2]);
+    page = atoi(argv[2]);
 
     partition = atoi(argv[1]);
 
     if (partition >= MTD_SPINAND_PARTITION_NUM)
+    {
         goto exit_nread;
+    }
 
     device = &mtd_partitions[partition];
-    data_ptr = (rt_uint8_t *) rt_malloc(SPINAND_FLASH_PAGE_SIZE);
+    data_ptr = (rt_uint8_t *)rt_malloc(SPINAND_FLASH_PAGE_SIZE);
     if (data_ptr == RT_NULL)
     {
         LOG_E("data_ptr: no memory\n");
         goto exit_nread;
     }
-    spare = (rt_uint8_t *) rt_malloc(SPINAND_FLASH_OOB_SIZE);
+    spare = (rt_uint8_t *)rt_malloc(SPINAND_FLASH_OOB_SIZE);
     if (spare == RT_NULL)
     {
         LOG_E("spare: no memory\n");
         goto exit_nread;
     }
 
-    rt_memset(spare, 0,    SPINAND_FLASH_OOB_SIZE);
+    rt_memset(spare, 0, SPINAND_FLASH_OOB_SIZE);
     rt_memset(data_ptr, 0, SPINAND_FLASH_PAGE_SIZE);
 
     page = page + device->block_start * device->pages_per_block;
 
     if (spinand_read_page(device, page, &data_ptr[0], SPINAND_FLASH_PAGE_SIZE, &spare[0], SPINAND_FLASH_OOB_SIZE) != RT_EOK)
+    {
         goto exit_nread;
+    }
 
     spinand_dump_buffer(page, data_ptr, SPINAND_FLASH_PAGE_SIZE, "Data");
     spinand_dump_buffer(page, spare, SPINAND_FLASH_OOB_SIZE, "Spare");
@@ -601,10 +636,14 @@ exit_nread:
 
     /* release memory */
     if (data_ptr)
+    {
         rt_free(data_ptr);
+    }
 
     if (spare)
+    {
         rt_free(spare);
+    }
 
     return ret;
 }
@@ -623,14 +662,16 @@ static int nwrite(int argc, char **argv)
     }
 
     partition = atoi(argv[1]);
-    page   = atoi(argv[2]);
+    page = atoi(argv[2]);
 
     if (partition >= MTD_SPINAND_PARTITION_NUM)
+    {
         goto exit_nwrite;
+    }
 
     device = &mtd_partitions[partition];
 
-    data_ptr = (rt_uint8_t *) rt_malloc(SPINAND_FLASH_PAGE_SIZE);
+    data_ptr = (rt_uint8_t *)rt_malloc(SPINAND_FLASH_PAGE_SIZE);
     if (data_ptr == RT_NULL)
     {
         LOG_E("data_ptr: no memory\n");
@@ -638,8 +679,10 @@ static int nwrite(int argc, char **argv)
     }
 
     /* Need random data to test ECC */
-    for (i = 0; i < SPINAND_FLASH_PAGE_SIZE; i ++)
+    for (i = 0; i < SPINAND_FLASH_PAGE_SIZE; i++)
+    {
         data_ptr[i] = i / 5 - i;
+    }
 
     page = page + device->block_start * device->pages_per_block;
 
@@ -655,7 +698,9 @@ exit_nwrite:
 
     /* release memory */
     if (data_ptr)
+    {
         rt_free(data_ptr);
+    }
 
     return ret;
 }
@@ -672,11 +717,13 @@ static int nmove(int argc, char **argv)
     }
 
     partition = atoi(argv[1]);
-    src   = atoi(argv[2]);
-    dst   = atoi(argv[3]);
+    src = atoi(argv[2]);
+    dst = atoi(argv[3]);
 
     if (partition >= MTD_SPINAND_PARTITION_NUM)
+    {
         return -1;
+    }
 
     device = &mtd_partitions[partition];
 
@@ -704,15 +751,19 @@ static int nerase(int argc, char **argv)
     }
 
     partition = atoi(argv[1]);
-    block   = atoi(argv[2]);
+    block = atoi(argv[2]);
 
     if (partition >= MTD_SPINAND_PARTITION_NUM)
+    {
         goto exit_nerase;
+    }
 
     device = &mtd_partitions[partition];
 
     if (spinand_erase_block(device, block + device->block_start) != RT_EOK)
+    {
         goto exit_nerase;
+    }
 
     LOG_I("Erased block %d in partition-index %d.", block + device->block_start, partition);
 
@@ -737,14 +788,18 @@ static int nerase_force(int argc, char **argv)
     partition = atoi(argv[1]);
 
     if (partition >= MTD_SPINAND_PARTITION_NUM)
+    {
         goto exit_nerase_force;
+    }
 
     device = &mtd_partitions[partition];
 
     for (block = 0; block <= device->block_end; block++)
     {
         if (spinand_erase_block_force(device, block + device->block_start) != RT_EOK)
+        {
             goto exit_nerase_force;
+        }
         LOG_I("Erased block %d in partition-index %d. forcely", block + device->block_start, partition);
     }
     return 0;
@@ -766,16 +821,19 @@ static rt_err_t nmarkbad(int argc, char **argv)
     }
 
     partition = atoi(argv[1]);
-    block   = atoi(argv[2]);
+    block = atoi(argv[2]);
 
     if (partition >= MTD_SPINAND_PARTITION_NUM)
+    {
         goto exit_nmarkbad;
+    }
 
     device = &mtd_partitions[partition];
 
     if (spinand_mark_badblock(device, block + device->block_start) != RT_EOK)
+    {
         goto exit_nmarkbad;
-
+    }
 
     LOG_I("Marked block %d in partition-index %d.", block + device->block_start, partition);
 
@@ -801,11 +859,13 @@ static int nerase_all(int argc, char **argv)
     partition = atoi(argv[1]);
 
     if (partition >= MTD_SPINAND_PARTITION_NUM)
+    {
         goto exit_nerase_all;
+    }
 
     device = &mtd_partitions[partition];
 
-    for (index = 0; index < device->block_total; index ++)
+    for (index = 0; index < device->block_total; index++)
     {
         spinand_erase_block(device, index);
     }
@@ -834,11 +894,13 @@ static int ncheck_all(int argc, char **argv)
     partition = atoi(argv[1]);
 
     if (partition >= MTD_SPINAND_PARTITION_NUM)
+    {
         return -1;
+    }
 
     device = &mtd_partitions[partition];
 
-    for (index = 0; index < device->block_total; index ++)
+    for (index = 0; index < device->block_total; index++)
     {
         LOG_I("Partion:%d Block-%d is %s", partition, index, spinand_check_block(device, index) ? "bad" : "good");
     }
@@ -873,7 +935,7 @@ static int find_valid_window(const char *pcDevName)
 
     psNuSpiBus = (nu_spi_t)((struct rt_spi_device *)psRtDev)->bus;
 
-    for (k = 0 ; k < spinand_supported_flash_size(); k++)
+    for (k = 0; k < spinand_supported_flash_size(); k++)
     {
         rt_uint32_t u32JedecId = spinand_info_get(k)->u32JEDECID;
         rt_uint32_t id = 0;
@@ -882,7 +944,9 @@ static int find_valid_window(const char *pcDevName)
 
         rt_kprintf("   ");
         for (i = 0; i < 8; i++) // Pin driving
+        {
             rt_kprintf("%d ", i);
+        }
         rt_kprintf("\n");
 
         for (j = 0; j < 0xC; j++) // Master RX delay cycle
@@ -931,14 +995,16 @@ static int nprobe_auto(int argc, char **argv)
     int count = 0;
 
     while (count++ < 100)
+    {
         find_valid_window("qspi01");
+    }
 
     return 0;
 }
 
 #ifdef FINSH_USING_MSH
-    MSH_CMD_EXPORT(nprobe_auto, auto nprobe);
-    MSH_CMD_EXPORT(nprobe, check valid window);
+MSH_CMD_EXPORT(nprobe_auto, auto nprobe);
+MSH_CMD_EXPORT(nprobe, check valid window);
 #endif
 #endif
 
@@ -948,7 +1014,7 @@ static int nlist(int argc, char **argv)
     struct rt_mtd_nand_device *device;
 
     rt_kprintf("\n");
-    for (index = 0 ; index < MTD_SPINAND_PARTITION_NUM ; index++)
+    for (index = 0; index < MTD_SPINAND_PARTITION_NUM; index++)
     {
         device = &mtd_partitions[index];
         rt_kprintf("[Partition #%d]\n", index);
@@ -967,18 +1033,17 @@ static int nlist(int argc, char **argv)
     return 0;
 }
 
-
 #ifdef FINSH_USING_MSH
-    MSH_CMD_EXPORT(nid, nand id);
-    MSH_CMD_EXPORT(nlist, list all partition information on nand);
-    MSH_CMD_EXPORT(nmove, nand copy page);
-    MSH_CMD_EXPORT(nerase, nand erase a block of one partiton);
-    MSH_CMD_EXPORT(nerase_force, nand erase a block of one partiton forcely);
-    MSH_CMD_EXPORT(nerase_all, erase all blocks of a partition);
-    MSH_CMD_EXPORT(ncheck_all, check all blocks of a partition);
-    MSH_CMD_EXPORT(nmarkbad, nand mark bad block of one partition);
-    MSH_CMD_EXPORT(nwrite, nand write page);
-    MSH_CMD_EXPORT(nread, nand read page);
+MSH_CMD_EXPORT(nid, nand id);
+MSH_CMD_EXPORT(nlist, list all partition information on nand);
+MSH_CMD_EXPORT(nmove, nand copy page);
+MSH_CMD_EXPORT(nerase, nand erase a block of one partiton);
+MSH_CMD_EXPORT(nerase_force, nand erase a block of one partiton forcely);
+MSH_CMD_EXPORT(nerase_all, erase all blocks of a partition);
+MSH_CMD_EXPORT(ncheck_all, check all blocks of a partition);
+MSH_CMD_EXPORT(nmarkbad, nand mark bad block of one partition);
+MSH_CMD_EXPORT(nwrite, nand write page);
+MSH_CMD_EXPORT(nread, nand read page);
 #endif
 
 #endif

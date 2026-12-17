@@ -10,35 +10,35 @@
 
 /* Defines / Macros ----------------------------------------------------------*/
 #undef LOG_TAG
-#define LOG_TAG                     "drv.dmic"
-#define DBG_TAG                     LOG_TAG
+#define LOG_TAG "drv.dmic"
+#define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
 #if !defined(DMIC0_MIC_CLOCK_MIN)
-    #define DMIC0_MIC_CLOCK_MIN     (1000000)
+#define DMIC0_MIC_CLOCK_MIN (1000000)
 #endif
 
 #if !defined(DMIC0_MIC_CLOCK_MAX)
-    #define DMIC0_MIC_CLOCK_MAX     (6000000)
+#define DMIC0_MIC_CLOCK_MAX (6000000)
 #endif
 
 #if !defined(DMIC0_MIC_ENABLE_CHANNEL)
-    #define DMIC0_MIC_ENABLE_CHANNEL (0x2)
+#define DMIC0_MIC_ENABLE_CHANNEL (0x2)
 #endif
 
 #if !defined(NU_DMIC_DMA_FIFO_SIZE)
-    #define NU_DMIC_DMA_FIFO_SIZE   RT_AUDIO_RECORD_PIPE_SIZE
+#define NU_DMIC_DMA_FIFO_SIZE RT_AUDIO_RECORD_PIPE_SIZE
 #endif
 
 #if !defined(NU_DMIC_DMA_BUF_BLOCK_NUMBER)
-    #define NU_DMIC_DMA_BUF_BLOCK_NUMBER (2)
+#define NU_DMIC_DMA_BUF_BLOCK_NUMBER (2)
 #endif
 
 #if ((NU_DMIC_DMA_FIFO_SIZE % NU_DMIC_DMA_BUF_BLOCK_NUMBER) != 0)
-    #error "Please give an aligned definition"
+#error "Please give an aligned definition"
 #endif
 
-#define NU_DMIC_DMA_BUF_BLOCK_SIZE  (NU_DMIC_DMA_FIFO_SIZE / NU_DMIC_DMA_BUF_BLOCK_NUMBER)
+#define NU_DMIC_DMA_BUF_BLOCK_SIZE (NU_DMIC_DMA_FIFO_SIZE / NU_DMIC_DMA_BUF_BLOCK_NUMBER)
 
 /* Types / Structures ---------------------------------------------------------*/
 typedef enum
@@ -88,20 +88,15 @@ static rt_err_t nu_dmic_stop(struct rt_audio_device *audio, int stream);
 static void nu_dmic_buffer_info(struct rt_audio_device *audio, struct rt_audio_buf_info *info);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_dmic nu_dmic_arr[] =
-{
+static struct nu_dmic nu_dmic_arr[] = {
 #if defined(BSP_USING_DMIC0)
-    {
-        .name = "dmic0",
-        .base = DMIC0,
-        .rst  = SYS_DMIC0RST,
-        .dmic_dais =
-        {
-            [NU_DMIC_DAI_CAPTURE] = {
-                .pdma_perp = NU_PDMA_SET_REQ_SRC_ID(LPPDMA_IDX, LPPDMA_DMIC0_RX),
-            }
-        }
-    },
+    { .name = "dmic0",
+      .base = DMIC0,
+      .rst = SYS_DMIC0RST,
+      .dmic_dais = {
+          [NU_DMIC_DAI_CAPTURE] = {
+              .pdma_perp = NU_PDMA_SET_REQ_SRC_ID(LPPDMA_IDX, LPPDMA_DMIC0_RX),
+          } } },
 #endif
 };
 
@@ -575,15 +570,14 @@ static void nu_dmic_buffer_info(struct rt_audio_device *audio, struct rt_audio_b
     info->block_count = NU_DMIC_DMA_BUF_BLOCK_NUMBER;
 }
 
-static struct rt_audio_ops nu_dmic_audio_ops =
-{
-    .getcaps     = nu_dmic_getcaps,
-    .configure   = nu_dmic_configure,
+static struct rt_audio_ops nu_dmic_audio_ops = {
+    .getcaps = nu_dmic_getcaps,
+    .configure = nu_dmic_configure,
 
-    .init        = nu_dmic_init,
-    .start       = nu_dmic_start,
-    .stop        = nu_dmic_stop,
-    .transmit    = RT_NULL,
+    .init = nu_dmic_init,
+    .start = nu_dmic_start,
+    .stop = nu_dmic_stop,
+    .transmit = RT_NULL,
     .buffer_info = nu_dmic_buffer_info
 };
 

@@ -11,15 +11,15 @@
 #include "st_lis3dh_sensor_v1.h"
 
 #define DBG_ENABLE
-#define DBG_LEVEL DBG_LOG
-#define DBG_SECTION_NAME  "sensor.st.lis3dh"
+#define DBG_LEVEL        DBG_LOG
+#define DBG_SECTION_NAME "sensor.st.lis3dh"
 #define DBG_COLOR
 #include <rtdbg.h>
 
-#define SENSOR_ACC_RANGE_2G   2000
-#define SENSOR_ACC_RANGE_4G   4000
-#define SENSOR_ACC_RANGE_8G   8000
-#define SENSOR_ACC_RANGE_16G  16000
+#define SENSOR_ACC_RANGE_2G  2000
+#define SENSOR_ACC_RANGE_4G  4000
+#define SENSOR_ACC_RANGE_8G  8000
+#define SENSOR_ACC_RANGE_16G 16000
 
 #include "lis3dh_reg.h"
 #include "board.h"
@@ -40,16 +40,16 @@ static int32_t get_tick(void)
 
 static int32_t rt_i2c_write_reg(uint16_t address, uint16_t reg, const uint8_t *data, uint16_t len)
 {
-    static uint8_t reg_buf[16] = {0};
+    static uint8_t reg_buf[16] = { 0 };
     struct rt_i2c_msg msg;
 
     reg_buf[0] = (uint8_t)reg;
     rt_memcpy(&reg_buf[1], data, len);
 
-    msg.addr  = address;                      /* Slave address */
-    msg.flags = RT_I2C_WR;                    /* Write flag */
-    msg.buf   = (rt_uint8_t *)reg_buf;        /* Slave register address */
-    msg.len   = 1 + len;                      /* Number of bytes sent */
+    msg.addr = address;              /* Slave address */
+    msg.flags = RT_I2C_WR;           /* Write flag */
+    msg.buf = (rt_uint8_t *)reg_buf; /* Slave register address */
+    msg.len = 1 + len;               /* Number of bytes sent */
 
     if (rt_i2c_transfer(i2c_dev_acce, &msg, 1) != 1)
     {
@@ -63,15 +63,15 @@ static int32_t rt_i2c_read_reg(uint16_t address, uint16_t reg, uint8_t *data, ui
 {
     struct rt_i2c_msg msgs[2];
 
-    msgs[0].addr  = address;                  /* Slave address */
-    msgs[0].flags = RT_I2C_WR;                /* Write flag */
-    msgs[0].buf   = (rt_uint8_t *)&reg;       /* Slave register address */
-    msgs[0].len   = 1;                        /* Number of bytes sent */
+    msgs[0].addr = address;           /* Slave address */
+    msgs[0].flags = RT_I2C_WR;        /* Write flag */
+    msgs[0].buf = (rt_uint8_t *)&reg; /* Slave register address */
+    msgs[0].len = 1;                  /* Number of bytes sent */
 
-    msgs[1].addr  = address;                  /* Slave address */
-    msgs[1].flags = RT_I2C_RD;                /* Read flag without READ_ACK */
-    msgs[1].buf   = (rt_uint8_t *)&data[0];   /* Read data pointer */
-    msgs[1].len   = len;                      /* Number of bytes read */
+    msgs[1].addr = address;               /* Slave address */
+    msgs[1].flags = RT_I2C_RD;            /* Read flag without READ_ACK */
+    msgs[1].buf = (rt_uint8_t *)&data[0]; /* Read data pointer */
+    msgs[1].len = len;                    /* Number of bytes read */
 
     if (rt_i2c_transfer(i2c_dev_acce, msgs, 2) != 2)
     {
@@ -83,7 +83,7 @@ static int32_t rt_i2c_read_reg(uint16_t address, uint16_t reg, uint8_t *data, ui
 
 static rt_err_t _lis3dh_init(struct rt_sensor_intf *intf)
 {
-    rt_uint8_t  id;
+    rt_uint8_t id;
     LIS3DH_IO_t io_ctx;
 
     i2c_dev_acce = (struct rt_i2c_bus_device *)rt_device_find(intf->dev_name);
@@ -94,13 +94,13 @@ static rt_err_t _lis3dh_init(struct rt_sensor_intf *intf)
     }
 
     /* Configure the accelero driver */
-    io_ctx.BusType     = LIS3DH_I2C_BUS; /* I2C */
-    io_ctx.Address     = 0x18;
-    io_ctx.Init        = rt_func_ok;
-    io_ctx.DeInit      = rt_func_ok;
-    io_ctx.ReadReg     = rt_i2c_read_reg;
-    io_ctx.WriteReg    = rt_i2c_write_reg;
-    io_ctx.GetTick     = get_tick;
+    io_ctx.BusType = LIS3DH_I2C_BUS; /* I2C */
+    io_ctx.Address = 0x18;
+    io_ctx.Init = rt_func_ok;
+    io_ctx.DeInit = rt_func_ok;
+    io_ctx.ReadReg = rt_i2c_read_reg;
+    io_ctx.WriteReg = rt_i2c_write_reg;
+    io_ctx.GetTick = get_tick;
 
     if (LIS3DH_RegisterBusIO(&lis3dh_obj, &io_ctx) != LIS3DH_OK)
     {
@@ -233,7 +233,9 @@ static RT_SIZE_TYPE _lis3dh_fifo_get_data(rt_sensor_t sensor, struct rt_sensor_d
             data[i].timestamp = rt_sensor_get_ts();
         }
         else
+        {
             break;
+        }
     }
     return i;
 }
@@ -275,7 +277,9 @@ static rt_ssize_t lis3dh_fetch_data(struct rt_sensor_device *sensor, void *buf, 
         return _lis3dh_fifo_get_data(sensor, buf, len);
     }
     else
+    {
         return 0;
+    }
 }
 
 static rt_err_t lis3dh_control(struct rt_sensor_device *sensor, int cmd, void *args)
@@ -307,8 +311,7 @@ static rt_err_t lis3dh_control(struct rt_sensor_device *sensor, int cmd, void *a
     return result;
 }
 
-static struct rt_sensor_ops sensor_ops =
-{
+static struct rt_sensor_ops sensor_ops = {
     lis3dh_fetch_data,
     lis3dh_control
 };
@@ -322,15 +325,17 @@ int rt_hw_lis3dh_init(const char *name, struct rt_sensor_config *cfg)
     {
         sensor_acce = rt_calloc(1, sizeof(struct rt_sensor_device));
         if (sensor_acce == RT_NULL)
+        {
             return -1;
+        }
 
-        sensor_acce->info.type       = RT_SENSOR_CLASS_ACCE;
-        sensor_acce->info.vendor     = RT_SENSOR_VENDOR_STM;
-        sensor_acce->info.model      = "lis3dh_acc";
-        sensor_acce->info.unit       = RT_SENSOR_UNIT_MG;
-        sensor_acce->info.intf_type  = RT_SENSOR_INTF_I2C;
-        sensor_acce->info.range_max  = SENSOR_ACC_RANGE_16G;
-        sensor_acce->info.range_min  = SENSOR_ACC_RANGE_2G;
+        sensor_acce->info.type = RT_SENSOR_CLASS_ACCE;
+        sensor_acce->info.vendor = RT_SENSOR_VENDOR_STM;
+        sensor_acce->info.model = "lis3dh_acc";
+        sensor_acce->info.unit = RT_SENSOR_UNIT_MG;
+        sensor_acce->info.intf_type = RT_SENSOR_INTF_I2C;
+        sensor_acce->info.range_max = SENSOR_ACC_RANGE_16G;
+        sensor_acce->info.range_min = SENSOR_ACC_RANGE_2G;
         sensor_acce->info.period_min = 5;
 
         rt_memcpy(&sensor_acce->config, cfg, sizeof(struct rt_sensor_config));
@@ -356,7 +361,9 @@ int rt_hw_lis3dh_init(const char *name, struct rt_sensor_config *cfg)
 
 __exit:
     if (sensor_acce != RT_NULL)
+    {
         rt_free(sensor_acce);
+    }
 
     return -RT_ERROR;
 }

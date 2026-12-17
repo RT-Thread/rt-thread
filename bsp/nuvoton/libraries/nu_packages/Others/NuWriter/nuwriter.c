@@ -37,22 +37,22 @@
 #include <string.h>
 #include <rtdevice.h>
 #if defined(RT_USING_FAL)
-    #include <fal.h>
+#include <fal.h>
 #endif
 #include "nuwriter.h"
 #include "drv_sys.h"
 
-#define DBG_LEVEL   DBG_INFO
-#define DBG_SECTION_NAME  "nuwriter"
+#define DBG_LEVEL        DBG_INFO
+#define DBG_SECTION_NAME "nuwriter"
 #define DBG_COLOR
 #include <rtdbg.h>
 
 /* Structure of NuWriter Packfile Header */
 typedef struct
 {
-    uint32_t m_ui32Marker;           // 'N', 'V', 'T'
-    uint32_t m_ui32CRC32;            // CRC32 calculates the checksum starting from offset 0x8.
-    uint32_t m_ui32TotalImageCount;  // Count of total image
+    uint32_t m_ui32Marker;          // 'N', 'V', 'T'
+    uint32_t m_ui32CRC32;           // CRC32 calculates the checksum starting from offset 0x8.
+    uint32_t m_ui32TotalImageCount; // Count of total image
     uint32_t m_ui32Reserve;
 } S_NUWRITER_PACK_HDR;
 
@@ -63,57 +63,55 @@ typedef struct
     uint64_t m_ui64FlashAddress;
     uint32_t m_ui32ImageType;
     uint32_t m_ui32Reserve;
-    uint8_t  m_au8Data[0];
+    uint8_t m_au8Data[0];
 } S_NUWRITER_PACK_CHILD;
 
-#define IMAGE_BOUNDARY_SIZE    16
-#define PACK_ALIGN(size)       (((size) + (IMAGE_BOUNDARY_SIZE) - 1) & ~((IMAGE_BOUNDARY_SIZE) - 1))
-#define NVT_MARKER             0x4E565420   //" NVT"
+#define IMAGE_BOUNDARY_SIZE 16
+#define PACK_ALIGN(size)    (((size) + (IMAGE_BOUNDARY_SIZE) - 1) & ~((IMAGE_BOUNDARY_SIZE) - 1))
+#define NVT_MARKER          0x4E565420 //" NVT"
 
 typedef struct
 {
-    uint16_t  m_u16PageSize;     //The SPI NAND flash size.
-    uint16_t  m_u16SpareArea;    //The SPI NAND spare area size of each page.
-    uint16_t  m_u16PagePerBlock; //The SPI NAND page count per block.
-    uint8_t   m_u8QuadReadCmd;   //This is the quad read command of SPI flash.
-    uint8_t   m_u8ReadStatusCmd; //The command used to read flash status.
-    uint8_t   m_u8WriteStatusCmd; //The command used to write flash status.
-    uint8_t   m_u8StatusValue; //This value defines the status register bit to control SPI NOR flash enter and exit quad mode.
-    uint8_t   m_u8Dummybyte1; //This attribute is used to store the dummy byte count between command and address.
-    uint8_t   m_u8Dummybyte2; //This attribute is used to store the dummy byte count between and data.
-    uint8_t   m_u8SuspendInterval; //This attribute defines the suspend interval between two successive transmit/receive transaction in a transfer. Valid values are between 0~15.
-    uint8_t   m_au8Reserved[3]; //These three bytes are used to make following entry in boot_info word aligned.
+    uint16_t m_u16PageSize;      //The SPI NAND flash size.
+    uint16_t m_u16SpareArea;     //The SPI NAND spare area size of each page.
+    uint16_t m_u16PagePerBlock;  //The SPI NAND page count per block.
+    uint8_t m_u8QuadReadCmd;     //This is the quad read command of SPI flash.
+    uint8_t m_u8ReadStatusCmd;   //The command used to read flash status.
+    uint8_t m_u8WriteStatusCmd;  //The command used to write flash status.
+    uint8_t m_u8StatusValue;     //This value defines the status register bit to control SPI NOR flash enter and exit quad mode.
+    uint8_t m_u8Dummybyte1;      //This attribute is used to store the dummy byte count between command and address.
+    uint8_t m_u8Dummybyte2;      //This attribute is used to store the dummy byte count between and data.
+    uint8_t m_u8SuspendInterval; //This attribute defines the suspend interval between two successive transmit/receive transaction in a transfer. Valid values are between 0~15.
+    uint8_t m_au8Reserved[3];    //These three bytes are used to make following entry in boot_info word aligned.
 } S_SPI_INFO_T;
 
 typedef struct
 {
-
-    uint32_t   m_u32Offset; //The offset this image is stored in storage device.
-    uint32_t   m_u32LoadAddr; //The image load address in DDR or SRAM.
-    uint32_t   m_u32Size; //The image size in byte.
-    uint32_t   m_u32Type; //Image type.
+    uint32_t m_u32Offset;   //The offset this image is stored in storage device.
+    uint32_t m_u32LoadAddr; //The image load address in DDR or SRAM.
+    uint32_t m_u32Size;     //The image size in byte.
+    uint32_t m_u32Type;     //Image type.
     //Valid values are
     //1: stands for TSI image,
     //2: System setting image,
     //3: Data image,
     //4: Loader image.
 
-    uint8_t  m_au8SignatureR[32];    //These fields store the ECDSA signature of the image.
-    uint8_t  m_au8SignatureS[32];    //These fields store the ECDSA signature of the image.
+    uint8_t m_au8SignatureR[32]; //These fields store the ECDSA signature of the image.
+    uint8_t m_au8SignatureS[32]; //These fields store the ECDSA signature of the image.
 
 } S_IMAGE_INFO_T;
 
 typedef struct
 {
-
-    uint32_t        m_u32BootMarker; //A marker which should be string value ??NVT??
-    uint32_t        m_u32CheckSum;   //The CRC32 checksum of boot_info structure except marker.
-    uint32_t        m_u32Length;     //Total header length
-    uint32_t        m_u32Version;    //Boot information version number.
-    S_SPI_INFO_T    m_sSpiInfo;      //A structure holds the SPI flash information.
-    uint32_t        m_u32EntryPoint; //The address IBR branch to after images are loaded and verified correctly
-    uint32_t        m_u32Count;      //Total image count. Maximum value is 4
-    S_IMAGE_INFO_T  m_sImage[4];     //A structure array holds the attribute of the images
+    uint32_t m_u32BootMarker;   //A marker which should be string value ??NVT??
+    uint32_t m_u32CheckSum;     //The CRC32 checksum of boot_info structure except marker.
+    uint32_t m_u32Length;       //Total header length
+    uint32_t m_u32Version;      //Boot information version number.
+    S_SPI_INFO_T m_sSpiInfo;    //A structure holds the SPI flash information.
+    uint32_t m_u32EntryPoint;   //The address IBR branch to after images are loaded and verified correctly
+    uint32_t m_u32Count;        //Total image count. Maximum value is 4
+    S_IMAGE_INFO_T m_sImage[4]; //A structure array holds the attribute of the images
 
 } S_BOOT_INFO_T;
 
@@ -124,21 +122,18 @@ typedef struct
     uint32_t hdr_offset[2];
 } S_HDR_INFO;
 
-
-static const S_HDR_INFO s_sHdrInfo[evBootFrom_Cnt] =
-{
-    {evBootFrom_QSPI0_NOR,  STORAGE_DEVNAME_QSPI0_NOR,   {0,  1}},
-    {evBootFrom_QSPI0_NAND, STORAGE_DEVNAME_QSPI0_NAND,  {0,  1}},
-    {evBootFrom_SD_eMMC0,   STORAGE_DEVNAME_SD_EMMC0,    {2,  3}},
-    {evBootFrom_SD_eMMC1,   STORAGE_DEVNAME_SD_EMMC1,    {2,  3}},
-    {evBootFrom_RAW_NAND,   STORAGE_DEVNAME_RAW_NAND,    {0,  1}},
-    {evBootFrom_USBD,       NULL,                        {0,  0}},
-    {evBootFrom_USBH0,      "udisk0",                    {0,  0}},
-    {evBootFrom_USBH1,      "udisk0",                    {0,  0}}
+static const S_HDR_INFO s_sHdrInfo[evBootFrom_Cnt] = {
+    { evBootFrom_QSPI0_NOR, STORAGE_DEVNAME_QSPI0_NOR, { 0, 1 } },
+    { evBootFrom_QSPI0_NAND, STORAGE_DEVNAME_QSPI0_NAND, { 0, 1 } },
+    { evBootFrom_SD_eMMC0, STORAGE_DEVNAME_SD_EMMC0, { 2, 3 } },
+    { evBootFrom_SD_eMMC1, STORAGE_DEVNAME_SD_EMMC1, { 2, 3 } },
+    { evBootFrom_RAW_NAND, STORAGE_DEVNAME_RAW_NAND, { 0, 1 } },
+    { evBootFrom_USBD, NULL, { 0, 0 } },
+    { evBootFrom_USBH0, "udisk0", { 0, 0 } },
+    { evBootFrom_USBH1, "udisk0", { 0, 0 } }
 };
 
-static const uint32_t crc32_tab[] =
-{
+static const uint32_t crc32_tab[] = {
     0x00000000, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419, 0x706af48f,
     0xe963a535, 0x9e6495a3, 0x0edb8832, 0x79dcb8a4, 0xe0d5e91e, 0x97d2d988,
     0x09b64c2b, 0x7eb17cbd, 0xe7b82d07, 0x90bf1d91, 0x1db71064, 0x6ab020f2,
@@ -184,13 +179,13 @@ static const uint32_t crc32_tab[] =
     0xb40bbe37, 0xc30c8ea1, 0x5a05df1b, 0x2d02ef8d
 };
 
-#define CRC_SEED    0xFFFFFFFF
+#define CRC_SEED 0xFFFFFFFF
 
 static uint32_t crc32(uint32_t *ptr, uint32_t len)
 {
     int i, j;
 
-    uint32_t  crc = CRC_SEED;
+    uint32_t crc = CRC_SEED;
     uint32_t data32;
     uint8_t data8;
 
@@ -208,7 +203,6 @@ static uint32_t crc32(uint32_t *ptr, uint32_t len)
     /* CHECKSUM_COM */
     return crc ^ ~0U;
 }
-
 
 static int nuwriter_spi_info_dump(S_SPI_INFO_T *psSPIInfo)
 {
@@ -230,8 +224,7 @@ static int nuwriter_spi_info_dump(S_SPI_INFO_T *psSPIInfo)
 
 static int nuwriter_check_image_info(S_IMAGE_INFO_T *psImageInfo)
 {
-    static char *ImgType [] =
-    {
+    static char *ImgType[] = {
         "",
         "Stands for TSI",
         "System setting",
@@ -302,7 +295,9 @@ static int nuwriter_check_boot_info(S_BOOT_INFO_T *psBootInfo, uint32_t u32Lengt
     {
         LOG_D("\t\tImage info[%d]", i);
         if (nuwriter_check_image_info(&psBootInfo->m_sImage[i]) < 0)
+        {
             goto exit_nuwriter_check_boot_info;
+        }
     }
 
     return 0;
@@ -429,7 +424,7 @@ static int nuwriter_pack_program_block(S_NUWRITER_PACK_HDR *psPackHdr, S_NUWRITE
         while (blk_off < total_block)
         {
             rt_size_t size, transfer_bytes;
-            transfer_bytes = (u32Remain >= geo.bytes_per_sector) ?  geo.bytes_per_sector : u32Remain;
+            transfer_bytes = (u32Remain >= geo.bytes_per_sector) ? geo.bytes_per_sector : u32Remain;
             memcpy(block_buffer,
                    psPackChild->m_au8Data + (blk_off * geo.bytes_per_sector),
                    transfer_bytes);
@@ -462,7 +457,9 @@ static int nuwriter_pack_program_block(S_NUWRITER_PACK_HDR *psPackHdr, S_NUWRITE
 exit_nuwriter_pack_program_block:
 
     if (block_buffer)
+    {
         rt_free_align(block_buffer);
+    }
 
     return ret;
 }
@@ -485,7 +482,6 @@ static int nuwriter_pack_program_mtd(S_NUWRITER_PACK_HDR *psPackHdr, S_NUWRITER_
     LOG_D("Total size: %d bytes (%d KB)",
           device->block_total * device->pages_per_block * device->page_size,
           device->block_total * device->pages_per_block * device->page_size / 1024);
-
 
     u32EraseSize = device->pages_per_block * device->page_size;
 
@@ -531,9 +527,7 @@ static int nuwriter_pack_program_mtd(S_NUWRITER_PACK_HDR *psPackHdr, S_NUWRITER_
                 goto exit_nuwriter_pack_program_mtd;
             }
 
-            total_page = (u32Remain >= u32EraseSize) ?
-                         device->pages_per_block :
-                         RT_ALIGN(u32Remain, device->page_size) / device->page_size;
+            total_page = (u32Remain >= u32EraseSize) ? device->pages_per_block : RT_ALIGN(u32Remain, device->page_size) / device->page_size;
 
             page_off = block_off * device->pages_per_block;
             page_idx = 0;
@@ -547,7 +541,9 @@ static int nuwriter_pack_program_mtd(S_NUWRITER_PACK_HDR *psPackHdr, S_NUWRITER_
                 //           page_idx, total_page);
 
                 if (transfer_bytes != device->page_size)
+                {
                     memset(page_buffer, 0xff, device->page_size);
+                }
 
                 memcpy(page_buffer,
                        psPackChild->m_au8Data + ((block_idx * device->pages_per_block + page_idx) * device->page_size),
@@ -584,7 +580,9 @@ static int nuwriter_pack_program_mtd(S_NUWRITER_PACK_HDR *psPackHdr, S_NUWRITER_
 exit_nuwriter_pack_program_mtd:
 
     if (page_buffer)
+    {
         rt_free_align(page_buffer);
+    }
 
     return ret;
 }
@@ -729,7 +727,7 @@ static int nuwriter_pack_program(const uint8_t *pu8PackFileBuf, uint64_t u64File
         break;
 
 #if defined(RT_USING_MTD_NAND)
-    case RT_Device_Class_MTD:  //SPI NAND, Raw NAND
+    case RT_Device_Class_MTD: //SPI NAND, Raw NAND
         ret = nuwriter_pack_program_mtd(psPackHdr, ppsChildList, (struct rt_mtd_nand_device *)device);
         break;
 #endif
@@ -742,15 +740,17 @@ static int nuwriter_pack_program(const uint8_t *pu8PackFileBuf, uint64_t u64File
 exit_nuwriter_pack_program:
 
     if (device)
+    {
         rt_device_close(device);
+    }
 
     if (ppsChildList)
+    {
         rt_free(ppsChildList);
+    }
 
     return ret;
 }
-
-
 
 static int nuwriter_readback(int fd, rt_device_t device)
 {
@@ -779,7 +779,9 @@ static int nuwriter_readback(int fd, rt_device_t device)
 exit_nuwriter_readback:
 
     if (device)
+    {
         rt_device_close(device);
+    }
 
     return ret;
 }
@@ -877,7 +879,6 @@ static int nuwriter_get_bootinfo(S_BOOT_INFO_T *psUserBootInfo)
     {
         switch (device->type)
         {
-
 #if defined(RT_USING_MTD_NAND)
         case RT_Device_Class_MTD:
         {
@@ -960,17 +961,21 @@ static int nuwriter_get_bootinfo(S_BOOT_INFO_T *psUserBootInfo)
 exit_nuwriter_get_version:
 
     if (pvUnitBuf)
+    {
         rt_free_align(pvUnitBuf);
+    }
 
     if (device)
+    {
         rt_device_close(device);
+    }
 
     return ret;
 }
 
 int nuwriter_get_version(uint32_t *pu32VersionNumber)
 {
-    S_BOOT_INFO_T sUserBootInfo = {0};
+    S_BOOT_INFO_T sUserBootInfo = { 0 };
     int ret = nuwriter_get_bootinfo(&sUserBootInfo);
 
     if ((ret == 0) && pu32VersionNumber)
@@ -983,7 +988,7 @@ int nuwriter_get_version(uint32_t *pu32VersionNumber)
 
 int nuwriter_get_image0_offset(uint32_t *pu32Img0Off)
 {
-    S_BOOT_INFO_T sUserBootInfo = {0};
+    S_BOOT_INFO_T sUserBootInfo = { 0 };
     int ret = nuwriter_get_bootinfo(&sUserBootInfo);
 
     if ((ret == 0) && pu32Img0Off)
@@ -1003,14 +1008,13 @@ int nu_ibr_get_version(void)
 }
 MSH_CMD_EXPORT(nu_ibr_get_version, To get booted image version number);
 
-static struct optparse_long opts[] =
-{
-    { "help", 'h', OPTPARSE_NONE},
-    { "file", 'f', OPTPARSE_REQUIRED},
-    { "device", 'd', OPTPARSE_REQUIRED},
-    { "program", 'p', OPTPARSE_NONE},
-    { "readback", 'r', OPTPARSE_NONE},
-    { NULL,  0,  OPTPARSE_NONE}
+static struct optparse_long opts[] = {
+    { "help", 'h', OPTPARSE_NONE },
+    { "file", 'f', OPTPARSE_REQUIRED },
+    { "device", 'd', OPTPARSE_REQUIRED },
+    { "program", 'p', OPTPARSE_NONE },
+    { "readback", 'r', OPTPARSE_NONE },
+    { NULL, 0, OPTPARSE_NONE }
 };
 
 static void nuwriter_usage(void)
@@ -1081,7 +1085,6 @@ static rt_err_t nuwriter_args_parse(int argc, char *argv[], S_NUWRITER_ARGS *psN
     return 0;
 }
 
-
 int nuwriter_exec(S_NUWRITER_ARGS *psNuwriterArgs)
 {
     int fd = -1, ret = -1;
@@ -1090,7 +1093,9 @@ int nuwriter_exec(S_NUWRITER_ARGS *psNuwriterArgs)
     uint8_t *pu8DataBuf = RT_NULL;
 
     if (!psNuwriterArgs)
+    {
         goto exit_nuwriter_exec;
+    }
 
     switch (psNuwriterArgs->Cmd)
     {
@@ -1113,7 +1118,7 @@ int nuwriter_exec(S_NUWRITER_ARGS *psNuwriterArgs)
     }
 
     if ((psNuwriterArgs->Cmd == NUWRITER_COMMAND_PROGRAM) ||
-            (psNuwriterArgs->Cmd == NUWRITER_COMMAND_VERIFY))
+        (psNuwriterArgs->Cmd == NUWRITER_COMMAND_VERIFY))
     {
         if (stat(psNuwriterArgs->FilePath, &sb) != 0)
         {
@@ -1128,7 +1133,7 @@ int nuwriter_exec(S_NUWRITER_ARGS *psNuwriterArgs)
             goto exit_nuwriter_exec;
         }
         if (((fd = open(psNuwriterArgs->FilePath, O_RDONLY, 0)) < 0) ||
-                (read(fd, pu8DataBuf, sb.st_size) != sb.st_size))
+            (read(fd, pu8DataBuf, sb.st_size) != sb.st_size))
         {
             LOG_E("Can't open file or read(%s)", psNuwriterArgs->FilePath);
             goto exit_nuwriter_exec;
@@ -1139,8 +1144,8 @@ int nuwriter_exec(S_NUWRITER_ARGS *psNuwriterArgs)
             goto exit_nuwriter_exec;
         }
         if (dev &&
-                (psNuwriterArgs->Cmd == NUWRITER_COMMAND_PROGRAM) &&
-                (nuwriter_pack_program((const uint8_t *)pu8DataBuf, (uint64_t)sb.st_size, dev) < 0))
+            (psNuwriterArgs->Cmd == NUWRITER_COMMAND_PROGRAM) &&
+            (nuwriter_pack_program((const uint8_t *)pu8DataBuf, (uint64_t)sb.st_size, dev) < 0))
         {
             goto exit_nuwriter_exec;
         }
@@ -1163,10 +1168,14 @@ int nuwriter_exec(S_NUWRITER_ARGS *psNuwriterArgs)
 exit_nuwriter_exec:
 
     if (fd >= 0)
+    {
         close(fd);
+    }
 
     if (pu8DataBuf)
+    {
         rt_free(pu8DataBuf);
+    }
 
     return ret;
 }
@@ -1174,11 +1183,11 @@ exit_nuwriter_exec:
 int nuwriter(int argc, char *argv[])
 {
     int result = -1;
-    S_NUWRITER_ARGS NuWriterArgs = {0};
+    S_NUWRITER_ARGS NuWriterArgs = { 0 };
 
     result = nuwriter_args_parse(argc, argv, &NuWriterArgs);
     if ((result != RT_EOK) ||
-            (NuWriterArgs.FilePath == RT_NULL))
+        (NuWriterArgs.FilePath == RT_NULL))
     {
         nuwriter_usage();
         goto exit_nuwriter;

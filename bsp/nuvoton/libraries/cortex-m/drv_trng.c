@@ -8,7 +8,7 @@
 #include "drv_sys.h"
 #include "drv_trng.h"
 #if defined(__has_include) && __has_include("nu_trng.h")
-#define NU_USE_TRNG_API         1
+#define NU_USE_TRNG_API 1
 #include "nu_trng.h"
 #else
 #include "nu_rng.h"
@@ -16,11 +16,11 @@
 
 /* Defines / Macros ----------------------------------------------------------*/
 #undef LOG_TAG
-#define LOG_TAG                 "drv.trng"
-#define DBG_TAG                 LOG_TAG
+#define LOG_TAG "drv.trng"
+#define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define NU_CRYPTO_TRNG_NAME     "nu_trng"
+#define NU_CRYPTO_TRNG_NAME "nu_trng"
 
 /* Types / Structures ---------------------------------------------------------*/
 

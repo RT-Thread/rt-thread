@@ -4,8 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-
-
 #include <rtthread.h>
 
 #if defined(BSP_USING_EMAC) && defined(ARCH_ARM_ARM9)
@@ -16,20 +14,20 @@
 #include <sys/stat.h>
 #include <sys/statfs.h>
 #if defined(RT_HWCRYPTO_USING_RNG)
-    #include <hw_rng.h>
+#include <hw_rng.h>
 #else
-    #include <stdlib.h>
-    #include <time.h>
+#include <stdlib.h>
+#include <time.h>
 #endif
 
 #include "drv_emac.h"
 
 #if !defined(DEF_IFACE_NAME)
-    #define DEF_IFACE_NAME    "e0"
+#define DEF_IFACE_NAME "e0"
 #endif
 
 #if !defined(PATH_MACADDR_FILE)
-    #define PATH_MACADDR_FILE "/mnt/filesystem/mac"
+#define PATH_MACADDR_FILE "/mnt/filesystem/mac"
 #endif
 
 static int nu_mac_addr_restore(uint8_t *au8MacAddr)
@@ -56,7 +54,9 @@ static int nu_mac_addr_restore(uint8_t *au8MacAddr)
 exit_nu_mac_addr_restore:
 
     if (fd >= 0)
+    {
         close(fd);
+    }
 
     return -1;
 }
@@ -87,7 +87,7 @@ exit_nu_mac_addr_store:
 
 int mac_restore(void)
 {
-    uint8_t au8MacAddr[6] = {0x82, 0x06, 0x21, 0x94, 0x53, 0x01};
+    uint8_t au8MacAddr[6] = { 0x82, 0x06, 0x21, 0x94, 0x53, 0x01 };
 
     nu_mac_addr_restore(au8MacAddr);
 
@@ -115,7 +115,7 @@ static int mac_change(void)
     {
         int i;
         uint32_t result = 0;
-        uint8_t au8MacAddr[6] = {0x82, 0x06, 0x21, 0x94, 0x94, 0x94};
+        uint8_t au8MacAddr[6] = { 0x82, 0x06, 0x21, 0x94, 0x94, 0x94 };
 
 #if !defined(RT_HWCRYPTO_USING_RNG)
         srand(time(NULL));
@@ -132,13 +132,13 @@ static int mac_change(void)
 #endif
         }
 
-        rt_kprintf("[%s] Random Mac address: %02X:%02X:%02X:%02X:%02X:%02X\n", \
-                   DEF_IFACE_NAME, \
-                   au8MacAddr[0], \
-                   au8MacAddr[1], \
-                   au8MacAddr[2], \
-                   au8MacAddr[3], \
-                   au8MacAddr[4], \
+        rt_kprintf("[%s] Random Mac address: %02X:%02X:%02X:%02X:%02X:%02X\n",
+                   DEF_IFACE_NAME,
+                   au8MacAddr[0],
+                   au8MacAddr[1],
+                   au8MacAddr[2],
+                   au8MacAddr[3],
+                   au8MacAddr[4],
                    au8MacAddr[5]);
 
         nu_mac_addr_store(au8MacAddr, sizeof(au8MacAddr));

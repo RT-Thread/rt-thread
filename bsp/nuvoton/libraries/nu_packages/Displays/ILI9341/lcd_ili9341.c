@@ -12,15 +12,14 @@
 #include <lcd_ili9341.h>
 
 #if defined(NU_PKG_ILI9341_WITH_OFFSCREEN_FRAMEBUFFER)
-    #if !defined(NU_PKG_ILI9341_LINE_BUFFER_NUMBER)
-        #define NU_PKG_ILI9341_LINE_BUFFER_NUMBER   YSIZE_PHYS
-    #endif
+#if !defined(NU_PKG_ILI9341_LINE_BUFFER_NUMBER)
+#define NU_PKG_ILI9341_LINE_BUFFER_NUMBER YSIZE_PHYS
+#endif
 #endif
 
-#define ili9341_delay_ms(ms)    rt_thread_mdelay(ms)
+#define ili9341_delay_ms(ms) rt_thread_mdelay(ms)
 
-static struct rt_device_graphic_info g_Ili9341Info =
-{
+static struct rt_device_graphic_info g_Ili9341Info = {
     .bits_per_pixel = 16,
     .pixel_format = RTGRAPHIC_PIXEL_FORMAT_RGB565,
     .framebuffer = RT_NULL,
@@ -49,13 +48,13 @@ static rt_err_t ili9341_lcd_init(rt_device_t dev)
 {
     /* Hardware reset */
     SET_RST;
-    ili9341_delay_ms(5);     // Delay 5ms
+    ili9341_delay_ms(5); // Delay 5ms
 
     CLR_RST;
-    ili9341_delay_ms(20);    // Delay 20ms
+    ili9341_delay_ms(20); // Delay 20ms
 
     SET_RST;
-    ili9341_delay_ms(40);    // Delay 40ms
+    ili9341_delay_ms(40); // Delay 40ms
 
     /* Initial control registers */
     ili9341_send_cmd(0xCB);
@@ -104,9 +103,13 @@ static rt_err_t ili9341_lcd_init(rt_device_t dev)
     ili9341_send_cmd(0x36);
 
     if (g_Ili9341Info.width == 240)
+    {
         ili9341_send_cmd_parameter(0x48); // for 240x320
+    }
     else
+    {
         ili9341_send_cmd_parameter(0xE8); // for 320x240
+    }
 
     ili9341_send_cmd(0x3A);
     ili9341_send_cmd_parameter(0x55);
@@ -162,9 +165,9 @@ static rt_err_t ili9341_lcd_init(rt_device_t dev)
 
     ili9341_send_cmd(0x11);
 
-    ili9341_delay_ms(120);   // Delay 120ms
+    ili9341_delay_ms(120); // Delay 120ms
 
-    ili9341_send_cmd(0x29);  //Display on
+    ili9341_send_cmd(0x29); //Display on
 
     SET_BACKLIGHT_ON;
 
@@ -213,7 +216,9 @@ static void ili9341_fillscreen(rt_uint16_t color)
     ili9341_send_cmd(0x2c);
 
     for (int i = 0; i < (XSIZE_PHYS * YSIZE_PHYS); i++)
+    {
         ili9341_send_pixel_data(color);
+    }
 #endif
 }
 
@@ -232,7 +237,9 @@ static void ili9341_lcd_draw_hline(const char *pixel, int x1, int x2, int y)
     ili9341_send_cmd(0x2c);
 
     for (; x1 < x2; x1++)
+    {
         ili9341_send_pixel_data(*(uint16_t *)pixel);
+    }
 }
 
 static void ili9341_lcd_draw_vline(const char *pixel, int x, int y1, int y2)
@@ -242,7 +249,9 @@ static void ili9341_lcd_draw_vline(const char *pixel, int x, int y1, int y2)
     ili9341_send_cmd(0x2c);
 
     for (; y1 < y2; y1++)
+    {
         ili9341_send_pixel_data(*(uint16_t *)pixel);
+    }
 }
 
 static void ili9341_lcd_blit_line(const char *pixels, int x, int y, rt_size_t size)
@@ -254,7 +263,9 @@ static void ili9341_lcd_blit_line(const char *pixels, int x, int y, rt_size_t si
     ili9341_send_cmd(0x2c);
 
     while (size--)
+    {
         ili9341_send_pixel_data(*ptr++);
+    }
 }
 
 static rt_err_t ili9341_lcd_open(rt_device_t dev, rt_uint16_t oflag)
@@ -275,7 +286,7 @@ static rt_err_t ili9341_lcd_control(rt_device_t dev, int cmd, void *args)
     {
         struct rt_device_graphic_info *info;
 
-        info = (struct rt_device_graphic_info *) args;
+        info = (struct rt_device_graphic_info *)args;
         RT_ASSERT(info != RT_NULL);
         rt_memcpy(args, (void *)&g_Ili9341Info, sizeof(struct rt_device_graphic_info));
     }
@@ -285,7 +296,7 @@ static rt_err_t ili9341_lcd_control(rt_device_t dev, int cmd, void *args)
     {
 #if defined(NU_PKG_ILI9341_WITH_OFFSCREEN_FRAMEBUFFER)
         struct rt_device_rect_info *psRectInfo = (struct rt_device_rect_info *)args;
-        rt_uint16_t *pixels  = (rt_uint16_t *)g_Ili9341Info.framebuffer;
+        rt_uint16_t *pixels = (rt_uint16_t *)g_Ili9341Info.framebuffer;
         RT_ASSERT(args);
 
         ili9341_fillrect(pixels, psRectInfo);
@@ -302,8 +313,7 @@ static rt_err_t ili9341_lcd_control(rt_device_t dev, int cmd, void *args)
 }
 
 static struct rt_device lcd_device;
-static struct rt_device_graphic_ops ili9341_ops =
-{
+static struct rt_device_graphic_ops ili9341_ops = {
     ili9341_lcd_set_pixel,
     ili9341_lcd_get_pixel,
     ili9341_lcd_draw_hline,
@@ -388,7 +398,9 @@ static void lcd_test(int argc, char *argv[])
     ili9341_lcd_draw_vline((const char *)&color, x, y, y + 20);
 
     for (i = 0; i < LINE_LEN; i++)
+    {
         pixels[i] = 20 + i * 5;
+    }
 
     x = y = 50;
     rt_kprintf("lcd blit line, start: x: %d, y: %d\n", x, y);

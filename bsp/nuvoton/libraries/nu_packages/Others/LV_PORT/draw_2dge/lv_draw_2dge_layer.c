@@ -18,7 +18,7 @@
 #if LV_USE_DRAW_2DGE
 
 #if LV_USE_PARALLEL_DRAW_DEBUG
-    #include "../../core/lv_global.h"
+#include "../../core/lv_global.h"
 #endif
 
 /*********************
@@ -38,7 +38,7 @@
  **********************/
 
 #if LV_USE_PARALLEL_DRAW_DEBUG
-    #define _draw_info LV_GLOBAL_DEFAULT()->draw_info
+#define _draw_info LV_GLOBAL_DEFAULT()->draw_info
 #endif
 
 /**********************
@@ -59,10 +59,11 @@ void lv_draw_2dge_layer(lv_draw_unit_t *draw_unit, const lv_draw_image_dsc_t *dr
      * In this case just return.
      */
     if (draw_buf == NULL)
-        return;
-
-    const lv_area_t area_to_draw =
     {
+        return;
+    }
+
+    const lv_area_t area_to_draw = {
         .x1 = 0,
         .y1 = 0,
         .x2 = draw_buf->header.w - 1,
@@ -92,7 +93,10 @@ void lv_draw_2dge_layer(lv_draw_unit_t *draw_unit, const lv_draw_image_dsc_t *dr
         area_rot.y2 += coords->y1;
     }
     lv_area_t draw_area;
-    if (!_lv_area_intersect(&draw_area, &area_rot, draw_unit->clip_area)) return;
+    if (!_lv_area_intersect(&draw_area, &area_rot, draw_unit->clip_area))
+    {
+        return;
+    }
 #endif
 
 #if LV_USE_LAYER_DEBUG

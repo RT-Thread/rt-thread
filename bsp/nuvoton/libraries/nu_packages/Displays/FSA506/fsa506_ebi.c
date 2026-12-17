@@ -11,16 +11,16 @@
 #include <lcd_fsa506.h>
 #include "drv_pdma.h"
 
-#define FSA506_ADDR_CMD    NU_PKG_EBI_I80_CMD
-#define FSA506_ADDR_DATA   NU_PKG_EBI_I80_DATA
+#define FSA506_ADDR_CMD  NU_PKG_EBI_I80_CMD
+#define FSA506_ADDR_DATA NU_PKG_EBI_I80_DATA
 
-#define fsa506_write_cmd(Cmd)         (*((volatile uint16_t *)(s_u32AccessBase+(FSA506_ADDR_CMD))) = (Cmd))
-#define fsa506_write_data(Data)       (*((volatile uint16_t *)(s_u32AccessBase+(FSA506_ADDR_DATA))) = (Data))
-#define fsa506_read_data()            (*((volatile uint16_t *)(s_u32AccessBase+(FSA506_ADDR_DATA))))
+#define fsa506_write_cmd(Cmd)   (*((volatile uint16_t *)(s_u32AccessBase + (FSA506_ADDR_CMD))) = (Cmd))
+#define fsa506_write_data(Data) (*((volatile uint16_t *)(s_u32AccessBase + (FSA506_ADDR_DATA))) = (Data))
+#define fsa506_read_data()      (*((volatile uint16_t *)(s_u32AccessBase + (FSA506_ADDR_DATA))))
 
-#define FSA506_WRITE_REG(u32RegAddr)  (*((volatile uint16_t *)(s_u32AccessBase+(FSA506_ADDR_CMD))) = (u32RegAddr))
-#define FSA506_WRITE_DATA(u16Data)    (*((volatile uint16_t *)(s_u32AccessBase+(FSA506_ADDR_DATA))) = (u16Data))
-#define FSA506_WRITE_DATA32(u32Data)  (*((volatile uint32_t *)(s_u32AccessBase+(FSA506_ADDR_DATA))) = (u32Data))
+#define FSA506_WRITE_REG(u32RegAddr) (*((volatile uint16_t *)(s_u32AccessBase + (FSA506_ADDR_CMD))) = (u32RegAddr))
+#define FSA506_WRITE_DATA(u16Data)   (*((volatile uint16_t *)(s_u32AccessBase + (FSA506_ADDR_DATA))) = (u16Data))
+#define FSA506_WRITE_DATA32(u32Data) (*((volatile uint32_t *)(s_u32AccessBase + (FSA506_ADDR_DATA))) = (u32Data))
 
 static rt_uint32_t s_u32AccessBase = 0;
 

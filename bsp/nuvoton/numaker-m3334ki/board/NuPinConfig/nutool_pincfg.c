@@ -113,7 +113,6 @@ void nutool_pincfg_deinit_i2c1(void)
     return;
 }
 
-
 void nutool_pincfg_init_i2c2(void)
 {
     SYS->GPA_MFP2 &= ~(SYS_GPA_MFP2_PA11MFP_Msk | SYS_GPA_MFP2_PA10MFP_Msk);
@@ -223,13 +222,13 @@ void nutool_pincfg_init_pb(void)
 #if defined(BOARD_USING_NUFUN_LED)
                        | SYS_GPB_MFP2_PB10MFP_Msk | SYS_GPB_MFP2_PB11MFP_Msk
 #endif
-                      );
+    );
 
     SYS->GPB_MFP2 |= (SYS_GPB_MFP2_PB9MFP_GPIO | SYS_GPB_MFP2_PB8MFP_GPIO
 #if defined(BOARD_USING_NUFUN_LED)
                       | SYS_GPB_MFP2_PB10MFP_GPIO | SYS_GPB_MFP2_PB11MFP_GPIO
 #endif
-                     );
+    );
 
     SYS->GPB_MFP3 &= ~(SYS_GPB_MFP3_PB14MFP_Msk);
     SYS->GPB_MFP3 |= (SYS_GPB_MFP3_PB14MFP_GPIO);
@@ -244,7 +243,7 @@ void nutool_pincfg_deinit_pb(void)
 #if defined(BOARD_USING_NUFUN_LED)
                        | SYS_GPB_MFP2_PB10MFP_Msk | SYS_GPB_MFP2_PB11MFP_Msk
 #endif
-                      );
+    );
 
     SYS->GPB_MFP3 &= ~(SYS_GPB_MFP3_PB14MFP_Msk);
 
@@ -416,7 +415,7 @@ void nutool_pincfg_init_eadc(void)
     SYS->GPB_MFP1 &= ~(SYS_GPB_MFP1_PB4MFP_Msk | SYS_GPB_MFP1_PB5MFP_Msk);
     SYS->GPB_MFP1 |= (SYS_GPB_MFP1_PB4MFP_EADC0_CH4 | SYS_GPB_MFP1_PB5MFP_EADC0_CH5);
 
-    GPIO_DISABLE_DIGITAL_PATH(PB,  BIT2 | BIT3 | BIT4 | BIT5);
+    GPIO_DISABLE_DIGITAL_PATH(PB, BIT2 | BIT3 | BIT4 | BIT5);
 #endif
 
     GPIO_SetMode(PB, BIT6 | BIT7, GPIO_MODE_INPUT);
@@ -425,7 +424,7 @@ void nutool_pincfg_init_eadc(void)
     SYS->GPB_MFP1 |= (SYS_GPB_MFP1_PB6MFP_EADC0_CH6 | SYS_GPB_MFP1_PB7MFP_EADC0_CH7);
 
     /* Disable digital path on these EADC pins */
-    GPIO_DISABLE_DIGITAL_PATH(PB,  BIT6 | BIT7);
+    GPIO_DISABLE_DIGITAL_PATH(PB, BIT6 | BIT7);
 }
 
 void nutool_pincfg_deinit_eadc(void)

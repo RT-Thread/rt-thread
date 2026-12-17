@@ -49,10 +49,10 @@ void usb_hc_low_level_init(struct usbh_bus *bus)
             CLK_SetModuleClock(USBH_MODULE, CLK_CLKSEL0_USBSEL_HIRC48, CLK_CLKDIV0_USB(1));
         }
 
-    #if !defined(BSP_USING_OTG)
+#if !defined(BSP_USING_OTG)
         /* Set Standard USB Host role */
         SYS->USBPHY = (SYS->USBPHY & ~SYS_USBPHY_USBROLE_Msk) | SYS_USBPHY_OTGPHYEN_Msk | SYS_USBPHY_SBO_Msk | SYS_USBPHY_USBROLE_STD_USBH;
-    #endif
+#endif
 
         NVIC_EnableIRQ(USBH_IRQn);
     }
@@ -68,9 +68,9 @@ void usb_hc_low_level_deinit(struct usbh_bus *bus)
 
     if (reg_base == (void *)USBH_BASE)
     {
-    #if !defined(BSP_USING_OTG)
+#if !defined(BSP_USING_OTG)
         SYS->USBPHY &= ~(SYS_USBPHY_USBROLE_Msk | SYS_USBPHY_OTGPHYEN_Msk);
-    #endif
+#endif
 
         NVIC_DisableIRQ(USBH_IRQn);
         CLK_DisableModuleClock(USBH_MODULE);

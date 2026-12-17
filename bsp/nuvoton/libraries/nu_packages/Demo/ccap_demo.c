@@ -15,7 +15,7 @@
 #include <dfs_file.h>
 
 #undef DBG_ENABLE
-#define DBG_LEVEL LOG_LVL_INFO
+#define DBG_LEVEL         LOG_LVL_INFO
 #define DBG_SECTION_NAME  "ccap.demo"
 #define DBG_COLOR
 #include <rtdbg.h>
@@ -32,13 +32,13 @@
 #define DEF_PREVIEW
 
 #if defined(BSP_USING_CCAP0) && defined(BSP_USING_CCAP1)
-    #define DEF_GRID_VIEW          1
+#define DEF_GRID_VIEW 1
 #elif defined(BSP_USING_CCAP0) || defined(BSP_USING_CCAP1)
-    #define DEF_GRID_VIEW          0
+#define DEF_GRID_VIEW 0
 #endif
 
-#define DEF_BINARIZATION_VIEW   DEF_GRID_VIEW
-#define DEF_ENABLE_PLANAR_PIPE  DEF_BINARIZATION_VIEW
+#define DEF_BINARIZATION_VIEW  DEF_GRID_VIEW
+#define DEF_ENABLE_PLANAR_PIPE DEF_BINARIZATION_VIEW
 
 typedef struct
 {
@@ -62,53 +62,48 @@ typedef struct
     struct rt_device_graphic_info sLcdInfo;
     uint32_t       u32CurFBPointer;
     uint32_t       u32FrameEnd;
-    uint32_t       u32ISRFrameEnd;
+    uint32_t u32ISRFrameEnd;
     rt_sem_t       semFrameEnd;
     ccap_view_info viewinfo_binarization;
-    rt_device_t    psDevCcap;
-    rt_device_t    psDevLcd;
-    int            i32FBSize;
-    int            i32VRAMPiece;
+    rt_device_t psDevCcap;
+    rt_device_t psDevLcd;
+    int i32FBSize;
+    int i32VRAMPiece;
 } ccap_grabber_context;
 typedef ccap_grabber_context *ccap_grabber_context_t;
 
-static ccap_grabber_param ccap_grabber_param_array[evCCAP_Cnt] =
-{
+static ccap_grabber_param ccap_grabber_param_array[evCCAP_Cnt] = {
 #if defined(BSP_USING_CCAP0)
-    {
-        .thread_name = "grab0",
-        .devname_ccap = "ccap0",
-        .devname_sensor = "sensor0",
-        .devname_lcd = "lcd",
-        .ccap_y_threshold = 128,
-        .ccap_binarization = 1
-    }
+    { .thread_name = "grab0",
+      .devname_ccap = "ccap0",
+      .devname_sensor = "sensor0",
+      .devname_lcd = "lcd",
+      .ccap_y_threshold = 128,
+      .ccap_binarization = 1 }
 #endif
 #if defined(BSP_USING_CCAP1)
-    , {
-        .thread_name = "grab1",
-        .devname_ccap = "ccap1",
-        .devname_sensor = "sensor1",
-        .devname_lcd = "lcd",
-        .ccap_y_threshold = 128,
-        .ccap_binarization = 1
-    }
+    ,
+    { .thread_name = "grab1",
+      .devname_ccap = "ccap1",
+      .devname_sensor = "sensor1",
+      .devname_lcd = "lcd",
+      .ccap_y_threshold = 128,
+      .ccap_binarization = 1 }
 #endif
 };
 static uint32_t s_u32LCDToggle = 0;
 
 static void switch_framebuffers(ccap_grabber_context_t psGrabberContext)
 {
-    ccap_config sCcapConfig = {0};
+    ccap_config sCcapConfig = { 0 };
 
-    sCcapConfig.sPipeInfo_Packet.pu8FarmAddr = psGrabberContext->sCcapConfig.sPipeInfo_Packet.pu8FarmAddr
-            + ((psGrabberContext->u32ISRFrameEnd + 1) % psGrabberContext->i32VRAMPiece) * psGrabberContext->i32FBSize ;
+    sCcapConfig.sPipeInfo_Packet.pu8FarmAddr = psGrabberContext->sCcapConfig.sPipeInfo_Packet.pu8FarmAddr + ((psGrabberContext->u32ISRFrameEnd + 1) % psGrabberContext->i32VRAMPiece) * psGrabberContext->i32FBSize;
 
 #if DEF_ENABLE_PLANAR_PIPE
     sCcapConfig.sPipeInfo_Planar.pu8FarmAddr = psGrabberContext->sCcapConfig.sPipeInfo_Planar.pu8FarmAddr;
-    sCcapConfig.sPipeInfo_Planar.u32Width    = psGrabberContext->sCcapConfig.sPipeInfo_Planar.u32Width;
-    sCcapConfig.sPipeInfo_Planar.u32Height   = psGrabberContext->sCcapConfig.sPipeInfo_Planar.u32Height;
-    sCcapConfig.sPipeInfo_Planar.u32PixFmt   = psGrabberContext->sCcapConfig.sPipeInfo_Planar.u32PixFmt;
+    sCcapConfig.sPipeInfo_Planar.u32Width = psGrabberContext->sCcapConfig.sPipeInfo_Planar.u32Width;
+    sCcapConfig.sPipeInfo_Planar.u32Height = psGrabberContext->sCcapConfig.sPipeInfo_Planar.u32Height;
+    sCcapConfig.sPipeInfo_Planar.u32PixFmt = psGrabberContext->sCcapConfig.sPipeInfo_Planar.u32PixFmt;
 #endif
 
     /* Switch next frambuffer/ */
@@ -307,7 +302,9 @@ static rt_device_t ccap_sensor_init(ccap_grabber_context_t psGrabberContext, cca
     {
         int i32SenClk = psSensorModeInfo->u32SenClk;
         if ((i32SenClk > 45000000) && DEF_GRID_VIEW && DEF_ENABLE_PLANAR_PIPE)
+        {
             i32SenClk = 45000000; /* Bandwidth limitation: Slow down sensor clock */
+        }
 
         /* speed up pixel clock */
         if (rt_device_control(psDevCcap, CCAP_CMD_SET_SENCLK, (void *)&i32SenClk) != RT_EOK)
@@ -377,7 +374,7 @@ static void ccap_binarization_draw(rt_device_t psDevCcap, ccap_grabber_context_t
     rt_memcpy(&sBinConf.sPipeInfo_Dst, &psGrabberContext->sCcapConfig.sPipeInfo_Packet, sizeof(ccap_view_info));
     sBinConf.sPipeInfo_Dst.pu8FarmAddr = psGrabberContext->sCcapConfig.sPipeInfo_Packet.pu8FarmAddr +
                                          psGrabberContext->sCcapConfig.u32Stride_Packet *
-                                         psGrabberContext->sCcapConfig.sPipeInfo_Packet.u32Height * 2;
+                                             psGrabberContext->sCcapConfig.sPipeInfo_Packet.u32Height * 2;
     sBinConf.u32Threshold = u32Thd;
     sBinConf.u32Stride_Dst = psGrabberContext->sCcapConfig.u32Stride_Packet;
 
@@ -414,15 +411,19 @@ static ccap_view_info_t ccap_binarization_update(rt_device_t psDevCcap, ccap_vie
 ccap_view_info_t ccap_get_binarization(E_CCAP_INDEX evCCAPIdx)
 {
     if (evCCAP_Cnt < 0 || evCCAPIdx >= evCCAP_Cnt)
+    {
         return RT_NULL;
+    }
 
     return ccap_grabber_param_array[evCCAPIdx].ccap_viewinfo_binarization;
 }
 
 int ccap_set_y_threshold(E_CCAP_INDEX evCCAPIdx, int i32YThd)
 {
-    if (evCCAP_Cnt < 0 || evCCAPIdx >= evCCAP_Cnt)
+    if ((rt_uint32_t)evCCAPIdx >= (rt_uint32_t)evCCAP_Cnt)
+    {
         return -1;
+    }
 
     if ((i32YThd >= 0) && (i32YThd < 256))
     {
@@ -435,8 +436,10 @@ int ccap_set_y_threshold(E_CCAP_INDEX evCCAPIdx, int i32YThd)
 
 int ccap_enable_binarization(E_CCAP_INDEX evCCAPIdx, int bOnOff)
 {
-    if (evCCAP_Cnt < 0 || evCCAPIdx >= evCCAP_Cnt)
+    if ((rt_uint32_t)evCCAPIdx >= (rt_uint32_t)evCCAP_Cnt)
+    {
         return -1;
+    }
 
     ccap_grabber_param_array[evCCAPIdx].ccap_binarization = (bOnOff > 0) ? 1 : 0;
 
@@ -452,7 +455,7 @@ int ccap_lcd_toggle(uint32_t u32LCDToggle)
 
 int ccap_binarization_config(int argc, char *argv[])
 {
-// argc=1: thd value
+    // argc=1: thd value
     int index, y_thd, b_onoff, lcd_toggle;
     if (argc != 5)
     {
@@ -460,8 +463,8 @@ int ccap_binarization_config(int argc, char *argv[])
         return -1;
     }
 
-    index   = atoi(argv[1]);
-    y_thd   = atoi(argv[2]);
+    index = atoi(argv[1]);
+    y_thd = atoi(argv[2]);
     b_onoff = atoi(argv[3]);
     lcd_toggle = atoi(argv[4]);
 
@@ -475,15 +478,16 @@ MSH_CMD_EXPORT(ccap_binarization_config, config binarization);
 
 #endif
 
-
-#if ( DEF_ENABLE_PLANAR_PIPE )
+#if (DEF_ENABLE_PLANAR_PIPE)
 static int ccap_save_file(char *filepath, const void *data, size_t size)
 {
     int fd;
     int wrote_size = 0;
 
     if (!size || !data)
+    {
         return -1;
+    }
 
     fd = open(filepath, O_WRONLY | O_CREAT);
     if (fd < 0)
@@ -512,10 +516,12 @@ int ccap_save_image(E_CCAP_INDEX evCCAPIdx, const char *szSavedFileFolderPath, E
 {
     char szFilename[128];
     ccap_view_info_t psCCAPViewInfo;
-    int  filesize = 0;
+    int filesize = 0;
 
-    if (evCCAP_Cnt < 0 || evCCAPIdx >= evCCAP_Cnt)
+    if ((rt_uint32_t)evCCAPIdx >= (rt_uint32_t)evCCAP_Cnt)
+    {
         return -1;
+    }
 
     switch (evSavePipe)
     {
@@ -621,8 +627,10 @@ int ccap_sensor_read_register(E_CCAP_INDEX evCCAPIdx, sensor_reg_val_t psSenorRe
 {
     rt_device_t dev;
 
-    if (evCCAP_Cnt < 0 || evCCAPIdx >= evCCAP_Cnt)
+    if ((rt_uint32_t)evCCAPIdx >= (rt_uint32_t)evCCAP_Cnt)
+    {
         return -1;
+    }
 
     dev = rt_device_find(ccap_grabber_param_array[evCCAPIdx].devname_sensor);
     if (!dev || !psSenorRegVal)
@@ -641,8 +649,10 @@ int ccap_sensor_write_register(E_CCAP_INDEX evCCAPIdx, sensor_reg_val_t psSenorR
 {
     rt_device_t dev;
 
-    if (evCCAP_Cnt < 0 || evCCAPIdx >= evCCAP_Cnt)
+    if ((rt_uint32_t)evCCAPIdx >= (rt_uint32_t)evCCAP_Cnt)
+    {
         return -1;
+    }
 
     dev = rt_device_find(ccap_grabber_param_array[evCCAPIdx].devname_sensor);
     if (!dev || !psSenorRegVal)
@@ -659,8 +669,9 @@ int ccap_sensor_write_register(E_CCAP_INDEX evCCAPIdx, sensor_reg_val_t psSenorR
 
 int ccap_sensor_set_register(int argc, char *argv[])
 {
-// argc=1: thd value
-    int index, addr, value, mode = 0;
+    // argc=1: thd value
+    int index, mode = 0;
+    unsigned int addr, value;
 
     if (!((argc == 3) || (argc == 4)))
     {
@@ -670,35 +681,47 @@ int ccap_sensor_set_register(int argc, char *argv[])
     }
 
     if (argc == 4)
+    {
         mode = 1; //write mode
+    }
 
     if (sscanf(argv[1], "%d", &index) != 1)
+    {
         goto exit_ccap_sensor_register;
+    }
 
     if (sscanf(argv[2], "0x%x", &addr) != 1)
+    {
         goto exit_ccap_sensor_register;
+    }
 
     if (mode)
     {
-        sensor_reg_val sSensorRegVal = {0};
+        sensor_reg_val sSensorRegVal = { 0 };
 
         if (sscanf(argv[3], "0x%x", &value) != 1)
+        {
             goto exit_ccap_sensor_register;
+        }
 
         sSensorRegVal.u16Addr = (uint16_t)addr;
-        sSensorRegVal.u16Val  = (uint16_t)value;
+        sSensorRegVal.u16Val = (uint16_t)value;
 
         if (!ccap_sensor_write_register((E_CCAP_INDEX)index, &sSensorRegVal))
+        {
             rt_kprintf("Wrote %04x@%04x!\n", sSensorRegVal.u16Val, addr);
+        }
     }
     else
     {
-        sensor_reg_val sSensorRegVal = {0};
+        sensor_reg_val sSensorRegVal = { 0 };
 
         sSensorRegVal.u16Addr = (uint16_t)addr;
 
         if (!ccap_sensor_read_register((E_CCAP_INDEX)index, &sSensorRegVal))
+        {
             rt_kprintf("Read %04x@%04x\n", sSensorRegVal.u16Val, addr);
+        }
     }
 
     return 0;
@@ -828,7 +851,6 @@ static void ccap_grabber(void *parameter)
     }
 #endif
 
-
     last = now = rt_tick_get();
     while (1)
     {
@@ -843,9 +865,10 @@ static void ccap_grabber(void *parameter)
             if (s_u32LCDToggle != u32LastToggle)
             {
                 uint32_t u32ToggleBufPtr = (uint32_t)sGrabberContext.u32CurFBPointer + s_u32LCDToggle *
-                                           ((sGrabberContext.sLcdInfo.width *
-                                             sGrabberContext.sLcdInfo.height *
-                                             sGrabberContext.sLcdInfo.bits_per_pixel / 8) / 2) ;
+                                                                                           ((sGrabberContext.sLcdInfo.width *
+                                                                                             sGrabberContext.sLcdInfo.height *
+                                                                                             sGrabberContext.sLcdInfo.bits_per_pixel / 8) /
+                                                                                            2);
 
                 rt_device_control(psDevLcd, RTGRAPHIC_CTRL_PAN_DISPLAY, (void *)u32ToggleBufPtr);
 
@@ -863,7 +886,6 @@ static void ccap_grabber(void *parameter)
                                          psGrabberParam->ccap_viewinfo_planar,
                                          psGrabberParam->ccap_y_threshold);
             }
-
         }
 #endif
 
@@ -883,8 +905,7 @@ static void ccap_grabber(void *parameter)
         }
         else if (!DEF_GRID_VIEW)
         {
-            uint32_t u32BufPtr = (uint32_t)sGrabberContext.sCcapConfig.sPipeInfo_Packet.pu8FarmAddr
-                                 + ((sGrabberContext.u32ISRFrameEnd) % sGrabberContext.i32VRAMPiece) * sGrabberContext.i32FBSize;
+            uint32_t u32BufPtr = (uint32_t)sGrabberContext.sCcapConfig.sPipeInfo_Packet.pu8FarmAddr + ((sGrabberContext.u32ISRFrameEnd) % sGrabberContext.i32VRAMPiece) * sGrabberContext.i32FBSize;
 
             /* Pan to valid frame address. */
             rt_device_control(psDevLcd, RTGRAPHIC_CTRL_PAN_DISPLAY, (void *)u32BufPtr);
@@ -899,7 +920,6 @@ static void ccap_grabber(void *parameter)
             }
 #endif
 #endif
-
         }
 #endif
         sGrabberContext.u32FrameEnd++;

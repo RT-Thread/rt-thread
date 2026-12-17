@@ -12,10 +12,10 @@
 #include <rtdevice.h>
 
 #if defined(RT_USING_DFS)
-    #include <dfs_file.h>
-    #include <unistd.h>
-    #include <sys/stat.h>
-    #include <sys/statfs.h>
+#include <dfs_file.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <sys/statfs.h>
 #endif
 
 #include <stdio.h>
@@ -24,17 +24,17 @@
 #include "adc_touch.h"
 
 #if !defined(PATH_CALIBRATION_FILE)
-    #define PATH_CALIBRATION_FILE "/mnt/filesystem/ts_calibration"
+#define PATH_CALIBRATION_FILE "/mnt/filesystem/ts_calibration"
 #endif
 
-#define DEF_LCD_DEVNAME     "lcd"
+#define DEF_LCD_DEVNAME "lcd"
 
 #if !defined(BSP_LCD_WIDTH)
-    #define BSP_LCD_WIDTH   320
+#define BSP_LCD_WIDTH 320
 #endif
 
 #if !defined(BSP_LCD_HEIGHT)
-    #define BSP_LCD_HEIGHT  240
+#define BSP_LCD_HEIGHT 240
 #endif
 
 rt_err_t nu_adc_touch_disable(void);
@@ -52,7 +52,7 @@ typedef struct
 } nu_adc_touch;
 typedef nu_adc_touch *nu_adc_touch_t;
 
-static nu_adc_touch s_NuAdcTouch = {0};
+static nu_adc_touch s_NuAdcTouch = { 0 };
 
 /* User can define ADC touch calibration matrix in board_dev.c. */
 rt_weak S_CALIBRATION_MATRIX g_sCalMat = { 1, 0, 0, 0, 1, 0, 1 };
@@ -64,10 +64,10 @@ static const S_CALIBRATION_MATRIX g_sCalZero = { 1, 0, 0, 0, 1, 0, 1 };
 
 static int nu_adc_cal_mat_get(const S_COORDINATE_POINT *psDispCP, S_COORDINATE_POINT *psADCCP, S_CALIBRATION_MATRIX *psCM)
 {
-#if (DEF_CAL_POINT_NUM==3)
+#if (DEF_CAL_POINT_NUM == 3)
 
     psCM->div = ((psADCCP[0].x - psADCCP[2].x) * (psADCCP[1].y - psADCCP[2].y)) -
-                ((psADCCP[1].x - psADCCP[2].x) * (psADCCP[0].y - psADCCP[2].y)) ;
+                ((psADCCP[1].x - psADCCP[2].x) * (psADCCP[0].y - psADCCP[2].y));
 
     if (psCM->div == 0)
     {
@@ -76,27 +76,27 @@ static int nu_adc_cal_mat_get(const S_COORDINATE_POINT *psDispCP, S_COORDINATE_P
     else
     {
         psCM->a = ((psDispCP[0].x - psDispCP[2].x) * (psADCCP[1].y - psADCCP[2].y)) -
-                  ((psDispCP[1].x - psDispCP[2].x) * (psADCCP[0].y - psADCCP[2].y)) ;
+                  ((psDispCP[1].x - psDispCP[2].x) * (psADCCP[0].y - psADCCP[2].y));
 
         psCM->b = ((psADCCP[0].x - psADCCP[2].x) * (psDispCP[1].x - psDispCP[2].x)) -
-                  ((psDispCP[0].x - psDispCP[2].x) * (psADCCP[1].x - psADCCP[2].x)) ;
+                  ((psDispCP[0].x - psDispCP[2].x) * (psADCCP[1].x - psADCCP[2].x));
 
         psCM->c = (psADCCP[2].x * psDispCP[1].x - psADCCP[1].x * psDispCP[2].x) * psADCCP[0].y +
                   (psADCCP[0].x * psDispCP[2].x - psADCCP[2].x * psDispCP[0].x) * psADCCP[1].y +
-                  (psADCCP[1].x * psDispCP[0].x - psADCCP[0].x * psDispCP[1].x) * psADCCP[2].y ;
+                  (psADCCP[1].x * psDispCP[0].x - psADCCP[0].x * psDispCP[1].x) * psADCCP[2].y;
 
         psCM->d = ((psDispCP[0].y - psDispCP[2].y) * (psADCCP[1].y - psADCCP[2].y)) -
-                  ((psDispCP[1].y - psDispCP[2].y) * (psADCCP[0].y - psADCCP[2].y)) ;
+                  ((psDispCP[1].y - psDispCP[2].y) * (psADCCP[0].y - psADCCP[2].y));
 
         psCM->e = ((psADCCP[0].x - psADCCP[2].x) * (psDispCP[1].y - psDispCP[2].y)) -
-                  ((psDispCP[0].y - psDispCP[2].y) * (psADCCP[1].x - psADCCP[2].x)) ;
+                  ((psDispCP[0].y - psDispCP[2].y) * (psADCCP[1].x - psADCCP[2].x));
 
         psCM->f = (psADCCP[2].x * psDispCP[1].y - psADCCP[1].x * psDispCP[2].y) * psADCCP[0].y +
                   (psADCCP[0].x * psDispCP[2].y - psADCCP[2].x * psDispCP[0].y) * psADCCP[1].y +
-                  (psADCCP[1].x * psDispCP[0].y - psADCCP[0].x * psDispCP[1].y) * psADCCP[2].y ;
+                  (psADCCP[1].x * psDispCP[0].y - psADCCP[0].x * psDispCP[1].y) * psADCCP[2].y;
     }
 
-#elif (DEF_CAL_POINT_NUM==5)
+#elif (DEF_CAL_POINT_NUM == 5)
 
     int i;
     float n, x, y, xx, yy, xy, z, zx, zy;
@@ -106,31 +106,31 @@ static int nu_adc_cal_mat_get(const S_COORDINATE_POINT *psDispCP, S_COORDINATE_P
     n = x = y = xx = yy = xy = 0;
     for (i = 0; i < DEF_CAL_POINT_NUM; i++)
     {
-        n  += (float)1.0;
-        x  += (float)psADCCP[i].x;
-        y  += (float)psADCCP[i].y;
+        n += (float)1.0;
+        x += (float)psADCCP[i].x;
+        y += (float)psADCCP[i].y;
         xx += (float)psADCCP[i].x * psADCCP[i].x;
         yy += (float)psADCCP[i].y * psADCCP[i].y;
         xy += (float)psADCCP[i].x * psADCCP[i].y;
     }
 
     d = n * (xx * yy - xy * xy) + x * (xy * y - x * yy) + y * (x * xy - y * xx);
-    if (d < (float)0.1 && d > (float) -0.1)
+    if (d < (float)0.1 && d > (float)-0.1)
     {
         return -1;
     }
 
     a = (xx * yy - xy * xy) / d;
-    b = (xy * y  - x * yy)  / d;
-    c = (x * xy  - y * xx)  / d;
-    e = (n * yy  - y * y)   / d;
-    f = (x * y   - n * xy)  / d;
-    g = (n * xx  - x * x)   / d;
+    b = (xy * y - x * yy) / d;
+    c = (x * xy - y * xx) / d;
+    e = (n * yy - y * y) / d;
+    f = (x * y - n * xy) / d;
+    g = (n * xx - x * x) / d;
 
     z = zx = zy = 0;
     for (i = 0; i < DEF_CAL_POINT_NUM; i++)
     {
-        z  += (float)psDispCP[i].x;
+        z += (float)psDispCP[i].x;
         zx += (float)psDispCP[i].x * psADCCP[i].x;
         zy += (float)psDispCP[i].x * psADCCP[i].y;
     }
@@ -142,7 +142,7 @@ static int nu_adc_cal_mat_get(const S_COORDINATE_POINT *psDispCP, S_COORDINATE_P
     z = zx = zy = 0;
     for (i = 0; i < DEF_CAL_POINT_NUM; i++)
     {
-        z  += (float)psDispCP[i].y;
+        z += (float)psDispCP[i].y;
         zx += (float)psDispCP[i].y * psADCCP[i].x;
         zy += (float)psDispCP[i].y * psADCCP[i].y;
     }
@@ -167,10 +167,12 @@ static void nu_adc_touch_cal(int32_t *sumx, int32_t *sumy)
     ytemp = *sumy;
     *sumx = (g_sCalMat.c +
              g_sCalMat.a * xtemp +
-             g_sCalMat.b * ytemp) / g_sCalMat.div;
+             g_sCalMat.b * ytemp) /
+            g_sCalMat.div;
     *sumy = (g_sCalMat.f +
              g_sCalMat.d * xtemp +
-             g_sCalMat.e * ytemp) / g_sCalMat.div;
+             g_sCalMat.e * ytemp) /
+            g_sCalMat.div;
 }
 
 static rt_size_t nu_adc_touch_readpoint(struct rt_touch_device *device, void *buf, rt_size_t read_num)
@@ -192,7 +194,9 @@ static rt_size_t nu_adc_touch_readpoint(struct rt_touch_device *device, void *bu
         pPoint[i].track_id = 0;
 
         if (nu_adc_touch_read_xyz((uint32_t *)&sumx, (uint32_t *)&sumy, &bufZ0, &bufZ1, 1) != 1)
+        {
             break;
+        }
 
         if (bufZ0 == 0)
         {
@@ -251,10 +255,10 @@ static rt_err_t nu_adc_touch_control(struct rt_touch_device *device, int cmd, vo
         nu_adc_touch_detect(RT_FALSE);
         break;
 
-    case RT_TOUCH_CTRL_POWER_ON:    /* Touch Power On */
+    case RT_TOUCH_CTRL_POWER_ON: /* Touch Power On */
         return nu_adc_touch_enable(device);
 
-    case RT_TOUCH_CTRL_POWER_OFF:   /* Touch Power Off */
+    case RT_TOUCH_CTRL_POWER_OFF: /* Touch Power Off */
         return nu_adc_touch_disable();
 
     default:
@@ -263,8 +267,7 @@ static rt_err_t nu_adc_touch_control(struct rt_touch_device *device, int cmd, vo
     return RT_EOK;
 }
 
-static struct rt_touch_ops touch_ops =
-{
+static struct rt_touch_ops touch_ops = {
     .touch_readpoint = nu_adc_touch_readpoint,
     .touch_control = nu_adc_touch_control,
 };
@@ -272,7 +275,7 @@ static struct rt_touch_ops touch_ops =
 static void nu_adc_touch_update_calmat(S_CALIBRATION_MATRIX *psNewCalMat)
 {
     if (psNewCalMat &&
-            psNewCalMat->div != 0)
+        psNewCalMat->div != 0)
     {
         rt_memcpy(&g_sCalMat, psNewCalMat, sizeof(S_CALIBRATION_MATRIX));
         g_u32Calibrated = 1;
@@ -284,7 +287,6 @@ static void nu_adc_touch_update_calmat(S_CALIBRATION_MATRIX *psNewCalMat)
                    g_sCalMat.e,
                    g_sCalMat.f,
                    g_sCalMat.div);
-
     }
 }
 
@@ -309,9 +311,9 @@ int rt_hw_adc_touch_init(void)
     return (int)rt_hw_touch_register(&s_NuAdcTouch.dev, "adc_touch", RT_DEVICE_FLAG_INT_RX, RT_NULL);
 }
 
-static rt_thread_t  adc_touch_thread = RT_NULL;
-static rt_sem_t     adc_touch_sem = RT_NULL;
-static int          adc_touch_worker_run = 0;
+static rt_thread_t adc_touch_thread = RT_NULL;
+static rt_sem_t adc_touch_sem = RT_NULL;
+static int adc_touch_worker_run = 0;
 
 static rt_err_t adc_touch_rx_callback(rt_device_t dev, rt_size_t size)
 {
@@ -331,7 +333,6 @@ static rt_err_t adc_request_point(rt_device_t pdev, struct rt_touch_data *psTouc
         {
             ret = RT_EOK;
         }
-
     }
 
     return ret;
@@ -375,7 +376,7 @@ static void lcd_cleanscreen(void)
                 rectinfo.x = 0;
                 rectinfo.y = filled_line_num;
                 rectinfo.width = info.width;
-                rectinfo.height = (i32RemainLineNum > i32LineBufNum) ? i32LineBufNum : i32RemainLineNum ;
+                rectinfo.height = (i32RemainLineNum > i32LineBufNum) ? i32LineBufNum : i32RemainLineNum;
 
                 pixel_count = info.width * rectinfo.height;
                 rt_uint16_t *pu16ShadowBuf = (rt_uint16_t *)info.framebuffer;
@@ -397,8 +398,8 @@ static void lcd_cleanscreen(void)
     }
 }
 
-#define DEF_DOT_NUMBER    9
-#define DOTS_NUMBER       (DEF_DOT_NUMBER*DEF_DOT_NUMBER)
+#define DEF_DOT_NUMBER 9
+#define DOTS_NUMBER    (DEF_DOT_NUMBER * DEF_DOT_NUMBER)
 static void nu_draw_bots(int x, int y)
 {
     if (info.framebuffer != RT_NULL)
@@ -423,7 +424,7 @@ static void nu_draw_bots(int x, int y)
 
         if (info.pixel_format == RTGRAPHIC_PIXEL_FORMAT_RGB565)
         {
-            uint16_t *pu16Start = (bDrawDirect == RT_TRUE) ? (uint16_t *)((uint32_t)info.framebuffer + (start_y) * info.pitch + (start_x * 2)) : (uint16_t *)info.framebuffer;
+            uint16_t *pu16Start = (bDrawDirect == RT_TRUE) ? (uint16_t *)((uint32_t)info.framebuffer + (start_y)*info.pitch + (start_x * 2)) : (uint16_t *)info.framebuffer;
             for (i = 0; i < DEF_DOT_NUMBER; i++)
             {
                 for (j = 0; j < DEF_DOT_NUMBER; j++)
@@ -432,12 +433,14 @@ static void nu_draw_bots(int x, int y)
                     pu16Start++;
                 }
                 if (bDrawDirect)
+                {
                     pu16Start += (info.width - DEF_DOT_NUMBER);
+                }
             }
         }
         else if (info.pixel_format == RTGRAPHIC_PIXEL_FORMAT_ARGB888)
         {
-            uint32_t *pu32Start = (bDrawDirect == RT_TRUE) ? (uint32_t *)((uint32_t)info.framebuffer + (start_y) * info.pitch + (start_x * 4)) : (uint32_t *)info.framebuffer;
+            uint32_t *pu32Start = (bDrawDirect == RT_TRUE) ? (uint32_t *)((uint32_t)info.framebuffer + (start_y)*info.pitch + (start_x * 4)) : (uint32_t *)info.framebuffer;
             for (i = 0; i < DEF_DOT_NUMBER; i++)
             {
                 for (j = 0; j < DEF_DOT_NUMBER; j++)
@@ -446,7 +449,9 @@ static void nu_draw_bots(int x, int y)
                     pu32Start++;
                 }
                 if (bDrawDirect)
+                {
                     pu32Start += (info.width - DEF_DOT_NUMBER);
+                }
             }
         }
         else
@@ -458,9 +463,9 @@ static void nu_draw_bots(int x, int y)
         if (!bDrawDirect)
         {
             /* Region updating */
-            rect.x      = start_x;
-            rect.y      = start_y;
-            rect.width  = DEF_DOT_NUMBER;
+            rect.x = start_x;
+            rect.y = start_y;
+            rect.width = DEF_DOT_NUMBER;
             rect.height = DEF_DOT_NUMBER;
             rt_device_control(lcd_device, RTGRAPHIC_CTRL_RECT_UPDATE, &rect);
         }
@@ -471,26 +476,23 @@ static void nu_draw_bots(int x, int y)
     }
 
     return;
-
 }
 
-#if (DEF_CAL_POINT_NUM==3)
-const S_COORDINATE_POINT sDispPoints[DEF_CAL_POINT_NUM] =
-{
-    {BSP_LCD_WIDTH / 4, BSP_LCD_HEIGHT / 2},
-    {BSP_LCD_WIDTH - BSP_LCD_WIDTH / 4, BSP_LCD_HEIGHT / 4},
-    {BSP_LCD_WIDTH / 2, BSP_LCD_HEIGHT - BSP_LCD_HEIGHT / 4}
+#if (DEF_CAL_POINT_NUM == 3)
+const S_COORDINATE_POINT sDispPoints[DEF_CAL_POINT_NUM] = {
+    { BSP_LCD_WIDTH / 4, BSP_LCD_HEIGHT / 2 },
+    { BSP_LCD_WIDTH - BSP_LCD_WIDTH / 4, BSP_LCD_HEIGHT / 4 },
+    { BSP_LCD_WIDTH / 2, BSP_LCD_HEIGHT - BSP_LCD_HEIGHT / 4 }
 };
-#elif (DEF_CAL_POINT_NUM==5)
-const static S_COORDINATE_POINT sDispPoints[DEF_CAL_POINT_NUM] =
-{
+#elif (DEF_CAL_POINT_NUM == 5)
+const static S_COORDINATE_POINT sDispPoints[DEF_CAL_POINT_NUM] = {
 #define DEF_CUT_PIECES 8
-    {BSP_LCD_WIDTH / DEF_CUT_PIECES, BSP_LCD_HEIGHT / DEF_CUT_PIECES},
-    {BSP_LCD_WIDTH - BSP_LCD_WIDTH / DEF_CUT_PIECES, BSP_LCD_HEIGHT / DEF_CUT_PIECES},
-    {BSP_LCD_WIDTH - BSP_LCD_WIDTH / DEF_CUT_PIECES, BSP_LCD_HEIGHT - BSP_LCD_HEIGHT / DEF_CUT_PIECES},
-    {BSP_LCD_WIDTH / DEF_CUT_PIECES, BSP_LCD_HEIGHT - BSP_LCD_HEIGHT / DEF_CUT_PIECES},
+    { BSP_LCD_WIDTH / DEF_CUT_PIECES, BSP_LCD_HEIGHT / DEF_CUT_PIECES },
+    { BSP_LCD_WIDTH - BSP_LCD_WIDTH / DEF_CUT_PIECES, BSP_LCD_HEIGHT / DEF_CUT_PIECES },
+    { BSP_LCD_WIDTH - BSP_LCD_WIDTH / DEF_CUT_PIECES, BSP_LCD_HEIGHT - BSP_LCD_HEIGHT / DEF_CUT_PIECES },
+    { BSP_LCD_WIDTH / DEF_CUT_PIECES, BSP_LCD_HEIGHT - BSP_LCD_HEIGHT / DEF_CUT_PIECES },
 
-    {BSP_LCD_WIDTH / 2, BSP_LCD_HEIGHT / 2}
+    { BSP_LCD_WIDTH / 2, BSP_LCD_HEIGHT / 2 }
 };
 #endif
 
@@ -503,10 +505,12 @@ static int nu_adc_touch_readfile(void)
     S_CALIBRATION_MATRIX sCalMat;
 
     if (loaded)
+    {
         return 0;
+    }
 
     if (((fd = open(PATH_CALIBRATION_FILE, O_RDONLY, 0)) < 0) ||
-            (read(fd, &sCalMat, sizeof(S_CALIBRATION_MATRIX)) != sizeof(S_CALIBRATION_MATRIX)))
+        (read(fd, &sCalMat, sizeof(S_CALIBRATION_MATRIX)) != sizeof(S_CALIBRATION_MATRIX)))
     {
         goto exit_nu_adc_touch_readfile;
     }
@@ -524,7 +528,9 @@ static int nu_adc_touch_readfile(void)
 exit_nu_adc_touch_readfile:
 
     if (fd >= 0)
+    {
         close(fd);
+    }
 
     return -1;
 }
@@ -654,7 +660,9 @@ static void nu_touch_do_calibration(rt_device_t pdev)
     rt_device_close(lcd_device);
 
     if (s_pfnCalibrationDoneCB)
+    {
         s_pfnCalibrationDoneCB();
+    }
 
     return;
 }
@@ -674,11 +682,13 @@ static void adc_touch_entry(void *parameter)
     if (!pdev)
     {
         rt_kprintf("Not found\n");
-        return ;
+        return;
     }
 
     if (rt_memcmp((void *)&g_sCalMat, (void *)&g_sCalZero, sizeof(S_CALIBRATION_MATRIX)) != 0)
+    {
         g_u32Calibrated = 1;
+    }
 
     result = rt_device_open(pdev, RT_DEVICE_FLAG_INT_RX);
     RT_ASSERT(result == RT_EOK);
@@ -713,9 +723,7 @@ static void adc_touch_entry(void *parameter)
 
         if (adc_request_point(pdev, &touch_point) == RT_EOK)
         {
-            if (touch_point.event == RT_TOUCH_EVENT_DOWN
-                    || touch_point.event == RT_TOUCH_EVENT_UP
-                    || touch_point.event == RT_TOUCH_EVENT_MOVE)
+            if (touch_point.event == RT_TOUCH_EVENT_DOWN || touch_point.event == RT_TOUCH_EVENT_UP || touch_point.event == RT_TOUCH_EVENT_MOVE)
             {
                 nu_touch_inputevent_cb(touch_point.x_coordinate, touch_point.y_coordinate, touch_point.event);
             }
@@ -728,7 +736,6 @@ static void adc_touch_entry(void *parameter)
     result = rt_device_close(pdev);
     RT_ASSERT(result == RT_EOK);
 }
-
 
 /* Support "nu_touch_start" command line in msh mode */
 static rt_err_t nu_touch_start(int argc, char **argv)
@@ -743,11 +750,13 @@ static rt_err_t nu_touch_start(int argc, char **argv)
                                             5);
         adc_touch_worker_run = 1;
         if (adc_touch_thread != RT_NULL)
+        {
             rt_thread_startup(adc_touch_thread);
+        }
     }
     return 0;
 }
-MSH_CMD_EXPORT(nu_touch_start, e.g: start adc touch);
+MSH_CMD_EXPORT(nu_touch_start, e.g : start adc touch);
 
 /* Support "nu_touch_stop" command line in msh mode */
 static rt_err_t nu_touch_stop(int argc, char **argv)
@@ -756,7 +765,7 @@ static rt_err_t nu_touch_stop(int argc, char **argv)
     adc_touch_thread = RT_NULL;
     return 0;
 }
-MSH_CMD_EXPORT(nu_touch_stop, e.g: stop adc touch);
+MSH_CMD_EXPORT(nu_touch_stop, e.g : stop adc touch);
 
 static int nu_touch_autostart(void)
 {

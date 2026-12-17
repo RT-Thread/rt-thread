@@ -13,23 +13,23 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define PORT_OFFSET         0x40
-#define IRQ_MAX_NUM         16            //Max support 32
+#define PORT_OFFSET 0x40
+#define IRQ_MAX_NUM 16 //Max support 32
 
-#define DEFINE_GPIO_IRQ_HANDLER(_port)        \
-void GP##_port##_IRQHandler(void)             \
-{                                             \
-    GPIO_T *port = (GPIO_T *)(GPIOA_BASE + (NU_P##_port * PORT_OFFSET)); \
-    rt_uint32_t int_status;                   \
-    rt_interrupt_enter();                     \
-    int_status = GPIO_GET_INT_FLAG(port, 0xFFFFUL); \
-    pin_irq_hdr(int_status, NU_P##_port);     \
-    GPIO_CLR_INT_FLAG(port, int_status);      \
-    rt_interrupt_leave();                     \
-}
+#define DEFINE_GPIO_IRQ_HANDLER(_port)                                       \
+    void GP##_port##_IRQHandler(void)                                        \
+    {                                                                        \
+        GPIO_T *port = (GPIO_T *)(GPIOA_BASE + (NU_P##_port * PORT_OFFSET)); \
+        rt_uint32_t int_status;                                              \
+        rt_interrupt_enter();                                                \
+        int_status = GPIO_GET_INT_FLAG(port, 0xFFFFUL);                      \
+        pin_irq_hdr(int_status, NU_P##_port);                                \
+        GPIO_CLR_INT_FLAG(port, int_status);                                 \
+        rt_interrupt_leave();                                                \
+    }
 
 #if !defined(GPIO_PIN_DATA)
-    #define GPIO_PIN_DATA   GPIO_PIN_DATA_S
+#define GPIO_PIN_DATA GPIO_PIN_DATA_S
 #endif
 
 /* Types / Structures ---------------------------------------------------------*/
@@ -50,8 +50,7 @@ static int rt_hw_gpio_init(void);
 /* Static Variables ----------------------------------------------------------*/
 static struct rt_pin_irq_hdr pin_irq_hdr_tab[IRQ_MAX_NUM];
 
-static struct rt_pin_ops nu_gpio_ops =
-{
+static struct rt_pin_ops nu_gpio_ops = {
     nu_gpio_mode,
     nu_gpio_write,
     nu_gpio_read,
@@ -61,8 +60,7 @@ static struct rt_pin_ops nu_gpio_ops =
     nu_gpio_pin_get,
 };
 
-static IRQn_Type au32GPIRQ[NU_PORT_CNT] = 
-{
+static IRQn_Type au32GPIRQ[NU_PORT_CNT] = {
     GPA_IRQn,
     GPB_IRQn,
     GPC_IRQn,
@@ -146,7 +144,9 @@ static rt_int32_t nu_find_irqindex(rt_uint32_t pin_index)
     while ((irqindex = nu_ctz(u32PinIrqStatus)) < IRQ_MAX_NUM) /* Count Trailing Zeros -> Find First One */
     {
         if (pin_irq_hdr_tab[irqindex].pin == pin_index)
+        {
             return irqindex;
+        }
 
         u32PinIrqStatus &= ~(1 << irqindex);
     }
@@ -157,7 +157,7 @@ static rt_int32_t nu_find_irqindex(rt_uint32_t pin_index)
 static void pin_irq_hdr(rt_uint32_t irq_status, rt_uint32_t port_index)
 {
     rt_int32_t irqindex, i;
-    rt_int32_t pinindex = port_index * GPIO_PIN_MAX ;
+    rt_int32_t pinindex = port_index * GPIO_PIN_MAX;
 
     while ((i = nu_ctz(irq_status)) < GPIO_PIN_MAX) /* Count Trailing Zeros -> Find First One */
     {
@@ -183,32 +183,46 @@ static rt_base_t nu_gpio_pin_get(const char *name)
 
     /* Get pin number by name */
     if ((name == RT_NULL) || (name[0] != 'P' && name[0] != 'p'))
+    {
         return -(RT_EINVAL);
+    }
 
     port = name[1];
     if ((port >= 'a') && (port <= 'z'))
+    {
         port -= ('a' - 'A');
+    }
 
     port_index = port - 'A';
     if ((port_index < 0) || (port_index >= NU_PORT_CNT))
+    {
         return -(RT_EINVAL);
+    }
 
     if (name[index] == '.')
-        index ++;
+    {
+        index++;
+    }
 
     if (name[index] == '\0')
+    {
         return -(RT_EINVAL);
+    }
 
     do
     {
         if ((name[index] < '0') || (name[index] > '9'))
+        {
             return -(RT_EINVAL);
+        }
 
         number = (number * 10) + (name[index] - '0');
         if (number > 15)
+        {
             return -(RT_EINVAL);
+        }
 
-        index ++;
+        index++;
     } while (name[index] != '\0');
 
     return (port_index << 4) + number;
@@ -285,11 +299,15 @@ static rt_err_t nu_gpio_attach_irq(struct rt_device *device, rt_base_t pin, rt_u
 
     /* Find the index where the pin is already attached in the pool. */
     if ((irqindex = nu_find_irqindex(pin)) >= 0)
+    {
         goto exit_nu_gpio_attach_irq;
+    }
 
     /* Find an available index in the pool. */
-    if ((irqindex = nu_cto(g_u32PinIrqMask)) < IRQ_MAX_NUM)  /* Count Trailing Ones -> Find First Zero */
+    if ((irqindex = nu_cto(g_u32PinIrqMask)) < IRQ_MAX_NUM) /* Count Trailing Ones -> Find First Zero */
+    {
         goto exit_nu_gpio_attach_irq;
+    }
 
     rt_hw_interrupt_enable(level);
 
@@ -373,15 +391,25 @@ static rt_err_t nu_gpio_irq_enable(struct rt_device *device, rt_base_t pin, rt_u
     if (enabled == PIN_IRQ_ENABLE)
     {
         if (pin_irq_hdr_tab[irqindex].mode == PIN_IRQ_MODE_RISING)
+        {
             u32IntAttribs = GPIO_INT_RISING;
+        }
         else if (pin_irq_hdr_tab[irqindex].mode == PIN_IRQ_MODE_FALLING)
+        {
             u32IntAttribs = GPIO_INT_FALLING;
+        }
         else if (pin_irq_hdr_tab[irqindex].mode == PIN_IRQ_MODE_RISING_FALLING)
+        {
             u32IntAttribs = GPIO_INT_BOTH_EDGE;
+        }
         else if (pin_irq_hdr_tab[irqindex].mode == PIN_IRQ_MODE_HIGH_LEVEL)
+        {
             u32IntAttribs = GPIO_INT_HIGH;
+        }
         else if (pin_irq_hdr_tab[irqindex].mode == PIN_IRQ_MODE_LOW_LEVEL)
+        {
             u32IntAttribs = GPIO_INT_LOW;
+        }
         else
         {
             ret = -RT_ERROR;
@@ -406,7 +434,7 @@ exit_nu_gpio_irq_enable:
 static int rt_hw_gpio_init(void)
 {
     rt_int32_t irqindex;
-    for (irqindex = 0; irqindex < IRQ_MAX_NUM ; irqindex++)
+    for (irqindex = 0; irqindex < IRQ_MAX_NUM; irqindex++)
     {
         pin_irq_hdr_tab[irqindex].pin = PIN_IRQ_PIN_NONE;
         pin_irq_hdr_tab[irqindex].hdr = RT_NULL;

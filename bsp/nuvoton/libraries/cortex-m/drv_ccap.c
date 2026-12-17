@@ -10,14 +10,14 @@
 
 /* Defines / Macros ----------------------------------------------------------*/
 #undef LOG_TAG
-#define LOG_TAG                 "drv.ccap"
-#define DBG_TAG                 LOG_TAG
+#define LOG_TAG "drv.ccap"
+#define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
 #if defined(CCAP_INTEN_VIEN_Msk)
-#define NU_CCAP_VIEN_MSK        CCAP_INTEN_VIEN_Msk
+#define NU_CCAP_VIEN_MSK CCAP_INTEN_VIEN_Msk
 #else
-#define NU_CCAP_VIEN_MSK        CCAP_INT_VIEN_Msk
+#define NU_CCAP_VIEN_MSK CCAP_INT_VIEN_Msk
 #endif
 
 /* Types / Structures ---------------------------------------------------------*/
@@ -44,8 +44,7 @@ typedef struct nu_ccap *nu_ccap_t;
 static void nu_ccap_isr(nu_ccap_t ccap);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_ccap nu_ccap_arr[] =
-{
+static struct nu_ccap nu_ccap_arr[] = {
 #if defined(BSP_USING_CCAP0)
     {
         .m_module = {
@@ -84,7 +83,7 @@ static void nu_ccap_isr(nu_ccap_t ccap)
 
     if ((u32CapIntEn & CCAP_INTEN_VIEN_Msk) && (u32CapIntSts & CCAP_INTSTS_VINTF_Msk))
     {
-        CCAP_CLR_INT_FLAG(base, CCAP_INTSTS_VINTF_Msk);     /* Clear Frame end interrupt */
+        CCAP_CLR_INT_FLAG(base, CCAP_INTSTS_VINTF_Msk); /* Clear Frame end interrupt */
         u32EvtMsk |= NU_CCAP_FRAME_END;
     }
 
@@ -96,7 +95,7 @@ static void nu_ccap_isr(nu_ccap_t ccap)
 
     if ((u32CapIntEn & CCAP_INTEN_MEIEN_Msk) && (u32CapIntSts & CCAP_INTSTS_MEINTF_Msk))
     {
-        CCAP_CLR_INT_FLAG(base, CCAP_INTSTS_MEINTF_Msk);    /* Clear Memory error interrupt */
+        CCAP_CLR_INT_FLAG(base, CCAP_INTSTS_MEINTF_Msk); /* Clear Memory error interrupt */
         u32EvtMsk |= NU_CCAP_MEMORY_ERROR;
     }
 #else
@@ -104,7 +103,7 @@ static void nu_ccap_isr(nu_ccap_t ccap)
 
     if ((u32CapInt & (CCAP_INT_VIEN_Msk | CCAP_INT_VINTF_Msk)) == (CCAP_INT_VIEN_Msk | CCAP_INT_VINTF_Msk))
     {
-        CCAP_CLR_INT_FLAG(base, CCAP_INT_VINTF_Msk);     /* Clear Frame end interrupt */
+        CCAP_CLR_INT_FLAG(base, CCAP_INT_VINTF_Msk); /* Clear Frame end interrupt */
         u32EvtMsk |= NU_CCAP_FRAME_END;
     }
 
@@ -116,7 +115,7 @@ static void nu_ccap_isr(nu_ccap_t ccap)
 
     if ((u32CapInt & (CCAP_INT_MEIEN_Msk | CCAP_INT_MEINTF_Msk)) == (CCAP_INT_MEIEN_Msk | CCAP_INT_MEINTF_Msk))
     {
-        CCAP_CLR_INT_FLAG(base, CCAP_INT_MEINTF_Msk);    /* Clear Memory error interrupt */
+        CCAP_CLR_INT_FLAG(base, CCAP_INT_MEINTF_Msk); /* Clear Memory error interrupt */
         u32EvtMsk |= NU_CCAP_MEMORY_ERROR;
     }
 #endif
@@ -140,8 +139,8 @@ static void nu_ccap_isr(nu_ccap_t ccap)
         {
             rt_uint32_t y_size = ccap->sConfig.u32Stride_Planar * ccap->sConfig.sPipeInfo_Planar.u32Height;
             rt_uint32_t pln_size = (ccap->sConfig.sPipeInfo_Planar.u32PixFmt == CCAP_PAR_PLNFMT_YUV420)
-                                   ? (y_size + (y_size / 2))
-                                   : (y_size * 2);
+                                       ? (y_size + (y_size / 2))
+                                       : (y_size * 2);
             rt_hw_cpu_dcache_ops(RT_HW_CACHE_INVALIDATE,
                                  (void *)ccap->sConfig.sPipeInfo_Planar.pu8FarmAddr,
                                  pln_size);
@@ -151,10 +150,14 @@ static void nu_ccap_isr(nu_ccap_t ccap)
 
     /* Invoke callback */
     if (ccap->device.rx_indicate != RT_NULL)
+    {
         ccap->device.rx_indicate(&ccap->device, 1);
+    }
 
     if (ccap->sConfig.pfnEvHndler && u32EvtMsk)
+    {
         ccap->sConfig.pfnEvHndler(ccap->sConfig.pvData, u32EvtMsk);
+    }
 
     base->CTL = base->CTL | CCAP_CTL_UPDATE;
 }
@@ -344,9 +347,9 @@ static rt_err_t ccap_pipe_configure(nu_ccap_t psNuCcap, sensor_mode_info_t psSen
 #else
     CCAP_Open((CCAP_T *)psNuCcap->m_module.base,
               psSensorModeInfo->u32Polarity |
-              psViewInfo->u32PixFmt |
-              psCcapConf->sPipeInfo_Packet.u32PixFmt |
-              psCcapConf->sPipeInfo_Planar.u32PixFmt,
+                  psViewInfo->u32PixFmt |
+                  psCcapConf->sPipeInfo_Packet.u32PixFmt |
+                  psCcapConf->sPipeInfo_Planar.u32PixFmt,
               u32PipeEnabling);
 #endif
 
@@ -489,7 +492,9 @@ static rt_err_t ccap_control(rt_device_t dev, int cmd, void *args)
     rt_err_t ret = -RT_ERROR;
 
     if (psNuCcap == RT_NULL)
+    {
         goto exit_ccap_control;
+    }
 
     switch (cmd)
     {
@@ -497,7 +502,9 @@ static rt_err_t ccap_control(rt_device_t dev, int cmd, void *args)
     {
         ccap_config *psCcapConf = (ccap_config *)args;
         if (args == RT_NULL)
+        {
             goto exit_ccap_control;
+        }
 
         rt_memcpy(&psNuCcap->sConfig, psCcapConf, sizeof(ccap_config));
     }
@@ -535,7 +542,9 @@ static rt_err_t ccap_control(rt_device_t dev, int cmd, void *args)
 
         u32SenClk = *((rt_uint32_t *)args);
         if (u32SenClk > 0)
+        {
             ccap_sensor_setfreq(psNuCcap, u32SenClk);
+        }
     }
     break;
 
@@ -613,8 +622,7 @@ exit_ccap_control:
 }
 
 #ifdef RT_USING_DEVICE_OPS
-static struct rt_device_ops ccap_ops =
-{
+static struct rt_device_ops ccap_ops = {
     .init = ccap_init,
     .open = ccap_open,
     .close = ccap_close,
@@ -628,21 +636,21 @@ static rt_err_t ccap_register(struct rt_device *device, const char *name, void *
 {
     RT_ASSERT(device);
 
-    device->type        = RT_Device_Class_Miscellaneous;
+    device->type = RT_Device_Class_Miscellaneous;
     device->rx_indicate = RT_NULL;
     device->tx_complete = RT_NULL;
 
 #ifdef RT_USING_DEVICE_OPS
-    device->ops         = &ccap_ops;
+    device->ops = &ccap_ops;
 #else
-    device->init        = ccap_init;
-    device->open        = ccap_open;
-    device->close       = ccap_close;
-    device->read        = RT_NULL;
-    device->write       = RT_NULL;
-    device->control     = ccap_control;
+    device->init = ccap_init;
+    device->open = ccap_open;
+    device->close = ccap_close;
+    device->read = RT_NULL;
+    device->write = RT_NULL;
+    device->control = ccap_control;
 #endif
-    device->user_data   = user_data;
+    device->user_data = user_data;
 
     return rt_device_register(device, name, RT_DEVICE_FLAG_RDONLY | RT_DEVICE_FLAG_STANDALONE);
 }

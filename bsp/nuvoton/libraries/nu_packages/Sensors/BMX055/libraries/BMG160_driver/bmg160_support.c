@@ -59,15 +59,15 @@
 *   sensor data using I2C or SPI communication
 *---------------------------------------------------------------------------*/
 #ifdef BMG160_API
-    /*  \Brief: The function is used as I2C bus read
+/*  \Brief: The function is used as I2C bus read
     *  \Return : Status of the I2C read
     *  \param dev_addr : The device address of the sensor
     *  \param reg_addr : Address of the first register, will data is going to be read
     *  \param reg_data : This data read from the sensor, which is hold in an array
     *  \param cnt : The no of byte of data to be read
     */
-    s8 BMG160_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /* \Brief: The function is used as I2C bus write
+s8 BMG160_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/* \Brief: The function is used as I2C bus write
     *  \Return : Status of the I2C write
     *  \param dev_addr : The device address of the sensor
     *  \param reg_addr : Address of the first register, will data is going to be written
@@ -75,8 +75,8 @@
     *      will be used for write the value into the register
     *  \param cnt : The no of byte of data to be write
     */
-    s8 BMG160_I2C_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /*  \Brief: The function is used as SPI bus write
+s8 BMG160_I2C_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/*  \Brief: The function is used as SPI bus write
     *  \Return : Status of the SPI write
     *  \param dev_addr : The device address of the sensor
     *  \param reg_addr : Address of the first register, will data is going to be written
@@ -84,19 +84,19 @@
     *      will be used for write the value into the register
     *  \param cnt : The no of byte of data to be write
     */
-    s8 BMG160_SPI_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /*  \Brief: The function is used as SPI bus read
+s8 BMG160_SPI_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/*  \Brief: The function is used as SPI bus read
     *  \Return : Status of the SPI read
     *  \param dev_addr : The device address of the sensor
     *  \param reg_addr : Address of the first register, will data is going to be read
     *  \param reg_data : This data read from the sensor, which is hold in an array
     *  \param cnt : The no of byte of data to be read */
-    s8 BMG160_SPI_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /*
+s8 BMG160_SPI_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/*
     * \Brief: SPI/I2C init routine
     */
-    s8 I2C_routine(void);
-    s8 SPI_routine(void);
+s8 I2C_routine(void);
+s8 SPI_routine(void);
 #endif
 /********************End of I2C/SPI function declarations***********************/
 /*  Brief : The delay routine
@@ -134,7 +134,7 @@ s32 bmg160_data_readout_template(void)
     /* structure used for read the sensor data - xyz and interrupt status*/
     struct bmg160_data_t gyro_xyzi_data;
     /* variable used for read the gyro bandwidth data*/
-    u8  v_gyro_value_u8 = BMG160_INIT_VALUE;
+    u8 v_gyro_value_u8 = BMG160_INIT_VALUE;
     /* variable used for set the gyro bandwidth data*/
     u8 v_bw_u8 = BMG160_INIT_VALUE;
     /* result of communication results*/
@@ -184,7 +184,7 @@ s32 bmg160_data_readout_template(void)
     /* This API used to Write the bandwidth of the gyro sensor
         input value have to be give 0x10 bit BMG160_INIT_VALUE to 3
         The bandwidth set from the register */
-    v_bw_u8 = C_BMG160_BW_230HZ_U8X;/* set gyro bandwidth of 230Hz*/
+    v_bw_u8 = C_BMG160_BW_230HZ_U8X; /* set gyro bandwidth of 230Hz*/
     com_rslt += bmg160_set_bw(v_bw_u8);
 
     /* This API used to read back the written value of bandwidth for gyro*/
@@ -196,14 +196,14 @@ s32 bmg160_data_readout_template(void)
     ************************* START READ SENSOR DATA(X,Y and Z axis) *********
     *-------------------------------------------------------------------------*/
     /******************* Read Gyro data xyz**********************/
-    com_rslt += bmg160_get_data_X(&v_gyro_datax_s16);/* Read the gyro X data*/
+    com_rslt += bmg160_get_data_X(&v_gyro_datax_s16); /* Read the gyro X data*/
 
-    com_rslt += bmg160_get_data_Y(&v_gyro_datay_s16);/* Read the gyro Y data*/
+    com_rslt += bmg160_get_data_Y(&v_gyro_datay_s16); /* Read the gyro Y data*/
 
-    com_rslt += bmg160_get_data_Z(&v_gyro_dataz_s16);/* Read the gyro Z data*/
+    com_rslt += bmg160_get_data_Z(&v_gyro_dataz_s16); /* Read the gyro Z data*/
 
     /* accessing the  bmg160_data_t parameter by using data_gyro*/
-    com_rslt += bmg160_get_data_XYZ(&data_gyro);/* Read the gyro XYZ data*/
+    com_rslt += bmg160_get_data_XYZ(&data_gyro); /* Read the gyro XYZ data*/
 
     /* accessing the bmg160_data_t parameter by using gyro_xyzi_data*/
     /* Read the gyro XYZ data and interrupt status*/
@@ -246,7 +246,6 @@ s32 bmg160_data_readout_template(void)
  *--------------------------------------------------------------------------*/
 s8 I2C_routine(void)
 {
-
     bmg160.bus_write = BMG160_I2C_bus_write;
     bmg160.bus_read = BMG160_I2C_bus_read;
     bmg160.delay_msec = BMG160_delay_msek;
@@ -267,7 +266,6 @@ s8 I2C_routine(void)
  *-------------------------------------------------------------------------*/
 s8 SPI_routine(void)
 {
-
     bmg160.bus_write = BMG160_SPI_bus_write;
     bmg160.bus_read = BMG160_SPI_bus_read;
     bmg160.delay_msec = BMG160_delay_msek;
@@ -278,9 +276,9 @@ s8 SPI_routine(void)
 /************** I2C/SPI buffer length ******/
 #define I2C_BUFFER_LEN 8
 #define SPI_BUFFER_LEN 5
-#define MASK_DATA1  0xFF
-#define MASK_DATA2  0x80
-#define MASK_DATA3  0x7F
+#define MASK_DATA1     0xFF
+#define MASK_DATA2     0x80
+#define MASK_DATA3     0x7F
 /*-------------------------------------------------------------------*
 *
 *   This is a sample code for read and write the data by using I2C/SPI
@@ -334,7 +332,7 @@ s8 BMG160_I2C_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 s8 BMG160_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 {
     s32 iError = BMG160_INIT_VALUE;
-    u8 array[I2C_BUFFER_LEN] = {BMG160_INIT_VALUE};
+    u8 array[I2C_BUFFER_LEN] = { BMG160_INIT_VALUE };
     u8 stringpos = BMG160_INIT_VALUE;
     array[BMG160_INIT_VALUE] = reg_addr;
     /* Please take the below function as your reference
@@ -363,7 +361,7 @@ s8 BMG160_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 s8 BMG160_SPI_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 {
     s32 iError = BMG160_INIT_VALUE;
-    u8 array[SPI_BUFFER_LEN] = {MASK_DATA1};
+    u8 array[SPI_BUFFER_LEN] = { MASK_DATA1 };
     u8 stringpos;
     /*  For the SPI mode only 7 bits of register addresses are used.
     The MSB of register address is declared the bit what functionality it is

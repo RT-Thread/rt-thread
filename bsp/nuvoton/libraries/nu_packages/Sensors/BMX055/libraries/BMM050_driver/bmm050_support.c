@@ -60,7 +60,7 @@
  *  sensor data using I2C or SPI communication
  *----------------------------------------------------------------------------*/
 #ifdef BMM050_API
-    /*  \Brief: The function is used as I2C bus read
+/*  \Brief: The function is used as I2C bus read
     *  \Return : Status of the I2C read
     *  \param dev_addr : The device address of the sensor
     *  \param reg_addr : Address of the first register,
@@ -69,8 +69,8 @@
     *        which is hold in an array
     *  \param cnt : The no of byte of data to be read
     */
-    s8 BMM050_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /* \Brief: The function is used as I2C bus write
+s8 BMM050_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/* \Brief: The function is used as I2C bus write
     *  \Return : Status of the I2C write
     *  \param dev_addr : The device address of the sensor
     *  \param reg_addr : Address of the first register,
@@ -79,8 +79,8 @@
     *      will be used for write the value into the register
     *  \param cnt : The no of byte of data to be write
     */
-    s8 BMM050_I2C_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /*  \Brief: The function is used as SPI bus write
+s8 BMM050_I2C_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/*  \Brief: The function is used as SPI bus write
     *  \Return : Status of the SPI write
     *  \param dev_addr : The device address of the sensor
     *  \param reg_addr : Address of the first register,
@@ -89,8 +89,8 @@
     *      will be used for write the value into the register
     *  \param cnt : The no of byte of data to be write
     */
-    s8 BMM050_SPI_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /*  \Brief: The function is used as SPI bus read
+s8 BMM050_SPI_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/*  \Brief: The function is used as SPI bus read
     *  \Return : Status of the SPI read
     *  \param dev_addr : The device address of the sensor
     *  \param reg_addr : Address of the first register,
@@ -99,12 +99,12 @@
     *             which is hold in an array
     *  \param cnt : The no of byte of data to be read
     */
-    s8 BMM050_SPI_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
-    /*
+s8 BMM050_SPI_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt);
+/*
     * \Brief: SPI/I2C init routine
     */
-    s8 I2C_routine(void);
-    s8 SPI_routine(void);
+s8 I2C_routine(void);
+s8 SPI_routine(void);
 #endif
 /********************End of I2C/SPI function declarations*********************/
 /*  Brief : The delay routine
@@ -185,7 +185,7 @@ s32 bmm050_data_readout_template(void)
     /* This API used to Write the data rate of the sensor, input
     value have to be given
     data rate value set from the register 0x4C bit 3 to 5*/
-    v_data_rate_value_u8 = BMM050_DATA_RATE_30HZ;/* set data rate of 30Hz*/
+    v_data_rate_value_u8 = BMM050_DATA_RATE_30HZ; /* set data rate of 30Hz*/
     com_rslt += bmm050_set_data_rate(v_data_rate_value_u8);
 
     /* This API used to read back the written value of data rate*/
@@ -199,7 +199,6 @@ s32 bmm050_data_readout_template(void)
     /* accessing the bmm050_mdata parameter by using data*/
     /* Reads the mag x y z data*/
     com_rslt += bmm050_read_mag_data_XYZ(&data);
-
 
     /* accessing the bmm050_mdata_float parameter by using data_float*/
     /* Reads mag xyz data output as 32bit value*/
@@ -271,13 +270,13 @@ s8 SPI_routine(void)
 }
 
 /************** SPI/I2C buffer length ******/
-#define I2C_BUFFER_LEN 8
-#define SPI_BUFFER_LEN 5
-#define MASK_DATA1  0xFF
-#define MASK_DATA2  0x80
-#define MASK_DATA3  0x7F
-#define C_BMM050_ONE_U8X    (1)
-#define C_BMM050_TWO_U8X    (2)
+#define I2C_BUFFER_LEN   8
+#define SPI_BUFFER_LEN   5
+#define MASK_DATA1       0xFF
+#define MASK_DATA2       0x80
+#define MASK_DATA3       0x7F
+#define C_BMM050_ONE_U8X (1)
+#define C_BMM050_TWO_U8X (2)
 
 /*-------------------------------------------------------------------*
 *
@@ -303,7 +302,9 @@ s8 BMM050_I2C_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 
     array[BMM050_INIT_VALUE] = reg_addr;
     for (stringpos = BMM050_INIT_VALUE; stringpos < cnt; stringpos++)
+    {
         array[stringpos + C_BMM050_ONE_U8X] = *(reg_data + stringpos);
+    }
     /*
     * Please take the below function as your reference for
     * write the data using I2C communication
@@ -335,7 +336,7 @@ s8 BMM050_I2C_bus_write(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 s8 BMM050_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 {
     s32 iError = BMM050_INIT_VALUE;
-    u8 array[I2C_BUFFER_LEN] = {BMM050_INIT_VALUE};
+    u8 array[I2C_BUFFER_LEN] = { BMM050_INIT_VALUE };
     u8 stringpos = BMM050_INIT_VALUE;
 
     array[BMM050_INIT_VALUE] = reg_addr;
@@ -350,7 +351,9 @@ s8 BMM050_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
      * and FAILURE defined as -C_BMM050_ONE_U8X
      */
     for (stringpos = BMM050_INIT_VALUE; stringpos < cnt; stringpos++)
+    {
         *(reg_data + stringpos) = array[stringpos];
+    }
 
     return (s8)iError;
 }
@@ -367,7 +370,7 @@ s8 BMM050_I2C_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 s8 BMM050_SPI_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
 {
     s32 iError = BMM050_INIT_VALUE;
-    u8 array[SPI_BUFFER_LEN] = {MASK_DATA1};
+    u8 array[SPI_BUFFER_LEN] = { MASK_DATA1 };
     u8 stringpos;
     /*  For the SPI mode only 7 bits of register addresses are used.
     The MSB of register address is declared the bit what functionality it is
@@ -392,7 +395,9 @@ s8 BMM050_SPI_bus_read(u8 dev_addr, u8 reg_addr, u8 *reg_data, u8 cnt)
     * For more information please refer data sheet SPI communication:
     */
     for (stringpos = BMM050_INIT_VALUE; stringpos < cnt; stringpos++)
+    {
         *(reg_data + stringpos) = array[stringpos + C_BMM050_ONE_U8X];
+    }
 
     return (s8)iError;
 }

@@ -12,49 +12,49 @@
 #include <sys/time.h>
 
 #define DBG_ENABLE
-#define DBG_LEVEL DBG_LOG
-#define DBG_SECTION_NAME  "rv3032c7"
+#define DBG_LEVEL        DBG_LOG
+#define DBG_SECTION_NAME "rv3032c7"
 #define DBG_COLOR
 #include <rtdbg.h>
 
-#define RV3032_ADDR          0x51
-#define TIME_ARRAY_LENGTH    8 // Total number of writable values in device
+#define RV3032_ADDR       0x51
+#define TIME_ARRAY_LENGTH 8 // Total number of writable values in device
 
-#define BCDtoDEC(val)        ((( (val) / 0x10) * 10 ) + ( (val) % 0x10 ))
-#define DECtoBCD(val)        ((( (val) / 10 ) * 0x10 ) + ( (val) % 10 ))
+#define BCDtoDEC(val) ((((val) / 0x10) * 10) + ((val) % 0x10))
+#define DECtoBCD(val) ((((val) / 10) * 0x10) + ((val) % 10))
 
-#define RV3032_HUNDREDTHS            0x00
-#define RV3032_SECONDS               0x01
-#define RV3032_MINUTES               0x02
-#define RV3032_HOURS                 0x03
-#define RV3032_WEEKDAYS              0x04
-#define RV3032_DATE                  0x05
-#define RV3032_MONTHS                0x06
-#define RV3032_YEARS                 0x07
+#define RV3032_HUNDREDTHS 0x00
+#define RV3032_SECONDS    0x01
+#define RV3032_MINUTES    0x02
+#define RV3032_HOURS      0x03
+#define RV3032_WEEKDAYS   0x04
+#define RV3032_DATE       0x05
+#define RV3032_MONTHS     0x06
+#define RV3032_YEARS      0x07
 
 enum time_order
 {
-    TIME_HUNDREDTHS,    // 0
-    TIME_SECONDS,       // 1
-    TIME_MINUTES,       // 2
-    TIME_HOURS,         // 3
-    TIME_WEEKDAY,       // 4
-    TIME_DATE,          // 5
-    TIME_MONTH,         // 6
-    TIME_YEAR,          // 7
+    TIME_HUNDREDTHS, // 0
+    TIME_SECONDS,    // 1
+    TIME_MINUTES,    // 2
+    TIME_HOURS,      // 3
+    TIME_WEEKDAY,    // 4
+    TIME_DATE,       // 5
+    TIME_MONTH,      // 6
+    TIME_YEAR,       // 7
 };
 
 struct rtc_rv3032c7
 {
-    struct rt_device  dev;
+    struct rt_device dev;
     uint32_t u32MagicNum;
     struct rt_i2c_bus_device *i2cbus;
-} ;
-typedef struct rtc_rv3032c7  *rtc_rv3032c7_t;
+};
+typedef struct rtc_rv3032c7 *rtc_rv3032c7_t;
 
-#define DEF_MAGIC_NUM  0x94879487
+#define DEF_MAGIC_NUM 0x94879487
 
-static int rv3032c7_i2c_write(struct rt_i2c_bus_device *i2cbus, uint8_t *pu8Data,  uint8_t u8Len)
+static int rv3032c7_i2c_write(struct rt_i2c_bus_device *i2cbus, uint8_t *pu8Data, uint8_t u8Len)
 {
     struct rt_i2c_msg msg;
 
@@ -62,10 +62,10 @@ static int rv3032c7_i2c_write(struct rt_i2c_bus_device *i2cbus, uint8_t *pu8Data
     RT_ASSERT(pu8Data);
     RT_ASSERT(u8Len);
 
-    msg.addr  = RV3032_ADDR;                  /* Slave address */
-    msg.flags = RT_I2C_WR;                    /* Write flag */
-    msg.buf   = (rt_uint8_t *)&pu8Data[0];  /* Slave register address */
-    msg.len   = u8Len;                        /* Number of bytes sent */
+    msg.addr = RV3032_ADDR;              /* Slave address */
+    msg.flags = RT_I2C_WR;               /* Write flag */
+    msg.buf = (rt_uint8_t *)&pu8Data[0]; /* Slave register address */
+    msg.len = u8Len;                     /* Number of bytes sent */
 
     if (rt_i2c_transfer(i2cbus, &msg, 1) != 1)
     {
@@ -76,7 +76,7 @@ static int rv3032c7_i2c_write(struct rt_i2c_bus_device *i2cbus, uint8_t *pu8Data
     return RT_EOK;
 }
 
-static int rv3032c7_i2c_read(struct rt_i2c_bus_device *i2cbus, uint8_t *pu8Data,  uint8_t u8Len)
+static int rv3032c7_i2c_read(struct rt_i2c_bus_device *i2cbus, uint8_t *pu8Data, uint8_t u8Len)
 {
     struct rt_i2c_msg msgs[2];
 
@@ -84,15 +84,15 @@ static int rv3032c7_i2c_read(struct rt_i2c_bus_device *i2cbus, uint8_t *pu8Data,
     RT_ASSERT(pu8Data);
     RT_ASSERT(u8Len);
 
-    msgs[0].addr  = RV3032_ADDR;                /* Slave address */
-    msgs[0].flags = RT_I2C_WR;                  /* Write flag */
-    msgs[0].buf   = (rt_uint8_t *)&pu8Data[0];  /* Number of bytes sent */
-    msgs[0].len   = 1;                          /* Number of bytes read */
+    msgs[0].addr = RV3032_ADDR;              /* Slave address */
+    msgs[0].flags = RT_I2C_WR;               /* Write flag */
+    msgs[0].buf = (rt_uint8_t *)&pu8Data[0]; /* Number of bytes sent */
+    msgs[0].len = 1;                         /* Number of bytes read */
 
-    msgs[1].addr  = RV3032_ADDR;                /* Slave address */
-    msgs[1].flags = RT_I2C_RD;                  /* Read flag */
-    msgs[1].buf   = (rt_uint8_t *)&pu8Data[1] ; /* Read data pointer */
-    msgs[1].len   = u8Len;                      /* Number of bytes read */
+    msgs[1].addr = RV3032_ADDR;              /* Slave address */
+    msgs[1].flags = RT_I2C_RD;               /* Read flag */
+    msgs[1].buf = (rt_uint8_t *)&pu8Data[1]; /* Read data pointer */
+    msgs[1].len = u8Len;                     /* Number of bytes read */
 
     if (rt_i2c_transfer(i2cbus, &msgs[0], 2) != 2)
     {
@@ -110,15 +110,15 @@ static int rv3032c7_eeprom_pmu_bsm_init(void)
     10 Enables the Level Switching Mode (LSM). Switchover when VDD < VTH:LSM (2.0 V) AND VBACKUP > VTH:LSM (2.0 V). When VDD < VTH:LSM (2.0 V), PMU is in DSM Mode.
     11 Switchover Disabled
     */
-#define BSM_Pos                    (4)
-#define BSM_Msk                    (0x3 << BSM_Pos)
-#define BSM_SWITCHOVER_DISABLED    (0 << BSM_Pos)
-#define BSM_SWITCHING_DSM          (1 << BSM_Pos)
-#define BSM_SWITCHING_LSM          (2 << BSM_Pos)
+#define BSM_Pos                 (4)
+#define BSM_Msk                 (0x3 << BSM_Pos)
+#define BSM_SWITCHOVER_DISABLED (0 << BSM_Pos)
+#define BSM_SWITCHING_DSM       (1 << BSM_Pos)
+#define BSM_SWITCHING_LSM       (2 << BSM_Pos)
 
-#define RTC_BSM_REG                 0xc0
+#define RTC_BSM_REG 0xc0
 
-    uint8_t pmu[4] = {0};
+    uint8_t pmu[4] = { 0 };
     rtc_rv3032c7_t rtc;
 
     rtc = (rtc_rv3032c7_t)rt_device_find("rtc");
@@ -134,7 +134,7 @@ static int rv3032c7_eeprom_pmu_bsm_init(void)
 
     pmu[0] = RTC_BSM_REG; // PMU register address
 
-    if (RT_EOK != rv3032c7_i2c_read(rtc->i2cbus, &pmu[0],  1))
+    if (RT_EOK != rv3032c7_i2c_read(rtc->i2cbus, &pmu[0], 1))
     {
         LOG_E("Failed to read PMU register");
         return -1;
@@ -160,27 +160,26 @@ static int rv3032c7_eeprom_pmu_bsm_init(void)
 INIT_APP_EXPORT(rv3032c7_eeprom_pmu_bsm_init);
 MSH_CMD_EXPORT(rv3032c7_eeprom_pmu_bsm_init, RV3032 PMU);
 
-
 static rt_err_t rv3032c7_set_time(rtc_rv3032c7_t rtc, time_t *time)
 {
     struct tm sTm;
-    uint8_t payload[TIME_ARRAY_LENGTH] = {0};
+    uint8_t payload[TIME_ARRAY_LENGTH] = { 0 };
 
-    if (*time < 946684800)    // 2000-01-01 00:00:00
+    if (*time < 946684800) // 2000-01-01 00:00:00
     {
         return -RT_ERROR;
     }
 
     gmtime_r(time, &sTm);
 
-    payload[0]            = RV3032_SECONDS;
+    payload[0] = RV3032_SECONDS;
     payload[TIME_SECONDS] = DECtoBCD(sTm.tm_sec);
     payload[TIME_MINUTES] = DECtoBCD(sTm.tm_min);
-    payload[TIME_HOURS]   = DECtoBCD(sTm.tm_hour);
+    payload[TIME_HOURS] = DECtoBCD(sTm.tm_hour);
     payload[TIME_WEEKDAY] = 1 << sTm.tm_wday;
-    payload[TIME_DATE]    = DECtoBCD(sTm.tm_mday);
-    payload[TIME_MONTH]   = DECtoBCD(sTm.tm_mon + 1);
-    payload[TIME_YEAR]    = DECtoBCD(sTm.tm_year - 100);
+    payload[TIME_DATE] = DECtoBCD(sTm.tm_mday);
+    payload[TIME_MONTH] = DECtoBCD(sTm.tm_mon + 1);
+    payload[TIME_YEAR] = DECtoBCD(sTm.tm_year - 100);
 
     // Set RTC
     return rv3032c7_i2c_write(rtc->i2cbus, &payload[0], TIME_ARRAY_LENGTH);
@@ -189,9 +188,9 @@ static rt_err_t rv3032c7_set_time(rtc_rv3032c7_t rtc, time_t *time)
 static rt_err_t rv3032c7_get_time(rtc_rv3032c7_t rtc, time_t *time)
 {
     struct tm sTm;
-    uint8_t payload[TIME_ARRAY_LENGTH] = {0};
+    uint8_t payload[TIME_ARRAY_LENGTH] = { 0 };
 
-    payload[0]  = RV3032_SECONDS;
+    payload[0] = RV3032_SECONDS;
     if (rv3032c7_i2c_read(rtc->i2cbus, &payload[0], TIME_ARRAY_LENGTH - 1) != RT_EOK)
     {
         goto exit_rv3032c7_get_time;
@@ -200,11 +199,11 @@ static rt_err_t rv3032c7_get_time(rtc_rv3032c7_t rtc, time_t *time)
     sTm.tm_isdst = -1;
     sTm.tm_yday = 0;
     sTm.tm_wday = 0;
-    sTm.tm_sec  = BCDtoDEC(payload[TIME_SECONDS]);
-    sTm.tm_min  = BCDtoDEC(payload[TIME_MINUTES]);
+    sTm.tm_sec = BCDtoDEC(payload[TIME_SECONDS]);
+    sTm.tm_min = BCDtoDEC(payload[TIME_MINUTES]);
     sTm.tm_hour = BCDtoDEC(payload[TIME_HOURS]);
     sTm.tm_mday = BCDtoDEC(payload[TIME_DATE]);
-    sTm.tm_mon  = BCDtoDEC(payload[TIME_MONTH]) - 1;
+    sTm.tm_mon = BCDtoDEC(payload[TIME_MONTH]) - 1;
     sTm.tm_year = BCDtoDEC(payload[TIME_YEAR]) + 100;
 
     /* Return time */
@@ -221,7 +220,9 @@ exit_rv3032c7_get_time:
 static rt_err_t rtc_rv3032c7_control(rt_device_t dev, int cmd, void *args)
 {
     if (!dev || !args)
+    {
         return -(RT_EINVAL);
+    }
 
     switch (cmd)
     {

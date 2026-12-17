@@ -40,7 +40,8 @@
 #include "lwip/apps/snmpv3.h"
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
 #if LWIP_SNMP && LWIP_SNMP_V3

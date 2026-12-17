@@ -11,17 +11,17 @@
 #include "drv_pdma.h"
 
 #if !defined(NU_I2S_DMA_FIFO_SIZE)
-    #define NU_I2S_DMA_FIFO_SIZE (RT_AUDIO_RECORD_PIPE_SIZE)
+#define NU_I2S_DMA_FIFO_SIZE (RT_AUDIO_RECORD_PIPE_SIZE)
 #endif
 #if !defined(NU_I2S_DMA_BUF_BLOCK_NUMBER)
 
-    #define NU_I2S_DMA_BUF_BLOCK_NUMBER (2)
+#define NU_I2S_DMA_BUF_BLOCK_NUMBER (2)
 #endif
-#if ( (NU_I2S_DMA_FIFO_SIZE % NU_I2S_DMA_BUF_BLOCK_NUMBER) != 0 )
-    #error "Please give an aligned definition"
+#if ((NU_I2S_DMA_FIFO_SIZE % NU_I2S_DMA_BUF_BLOCK_NUMBER) != 0)
+#error "Please give an aligned definition"
 #endif
 
-#define NU_I2S_DMA_BUF_BLOCK_SIZE (NU_I2S_DMA_FIFO_SIZE/NU_I2S_DMA_BUF_BLOCK_NUMBER)
+#define NU_I2S_DMA_BUF_BLOCK_SIZE (NU_I2S_DMA_FIFO_SIZE / NU_I2S_DMA_BUF_BLOCK_NUMBER)
 
 typedef enum
 {
@@ -63,7 +63,7 @@ struct nu_i2s_dai
     rt_int32_t pdma_perp;
     rt_int32_t pdma_chanid;
     rt_uint8_t *fifo;
-    rt_int32_t  fifo_block_idx;
+    rt_int32_t fifo_block_idx;
     nu_pdma_desc_t pdma_descs[NU_I2S_DMA_BUF_BLOCK_NUMBER];
 };
 typedef struct nu_i2s_dai *nu_i2s_dai_t;

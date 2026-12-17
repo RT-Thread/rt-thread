@@ -65,7 +65,9 @@ void lv_draw_2dge_fill(lv_draw_unit_t *draw_unit, const lv_draw_fill_dsc_t *dsc,
 
     lv_area_t blend_area;
     if (!_lv_area_intersect(&blend_area, &rel_coords, &rel_clip_area))
+    {
         return; /*Fully clipped, nothing to do*/
+    }
 
     {
         uint8_t *dest_buf = draw_buf->data;
@@ -87,7 +89,7 @@ void lv_draw_2dge_fill(lv_draw_unit_t *draw_unit, const lv_draw_fill_dsc_t *dsc,
           * @return none
           */
         void ge2dInit(int bpp, int width, int height, void *destination);
-        ge2dInit(px_size << 3,  dest_stride / px_size, dest_h, (void *)dest_buf);
+        ge2dInit(px_size << 3, dest_stride / px_size, dest_h, (void *)dest_buf);
 
         /**
           * @brief Set the clip rectangle. (top-left to down-right).
@@ -113,15 +115,17 @@ void lv_draw_2dge_fill(lv_draw_unit_t *draw_unit, const lv_draw_fill_dsc_t *dsc,
         void ge2dFill_Solid(int dx, int dy, int width, int height, int color);
 
         if (px_size == 4)
+        {
             ge2dFill_Solid(dest_area->x1, dest_area->y1, dest_w, dest_h, lv_color_to_u32(dsc->color));
+        }
         else if (px_size == 2)
+        {
             ge2dFill_Solid_RGB565(dest_area->x1, dest_area->y1, dest_w, dest_h, lv_color_to_u16(dsc->color));
+        }
 
         ge2dClip_SetClip(-1, 0, 0, 0);
         // -> Leave GE2D
     }
-
-
 }
 
 #endif /*LV_USE_DRAW_2DGE*/

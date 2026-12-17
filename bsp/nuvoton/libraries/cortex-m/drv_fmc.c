@@ -16,86 +16,77 @@
 #define NU_SUPPORT_NONALIGN
 
 /* Get byte offset within a word (0, 8, 16, 24) */
-#define NU_GETBYTE_OFST(addr)         (((addr) & 0x3) * 8)
+#define NU_GETBYTE_OFST(addr) (((addr) & 0x3) * 8)
 /* Get word-aligned address (4-byte aligned) */
-#define NU_GET_WALIGN(addr)           ((addr) & ~0x3)
+#define NU_GET_WALIGN(addr) ((addr) & ~0x3)
 /* Get double-word-aligned address (8-byte aligned) */
-#define NU_GET_DWALIGN(addr)          ((addr) & ~0x7)
+#define NU_GET_DWALIGN(addr) ((addr) & ~0x7)
 /* Get lowest 2 bits (for word alignment checks) */
-#define NU_GET_LSB2BIT(addr)          ((addr) & 0x3)
+#define NU_GET_LSB2BIT(addr) ((addr) & 0x3)
 /* Get lowest 3 bits (for double-word alignment checks) */
-#define NU_GET_LSB3BIT(addr)          ((addr) & 0x7)
+#define NU_GET_LSB3BIT(addr) ((addr) & 0x7)
 
 /* Types / Structures ---------------------------------------------------------*/
 
 /* Static Function Prototypes ------------------------------------------------*/
 #if defined(RT_USING_FAL)
-    static int aprom_read(long offset, rt_uint8_t *buf, size_t size);
-    static int aprom_write(long offset, const rt_uint8_t *buf, size_t size);
-    static int aprom_erase(long offset, size_t size);
+static int aprom_read(long offset, rt_uint8_t *buf, size_t size);
+static int aprom_write(long offset, const rt_uint8_t *buf, size_t size);
+static int aprom_erase(long offset, size_t size);
 
-    static int ldrom_read(long offset, rt_uint8_t *buf, size_t size);
-    static int ldrom_write(long offset, const rt_uint8_t *buf, size_t size);
-    static int ldrom_erase(long offset, size_t size);
+static int ldrom_read(long offset, rt_uint8_t *buf, size_t size);
+static int ldrom_write(long offset, const rt_uint8_t *buf, size_t size);
+static int ldrom_erase(long offset, size_t size);
 
 #if defined(FMC_DATA_FLASH_BASE)
-    static int dataflash_read(long offset, rt_uint8_t *buf, size_t size);
-    static int dataflash_write(long offset, const rt_uint8_t *buf, size_t size);
-    static int dataflash_erase(long offset, size_t size);
+static int dataflash_read(long offset, rt_uint8_t *buf, size_t size);
+static int dataflash_write(long offset, const rt_uint8_t *buf, size_t size);
+static int dataflash_erase(long offset, size_t size);
 #endif
 
-#endif  /* RT_USING_FAL */
+#endif /* RT_USING_FAL */
 static int nu_fmc_init(void);
 
 /* Static Variables ----------------------------------------------------------*/
 static rt_mutex_t g_mutex_fmc = RT_NULL;
 
 #if defined(RT_USING_FAL)
-const struct fal_flash_dev g_falFMC_AP =
-{
+const struct fal_flash_dev g_falFMC_AP = {
     "FMC_AP",
     FMC_APROM_BASE,
     FMC_APROM_SIZE,
     FMC_FLASH_PAGE_SIZE,
-    {
-        RT_NULL,
-        aprom_read,
-        aprom_write,
-        aprom_erase
-    }
+    { RT_NULL,
+      aprom_read,
+      aprom_write,
+      aprom_erase }
 };
 
-const struct fal_flash_dev g_falFMC_LD =
-{
+const struct fal_flash_dev g_falFMC_LD = {
     "FMC_LD",
     FMC_LDROM_BASE,
     FMC_LDROM_SIZE,
     FMC_FLASH_PAGE_SIZE,
-    {
-        RT_NULL,
-        ldrom_read,
-        ldrom_write,
-        ldrom_erase
-    }
+    { RT_NULL,
+      ldrom_read,
+      ldrom_write,
+      ldrom_erase }
 };
 
 #if defined(FMC_DATA_FLASH_BASE)
-const struct fal_flash_dev g_falFMC_DF =
-{
+const struct fal_flash_dev g_falFMC_DF = {
     "FMC_DF",
     FMC_DATA_FLASH_BASE,
     FMC_DATA_FLASH_SIZE,
     FMC_FLASH_PAGE_SIZE,
-    {
-        RT_NULL,
-        dataflash_read,
-        dataflash_write,
-        dataflash_erase
-    }
+    { RT_NULL,
+      dataflash_read,
+      dataflash_write,
+      dataflash_erase }
 };
 #endif
 
-#endif  /* RT_USING_FAL */
+#endif /* RT_USING_FAL */
 
 /* Functions Implementation --------------------------------------------------*/
 
@@ -113,13 +104,17 @@ static int _nu_fmc_read_unlocked(long addr, rt_uint8_t *buf, size_t size)
     rt_uint32_t isp_rdata = 0;
 
     if ((buf == RT_NULL) || (size == 0))
+    {
         return 0;
+    }
 
     addr_end = (rt_uint32_t)addr + size;
 
     // If address is not word-aligned, read the aligned word first
     if (NU_GET_LSB2BIT(addr))
+    {
         isp_rdata = FMC_Read(NU_GET_WALIGN(addr));
+    }
 
     for (; (rt_uint32_t)addr < addr_end;)
     {
@@ -149,7 +144,9 @@ int nu_fmc_read(long addr, rt_uint8_t *buf, size_t size)
     int ret;
 
     if ((buf == RT_NULL) || (size == 0))
+    {
         return 0;
+    }
 
     rt_mutex_take(g_mutex_fmc, RT_WAITING_FOREVER);
     ret = _nu_fmc_read_unlocked(addr, buf, size);
@@ -165,21 +162,31 @@ static int _nu_fmc_write_unlocked(long addr, const rt_uint8_t *buf, size_t size)
     rt_uint64_t wr_val = 0;
 
     if ((buf == RT_NULL) || (size == 0))
+    {
         return 0;
+    }
 
     addr_end = (rt_uint32_t)addr + size;
 
     // Enable APROM, LDROM or DATAFLASH update depending on address
     if ((addr >= 0) && (addr_end <= FMC_APROM_END))
+    {
         FMC_ENABLE_AP_UPDATE();
+    }
     else if ((addr >= (long)FMC_LDROM_BASE) && (addr_end <= FMC_LDROM_END))
+    {
         FMC_ENABLE_LD_UPDATE();
+    }
 #if defined(FMC_DATA_FLASH_BASE)
     else if ((addr >= (long)FMC_DATA_FLASH_BASE) && (addr_end <= FMC_DATA_FLASH_END))
+    {
         FMC_ENABLE_DF_UPDATE();
+    }
 #endif
     else
+    {
         return -RT_EINVAL;
+    }
 
     // If address is not dword-aligned, read the aligned dword first
     if (NU_GET_LSB3BIT(addr))
@@ -252,7 +259,9 @@ int nu_fmc_write(long addr, const rt_uint8_t *buf, size_t size)
     int ret;
 
     if ((buf == RT_NULL) || (size == 0))
+    {
         return 0;
+    }
 
     rt_mutex_take(g_mutex_fmc, RT_WAITING_FOREVER);
     ret = _nu_fmc_write_unlocked(addr, buf, size);
@@ -272,7 +281,9 @@ int nu_fmc_erase(long addr, size_t size)
 #endif
 
     if (size == 0)
+    {
         return 0;
+    }
 
     addr_end = (rt_uint32_t)addr + size;
 
@@ -314,12 +325,18 @@ int nu_fmc_erase(long addr, size_t size)
 
     // Enable APROM, LDROM or DATAFLASH update depending on address
     if ((addr >= 0) && (addr_end <= FMC_APROM_END))
+    {
         FMC_ENABLE_AP_UPDATE();
+    }
     else if ((addr >= (long)FMC_LDROM_BASE) && (addr_end <= FMC_LDROM_END))
+    {
         FMC_ENABLE_LD_UPDATE();
+    }
 #if defined(FMC_DATA_FLASH_BASE)
     else if ((addr >= (long)FMC_DATA_FLASH_BASE) && (addr_end <= FMC_DATA_FLASH_END))
+    {
         FMC_ENABLE_DF_UPDATE();
+    }
 #endif
     else
     {
@@ -386,9 +403,13 @@ Exit2:
     rt_mutex_release(g_mutex_fmc);
 #if defined(NU_SUPPORT_NONALIGN)
     if (page_sdtemp != RT_NULL)
+    {
         rt_free(page_sdtemp);
+    }
     if (page_edtemp != RT_NULL)
+    {
         rt_free(page_edtemp);
+    }
 #endif
     return ret_val;
 }
@@ -454,7 +475,9 @@ static int nu_fmc_init(void)
     /* RT_USING_FAL */
     extern int fal_init_check(void);
     if (!fal_init_check())
+    {
         fal_init();
+    }
 #endif
 
     return (int)RT_EOK;

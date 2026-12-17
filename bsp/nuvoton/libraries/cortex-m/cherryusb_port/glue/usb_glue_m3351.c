@@ -16,8 +16,8 @@
 
 /* Defines / Macros ----------------------------------------------------------*/
 #undef LOG_TAG
-#define LOG_TAG                 "drv.cherryusb"
-#define DBG_TAG                 LOG_TAG
+#define LOG_TAG "drv.cherryusb"
+#define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
 /* Types / Structures ---------------------------------------------------------*/

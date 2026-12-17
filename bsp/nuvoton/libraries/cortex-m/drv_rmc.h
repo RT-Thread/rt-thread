@@ -10,13 +10,13 @@
 #include "drv_sys.h"
 
 #if defined(RT_USING_FAL)
-    #include "fal.h"
+#include "fal.h"
 
-    extern const struct fal_flash_dev g_falRMC_AP;
-    extern const struct fal_flash_dev g_falRMC_LD;
+extern const struct fal_flash_dev g_falRMC_AP;
+extern const struct fal_flash_dev g_falRMC_LD;
 
 #if defined(RMC_DATA_FLASH_BASE)
-    extern const struct fal_flash_dev g_falRMC_DF;
+extern const struct fal_flash_dev g_falRMC_DF;
 #endif
 
 #endif

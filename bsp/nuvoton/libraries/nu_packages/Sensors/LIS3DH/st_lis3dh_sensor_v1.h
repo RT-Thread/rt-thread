@@ -16,7 +16,7 @@
 #include <rtthread.h>
 #include <rtdevice.h>
 
-#define RT_SIZE_TYPE   rt_ssize_t
+#define RT_SIZE_TYPE rt_ssize_t
 
 int rt_hw_lis3dh_init(const char *name, struct rt_sensor_config *cfg);
 

@@ -18,14 +18,14 @@
 #if LV_USE_DRAW_2DGE
 
 #if LV_USE_PARALLEL_DRAW_DEBUG
-    #include "../../core/lv_global.h"
+#include "../../core/lv_global.h"
 #endif
 
 /*********************
  *      DEFINES
  *********************/
 
-#define DRAW_UNIT_ID_2DGE     254
+#define DRAW_UNIT_ID_2DGE 254
 
 /**********************
  *      TYPEDEFS
@@ -53,7 +53,7 @@ static int32_t _2dge_dispatch(lv_draw_unit_t *draw_unit, lv_layer_t *layer);
 static int32_t _2dge_delete(lv_draw_unit_t *draw_unit);
 
 #if LV_USE_OS
-    static void _2dge_render_thread_cb(void *ptr);
+static void _2dge_render_thread_cb(void *ptr);
 #endif
 
 static void _2dge_execute_drawing(lv_draw_2dge_unit_t *u);
@@ -69,7 +69,7 @@ static void _2dge_invalidate_cache(const lv_draw_buf_t *draw_buf, const lv_area_
  **********************/
 
 #if LV_USE_PARALLEL_DRAW_DEBUG
-    #define _draw_info LV_GLOBAL_DEFAULT()->draw_info
+#define _draw_info LV_GLOBAL_DEFAULT()->draw_info
 #endif
 
 /**********************
@@ -153,7 +153,9 @@ static bool _2dge_draw_img_supported(const lv_draw_image_dsc_t *draw_dsc)
 
     /* Recolor and transformation are not supported at the same time. */
     if (has_recolor || has_transform || draw_dsc->rotation)
+    {
         return false;
+    }
 
     return true;
 }
@@ -162,11 +164,15 @@ static bool _2dge_buf_aligned(const void *buf, uint32_t stride)
 {
     /* Test for pointer alignment */
     if ((uintptr_t)buf % 4)
+    {
         return false;
+    }
 
     /* Test for invalid stride (no stride alignment required) */
     if (stride % 4)
+    {
         return false;
+    }
 
     return true;
 }
@@ -175,7 +181,7 @@ static int32_t _2dge_evaluate(lv_draw_unit_t *u, lv_draw_task_t *task)
 {
     LV_UNUSED(u);
 
-    const lv_draw_dsc_base_t *draw_dsc_base = (lv_draw_dsc_base_t *) task->draw_dsc;
+    const lv_draw_dsc_base_t *draw_dsc_base = (lv_draw_dsc_base_t *)task->draw_dsc;
 
     uint8_t px_size = lv_color_format_get_size(draw_dsc_base->layer->color_format);
 
@@ -184,7 +190,9 @@ static int32_t _2dge_evaluate(lv_draw_unit_t *u, lv_draw_task_t *task)
 
     /* Check capacity. */
     if (!_2dge_dest_cf_supported(draw_dsc_base->layer->color_format))
+    {
         goto _2dge_evaluate_not_ok;
+    }
 
     lv_area_copy(&blend_area, &draw_dsc_base->layer->buf_area);
     blend_area_stride = lv_area_get_width(&blend_area) * px_size;
@@ -194,53 +202,67 @@ static int32_t _2dge_evaluate(lv_draw_unit_t *u, lv_draw_task_t *task)
     {
         /* Check Hardware constraint: The stride must be a word-alignment. */
         bool bAlignedWord = ((blend_area_stride & 0x3) == 0) &&
-                            (((blend_area.x1 * px_size) & 0x3) == 0) ? true : false;
+                                    (((blend_area.x1 * px_size) & 0x3) == 0)
+                                ? true
+                                : false;
 
         if (!bAlignedWord)
+        {
             goto _2dge_evaluate_not_ok;
+        }
     }
 
     switch (task->type)
     {
     case LV_DRAW_TASK_TYPE_FILL:
     {
-        const lv_draw_fill_dsc_t *draw_dsc = (lv_draw_fill_dsc_t *) task->draw_dsc;
+        const lv_draw_fill_dsc_t *draw_dsc = (lv_draw_fill_dsc_t *)task->draw_dsc;
 
         if (!((draw_dsc->radius == 0) && (draw_dsc->grad.dir == LV_GRAD_DIR_NONE) && (draw_dsc->opa >= LV_OPA_MAX)))
+        {
             goto _2dge_evaluate_not_ok;
+        }
     }
     break;
 
     case LV_DRAW_TASK_TYPE_LAYER:
     {
-        const lv_draw_image_dsc_t *draw_dsc = (lv_draw_image_dsc_t *) task->draw_dsc;
+        const lv_draw_image_dsc_t *draw_dsc = (lv_draw_image_dsc_t *)task->draw_dsc;
         lv_layer_t *layer_to_draw = (lv_layer_t *)draw_dsc->src;
 
         if (!_2dge_src_cf_supported(layer_to_draw->color_format) ||
-                !_2dge_buf_aligned(layer_to_draw->draw_buf->data, layer_to_draw->draw_buf->header.stride) ||
-                (layer_to_draw->color_format != draw_dsc_base->layer->color_format))
+            !_2dge_buf_aligned(layer_to_draw->draw_buf->data, layer_to_draw->draw_buf->header.stride) ||
+            (layer_to_draw->color_format != draw_dsc_base->layer->color_format))
+        {
             goto _2dge_evaluate_not_ok;
+        }
 
         if (!_2dge_draw_img_supported(draw_dsc))
+        {
             goto _2dge_evaluate_not_ok;
+        }
     }
     break;
 
     case LV_DRAW_TASK_TYPE_IMAGE:
     {
-        lv_draw_image_dsc_t *draw_dsc = (lv_draw_image_dsc_t *) task->draw_dsc;
+        lv_draw_image_dsc_t *draw_dsc = (lv_draw_image_dsc_t *)task->draw_dsc;
         const lv_image_dsc_t *img_dsc = draw_dsc->src;
 
         int32_t src_stride = img_dsc->header.stride;
         int32_t dest_stride = u->target_layer->draw_buf->header.stride;
 
         if (!_2dge_src_cf_supported(img_dsc->header.cf) ||
-                !_2dge_buf_aligned(img_dsc->data, img_dsc->header.stride) ||
-         				    (img_dsc->header.cf != draw_dsc_base->layer->color_format) )
+            !_2dge_buf_aligned(img_dsc->data, img_dsc->header.stride) ||
+            (img_dsc->header.cf != draw_dsc_base->layer->color_format))
+        {
             goto _2dge_evaluate_not_ok;
+        }
 
         if (!_2dge_draw_img_supported(draw_dsc))
+        {
             goto _2dge_evaluate_not_ok;
+        }
     }
     break;
 
@@ -265,21 +287,27 @@ _2dge_evaluate_not_ok:
 
 static int32_t _2dge_dispatch(lv_draw_unit_t *draw_unit, lv_layer_t *layer)
 {
-    lv_draw_2dge_unit_t *draw_2dge_unit = (lv_draw_2dge_unit_t *) draw_unit;
+    lv_draw_2dge_unit_t *draw_2dge_unit = (lv_draw_2dge_unit_t *)draw_unit;
 
     /* Return immediately if it's busy with draw task. */
     if (draw_2dge_unit->task_act)
+    {
         return 0;
+    }
 
     /* Try to get an ready to draw. */
     lv_draw_task_t *t = lv_draw_get_next_available_task(layer, NULL, DRAW_UNIT_ID_2DGE);
 
     if (t == NULL || t->preferred_draw_unit_id != DRAW_UNIT_ID_2DGE)
+    {
         return -1;
+    }
 
     void *buf = lv_draw_layer_alloc_buf(layer);
     if (buf == NULL)
+    {
         return -1;
+    }
 
     t->state = LV_DRAW_TASK_STATE_IN_PROGRESS;
     draw_2dge_unit->base_unit.target_layer = layer;
@@ -289,7 +317,9 @@ static int32_t _2dge_dispatch(lv_draw_unit_t *draw_unit, lv_layer_t *layer)
 #if LV_USE_OS
     /* Let the render thread work. */
     if (draw_2dge_unit->inited)
+    {
         lv_thread_sync_signal(&draw_2dge_unit->sync);
+    }
 #else
     _2dge_execute_drawing(draw_2dge_unit);
 
@@ -306,13 +336,15 @@ static int32_t _2dge_dispatch(lv_draw_unit_t *draw_unit, lv_layer_t *layer)
 static int32_t _2dge_delete(lv_draw_unit_t *draw_unit)
 {
 #if LV_USE_OS
-    lv_draw_2dge_unit_t *draw_2dge_unit = (lv_draw_2dge_unit_t *) draw_unit;
+    lv_draw_2dge_unit_t *draw_2dge_unit = (lv_draw_2dge_unit_t *)draw_unit;
 
     LV_LOG_INFO("Cancel 2DGE draw thread.");
     draw_2dge_unit->exit_status = true;
 
     if (draw_2dge_unit->inited)
+    {
         lv_thread_sync_signal(&draw_2dge_unit->sync);
+    }
 
     lv_result_t res = lv_thread_delete(&draw_2dge_unit->thread);
 
@@ -333,7 +365,9 @@ static void _2dge_execute_drawing(lv_draw_2dge_unit_t *u)
 
     lv_area_t draw_area;
     if (!_lv_area_intersect(&draw_area, &task->area, draw_unit->clip_area))
+    {
         return; /*Fully clipped, nothing to do*/
+    }
 
     /* Make area relative to the buffer */
     lv_area_move(&draw_area, -layer->buf_area.x1, -layer->buf_area.y1);
@@ -362,7 +396,9 @@ static void _2dge_execute_drawing(lv_draw_2dge_unit_t *u)
     {
         lv_area_t draw_area;
         if (!_lv_area_intersect(&draw_area, &task->area, u->base_unit.clip_area))
+        {
             return;
+        }
 
         int32_t idx = 0;
         lv_draw_unit_t *draw_unit_tmp = _draw_info.unit_head;
@@ -418,7 +454,9 @@ static void _2dge_render_thread_cb(void *ptr)
         while (u->task_act == NULL)
         {
             if (u->exit_status)
+            {
                 break;
+            }
 
             lv_thread_sync_wait(&u->sync);
         }

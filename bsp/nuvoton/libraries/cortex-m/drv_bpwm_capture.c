@@ -18,24 +18,24 @@
 #define NU_FALLING_EDGE 2
 #define NU_BOTH_EDGE    3
 
-#define STR(x) #x
-#define XSTR(x) STR(x)
-#define CONCAT3(a, b, c) a##b##c
-#define XCONCAT3(a, b, c) CONCAT3(a, b, c)
+#define STR(x)                       #x
+#define XSTR(x)                      STR(x)
+#define CONCAT3(a, b, c)             a##b##c
+#define XCONCAT3(a, b, c)            CONCAT3(a, b, c)
 #define MAKE_BPWM_CAPTURE_NAME(x, y) XSTR(XCONCAT3(bpwm, x, y))
 
-#define MAKE_BPWM_CAPTURE_INSTANCE(x, y) \
-    { \
-        .m_module = { \
+#define MAKE_BPWM_CAPTURE_INSTANCE(x, y)          \
+    {                                             \
+        .m_module = {                             \
             .name = MAKE_BPWM_CAPTURE_NAME(x, y), \
-            .base = BPWM##x, \
-            .RstId = BPWM##x##_RST, \
-            .ModId = BPWM##x##_MODULE, \
-            .eIRQn = BPWM##x##_IRQn, \
-        }, \
+            .base = BPWM##x,                      \
+            .RstId = BPWM##x##_RST,               \
+            .ModId = BPWM##x##_MODULE,            \
+            .eIRQn = BPWM##x##_IRQn,              \
+        },                                        \
     },
 
-#define FOR_EACH_BPWM_CHANNEL(x) \
+#define FOR_EACH_BPWM_CHANNEL(x)      \
     MAKE_BPWM_CAPTURE_INSTANCE(x, i0) \
     MAKE_BPWM_CAPTURE_INSTANCE(x, i1) \
     MAKE_BPWM_CAPTURE_INSTANCE(x, i2) \
@@ -43,12 +43,12 @@
     MAKE_BPWM_CAPTURE_INSTANCE(x, i4) \
     MAKE_BPWM_CAPTURE_INSTANCE(x, i5)
 
-#define MAKE_BPWM_CAPTURE_ISR(x) \
-    void BPWM##x##_IRQHandler(void) \
-    { \
-       rt_interrupt_enter(); \
-       nu_bpwmcap_isr(&nu_bpwmcap_arr[BPWM##x##I0_IDX]); \
-       rt_interrupt_leave(); \
+#define MAKE_BPWM_CAPTURE_ISR(x)                          \
+    void BPWM##x##_IRQHandler(void)                       \
+    {                                                     \
+        rt_interrupt_enter();                             \
+        nu_bpwmcap_isr(&nu_bpwmcap_arr[BPWM##x##I0_IDX]); \
+        rt_interrupt_leave();                             \
     }
 
 /* Types / Structures ---------------------------------------------------------*/
@@ -76,18 +76,18 @@ enum
 
 struct nu_bpwmcap
 {
-    struct rt_inputcapture_device   parent;
-    const struct nu_module   m_module;
-    float       fUsPerTick;
-    rt_uint8_t     u8Channel;
-    rt_uint8_t     u8DummyData;
-    rt_uint32_t    u32CurrentRisingCnt;
-    rt_uint32_t    u32CurrentFallingCnt;
-    rt_uint32_t    u32LastRisingCnt;
-    rt_uint32_t    u32LastFallingCnt;
-    rt_bool_t   bRisingCaptured;
-    rt_bool_t   bFallingCaptured;
-    rt_bool_t   input_data_level;
+    struct rt_inputcapture_device parent;
+    const struct nu_module m_module;
+    float fUsPerTick;
+    rt_uint8_t u8Channel;
+    rt_uint8_t u8DummyData;
+    rt_uint32_t u32CurrentRisingCnt;
+    rt_uint32_t u32CurrentFallingCnt;
+    rt_uint32_t u32LastRisingCnt;
+    rt_uint32_t u32LastFallingCnt;
+    rt_bool_t bRisingCaptured;
+    rt_bool_t bFallingCaptured;
+    rt_bool_t input_data_level;
 };
 typedef struct nu_bpwmcap *nu_bpwmcap_t;
 
@@ -100,22 +100,20 @@ static void nu_bpwmcap_reset(nu_bpwmcap_t psNuBpwmCap);
 static int rt_hw_bpwmcap_init(void);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_bpwmcap nu_bpwmcap_arr [] =
-{
+static struct nu_bpwmcap nu_bpwmcap_arr[] = {
 #if defined(BSP_USING_BPWM0_CAPTURE)
     FOR_EACH_BPWM_CHANNEL(0)
 #endif
 #if defined(BSP_USING_BPWM1_CAPTURE)
-    FOR_EACH_BPWM_CHANNEL(1)
+        FOR_EACH_BPWM_CHANNEL(1)
 #endif
 };
 
-static struct rt_inputcapture_ops nu_bpwmcap_ops =
-{
-    .init   =   RT_NULL,
-    .open   =   nu_bpwmcap_open,
-    .close  =   nu_bpwmcap_close,
-    .get_pulsewidth =   nu_bpwmcap_get_pulsewidth,
+static struct rt_inputcapture_ops nu_bpwmcap_ops = {
+    .init = RT_NULL,
+    .open = nu_bpwmcap_open,
+    .close = nu_bpwmcap_close,
+    .get_pulsewidth = nu_bpwmcap_get_pulsewidth,
 };
 
 /* Functions Implementation --------------------------------------------------*/
@@ -129,7 +127,9 @@ static void nu_bpwmcap_isr(nu_bpwmcap_t psNuBpwmCapBase)
         nu_bpwmcap_t psNuBpwmCap = psNuBpwmCapBase + i;
 
         if ((((BPWM_T *)psNuBpwmCap->m_module.base)->CAPCTL & (0x1 << i)) == 0)
+        {
             continue;
+        }
 
         u32Status = BPWM_GetCaptureIntFlag((BPWM_T *)psNuBpwmCap->m_module.base, psNuBpwmCap->u8Channel);
         switch (u32Status)
@@ -177,17 +177,15 @@ static void nu_bpwmcap_isr(nu_bpwmcap_t psNuBpwmCapBase)
 
         default:
             break;
-
         }
-
     }
 }
 
 #if defined(BSP_USING_BPWM0_CAPTURE)
-    MAKE_BPWM_CAPTURE_ISR(0);
+MAKE_BPWM_CAPTURE_ISR(0);
 #endif
 #if defined(BSP_USING_BPWM1_CAPTURE)
-    MAKE_BPWM_CAPTURE_ISR(1);
+MAKE_BPWM_CAPTURE_ISR(1);
 #endif
 
 static rt_err_t nu_bpwmcap_get_pulsewidth(struct rt_inputcapture_device *inputcapture, rt_uint32_t *pulsewidth_us)
@@ -201,9 +199,13 @@ static rt_err_t nu_bpwmcap_get_pulsewidth(struct rt_inputcapture_device *inputca
     if (psNuBpwmCap->bFallingCaptured)
     {
         if (psNuBpwmCap->u32CurrentFallingCnt >= psNuBpwmCap->u32LastRisingCnt)
+        {
             fTempCnt = (float)(psNuBpwmCap->u32CurrentFallingCnt - psNuBpwmCap->u32LastRisingCnt);
-        else    /* Overrun case */
+        }
+        else /* Overrun case */
+        {
             fTempCnt = (float)(psNuBpwmCap->u32CurrentFallingCnt + (0x10000U - psNuBpwmCap->u32LastRisingCnt));
+        }
 
         *pulsewidth_us = (rt_uint32_t)(fTempCnt * psNuBpwmCap->fUsPerTick);
         psNuBpwmCap->u32LastFallingCnt = psNuBpwmCap->u32CurrentFallingCnt;
@@ -213,9 +215,13 @@ static rt_err_t nu_bpwmcap_get_pulsewidth(struct rt_inputcapture_device *inputca
     else if (psNuBpwmCap->bRisingCaptured)
     {
         if (psNuBpwmCap->u32CurrentRisingCnt >= psNuBpwmCap->u32LastFallingCnt)
+        {
             fTempCnt = (float)(psNuBpwmCap->u32CurrentRisingCnt - psNuBpwmCap->u32LastFallingCnt);
-        else    /* Overrun case */
+        }
+        else /* Overrun case */
+        {
             fTempCnt = (float)(psNuBpwmCap->u32CurrentRisingCnt + (0x10000U - psNuBpwmCap->u32LastFallingCnt));
+        }
 
         *pulsewidth_us = (rt_uint32_t)(fTempCnt * psNuBpwmCap->fUsPerTick);
         psNuBpwmCap->u32LastRisingCnt = psNuBpwmCap->u32CurrentRisingCnt;
@@ -242,7 +248,7 @@ static void nu_bpwmcap_reset(nu_bpwmcap_t psNuBpwmCap)
 
 static rt_err_t nu_bpwmcap_open(struct rt_inputcapture_device *inputcapture)
 {
-    nu_bpwmcap_t psNuBpwmCap = (nu_bpwmcap_t) inputcapture;
+    nu_bpwmcap_t psNuBpwmCap = (nu_bpwmcap_t)inputcapture;
 
     RT_ASSERT(inputcapture);
 
@@ -267,14 +273,16 @@ static rt_err_t nu_bpwmcap_open(struct rt_inputcapture_device *inputcapture)
 
     /* Enable BPWM NVIC interrupt */
     if ((((BPWM_T *)psNuBpwmCap->m_module.base)->CAPCTL & ((0x1 << BPWM_CHANNEL_NUM) - 1)) != 0u)
+    {
         NVIC_EnableIRQ(psNuBpwmCap->m_module.eIRQn);
+    }
 
     return RT_EOK;
 }
 
 static rt_err_t nu_bpwmcap_close(struct rt_inputcapture_device *inputcapture)
 {
-    nu_bpwmcap_t psNuBpwmCap = (nu_bpwmcap_t) inputcapture;
+    nu_bpwmcap_t psNuBpwmCap = (nu_bpwmcap_t)inputcapture;
 
     RT_ASSERT(inputcapture);
 

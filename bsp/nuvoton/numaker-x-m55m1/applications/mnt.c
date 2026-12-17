@@ -26,16 +26,14 @@ static const rt_uint8_t _romfs_readme_txt[] =
     "RT-Thread ROMFS root.\r\n"
     "Writable paths are mounted separately on /sd0, /udisk, and /hyperram.\r\n";
 
-static const struct romfs_dirent _romfs_root_dirent[] =
-{
-    {ROMFS_DIRENT_DIR, "sd0", RT_NULL, 0},
-    {ROMFS_DIRENT_DIR, "udisk", RT_NULL, 0},
-    {ROMFS_DIRENT_DIR, "hyperram", RT_NULL, 0},
-    {ROMFS_DIRENT_FILE, "readme.txt", _romfs_readme_txt, sizeof(_romfs_readme_txt) - 1},
+static const struct romfs_dirent _romfs_root_dirent[] = {
+    { ROMFS_DIRENT_DIR, "sd0", RT_NULL, 0 },
+    { ROMFS_DIRENT_DIR, "udisk", RT_NULL, 0 },
+    { ROMFS_DIRENT_DIR, "hyperram", RT_NULL, 0 },
+    { ROMFS_DIRENT_FILE, "readme.txt", _romfs_readme_txt, sizeof(_romfs_readme_txt) - 1 },
 };
 
-const struct romfs_dirent romfs_root =
-{
+const struct romfs_dirent romfs_root = {
     ROMFS_DIRENT_DIR,
     "/",
     (const rt_uint8_t *)_romfs_root_dirent,
@@ -44,10 +42,9 @@ const struct romfs_dirent romfs_root =
 #endif
 
 #ifdef RT_USING_DFS_MNTTABLE
-const struct dfs_mount_tbl mount_table[] =
-{
+const struct dfs_mount_tbl mount_table[] = {
 #if defined(RT_USING_DFS_ROMFS)
-    /* "/" romfs is mounted in INIT_ENV_EXPORT(filesystem_init). */
+/* "/" romfs is mounted in INIT_ENV_EXPORT(filesystem_init). */
 #if defined(BSP_USING_SDH0)
     { "sd0", "/sd0", "elm", 0, RT_NULL },
 #endif
@@ -120,7 +117,7 @@ INIT_ENV_EXPORT(filesystem_init);
 extern rt_bool_t nu_hyperram_is_ready(void);
 extern rt_err_t ramdisk_init(const char *dev_name, rt_uint8_t *disk_addr, rt_size_t block_size, rt_size_t num_block);
 
-#define DEF_RAMDISK_SIZE    (1U * 1024U * 1024U)
+#define DEF_RAMDISK_SIZE (1U * 1024U * 1024U)
 
 static int ramdisk_device_init(void)
 {

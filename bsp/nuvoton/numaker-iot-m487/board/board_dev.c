@@ -16,7 +16,7 @@
 #include "qspinor.h"
 
 #if !defined(FAL_USING_NOR_FLASH_DEV_NAME)
-#define FAL_USING_NOR_FLASH_DEV_NAME    "norflash0"
+#define FAL_USING_NOR_FLASH_DEV_NAME "norflash0"
 #endif
 
 static int rt_hw_spiflash_init(void)
@@ -96,8 +96,7 @@ INIT_COMPONENT_EXPORT(rt_hw_esp8266_port);
 #if defined(BOARD_USING_NAU88L25) && defined(NU_PKG_USING_NAU88L25)
 #include "acodec_nau88l25.h"
 
-static S_NU_NAU88L25_CONFIG s_codec_config =
-{
+static S_NU_NAU88L25_CONFIG s_codec_config = {
     .i2c_bus_name = "i2c2",
     .i2s_bus_name = "sound0",
     .pin_phonejack_en = NU_GET_PININDEX(NU_PE, 13),

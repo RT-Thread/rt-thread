@@ -118,7 +118,6 @@ void SysTick_Handler(void)
     rt_interrupt_leave();
 }
 
-
 /**
  * This function will reboot the system.
  */

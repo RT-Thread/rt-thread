@@ -8,42 +8,42 @@
 #include "drv_sys.h"
 #include "drv_uart.h"
 #if defined(RT_SERIAL_USING_DMA)
-    #include "drv_pdma.h"
+#include "drv_pdma.h"
 #endif
 
 /* Defines / Macros ----------------------------------------------------------*/
 #undef LOG_TAG
-#define LOG_TAG                     "drv.lpuart"
-#define DBG_TAG                     LOG_TAG
+#define LOG_TAG "drv.lpuart"
+#define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
 #define CONFIG_LPUART_USE_IDLE_TIMER
 
 #if defined(CONFIG_LPUART_USE_IDLE_TIMER)
-    #define CONFIG_LPPDMA_USE_IT             (NU_PDMA_EVENT_TRANSFER_DONE)
-    #define CONFIG_LPUART_USE_RXDMA_IT       (LPUART_INTEN_RLSIEN_Msk | LPUART_INTEN_RXPDMAEN_Msk | LPUART_INTEN_RXTOIEN_Msk | LPUART_INTEN_TOCNTEN_Msk)
-    #define CONFIG_LPUART_IDLE_TIMEOUT_VALUE (50)
-    #define CONFIG_LPPDMA_IDLE_TIMEOUT_VALUE (0)
+#define CONFIG_LPPDMA_USE_IT             (NU_PDMA_EVENT_TRANSFER_DONE)
+#define CONFIG_LPUART_USE_RXDMA_IT       (LPUART_INTEN_RLSIEN_Msk | LPUART_INTEN_RXPDMAEN_Msk | LPUART_INTEN_RXTOIEN_Msk | LPUART_INTEN_TOCNTEN_Msk)
+#define CONFIG_LPUART_IDLE_TIMEOUT_VALUE (50)
+#define CONFIG_LPPDMA_IDLE_TIMEOUT_VALUE (0)
 #else
-    #define CONFIG_LPPDMA_USE_IT             (NU_PDMA_EVENT_TRANSFER_DONE | NU_PDMA_EVENT_TIMEOUT)
-    #define CONFIG_LPUART_USE_RXDMA_IT       (LPUART_INTEN_RLSIEN_Msk | LPUART_INTEN_RXPDMAEN_Msk)
-    #define CONFIG_LPPDMA_IDLE_TIMEOUT_VALUE (1000000 * 10 * (1 + psNuUart->dev.config.data_bits + (psNuUart->dev.config.stop_bits + 1)) / psNuUart->dev.config.baud_rate)
+#define CONFIG_LPPDMA_USE_IT             (NU_PDMA_EVENT_TRANSFER_DONE | NU_PDMA_EVENT_TIMEOUT)
+#define CONFIG_LPUART_USE_RXDMA_IT       (LPUART_INTEN_RLSIEN_Msk | LPUART_INTEN_RXPDMAEN_Msk)
+#define CONFIG_LPPDMA_IDLE_TIMEOUT_VALUE (1000000 * 10 * (1 + psNuUart->dev.config.data_bits + (psNuUart->dev.config.stop_bits + 1)) / psNuUart->dev.config.baud_rate)
 #endif
 
-#define CONFIG_LPUART_USE_TXDMA_IT           (LPUART_INTEN_TXPDMAEN_Msk)
+#define CONFIG_LPUART_USE_TXDMA_IT (LPUART_INTEN_TXPDMAEN_Msk)
 
 #if defined(SYS_LPUART0RST)
-    #define NU_LPUART_RST(_idx)     SYS_LPUART##_idx##RST
+#define NU_LPUART_RST(_idx) SYS_LPUART##_idx##RST
 #else
-    #define NU_LPUART_RST(_idx)     LPUART##_idx##_RST
+#define NU_LPUART_RST(_idx) LPUART##_idx##_RST
 #endif
 
 #if defined(LPPDMA_IDX)
-    #define MAKE_PDMA_LPUART_TX(x)  NU_PDMA_SET_REQ_SRC_ID(LPPDMA_IDX, LPPDMA_LPUART##x##_TX)
-    #define MAKE_PDMA_LPUART_RX(x)  NU_PDMA_SET_REQ_SRC_ID(LPPDMA_IDX, LPPDMA_LPUART##x##_RX)
+#define MAKE_PDMA_LPUART_TX(x) NU_PDMA_SET_REQ_SRC_ID(LPPDMA_IDX, LPPDMA_LPUART##x##_TX)
+#define MAKE_PDMA_LPUART_RX(x) NU_PDMA_SET_REQ_SRC_ID(LPPDMA_IDX, LPPDMA_LPUART##x##_RX)
 #else
-    #define MAKE_PDMA_LPUART_TX(x)  LPPDMA_LPUART##x##_TX
-    #define MAKE_PDMA_LPUART_RX(x)  LPPDMA_LPUART##x##_RX
+#define MAKE_PDMA_LPUART_TX(x) LPPDMA_LPUART##x##_TX
+#define MAKE_PDMA_LPUART_RX(x) LPPDMA_LPUART##x##_RX
 #endif
 
 /* Types / Structures ---------------------------------------------------------*/
@@ -101,12 +101,11 @@ static void nu_pdma_lpuart_tx_cb(void *pvOwner, rt_uint32_t u32Events);
 #endif
 
 /* Static Variables ----------------------------------------------------------*/
-static const struct rt_uart_ops nu_lpuart_ops =
-{
+static const struct rt_uart_ops nu_lpuart_ops = {
     .configure = nu_lpuart_configure,
-    .control   = nu_lpuart_control,
-    .putc      = nu_lpuart_send,
-    .getc      = nu_lpuart_receive,
+    .control = nu_lpuart_control,
+    .putc = nu_lpuart_send,
+    .getc = nu_lpuart_receive,
 #if defined(RT_SERIAL_USING_DMA)
     .dma_transmit = nu_lpuart_dma_transmit
 #else
@@ -118,26 +117,25 @@ static const struct serial_configure nu_lpuart_default_config = RT_SERIAL_CONFIG
 
 #if defined(RT_SERIAL_USING_DMA)
 #define MAKE_LPUART_INSTANCE(x, t, r) \
-    { \
-        .name = "lpuart" #x, \
-        .base = LPUART##x, \
-        .rst  = NU_LPUART_RST(x), \
-        .irqn = LPUART##x##_IRQn, \
-        .pdma_perp_tx = t, \
-        .pdma_perp_rx = r, \
+    {                                 \
+        .name = "lpuart" #x,          \
+        .base = LPUART##x,            \
+        .rst = NU_LPUART_RST(x),      \
+        .irqn = LPUART##x##_IRQn,     \
+        .pdma_perp_tx = t,            \
+        .pdma_perp_rx = r,            \
     },
 #else
 #define MAKE_LPUART_INSTANCE(x, t, r) \
-    { \
-        .name = "lpuart" #x, \
-        .base = LPUART##x, \
-        .rst  = NU_LPUART_RST(x), \
-        .irqn = LPUART##x##_IRQn, \
+    {                                 \
+        .name = "lpuart" #x,          \
+        .base = LPUART##x,            \
+        .rst = NU_LPUART_RST(x),      \
+        .irqn = LPUART##x##_IRQn,     \
     },
 #endif
 
-static struct nu_lpuart nu_lpuart_arr[] =
-{
+static struct nu_lpuart nu_lpuart_arr[] = {
 #if defined(BSP_USING_LPUART0)
     MAKE_LPUART_INSTANCE(0,
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_LPUART0_TX_DMA) && defined(LPPDMA_LPUART0_TX)
@@ -150,7 +148,7 @@ static struct nu_lpuart nu_lpuart_arr[] =
 #else
                          NU_PDMA_UNUSED
 #endif
-                        )
+                             )
 #endif
 };
 
@@ -694,7 +692,7 @@ static int nu_lpuart_receive(struct rt_serial_device *serial)
     return LPUART_READ(base);
 }
 
-#define NU_LPUART_MODEM_LOOPBACK_Msk    (0x10UL)
+#define NU_LPUART_MODEM_LOOPBACK_Msk (0x10UL)
 
 void nu_lpuart_set_loopback(struct rt_serial_device *serial, rt_bool_t bOn)
 {
@@ -724,7 +722,7 @@ static int rt_hw_lpuart_init(void)
     {
         flag = RT_DEVICE_FLAG_RDWR | RT_DEVICE_FLAG_INT_RX;
 
-        nu_lpuart_arr[i].dev.ops    = &nu_lpuart_ops;
+        nu_lpuart_arr[i].dev.ops = &nu_lpuart_ops;
         nu_lpuart_arr[i].dev.config = nu_lpuart_default_config;
 
 #if defined(RT_SERIAL_USING_DMA)

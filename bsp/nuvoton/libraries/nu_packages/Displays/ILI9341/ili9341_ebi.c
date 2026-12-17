@@ -11,12 +11,12 @@
 #include <lcd_ili9341.h>
 #include "drv_pdma.h"
 
-#define ILI9341_ADDR_CMD   NU_PKG_EBI_I80_CMD
-#define ILI9341_ADDR_DATA  NU_PKG_EBI_I80_DATA
+#define ILI9341_ADDR_CMD  NU_PKG_EBI_I80_CMD
+#define ILI9341_ADDR_DATA NU_PKG_EBI_I80_DATA
 
-#define ili9341_reg_write(u32RegAddr)   (*((volatile unsigned short *)(g_uint32_ili9341_base+(ILI9341_ADDR_CMD))) = (u32RegAddr))
-#define ili9341_read_data()             (*((volatile unsigned short *)(g_uint32_ili9341_base+(ILI9341_ADDR_DATA))))
-#define ili9341_write_data(u32Data)     (*((volatile unsigned short *)(g_uint32_ili9341_base+(ILI9341_ADDR_DATA))) = (u32Data))
+#define ili9341_reg_write(u32RegAddr) (*((volatile unsigned short *)(g_uint32_ili9341_base + (ILI9341_ADDR_CMD))) = (u32RegAddr))
+#define ili9341_read_data()           (*((volatile unsigned short *)(g_uint32_ili9341_base + (ILI9341_ADDR_DATA))))
+#define ili9341_write_data(u32Data)   (*((volatile unsigned short *)(g_uint32_ili9341_base + (ILI9341_ADDR_DATA))) = (u32Data))
 
 static rt_uint32_t g_uint32_ili9341_base = 0;
 
@@ -89,10 +89,10 @@ void ili9341_lcd_get_pixel(char *color, int x, int y)
     ili9341_set_page(y, y);
     ili9341_send_cmd(0x2E);
 
-    ili9341_read_data();           // Dummy
-    red = ili9341_read_data();     // Red[4:0]@D15~D11
-    blue = ili9341_read_data();    // Blue[4:0]@D15~D11
-    green = ili9341_read_data();   // Green[5:0]@D15~D10
+    ili9341_read_data();         // Dummy
+    red = ili9341_read_data();   // Red[4:0]@D15~D11
+    blue = ili9341_read_data();  // Blue[4:0]@D15~D11
+    green = ili9341_read_data(); // Green[5:0]@D15~D10
 
     //BGR565: B in High byte, R in low byte
     //*(rt_uint16_t *)color = (((blue >> 11) << 11) | ((green >> 10) << 5) | (red >> 11));

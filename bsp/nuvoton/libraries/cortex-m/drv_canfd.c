@@ -13,39 +13,39 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define DEFINE_NU_CANFD(_idx, _rstidx, _irqn0, _irqn1)  \
-    {                                                   \
-        .m_module = {                                   \
-            .name = "canfd" #_idx,                      \
-            .base = CANFD##_idx,                        \
-            .RstId = _rstidx,                           \
-            .ModId = CANFD##_idx##_MODULE,              \
-            .eIRQn = _irqn0,                            \
-            .eIRQn1 = _irqn1,                           \
-        },                                              \
+#define DEFINE_NU_CANFD(_idx, _rstidx, _irqn0, _irqn1) \
+    {                                                  \
+        .m_module = {                                  \
+            .name = "canfd" #_idx,                     \
+            .base = CANFD##_idx,                       \
+            .RstId = _rstidx,                          \
+            .ModId = CANFD##_idx##_MODULE,             \
+            .eIRQn = _irqn0,                           \
+            .eIRQn1 = _irqn1,                          \
+        },                                             \
     }
 
-#define DEFINE_CANFD_IRQ_HANDLER(_irq, _idx)    \
-void CANFD##_irq##_IRQHandler(void)             \
-{                                               \
-    rt_interrupt_enter();                       \
-                                                \
-    nu_canfd_isr(&nu_canfd_arr[CANFD##_idx##_IDX]); \
-                                                \
-    rt_interrupt_leave();                       \
-}
+#define DEFINE_CANFD_IRQ_HANDLER(_irq, _idx)            \
+    void CANFD##_irq##_IRQHandler(void)                 \
+    {                                                   \
+        rt_interrupt_enter();                           \
+                                                        \
+        nu_canfd_isr(&nu_canfd_arr[CANFD##_idx##_IDX]); \
+                                                        \
+        rt_interrupt_leave();                           \
+    }
 
 /* Default config for serial_configure structure */
-#define NU_CANFD_CONFIG_DEFAULT                  \
-{                                              \
-    CAN1MBaud,           /* 1M bits/s       */ \
-    RT_CANMSG_BOX_SZ,    /* message box max size */ \
-    RT_CANSND_BOX_NUM,   /* message box number   */ \
-    RT_CAN_MODE_NORMAL,  /* Normal mode     */ \
-    0,                   /* privmode        */ \
-    0,                   /* reserved        */ \
-    100,                 /* Timeout Tick    */ \
-}
+#define NU_CANFD_CONFIG_DEFAULT                        \
+    {                                                  \
+        CAN1MBaud,          /* 1M bits/s       */      \
+        RT_CANMSG_BOX_SZ,   /* message box max size */ \
+        RT_CANSND_BOX_NUM,  /* message box number   */ \
+        RT_CAN_MODE_NORMAL, /* Normal mode     */      \
+        0,                  /* privmode        */      \
+        0,                  /* reserved        */      \
+        100,                /* Timeout Tick    */      \
+    }
 
 /* Types / Structures ---------------------------------------------------------*/
 
@@ -84,8 +84,7 @@ static rt_ssize_t nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint
 static void nu_canfd_isr(nu_canfd_t can);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_canfd nu_canfd_arr[] =
-{
+static struct nu_canfd nu_canfd_arr[] = {
 #if defined(BSP_USING_CANFD0)
     DEFINE_NU_CANFD(0, CANFD0_RST, CANFD00_IRQn, CANFD01_IRQn),
 #endif
@@ -100,8 +99,7 @@ static struct nu_canfd nu_canfd_arr[] =
 #endif
 }; /* struct nu_can */
 
-static const struct rt_can_ops nu_canfd_ops =
-{
+static const struct rt_can_ops nu_canfd_ops = {
     .configure = nu_canfd_configure,
     .control = nu_canfd_control,
     .sendmsg = nu_canfd_sendmsg,
@@ -112,24 +110,24 @@ static const struct can_configure nu_canfd_default_config = NU_CANFD_CONFIG_DEFA
 
 /* Functions Implementation --------------------------------------------------*/
 #if defined(BSP_USING_CANFD0)
-    /* CAN0 interrupt entry */
-    DEFINE_CANFD_IRQ_HANDLER(00, 0)
-    DEFINE_CANFD_IRQ_HANDLER(01, 0)
+/* CAN0 interrupt entry */
+DEFINE_CANFD_IRQ_HANDLER(00, 0)
+DEFINE_CANFD_IRQ_HANDLER(01, 0)
 #endif
 
 #if defined(BSP_USING_CANFD1)
-    DEFINE_CANFD_IRQ_HANDLER(10, 1)
-    DEFINE_CANFD_IRQ_HANDLER(11, 1)
+DEFINE_CANFD_IRQ_HANDLER(10, 1)
+DEFINE_CANFD_IRQ_HANDLER(11, 1)
 #endif
 
 #if defined(BSP_USING_CANFD2)
-    DEFINE_CANFD_IRQ_HANDLER(20, 2)
-    DEFINE_CANFD_IRQ_HANDLER(21, 2)
+DEFINE_CANFD_IRQ_HANDLER(20, 2)
+DEFINE_CANFD_IRQ_HANDLER(21, 2)
 #endif
 
 #if defined(BSP_USING_CANFD3)
-    DEFINE_CANFD_IRQ_HANDLER(30, 3)
-    DEFINE_CANFD_IRQ_HANDLER(31, 3)
+DEFINE_CANFD_IRQ_HANDLER(30, 3)
+DEFINE_CANFD_IRQ_HANDLER(31, 3)
 #endif
 static void nu_canfd_isr(nu_canfd_t psNuCANFD)
 {
@@ -219,7 +217,7 @@ static void nu_canfd_ie(nu_canfd_t psNuCANFD)
 
 static rt_err_t nu_canfd_configure(struct rt_can_device *can, struct can_configure *cfg)
 {
-    nu_canfd_t psNuCANFD  = (nu_canfd_t)can;
+    nu_canfd_t psNuCANFD = (nu_canfd_t)can;
     CANFD_FD_T *psCANFDConf;
     CANFD_ELEM_SIZE_T *psCANFDElemSize;
     rt_uint32_t u32UsedRamSize;
@@ -315,19 +313,19 @@ static rt_err_t nu_canfd_configure(struct rt_can_device *can, struct can_configu
     psCANFDConf->sBtConfig.sNormBitRate.u32BitRate = cfg->baud_rate;
     psCANFDConf->sBtConfig.sDataBitRate.u32BitRate = 0;
 
-    LOG_I("CAN Baud rate: %d bps",  cfg->baud_rate);
+    LOG_I("CAN Baud rate: %d bps", cfg->baud_rate);
 
     switch (cfg->mode)
     {
-    case RT_CAN_MODE_NORMAL:    // Normal
+    case RT_CAN_MODE_NORMAL: // Normal
         psCANFDConf->sBtConfig.evTestMode = eCANFD_NORMAL;
         break;
 
-    case RT_CAN_MODE_LISTEN:     // Bus monitor Mode, can't start a transmission
+    case RT_CAN_MODE_LISTEN: // Bus monitor Mode, can't start a transmission
         psCANFDConf->sBtConfig.evTestMode = eCANFD_BUS_MONITOR;
         break;
 
-    case RT_CAN_MODE_LOOPBACK:  // Test - Internal loopback
+    case RT_CAN_MODE_LOOPBACK: // Test - Internal loopback
         psCANFDConf->sBtConfig.evTestMode = eCANFD_LOOPBACK_INTERNAL;
         break;
 
@@ -379,8 +377,8 @@ static rt_err_t nu_canfd_set_filter(nu_canfd_t psNuCANFD, struct rt_can_filter_c
     for (i = 0; i < filter_cfg->count; i++)
     {
         rt_uint32_t u32FEC = (filter_cfg->items[i].mode == RT_CAN_MODE_PRIV)
-                             ? eCANFD_FLTR_ELEM_SET_PRI_STO_FIFO0
-                             : eCANFD_FLTR_ELEM_STO_FIFO0;
+                                 ? eCANFD_FLTR_ELEM_SET_PRI_STO_FIFO0
+                                 : eCANFD_FLTR_ELEM_STO_FIFO0;
 
         if (filter_cfg->items[i].ide == RT_CAN_STDID)
         {
@@ -392,8 +390,8 @@ static rt_err_t nu_canfd_set_filter(nu_canfd_t psNuCANFD, struct rt_can_filter_c
             }
             sStdFilter.SFID2 = filter_cfg->items[i].mask;
             sStdFilter.SFID1 = filter_cfg->items[i].id;
-            sStdFilter.SFEC  = u32FEC;
-            sStdFilter.SFT   = eCANFD_SID_FLTR_TYPE_CLASSIC;
+            sStdFilter.SFEC = u32FEC;
+            sStdFilter.SFT = eCANFD_SID_FLTR_TYPE_CLASSIC;
             CANFD_Transfer((CANFD_T *)psNuCANFD->m_module.base, eCANFD_MSG_SID, &sStdFilter, sid_idx++);
         }
         else
@@ -406,8 +404,8 @@ static rt_err_t nu_canfd_set_filter(nu_canfd_t psNuCANFD, struct rt_can_filter_c
             }
             sXidFilter.EFID1 = filter_cfg->items[i].id;
             sXidFilter.EFID2 = filter_cfg->items[i].mask;
-            sXidFilter.EFEC  = u32FEC;
-            sXidFilter.EFT   = eCANFD_XID_FLTR_TYPE_CLASSIC;
+            sXidFilter.EFEC = u32FEC;
+            sXidFilter.EFT = eCANFD_XID_FLTR_TYPE_CLASSIC;
             CANFD_Transfer((CANFD_T *)psNuCANFD->m_module.base, eCANFD_MSG_XID, &sXidFilter, xid_idx++);
         }
     }
@@ -429,9 +427,9 @@ static void nu_canfd_get_status(struct rt_can_device *can, nu_canfd_t psNuCANFD,
     can->status.rcverrcnt = rx_err;
     can->status.snderrcnt = tx_err;
     can->status.lasterrtype = ((u32ProtocolStatus & CANFD_PSR_LEC_Msk) >> CANFD_PSR_LEC_Pos);
-    can->status.errcode = (u32ProtocolStatus & CANFD_PSR_EW_Msk) ? 1 :
-                          (u32ProtocolStatus & CANFD_PSR_EP_Msk) ? 2 :
-                          (u32ProtocolStatus & CANFD_PSR_BO_Msk) ? 3 : 0;
+    can->status.errcode = (u32ProtocolStatus & CANFD_PSR_EW_Msk) ? 1 : (u32ProtocolStatus & CANFD_PSR_EP_Msk) ? 2
+                                                                   : (u32ProtocolStatus & CANFD_PSR_BO_Msk)   ? 3
+                                                                                                              : 0;
 
     rt_memcpy(arg, &can->status, sizeof(struct rt_can_status));
 }
@@ -527,7 +525,6 @@ static rt_err_t nu_canfd_control(struct rt_can_device *can, int cmd, void *arg)
 
     default:
         return -(RT_EINVAL);
-
     }
 
     return RT_EOK;
@@ -535,7 +532,7 @@ static rt_err_t nu_canfd_control(struct rt_can_device *can, int cmd, void *arg)
 
 static rt_ssize_t nu_canfd_sendmsg(struct rt_can_device *can, const void *buf, rt_uint32_t boxno)
 {
-    CANFD_TX_BUF_T sTxMsg = {0};
+    CANFD_TX_BUF_T sTxMsg = { 0 };
 
     struct rt_can_msg *pmsg = (struct rt_can_msg *)buf;
     nu_canfd_t psNuCANFD = (nu_canfd_t)can;
@@ -602,7 +599,7 @@ static rt_ssize_t nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint
         return -(RT_ERROR);
     }
 
-    pmsg = (struct rt_can_msg *) buf;
+    pmsg = (struct rt_can_msg *)buf;
 #if defined(RT_CAN_USING_HDR)
     /* Hardware filter messages are valid */
     pmsg->hdr_index = boxno;
@@ -615,7 +612,7 @@ static rt_ssize_t nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint
     pmsg->ide = (sRxMsg.XTD) ? RT_CAN_EXTID : RT_CAN_STDID;
     if (pmsg->ide == RT_CAN_EXTID)
     {
-        pmsg->id  = sRxMsg.ID;
+        pmsg->id = sRxMsg.ID;
     }
     else
     {
@@ -630,7 +627,9 @@ static rt_ssize_t nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint
     }
 
     if (pmsg->len > 0)
+    {
         rt_memcpy(&pmsg->data[0], &sRxMsg.DB[0], pmsg->len);
+    }
 
     return RT_EOK;
 }

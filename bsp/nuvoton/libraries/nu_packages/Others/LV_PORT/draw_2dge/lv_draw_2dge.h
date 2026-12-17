@@ -7,7 +7,8 @@
 #define LV_DRAW_2DGE_H
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
 /*********************
@@ -47,7 +48,6 @@ typedef struct
 #endif
     uint32_t idx;
 } lv_draw_2dge_unit_t;
-
 
 /**********************
  * GLOBAL PROTOTYPES

@@ -9,9 +9,9 @@
 /*---------------------------------------------------------------------------------------------------------*/
 /* Functions and variables declaration                                                                     */
 /*---------------------------------------------------------------------------------------------------------*/
-static void     DumpCurrentTargetInfo(I3C_DEVICE_T *dev);
-static int32_t  ParseTGTReceiveData(I3C_DEVICE_T *dev);
-static void     ExecTGTOperation(I3C_DEVICE_T *dev);
+static void DumpCurrentTargetInfo(I3C_DEVICE_T *dev);
+static int32_t ParseTGTReceiveData(I3C_DEVICE_T *dev);
+static void ExecTGTOperation(I3C_DEVICE_T *dev);
 
 /**
   * @brief  Dump current Target's Info.
@@ -32,7 +32,9 @@ static void DumpCurrentTargetInfo(I3C_DEVICE_T *dev)
             if (dev->port->VTGTCFG[i].ADDR & I3C_VTGTADDR_ENABLE_Msk)
             {
                 if (dev->port->VTGTCFG[i].ADDR & I3C_VTGTADDR_DAVALID_Msk)
+                {
                     DGBINT("\t - VT-%d DADDR     = 0x%02x \n", i, ((uint32_t)(dev->port->VTGTCFG[i].ADDR & I3C_VTGTADDR_DADDR_Msk) >> I3C_VTGTADDR_DADDR_Pos));
+                }
             }
         }
 
@@ -40,7 +42,9 @@ static void DumpCurrentTargetInfo(I3C_DEVICE_T *dev)
         for (i = 0; i < 4; i++)
         {
             if ((dev->port->GRPASTS[i] & (0x1F << I3C_GRPASTS_GRPAVLD0_Pos)) != 0)
+            {
                 DGBINT("\t - GP-%d DADDR     = 0x%02x \n", i, (uint8_t)(dev->port->GRPASTS[i] & I3C_GRPASTS_GRPADDR_Msk));
+            }
         }
     }
     else
@@ -53,7 +57,9 @@ static void DumpCurrentTargetInfo(I3C_DEVICE_T *dev)
             if (dev->port->VTGTCFG[i].ADDR & I3C_VTGTADDR_ENABLE_Msk)
             {
                 if (dev->port->VTGTCFG[i].ADDR & I3C_VTGTADDR_SAVALID_Msk)
+                {
                     DGBINT("\t - VT-%d SADDR     = 0x%02x \n", i, ((uint32_t)(dev->port->VTGTCFG[i].ADDR & I3C_VTGTADDR_SADDR_Msk) >> I3C_VTGTADDR_SADDR_Pos));
+                }
             }
         }
     }
@@ -66,33 +72,35 @@ static void DumpCurrentTargetInfo(I3C_DEVICE_T *dev)
 int32_t I3C_FuncSetCCCData(I3C_DEVICE_T *dev, uint32_t ccc, uint8_t tgt)
 {
     if ((dev->port->DEVCTL & I3C_DEVCTL_ENABLE_Msk) == 0)
+    {
         return -1;
+    }
 
     switch (ccc)
     {
     case I3C_CCC_GETXTIME:
         /* GETXTIME CCC response data at EXTCMD 6 */
-        dev->target_index  = tgt;
-        dev->tx_len        = 4;
-        dev->tx_buf[0]     = 0x3; // Supported Modes Byte
-        dev->tx_buf[1]     = 0x3; // State Byte
-        dev->tx_buf[2]     = 20;  // Frequency Byte. E.g, 0.5 MHz x20=10 MHz
-        dev->tx_buf[3]     = 25;  // Inaccuracy Byte. E.g, represents a maximum frequency variation of 2.5%
+        dev->target_index = tgt;
+        dev->tx_len = 4;
+        dev->tx_buf[0] = 0x3; // Supported Modes Byte
+        dev->tx_buf[1] = 0x3; // State Byte
+        dev->tx_buf[2] = 20;  // Frequency Byte. E.g, 0.5 MHz x20=10 MHz
+        dev->tx_buf[3] = 25;  // Inaccuracy Byte. E.g, represents a maximum frequency variation of 2.5%
         dev->target_extcmd = 6;
-        dev->ccc_code      = I3C_CCC_GETXTIME;
+        dev->ccc_code = I3C_CCC_GETXTIME;
         /* Push data to Extend Command Data Buffer */
         I3C_TgtSend(dev);
         break;
 
     case I3C_CCC_RSTACT(0):
         /* RSTACT CCC response data at EXTCMD 7 */
-        dev->target_index  = tgt;
-        dev->tx_len        = 1;
-        dev->tx_buf[0]     = 0xa0;
+        dev->target_index = tgt;
+        dev->tx_len = 1;
+        dev->tx_buf[0] = 0xa0;
         dev->target_extcmd = 7;
-        dev->ccc_code      = I3C_CCC_RSTACT(0);
-        dev->is_DB         = TRUE;
-        dev->DB            = 0x80;
+        dev->ccc_code = I3C_CCC_RSTACT(0);
+        dev->is_DB = TRUE;
+        dev->DB = 0x80;
         /* Push data to Extend Command Data Buffer */
         I3C_TgtSend(dev);
         break;
@@ -159,13 +167,13 @@ static int32_t ParseTGTReceiveData(I3C_DEVICE_T *dev)
     {
         dev->tgtRespQ[0].ErrSts = (uint8_t)I3C_TGTRESP_INITIAL_VALUE;
 
-        TID        = dev->tgtRespQ[0].TargetID;
-        RxLen      = dev->tgtRespQ[0].RxBufLen;
+        TID = dev->tgtRespQ[0].TargetID;
+        RxLen = dev->tgtRespQ[0].RxBufLen;
         IsCCCWrite = dev->tgtRespQ[0].IsCCCWrite;
-        IsDEFTGTS  = dev->tgtRespQ[0].IsDEFTGTS;
-        CmdSize    = dev->tgtRespQ[0].CmdSize;
-        CCCCode    = dev->tgtRespQ[0].CmdCCC;
-        pu8Data    = (uint8_t *)(dev->tgtRespQ[0].RxBufAddr);
+        IsDEFTGTS = dev->tgtRespQ[0].IsDEFTGTS;
+        CmdSize = dev->tgtRespQ[0].CmdSize;
+        CCCCode = dev->tgtRespQ[0].CmdCCC;
+        pu8Data = (uint8_t *)(dev->tgtRespQ[0].RxBufAddr);
         if (RespQSts == I3C_STS_NO_ERR)
         {
             if (IsDEFTGTS == 1)
@@ -178,9 +186,10 @@ static int32_t ParseTGTReceiveData(I3C_DEVICE_T *dev)
 
             //DGBINT("[ CCC/CMD word: 0x%x ]\n", dev->tgtRespQ[0].CmdWord);
             DGBINT("*** [ Resp for %s Write - ",
-                   (IsCCCWrite == 1) ? "CCC" : (CmdSize == 0) ? "Private" : \
-                   (CCCCode == I3C_CCC_HDRDDR) ? "HDR-DDR" : \
-                   (CCCCode == I3C_CCC_HDRBT) ? "HDR-BT" : "UNDEF");
+                   (IsCCCWrite == 1) ? "CCC" : (CmdSize == 0)            ? "Private"
+                                           : (CCCCode == I3C_CCC_HDRDDR) ? "HDR-DDR"
+                                           : (CCCCode == I3C_CCC_HDRBT)  ? "HDR-BT"
+                                                                         : "UNDEF");
 
             for (i = 0; i < 8; i++)
             {
@@ -188,9 +197,13 @@ static int32_t ParseTGTReceiveData(I3C_DEVICE_T *dev)
                 {
                     TID = i;
                     if (TID == 0)
+                    {
                         DGBINT("Main Target ] ***\n");
+                    }
                     else
+                    {
                         DGBINT("Virtual Target %d ] ***\n", i);
+                    }
                     break;
                 }
             }
@@ -221,19 +234,24 @@ static int32_t ParseTGTReceiveData(I3C_DEVICE_T *dev)
 
             /* TODO: check if IsCCCWrite command */
             if (IsCCCWrite == 1)
+            {
                 return 0;
-
+            }
 
             /* Prepare Target transfer data for Controller Read operation */
             memcpy((uint8_t *)dev->tx_buf, pu8Data, RxLen);
-            dev->target_index  = TID;   // Target index, valid: 0~4
-            dev->target_extcmd = TID;   // Ext cmd index, valid: 0~7
-            dev->tx_len        = RxLen; // byte count
-            dev->ccc_code      = CCCCode;
+            dev->target_index = TID;  // Target index, valid: 0~4
+            dev->target_extcmd = TID; // Ext cmd index, valid: 0~7
+            dev->tx_len = RxLen;      // byte count
+            dev->ccc_code = CCCCode;
             if (dev->ccc_code == I3C_CCC_HDRDDR)
+            {
                 dev->is_HDR_cmd = TRUE;
+            }
             if (dev->ccc_code == I3C_CCC_HDRBT)
+            {
                 dev->is_HDRBT_cmd = TRUE;
+            }
 
             /* Push data to Extend Command Data Buffer */
             I3C_TgtSend(dev);
@@ -372,7 +390,9 @@ void I3C_TargetRole(I3C_DEVICE_T *dev, uint32_t u32IsInit)
 
                             /* Prepare CCC response data */
                             if ((dev->port->EXTCMD[i].WORD2 & I3C_TGTCMDW2_CCCHEAD_Msk))
+                            {
                                 I3C_FuncSetCCCData(dev, ccc, tgt);
+                            }
                         }
                         else
                         {

@@ -64,19 +64,17 @@ static void tp_switch_to_digital(rt_base_t pin)
     GPIO_ENABLE_DIGITAL_PATH(port, NU_GET_PIN_MASK(NU_GET_PINS(pin)));
 }
 
-static S_TOUCH_SW s_adc_tp =
-{
-    .adc_name    = "eadc0",
+static S_TOUCH_SW s_adc_tp = {
+    .adc_name = "eadc0",
     .i32ADCChnYU = 7,
     .i32ADCChnXR = 4,
-    .pin =
-    {
+    .pin = {
         NU_GET_PININDEX(NU_PB, 6), /* XL */
         NU_GET_PININDEX(NU_PB, 7), /* YU */
         NU_GET_PININDEX(NU_PB, 4), /* XR */
         NU_GET_PININDEX(NU_PB, 5), /* YD */
     },
-    .switch_to_analog  = tp_switch_to_analog,
+    .switch_to_analog = tp_switch_to_analog,
     .switch_to_digital = tp_switch_to_digital,
 };
 

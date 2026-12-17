@@ -13,38 +13,38 @@
 #define DBG_TAG LOG_TAG
 #include "drv_log.h"
 
-#define RX_MSG_ID_INDEX        16
-#define IS_CAN_STDID(STDID)   ((STDID) <= 0x7FFU)
-#define IS_CAN_EXTID(EXTID)   ((EXTID) <= 0x1FFFFFFFU)
-#define IS_CAN_DLC(DLC)       ((DLC) <= 8U)
+#define RX_MSG_ID_INDEX     16
+#define IS_CAN_STDID(STDID) ((STDID) <= 0x7FFU)
+#define IS_CAN_EXTID(EXTID) ((EXTID) <= 0x1FFFFFFFU)
+#define IS_CAN_DLC(DLC)     ((DLC) <= 8U)
 
 /* Default config for can_configure structure */
-#define NU_CAN_CONFIG_DEFAULT                  \
-{                                              \
-    CAN1MBaud,           /* 1M bits/s       */ \
-    RT_CANMSG_BOX_SZ,    /* message box max size */ \
-    RT_CANSND_BOX_NUM,   /* message box number   */ \
-    RT_CAN_MODE_NORMAL,  /* Normal mode     */ \
-    0,                   /* privmode        */ \
-    0,                   /* reserved        */ \
-    100,                 /* Timeout Tick    */ \
-}
-
-#define DEFINE_NU_CAN(_idx)         \
-    {                               \
-        .name = "can" #_idx,        \
-        .base = CAN##_idx,          \
-        .rstidx = CAN##_idx##_RST,  \
-        .irqn = CAN##_idx##_IRQn,   \
+#define NU_CAN_CONFIG_DEFAULT                          \
+    {                                                  \
+        CAN1MBaud,          /* 1M bits/s       */      \
+        RT_CANMSG_BOX_SZ,   /* message box max size */ \
+        RT_CANSND_BOX_NUM,  /* message box number   */ \
+        RT_CAN_MODE_NORMAL, /* Normal mode     */      \
+        0,                  /* privmode        */      \
+        0,                  /* reserved        */      \
+        100,                /* Timeout Tick    */      \
     }
 
-#define DEFINE_CAN_IRQ_HANDLER(_idx)        \
-void CAN##_idx##_IRQHandler(void)           \
-{                                           \
-    rt_interrupt_enter();                   \
-    nu_can_isr(&nu_can_arr[CAN##_idx##_IDX]); \
-    rt_interrupt_leave();                   \
-}
+#define DEFINE_NU_CAN(_idx)        \
+    {                              \
+        .name = "can" #_idx,       \
+        .base = CAN##_idx,         \
+        .rstidx = CAN##_idx##_RST, \
+        .irqn = CAN##_idx##_IRQn,  \
+    }
+
+#define DEFINE_CAN_IRQ_HANDLER(_idx)              \
+    void CAN##_idx##_IRQHandler(void)             \
+    {                                             \
+        rt_interrupt_enter();                     \
+        nu_can_isr(&nu_can_arr[CAN##_idx##_IDX]); \
+        rt_interrupt_leave();                     \
+    }
 
 /* Types / Structures ---------------------------------------------------------*/
 enum
@@ -81,8 +81,7 @@ static rt_ssize_t nu_can_recvmsg(struct rt_can_device *can, void *buf, rt_uint32
 static void nu_can_isr(nu_can_t can);
 
 /* Static Variables ----------------------------------------------------------*/
-static struct nu_can nu_can_arr[] =
-{
+static struct nu_can nu_can_arr[] = {
 #if defined(BSP_USING_CAN0)
     DEFINE_NU_CAN(0),
 #endif
@@ -94,8 +93,7 @@ static struct nu_can nu_can_arr[] =
 #endif
 };
 
-static const struct rt_can_ops nu_can_ops =
-{
+static const struct rt_can_ops nu_can_ops = {
     .configure = nu_can_configure,
     .control = nu_can_control,
     .sendmsg = nu_can_sendmsg,
@@ -106,15 +104,15 @@ static const struct can_configure nu_can_default_config = NU_CAN_CONFIG_DEFAULT;
 
 /* Functions Implementation --------------------------------------------------*/
 #if defined(BSP_USING_CAN0)
-    DEFINE_CAN_IRQ_HANDLER(0)
+DEFINE_CAN_IRQ_HANDLER(0)
 #endif
 
 #if defined(BSP_USING_CAN1)
-    DEFINE_CAN_IRQ_HANDLER(1)
+DEFINE_CAN_IRQ_HANDLER(1)
 #endif
 
 #if defined(BSP_USING_CAN2)
-    DEFINE_CAN_IRQ_HANDLER(2)
+DEFINE_CAN_IRQ_HANDLER(2)
 #endif
 
 static void nu_can_isr(nu_can_t psNuCAN)
@@ -131,7 +129,7 @@ static void nu_can_isr(nu_can_t psNuCAN)
         /* Status Change interrupt */
         if (base->STATUS & CAN_STATUS_TXOK_Msk)
         {
-            base->STATUS &= ~CAN_STATUS_TXOK_Msk;    /* Clear Tx Ok status */
+            base->STATUS &= ~CAN_STATUS_TXOK_Msk; /* Clear Tx Ok status */
 #ifndef RT_CAN_USING_HDR
             if (psNuCAN->int_flag & RT_DEVICE_FLAG_INT_TX)
             {
@@ -142,7 +140,7 @@ static void nu_can_isr(nu_can_t psNuCAN)
 
         if (base->STATUS & CAN_STATUS_RXOK_Msk)
         {
-            base->STATUS &= ~CAN_STATUS_RXOK_Msk;   /* Clear Rx Ok status */
+            base->STATUS &= ~CAN_STATUS_RXOK_Msk; /* Clear Rx Ok status */
 #ifndef RT_CAN_USING_HDR
             if (psNuCAN->int_flag & RT_DEVICE_FLAG_INT_RX)
             {
@@ -163,7 +161,7 @@ static void nu_can_isr(nu_can_t psNuCAN)
     else if (u32IIDRstatus > 0 && u32IIDRstatus <= 32)
     {
         if ((psNuCAN->int_flag & RT_DEVICE_FLAG_INT_TX) &&
-                (u32IIDRstatus <= RX_MSG_ID_INDEX))
+            (u32IIDRstatus <= RX_MSG_ID_INDEX))
         {
             /* Message RAM 0~RX_MSG_ID_INDEX for CAN Tx using */
             rt_hw_can_isr(&psNuCAN->dev, RT_CAN_EVENT_TX_DONE);
@@ -174,7 +172,7 @@ static void nu_can_isr(nu_can_t psNuCAN)
             /* Message RAM RX_MSG_ID_INDEX~31 for CAN Rx using */
             rt_hw_can_isr(&psNuCAN->dev, (RT_CAN_EVENT_RX_IND | ((u32IIDRstatus - 1) << 8)));
         }
-        CAN_CLR_INT_PENDING_BIT(base, (u32IIDRstatus - 1));     /* Clear Interrupt Pending */
+        CAN_CLR_INT_PENDING_BIT(base, (u32IIDRstatus - 1)); /* Clear Interrupt Pending */
     }
 #endif
 }
@@ -222,7 +220,9 @@ static rt_err_t nu_can_configure(struct rt_can_device *can, struct can_configure
 
     /* Set the CAN Bit Rate and Operating mode */
     if (CAN_Open(base, cfg->baud_rate, u32CANMode) != cfg->baud_rate)
+    {
         goto exit_nu_can_configure;
+    }
 
     switch (cfg->mode)
     {
@@ -321,9 +321,9 @@ static rt_err_t nu_can_control(struct rt_can_device *can, int cmd, void *arg)
 
     case RT_CAN_CMD_SET_MODE:
         if ((argval == RT_CAN_MODE_NORMAL) ||
-                (argval == RT_CAN_MODE_LISTEN) ||
-                (argval == RT_CAN_MODE_LOOPBACK) ||
-                (argval == RT_CAN_MODE_LOOPBACKANLISTEN))
+            (argval == RT_CAN_MODE_LISTEN) ||
+            (argval == RT_CAN_MODE_LOOPBACK) ||
+            (argval == RT_CAN_MODE_LOOPBACKANLISTEN))
         {
             if (argval != can->config.mode)
             {
@@ -340,14 +340,14 @@ static rt_err_t nu_can_control(struct rt_can_device *can, int cmd, void *arg)
     case RT_CAN_CMD_SET_BAUD:
     {
         if ((argval == CAN1MBaud) ||
-                (argval == CAN800kBaud) ||
-                (argval == CAN500kBaud) ||
-                (argval == CAN250kBaud) ||
-                (argval == CAN125kBaud) ||
-                (argval == CAN100kBaud) ||
-                (argval == CAN50kBaud) ||
-                (argval == CAN20kBaud) ||
-                (argval == CAN10kBaud))
+            (argval == CAN800kBaud) ||
+            (argval == CAN500kBaud) ||
+            (argval == CAN250kBaud) ||
+            (argval == CAN125kBaud) ||
+            (argval == CAN100kBaud) ||
+            (argval == CAN50kBaud) ||
+            (argval == CAN20kBaud) ||
+            (argval == CAN10kBaud))
         {
             if (argval != can->config.baud_rate)
             {
@@ -364,7 +364,7 @@ static rt_err_t nu_can_control(struct rt_can_device *can, int cmd, void *arg)
 
     case RT_CAN_CMD_SET_PRIV:
         if (argval != RT_CAN_MODE_PRIV &&
-                argval != RT_CAN_MODE_NOPRIV)
+            argval != RT_CAN_MODE_NOPRIV)
         {
             return -RT_ERROR;
         }
@@ -426,7 +426,7 @@ static rt_ssize_t nu_can_sendmsg(struct rt_can_device *can, const void *buf, rt_
     if (pmsg->ide == RT_CAN_STDID && IS_CAN_STDID(pmsg->id))
     {
         tMsg.IdType = CAN_STD_ID;
-        tMsg.Id  = pmsg->id;
+        tMsg.Id = pmsg->id;
     }
     else if (pmsg->ide == RT_CAN_EXTID && IS_CAN_EXTID(pmsg->id))
     {
@@ -504,7 +504,7 @@ static rt_ssize_t nu_can_recvmsg(struct rt_can_device *can, void *buf, rt_uint32
 
     pmsg->ide = (tMsg.IdType == CAN_STD_ID) ? RT_CAN_STDID : RT_CAN_EXTID;
     pmsg->rtr = (tMsg.FrameType == CAN_DATA_FRAME) ? RT_CAN_DTR : RT_CAN_RTR;
-    pmsg->id  = tMsg.Id;
+    pmsg->id = tMsg.Id;
     pmsg->len = tMsg.DLC;
     if (pmsg->len > sizeof(tMsg.Data))
     {
@@ -512,7 +512,9 @@ static rt_ssize_t nu_can_recvmsg(struct rt_can_device *can, void *buf, rt_uint32
     }
 
     if (pmsg->data && pmsg->len)
+    {
         rt_memcpy(pmsg->data, &tMsg.Data[0], pmsg->len);
+    }
 
     return RT_EOK;
 }

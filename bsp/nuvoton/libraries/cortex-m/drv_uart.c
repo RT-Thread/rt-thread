@@ -16,49 +16,49 @@
 
 //#define CONFIG_UART_USE_IDLE_TIMER
 #ifndef UART_BUS_IDLE_TIMEOUT_ENABLE
-#define UART_BUS_IDLE_TIMEOUT_ENABLE(uart)      (UART_ENABLE_INT(uart, UART_INTEN_TOCNTEN_Msk))
+#define UART_BUS_IDLE_TIMEOUT_ENABLE(uart) (UART_ENABLE_INT(uart, UART_INTEN_TOCNTEN_Msk))
 #endif
 #ifndef UART_BUS_IDLE_TIMEOUT_DISABLE
-#define UART_BUS_IDLE_TIMEOUT_DISABLE(uart)     (UART_DISABLE_INT(uart, UART_INTEN_TOCNTEN_Msk))
+#define UART_BUS_IDLE_TIMEOUT_DISABLE(uart) (UART_DISABLE_INT(uart, UART_INTEN_TOCNTEN_Msk))
 #endif
 
 #if defined(CONFIG_UART_USE_IDLE_TIMER)
-    #define CONFIG_PDMA_USE_IT               (NU_PDMA_EVENT_TRANSFER_DONE)
-    #define CONFIG_UART_USE_RXDMA_IT         (UART_INTEN_RLSIEN_Msk | UART_INTEN_RXPDMAEN_Msk | UART_INTEN_RXTOIEN_Msk | UART_INTEN_TOCNTEN_Msk)
-    #define CONFIG_UART_IDLE_TIMEOUT_VALUE   (50)
-    #define CONFIG_PDMA_IDLE_TIMEOUT_VALUE   (0)
+#define CONFIG_PDMA_USE_IT             (NU_PDMA_EVENT_TRANSFER_DONE)
+#define CONFIG_UART_USE_RXDMA_IT       (UART_INTEN_RLSIEN_Msk | UART_INTEN_RXPDMAEN_Msk | UART_INTEN_RXTOIEN_Msk | UART_INTEN_TOCNTEN_Msk)
+#define CONFIG_UART_IDLE_TIMEOUT_VALUE (50)
+#define CONFIG_PDMA_IDLE_TIMEOUT_VALUE (0)
 #else
-    #define CONFIG_PDMA_USE_IT               (NU_PDMA_EVENT_TRANSFER_DONE | NU_PDMA_EVENT_TIMEOUT)
-    #define CONFIG_UART_USE_RXDMA_IT         (UART_INTEN_RLSIEN_Msk | UART_INTEN_RXPDMAEN_Msk)
-    #define CONFIG_PDMA_IDLE_TIMEOUT_VALUE   (nu_uart_pdma_idle_timeout_us_get(psNuUart))
+#define CONFIG_PDMA_USE_IT             (NU_PDMA_EVENT_TRANSFER_DONE | NU_PDMA_EVENT_TIMEOUT)
+#define CONFIG_UART_USE_RXDMA_IT       (UART_INTEN_RLSIEN_Msk | UART_INTEN_RXPDMAEN_Msk)
+#define CONFIG_PDMA_IDLE_TIMEOUT_VALUE (nu_uart_pdma_idle_timeout_us_get(psNuUart))
 #endif
 
-#define CONFIG_UART_USE_TXDMA_IT             (UART_INTEN_TXPDMAEN_Msk)
-#define MAKE_UART_NAME(x)         #x
-#define MAKE_PDMA_UART_TX(x)      PDMA_UART##x##_TX
-#define MAKE_PDMA_UART_RX(x)      PDMA_UART##x##_RX
+#define CONFIG_UART_USE_TXDMA_IT (UART_INTEN_TXPDMAEN_Msk)
+#define MAKE_UART_NAME(x)        #x
+#define MAKE_PDMA_UART_TX(x)     PDMA_UART##x##_TX
+#define MAKE_PDMA_UART_RX(x)     PDMA_UART##x##_RX
 
 #if defined(RT_SERIAL_USING_DMA)
-#define MAKE_UART_INSTANCE(x, t, r) \
-    { \
-        .m_module = { \
+#define MAKE_UART_INSTANCE(x, t, r)          \
+    {                                        \
+        .m_module = {                        \
             .name = MAKE_UART_NAME(uart##x), \
-            .base = UART##x, \
-            .RstId = UART##x##_RST, \
-            .eIRQn = UART##x##_IRQn, \
-        }, \
-        .pdma_perp_tx = t, \
-        .pdma_perp_rx = r, \
+            .base = UART##x,                 \
+            .RstId = UART##x##_RST,          \
+            .eIRQn = UART##x##_IRQn,         \
+        },                                   \
+        .pdma_perp_tx = t,                   \
+        .pdma_perp_rx = r,                   \
     },
 #else
-#define MAKE_UART_INSTANCE(x, t, r) \
-    { \
-        .m_module = { \
+#define MAKE_UART_INSTANCE(x, t, r)          \
+    {                                        \
+        .m_module = {                        \
             .name = MAKE_UART_NAME(uart##x), \
-            .base = UART##x, \
-            .RstId = UART##x##_RST, \
-            .eIRQn = UART##x##_IRQn, \
-        }, \
+            .base = UART##x,                 \
+            .RstId = UART##x##_RST,          \
+            .eIRQn = UART##x##_IRQn,         \
+        },                                   \
     },
 #endif
 
@@ -122,7 +122,6 @@ struct nu_uart
     nu_pdma_desc_t pdma_rx_desc;
     struct nu_rxbuf_ctx dmabuf;
 #endif
-
 };
 typedef struct nu_uart *nu_uart_t;
 
@@ -159,14 +158,13 @@ static int nu_uart_send(struct rt_serial_device *serial, char c);
 static int nu_uart_receive(struct rt_serial_device *serial);
 static void nu_uart_isr(nu_uart_t serial);
 #if defined(RT_SERIAL_USING_DMA)
-    static rt_ssize_t nu_uart_dma_transmit(struct rt_serial_device *serial, rt_uint8_t *buf, rt_size_t size, int direction);
-    static void nu_pdma_uart_rx_cb(void *pvOwner, rt_uint32_t u32Events);
-    static void nu_pdma_uart_tx_cb(void *pvOwner, rt_uint32_t u32Events);
+static rt_ssize_t nu_uart_dma_transmit(struct rt_serial_device *serial, rt_uint8_t *buf, rt_size_t size, int direction);
+static void nu_pdma_uart_rx_cb(void *pvOwner, rt_uint32_t u32Events);
+static void nu_pdma_uart_tx_cb(void *pvOwner, rt_uint32_t u32Events);
 #endif
 
 /* Static Variables ----------------------------------------------------------*/
-static const struct rt_uart_ops nu_uart_ops =
-{
+static const struct rt_uart_ops nu_uart_ops = {
     .configure = nu_uart_configure,
     .control = nu_uart_control,
     .putc = nu_uart_send,
@@ -179,10 +177,9 @@ static const struct rt_uart_ops nu_uart_ops =
 };
 
 static const struct serial_configure nu_uart_default_config =
-        RT_SERIAL_CONFIG_DEFAULT;
+    RT_SERIAL_CONFIG_DEFAULT;
 
-static struct nu_uart nu_uart_arr [] =
-{
+static struct nu_uart nu_uart_arr[] = {
 #if defined(BSP_USING_UART0)
     MAKE_UART_INSTANCE(0,
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART0_TX_DMA)
@@ -195,194 +192,193 @@ static struct nu_uart nu_uart_arr [] =
 #else
                        NU_PDMA_UNUSED
 #endif
-                      )
+                           )
 #endif
 
 #if defined(BSP_USING_UART1)
-    MAKE_UART_INSTANCE(1,
+        MAKE_UART_INSTANCE(1,
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART1_TX_DMA)
-                       MAKE_PDMA_UART_TX(1),
+                           MAKE_PDMA_UART_TX(1),
 #else
-                       NU_PDMA_UNUSED,
+                           NU_PDMA_UNUSED,
 #endif
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART1_RX_DMA)
-                       MAKE_PDMA_UART_RX(1)
+                           MAKE_PDMA_UART_RX(1)
 #else
-                       NU_PDMA_UNUSED
+                           NU_PDMA_UNUSED
 #endif
-                      )
+                               )
 #endif
 
 #if defined(BSP_USING_UART2)
-    MAKE_UART_INSTANCE(2,
+            MAKE_UART_INSTANCE(2,
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART2_TX_DMA)
-                       MAKE_PDMA_UART_TX(2),
+                               MAKE_PDMA_UART_TX(2),
 #else
-                       NU_PDMA_UNUSED,
+                               NU_PDMA_UNUSED,
 #endif
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART2_RX_DMA)
-                       MAKE_PDMA_UART_RX(2)
+                               MAKE_PDMA_UART_RX(2)
 #else
-                       NU_PDMA_UNUSED
+                               NU_PDMA_UNUSED
 #endif
-                      )
+                                   )
 #endif
 
 #if defined(BSP_USING_UART3)
-    MAKE_UART_INSTANCE(3,
+                MAKE_UART_INSTANCE(3,
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART3_TX_DMA)
-                       MAKE_PDMA_UART_TX(3),
+                                   MAKE_PDMA_UART_TX(3),
 #else
-                       NU_PDMA_UNUSED,
+                                   NU_PDMA_UNUSED,
 #endif
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART3_RX_DMA)
-                       MAKE_PDMA_UART_RX(3)
+                                   MAKE_PDMA_UART_RX(3)
 #else
-                       NU_PDMA_UNUSED
+                                   NU_PDMA_UNUSED
 #endif
-                      )
+                                       )
 #endif
 
 #if defined(BSP_USING_UART4)
-    MAKE_UART_INSTANCE(4,
+                    MAKE_UART_INSTANCE(4,
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART4_TX_DMA)
-                       MAKE_PDMA_UART_TX(4),
+                                       MAKE_PDMA_UART_TX(4),
 #else
-                       NU_PDMA_UNUSED,
+                                       NU_PDMA_UNUSED,
 #endif
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART4_RX_DMA)
-                       MAKE_PDMA_UART_RX(4)
+                                       MAKE_PDMA_UART_RX(4)
 #else
-                       NU_PDMA_UNUSED
+                                       NU_PDMA_UNUSED
 #endif
-                      )
+                                           )
 #endif
 
 #if defined(BSP_USING_UART5)
-    MAKE_UART_INSTANCE(5,
+                        MAKE_UART_INSTANCE(5,
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART5_TX_DMA)
-                       MAKE_PDMA_UART_TX(5),
+                                           MAKE_PDMA_UART_TX(5),
 #else
-                       NU_PDMA_UNUSED,
+                                           NU_PDMA_UNUSED,
 #endif
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART5_RX_DMA)
-                       MAKE_PDMA_UART_RX(5)
+                                           MAKE_PDMA_UART_RX(5)
 #else
-                       NU_PDMA_UNUSED
+                                           NU_PDMA_UNUSED
 #endif
-                      )
+                                               )
 #endif
 
 #if defined(BSP_USING_UART6)
-    MAKE_UART_INSTANCE(6,
+                            MAKE_UART_INSTANCE(6,
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART6_TX_DMA)
-                       MAKE_PDMA_UART_TX(6),
+                                               MAKE_PDMA_UART_TX(6),
 #else
-                       NU_PDMA_UNUSED,
+                                               NU_PDMA_UNUSED,
 #endif
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART6_RX_DMA)
-                       MAKE_PDMA_UART_RX(6)
+                                               MAKE_PDMA_UART_RX(6)
 #else
-                       NU_PDMA_UNUSED
+                                               NU_PDMA_UNUSED
 #endif
-                      )
+                                                   )
 #endif
 
 #if defined(BSP_USING_UART7)
-    MAKE_UART_INSTANCE(7,
+                                MAKE_UART_INSTANCE(7,
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART7_TX_DMA)
-                       MAKE_PDMA_UART_TX(7),
+                                                   MAKE_PDMA_UART_TX(7),
 #else
-                       NU_PDMA_UNUSED,
+                                                   NU_PDMA_UNUSED,
 #endif
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART7_RX_DMA)
-                       MAKE_PDMA_UART_RX(7)
+                                                   MAKE_PDMA_UART_RX(7)
 #else
-                       NU_PDMA_UNUSED
+                                                   NU_PDMA_UNUSED
 #endif
-                      )
+                                                       )
 #endif
 
 #if defined(BSP_USING_UART8)
-    MAKE_UART_INSTANCE(8,
+                                    MAKE_UART_INSTANCE(8,
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART8_TX_DMA)
-                       MAKE_PDMA_UART_TX(8),
+                                                       MAKE_PDMA_UART_TX(8),
 #else
-                       NU_PDMA_UNUSED,
+                                                       NU_PDMA_UNUSED,
 #endif
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART8_RX_DMA)
-                       MAKE_PDMA_UART_RX(8)
+                                                       MAKE_PDMA_UART_RX(8)
 #else
-                       NU_PDMA_UNUSED
+                                                       NU_PDMA_UNUSED
 #endif
-                      )
+                                                           )
 #endif
 
 #if defined(BSP_USING_UART9)
-    MAKE_UART_INSTANCE(9,
+                                        MAKE_UART_INSTANCE(9,
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART9_TX_DMA)
-                       MAKE_PDMA_UART_TX(9),
+                                                           MAKE_PDMA_UART_TX(9),
 #else
-                       NU_PDMA_UNUSED,
+                                                           NU_PDMA_UNUSED,
 #endif
 #if defined(RT_SERIAL_USING_DMA) && defined(BSP_USING_UART9_RX_DMA)
-                       MAKE_PDMA_UART_RX(9)
+                                                           MAKE_PDMA_UART_RX(9)
 #else
-                       NU_PDMA_UNUSED
+                                                           NU_PDMA_UNUSED
 #endif
-                      )
+                                                               )
 #endif
 };
 
 /* Functions Implementation --------------------------------------------------*/
-#define MAKE_UART_ISR(x) \
-    void UART##x##_IRQHandler(void) \
-    { \
-       rt_interrupt_enter(); \
-       nu_uart_isr(&nu_uart_arr[UART##x##_IDX]); \
-       rt_interrupt_leave(); \
+#define MAKE_UART_ISR(x)                          \
+    void UART##x##_IRQHandler(void)               \
+    {                                             \
+        rt_interrupt_enter();                     \
+        nu_uart_isr(&nu_uart_arr[UART##x##_IDX]); \
+        rt_interrupt_leave();                     \
     }
 
 #if defined(BSP_USING_UART0)
-    MAKE_UART_ISR(0);
+MAKE_UART_ISR(0);
 #endif
 
 #if defined(BSP_USING_UART1)
-    MAKE_UART_ISR(1);
+MAKE_UART_ISR(1);
 #endif
 
 #if defined(BSP_USING_UART2)
-    MAKE_UART_ISR(2);
+MAKE_UART_ISR(2);
 #endif
 
 #if defined(BSP_USING_UART3)
-    MAKE_UART_ISR(3);
+MAKE_UART_ISR(3);
 #endif
 
 #if defined(BSP_USING_UART4)
-    MAKE_UART_ISR(4);
+MAKE_UART_ISR(4);
 #endif
 
 #if defined(BSP_USING_UART5)
-    MAKE_UART_ISR(5);
+MAKE_UART_ISR(5);
 #endif
 
 #if defined(BSP_USING_UART6)
-    MAKE_UART_ISR(6);
+MAKE_UART_ISR(6);
 #endif
 
 #if defined(BSP_USING_UART7)
-    MAKE_UART_ISR(7);
+MAKE_UART_ISR(7);
 #endif
 
 #if defined(BSP_USING_UART8)
-    MAKE_UART_ISR(8);
+MAKE_UART_ISR(8);
 #endif
 
 #if defined(BSP_USING_UART9)
-    MAKE_UART_ISR(9);
+MAKE_UART_ISR(9);
 #endif
-
 
 /**
  * All UART interrupt service routine
@@ -553,7 +549,9 @@ static rt_err_t nu_uart_configure(struct rt_serial_device *serial, struct serial
 exit_nu_uart_configure:
 
     if (ret != RT_EOK)
+    {
         UART_Close(base);
+    }
 
     return ret;
 }
@@ -565,7 +563,9 @@ static void nu_pdma_uart_rxbuf_free(nu_uart_t psNuUart)
     struct rt_serial_device *serial = (struct rt_serial_device *)psNuUart;
 
     if ((serial->config.bufsz > 0) && psNuUart->dmabuf.pu8RxBuf)
+    {
         rt_free_align(psNuUart->dmabuf.pu8RxBuf);
+    }
 
     psNuUart->dmabuf.pu8RxBuf = RT_NULL;
     psNuUart->dmabuf.bufsize = 0;
@@ -613,7 +613,7 @@ static rt_err_t nu_pdma_uart_rx_config(nu_uart_t psNuUart, rt_uint8_t *pu8Buf, r
                                   (rt_uint32_t)&base->DAT,
                                   (rt_uint32_t)pu8Buf,
                                   i32TriggerLen,
-                                  CONFIG_PDMA_IDLE_TIMEOUT_VALUE);  //Idle-timeout
+                                  CONFIG_PDMA_IDLE_TIMEOUT_VALUE); //Idle-timeout
         if (result != RT_EOK)
         {
             goto exit_nu_pdma_uart_rx_config;
@@ -633,7 +633,7 @@ static rt_err_t nu_pdma_uart_rx_config(nu_uart_t psNuUart, rt_uint8_t *pu8Buf, r
             result = -RT_ENOMEM;
             goto exit_nu_pdma_uart_rx_config;
         }
-        rx_fifo->buffer = (rt_uint8_t *) psNuUart->dmabuf.pu8RxBuf;
+        rx_fifo->buffer = (rt_uint8_t *)psNuUart->dmabuf.pu8RxBuf;
         rt_memset(rx_fifo->buffer, 0, i32TriggerLen);
 #endif
         psNuUart->dmabuf.bufsize = i32TriggerLen;
@@ -759,7 +759,7 @@ static void nu_pdma_uart_tx_cb(void *pvOwner, rt_uint32_t u32Events)
     nu_uart_t psNuUart = (nu_uart_t)pvOwner;
     RT_ASSERT(psNuUart);
 
-    UART_DISABLE_INT((UART_T *)psNuUart->m_module.base, CONFIG_UART_USE_TXDMA_IT);// Stop DMA TX transfer
+    UART_DISABLE_INT((UART_T *)psNuUart->m_module.base, CONFIG_UART_USE_TXDMA_IT); // Stop DMA TX transfer
 
     if (u32Events & NU_PDMA_EVENT_TRANSFER_DONE)
     {
@@ -787,7 +787,7 @@ static rt_ssize_t nu_uart_dma_transmit(struct rt_serial_device *serial, rt_uint8
                                   (rt_uint32_t)buf,
                                   (rt_uint32_t)base,
                                   size,
-                                  0);  // wait-forever
+                                  0); // wait-forever
         if (result == RT_EOK)
         {
             // Start DMA TX transfer
@@ -931,7 +931,7 @@ static rt_err_t nu_uart_control(struct rt_serial_device *serial, int cmd, void *
         if (ctrl_arg == RT_DEVICE_FLAG_DMA_RX) /* Configure and trigger DMA-RX */
         {
             struct rt_serial_rx_fifo *rx_fifo = (struct rt_serial_rx_fifo *)serial->serial_rx;
-            result = nu_pdma_uart_rx_config(psNuUart, rx_fifo->buffer, serial->config.bufsz);  // Config & trigger
+            result = nu_pdma_uart_rx_config(psNuUart, rx_fifo->buffer, serial->config.bufsz); // Config & trigger
         }
         else if (ctrl_arg == RT_DEVICE_FLAG_DMA_TX) /* Configure DMA-TX */
         {
@@ -974,7 +974,6 @@ static rt_err_t nu_uart_control(struct rt_serial_device *serial, int cmd, void *
     default:
         result = -RT_EINVAL;
         break;
-
     }
 
     return result;
@@ -1021,7 +1020,7 @@ static int nu_uart_receive(struct rt_serial_device *serial)
     return UART_READ(base);
 }
 
-#define NU_UART_MODEM_LOOPBACK_Msk    (0x10UL)
+#define NU_UART_MODEM_LOOPBACK_Msk (0x10UL)
 
 void nu_uart_set_loopback(struct rt_serial_device *serial, rt_bool_t bOn)
 {
@@ -1048,7 +1047,7 @@ rt_err_t rt_hw_uart_init(void)
     {
         flag = RT_DEVICE_FLAG_RDWR | RT_DEVICE_FLAG_INT_RX;
 
-        nu_uart_arr[i].dev.ops    = &nu_uart_ops;
+        nu_uart_arr[i].dev.ops = &nu_uart_ops;
         nu_uart_arr[i].dev.config = nu_uart_default_config;
 
 #if defined(RT_SERIAL_USING_DMA)

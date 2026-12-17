@@ -54,92 +54,95 @@ typedef int32_t (*LIS3DH_ReadReg_Func)(uint16_t, uint16_t, uint8_t *, uint16_t);
 
 typedef struct
 {
-  LIS3DH_Init_Func           Init;
-  LIS3DH_DeInit_Func         DeInit;
-  uint32_t                     BusType; /*0 means I2C, 1 means SPI-3-Wires */
-  uint8_t                      Address;
-  LIS3DH_WriteReg_Func       WriteReg;
-  LIS3DH_ReadReg_Func        ReadReg;
-  LIS3DH_GetTick_Func        GetTick;
+    LIS3DH_Init_Func Init;
+    LIS3DH_DeInit_Func DeInit;
+    uint32_t BusType; /*0 means I2C, 1 means SPI-3-Wires */
+    uint8_t Address;
+    LIS3DH_WriteReg_Func WriteReg;
+    LIS3DH_ReadReg_Func ReadReg;
+    LIS3DH_GetTick_Func GetTick;
 } LIS3DH_IO_t;
-
 
 typedef struct
 {
-  int16_t x;
-  int16_t y;
-  int16_t z;
+    int16_t x;
+    int16_t y;
+    int16_t z;
 } LIS3DH_AxesRaw_t;
 
 typedef struct
 {
-  int32_t x;
-  int32_t y;
-  int32_t z;
+    int32_t x;
+    int32_t y;
+    int32_t z;
 } LIS3DH_Axes_t;
 
 typedef struct
 {
-  LIS3DH_IO_t         IO;
-  stmdev_ctx_t          Ctx;
-  uint8_t               is_initialized;
-  uint8_t               acc_is_enabled;
-  lis3dh_odr_t        acc_odr;
+    LIS3DH_IO_t IO;
+    stmdev_ctx_t Ctx;
+    uint8_t is_initialized;
+    uint8_t acc_is_enabled;
+    lis3dh_odr_t acc_odr;
 } LIS3DH_Object_t;
 
 typedef struct
 {
-  uint8_t   Acc;
-  uint8_t   Gyro;
-  uint8_t   Magneto;
-  uint8_t   LowPower;
-  uint32_t  GyroMaxFS;
-  uint32_t  AccMaxFS;
-  uint32_t  MagMaxFS;
-  float     GyroMaxOdr;
-  float     AccMaxOdr;
-  float     MagMaxOdr;
+    uint8_t Acc;
+    uint8_t Gyro;
+    uint8_t Magneto;
+    uint8_t LowPower;
+    uint32_t GyroMaxFS;
+    uint32_t AccMaxFS;
+    uint32_t MagMaxFS;
+    float GyroMaxOdr;
+    float AccMaxOdr;
+    float MagMaxOdr;
 } LIS3DH_Capabilities_t;
 
 typedef struct
 {
-  int32_t (*Init)(LIS3DH_Object_t *);
-  int32_t (*DeInit)(LIS3DH_Object_t *);
-  int32_t (*ReadID)(LIS3DH_Object_t *, uint8_t *);
-  int32_t (*GetCapabilities)(LIS3DH_Object_t *, LIS3DH_Capabilities_t *);
+    int32_t (*Init)(LIS3DH_Object_t *);
+    int32_t (*DeInit)(LIS3DH_Object_t *);
+    int32_t (*ReadID)(LIS3DH_Object_t *, uint8_t *);
+    int32_t (*GetCapabilities)(LIS3DH_Object_t *, LIS3DH_Capabilities_t *);
 } LIS3DH_CommonDrv_t;
 
 typedef struct
 {
-  int32_t (*Enable)(LIS3DH_Object_t *);
-  int32_t (*Disable)(LIS3DH_Object_t *);
-  int32_t (*GetSensitivity)(LIS3DH_Object_t *, float *);
-  int32_t (*GetOutputDataRate)(LIS3DH_Object_t *, float *);
-  int32_t (*SetOutputDataRate)(LIS3DH_Object_t *, float);
-  int32_t (*GetFullScale)(LIS3DH_Object_t *, int32_t *);
-  int32_t (*SetFullScale)(LIS3DH_Object_t *, int32_t);
-  int32_t (*GetAxes)(LIS3DH_Object_t *, LIS3DH_Axes_t *);
-  int32_t (*GetAxesRaw)(LIS3DH_Object_t *, LIS3DH_AxesRaw_t *);
+    int32_t (*Enable)(LIS3DH_Object_t *);
+    int32_t (*Disable)(LIS3DH_Object_t *);
+    int32_t (*GetSensitivity)(LIS3DH_Object_t *, float *);
+    int32_t (*GetOutputDataRate)(LIS3DH_Object_t *, float *);
+    int32_t (*SetOutputDataRate)(LIS3DH_Object_t *, float);
+    int32_t (*GetFullScale)(LIS3DH_Object_t *, int32_t *);
+    int32_t (*SetFullScale)(LIS3DH_Object_t *, int32_t);
+    int32_t (*GetAxes)(LIS3DH_Object_t *, LIS3DH_Axes_t *);
+    int32_t (*GetAxesRaw)(LIS3DH_Object_t *, LIS3DH_AxesRaw_t *);
 } LIS3DH_Drv_t;
 
-typedef union{
-  int16_t i16bit[3];
-  uint8_t u8bit[6];
+typedef union
+{
+    int16_t i16bit[3];
+    uint8_t u8bit[6];
 } lis3dh_axis3bit16_t;
 
-typedef union{
-  int16_t i16bit;
-  uint8_t u8bit[2];
+typedef union
+{
+    int16_t i16bit;
+    uint8_t u8bit[2];
 } lis3dh_axis1bit16_t;
 
-typedef union{
-  int32_t i32bit[3];
-  uint8_t u8bit[12];
+typedef union
+{
+    int32_t i32bit[3];
+    uint8_t u8bit[12];
 } lis3dh_axis3bit32_t;
 
-typedef union{
-  int32_t i32bit;
-  uint8_t u8bit[4];
+typedef union
+{
+    int32_t i32bit;
+    uint8_t u8bit[4];
 } lis3dh_axis1bit32_t;
 
 /**
@@ -150,27 +153,27 @@ typedef union{
  * @{
  */
 
-#define LIS3DH_OK                     0
-#define LIS3DH_ERROR                 -1
+#define LIS3DH_OK    0
+#define LIS3DH_ERROR -1
 
-#define LIS3DH_I2C_BUS               0U
-#define LIS3DH_SPI_4WIRES_BUS        1U
-#define LIS3DH_SPI_3WIRES_BUS        2U
+#define LIS3DH_I2C_BUS        0U
+#define LIS3DH_SPI_4WIRES_BUS 1U
+#define LIS3DH_SPI_3WIRES_BUS 2U
 
-#define LIS3DH_SENSITIVITY_FS_2G_NORMAL_MODE               3.900f  /**< Sensitivity value for 2 g full scale and normal mode [mg/LSB] */
-#define LIS3DH_SENSITIVITY_FS_2G_HIGH_RESOLUTION_MODE      0.980f  /**< Sensitivity value for 2 g full scale and high resolution mode [mg/LSB] */
-#define LIS3DH_SENSITIVITY_FS_2G_LOW_POWER_MODE           15.630f  /**< Sensitivity value for 2 g full scale and low power mode [mg/LSB] */
-#define LIS3DH_SENSITIVITY_FS_4G_NORMAL_MODE               7.820f  /**< Sensitivity value for 4 g full scale and normal mode [mg/LSB] */
-#define LIS3DH_SENSITIVITY_FS_4G_HIGH_RESOLUTION_MODE      1.950f  /**< Sensitivity value for 4 g full scale and high resolution mode [mg/LSB] */
-#define LIS3DH_SENSITIVITY_FS_4G_LOW_POWER_MODE           31.260f  /**< Sensitivity value for 4 g full scale and low power mode [mg/LSB] */
-#define LIS3DH_SENSITIVITY_FS_8G_NORMAL_MODE              15.630f  /**< Sensitivity value for 8 g full scale and normal mode [mg/LSB] */
-#define LIS3DH_SENSITIVITY_FS_8G_HIGH_RESOLUTION_MODE      3.900f  /**< Sensitivity value for 8 g full scale and high resolution mode [mg/LSB] */
-#define LIS3DH_SENSITIVITY_FS_8G_LOW_POWER_MODE           62.520f  /**< Sensitivity value for 8 g full scale and low power mode [mg/LSB] */
-#define LIS3DH_SENSITIVITY_FS_16G_NORMAL_MODE             46.900f  /**< Sensitivity value for 16 g full scale and normal mode [mg/LSB] */
-#define LIS3DH_SENSITIVITY_FS_16G_HIGH_RESOLUTION_MODE    11.720f  /**< Sensitivity value for 16 g full scale and high resolution mode [mg/LSB] */
-#define LIS3DH_SENSITIVITY_FS_16G_LOW_POWER_MODE         187.580f  /**< Sensitivity value for 16 g full scale and low power mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_2G_NORMAL_MODE           3.900f   /**< Sensitivity value for 2 g full scale and normal mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_2G_HIGH_RESOLUTION_MODE  0.980f   /**< Sensitivity value for 2 g full scale and high resolution mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_2G_LOW_POWER_MODE        15.630f  /**< Sensitivity value for 2 g full scale and low power mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_4G_NORMAL_MODE           7.820f   /**< Sensitivity value for 4 g full scale and normal mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_4G_HIGH_RESOLUTION_MODE  1.950f   /**< Sensitivity value for 4 g full scale and high resolution mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_4G_LOW_POWER_MODE        31.260f  /**< Sensitivity value for 4 g full scale and low power mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_8G_NORMAL_MODE           15.630f  /**< Sensitivity value for 8 g full scale and normal mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_8G_HIGH_RESOLUTION_MODE  3.900f   /**< Sensitivity value for 8 g full scale and high resolution mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_8G_LOW_POWER_MODE        62.520f  /**< Sensitivity value for 8 g full scale and low power mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_16G_NORMAL_MODE          46.900f  /**< Sensitivity value for 16 g full scale and normal mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_16G_HIGH_RESOLUTION_MODE 11.720f  /**< Sensitivity value for 16 g full scale and high resolution mode [mg/LSB] */
+#define LIS3DH_SENSITIVITY_FS_16G_LOW_POWER_MODE       187.580f /**< Sensitivity value for 16 g full scale and low power mode [mg/LSB] */
 
-#define LIS3DH_MAG_SENSITIVITY_FS_50GAUSS  1.500f  /**< Sensitivity value for 50 gauss full scale [mgauss/LSB] */
+#define LIS3DH_MAG_SENSITIVITY_FS_50GAUSS 1.500f /**< Sensitivity value for 50 gauss full scale [mgauss/LSB] */
 
 /**
  * @}

@@ -10,18 +10,18 @@
 #include <rtdevice.h>
 
 #if defined(BOARD_USING_FSA506_PIN_DC)
-    #define SET_RS              rt_pin_write(BOARD_USING_FSA506_PIN_DC, 1)
-    #define CLR_RS              rt_pin_write(BOARD_USING_FSA506_PIN_DC, 0)
+#define SET_RS rt_pin_write(BOARD_USING_FSA506_PIN_DC, 1)
+#define CLR_RS rt_pin_write(BOARD_USING_FSA506_PIN_DC, 0)
 #else
-    #define SET_RS
-    #define CLR_RS
+#define SET_RS
+#define CLR_RS
 #endif
 
-#define SET_RST             rt_pin_write(BOARD_USING_FSA506_PIN_RESET, 1)
-#define CLR_RST             rt_pin_write(BOARD_USING_FSA506_PIN_RESET, 0)
+#define SET_RST rt_pin_write(BOARD_USING_FSA506_PIN_RESET, 1)
+#define CLR_RST rt_pin_write(BOARD_USING_FSA506_PIN_RESET, 0)
 
-#define SET_BACKLIGHT_ON    rt_pin_write(BOARD_USING_FSA506_PIN_BACKLIGHT, 1)
-#define SET_BACKLIGHT_OFF   rt_pin_write(BOARD_USING_FSA506_PIN_BACKLIGHT, 0)
+#define SET_BACKLIGHT_ON  rt_pin_write(BOARD_USING_FSA506_PIN_BACKLIGHT, 1)
+#define SET_BACKLIGHT_OFF rt_pin_write(BOARD_USING_FSA506_PIN_BACKLIGHT, 0)
 
 //
 // Physical display size
@@ -38,7 +38,7 @@ void fsa506_lcd_get_pixel(char *color, int x, int y);
 void fsa506_send_pixels(rt_uint16_t *pixels, int len);
 
 #if defined(NU_PKG_USING_FSA506_EBI)
-    rt_err_t rt_hw_lcd_fsa506_ebi_init(rt_uint32_t ebi_base);
+rt_err_t rt_hw_lcd_fsa506_ebi_init(rt_uint32_t ebi_base);
 #endif
 
 #endif /* __LCD_FSA506_H__ */

@@ -80,222 +80,220 @@
 * @brief For the Linux platform support
 * Please use the types.h for your data types definitions
 */
-#ifdef  __KERNEL__
+#ifdef __KERNEL__
 
-    #include <linux/types.h>
-    /* singed integer type*/
-    typedef int8_t s8;/**< used for signed 8bit */
-    typedef int16_t s16;/**< used for signed 16bit */
-    typedef int32_t s32;/**< used for signed 32bit */
-    typedef int64_t s64;/**< used for signed 64bit */
+#include <linux/types.h>
+/* singed integer type*/
+typedef int8_t s8;   /**< used for signed 8bit */
+typedef int16_t s16; /**< used for signed 16bit */
+typedef int32_t s32; /**< used for signed 32bit */
+typedef int64_t s64; /**< used for signed 64bit */
 
-    typedef u_int8_t u8;/**< used for unsigned 8bit */
-    typedef u_int16_t u16;/**< used for unsigned 16bit */
-    typedef u_int32_t u32;/**< used for unsigned 32bit */
-    typedef u_int64_t u64;/**< used for unsigned 64bit */
-
-
+typedef u_int8_t u8;   /**< used for unsigned 8bit */
+typedef u_int16_t u16; /**< used for unsigned 16bit */
+typedef u_int32_t u32; /**< used for unsigned 32bit */
+typedef u_int64_t u64; /**< used for unsigned 64bit */
 
 #else /* ! __KERNEL__ */
-    /**********************************************************
+/**********************************************************
     * These definition uses for define the C
     * standard version data types
     ***********************************************************/
-    #if !defined(__STDC_VERSION__)
+#if !defined(__STDC_VERSION__)
 
-        /************************************************
+/************************************************
         * compiler is C11 C standard
         ************************************************/
-        #if (__STDC_VERSION__ == 201112L)
+#if (__STDC_VERSION__ == 201112L)
 
-            /************************************************/
-            #include <stdint.h>
-            /************************************************/
+/************************************************/
+#include <stdint.h>
+/************************************************/
 
-            /*unsigned integer types*/
-            typedef uint8_t u8;/**< used for unsigned 8bit */
-            typedef uint16_t u16;/**< used for unsigned 16bit */
-            typedef uint32_t u32;/**< used for unsigned 32bit */
-            typedef uint64_t u64;/**< used for unsigned 64bit */
+/*unsigned integer types*/
+typedef uint8_t u8;   /**< used for unsigned 8bit */
+typedef uint16_t u16; /**< used for unsigned 16bit */
+typedef uint32_t u32; /**< used for unsigned 32bit */
+typedef uint64_t u64; /**< used for unsigned 64bit */
 
-            /*signed integer types*/
-            typedef int8_t s8;/**< used for signed 8bit */
-            typedef int16_t s16;/**< used for signed 16bit */
-            typedef int32_t s32;/**< used for signed 32bit */
-            typedef int64_t s64;/**< used for signed 64bit */
-            /************************************************
+/*signed integer types*/
+typedef int8_t s8;   /**< used for signed 8bit */
+typedef int16_t s16; /**< used for signed 16bit */
+typedef int32_t s32; /**< used for signed 32bit */
+typedef int64_t s64; /**< used for signed 64bit */
+/************************************************
             * compiler is C99 C standard
             ************************************************/
 
-        #elif (__STDC_VERSION__ == 199901L)
+#elif (__STDC_VERSION__ == 199901L)
 
-            /* stdint.h is a C99 supported c library.
+/* stdint.h is a C99 supported c library.
             which is used to fixed the integer size*/
-            /************************************************/
-            #include <stdint.h>
-            /************************************************/
+/************************************************/
+#include <stdint.h>
+/************************************************/
 
-            /*unsigned integer types*/
-            typedef uint8_t u8;/**< used for unsigned 8bit */
-            typedef uint16_t u16;/**< used for unsigned 16bit */
-            typedef uint32_t u32;/**< used for unsigned 32bit */
-            typedef uint64_t u64;/**< used for unsigned 64bit */
+/*unsigned integer types*/
+typedef uint8_t u8;   /**< used for unsigned 8bit */
+typedef uint16_t u16; /**< used for unsigned 16bit */
+typedef uint32_t u32; /**< used for unsigned 32bit */
+typedef uint64_t u64; /**< used for unsigned 64bit */
 
-            /*signed integer types*/
-            typedef int8_t s8;/**< used for signed 8bit */
-            typedef int16_t s16;/**< used for signed 16bit */
-            typedef int32_t s32;/**< used for signed 32bit */
-            typedef int64_t s64;/**< used for signed 64bit */
-            /************************************************
+/*signed integer types*/
+typedef int8_t s8;   /**< used for signed 8bit */
+typedef int16_t s16; /**< used for signed 16bit */
+typedef int32_t s32; /**< used for signed 32bit */
+typedef int64_t s64; /**< used for signed 64bit */
+/************************************************
             * compiler is C89 or other C standard
             ************************************************/
 
-        #else /*  !defined(__STDC_VERSION__) */
-            /*!
+#else /*  !defined(__STDC_VERSION__) */
+/*!
             * @brief By default it is defined as 32 bit machine configuration
             *   define your data types based on your
             *   machine/compiler/controller configuration
             */
-            #define  MACHINE_32_BIT
+#define MACHINE_32_BIT
 
-            /*! @brief
+/*! @brief
             *  If your machine support 16 bit
             *  define the MACHINE_16_BIT
             */
-            #ifdef MACHINE_16_BIT
-                #include <limits.h>
-                /*signed integer types*/
-                typedef signed char  s8;/**< used for signed 8bit */
-                typedef signed short int s16;/**< used for signed 16bit */
-                typedef signed long int s32;/**< used for signed 32bit */
+#ifdef MACHINE_16_BIT
+#include <limits.h>
+/*signed integer types*/
+typedef signed char s8;       /**< used for signed 8bit */
+typedef signed short int s16; /**< used for signed 16bit */
+typedef signed long int s32;  /**< used for signed 32bit */
 
-                #if defined(LONG_MAX) && (LONG_MAX == 0x7fffffffffffffffL)
-                    typedef long int s64;/**< used for signed 64bit */
-                    typedef unsigned long int u64;/**< used for unsigned 64bit */
-                #elif defined(LLONG_MAX) && (LLONG_MAX == 0x7fffffffffffffffLL)
-                    typedef long long int s64;/**< used for signed 64bit */
-                    typedef unsigned long long int u64;/**< used for unsigned 64bit */
-                #else
-                    #warning Either the correct data type for signed 64 bit integer \
+#if defined(LONG_MAX) && (LONG_MAX == 0x7fffffffffffffffL)
+typedef long int s64;          /**< used for signed 64bit */
+typedef unsigned long int u64; /**< used for unsigned 64bit */
+#elif defined(LLONG_MAX) && (LLONG_MAX == 0x7fffffffffffffffLL)
+typedef long long int s64;          /**< used for signed 64bit */
+typedef unsigned long long int u64; /**< used for unsigned 64bit */
+#else
+#warning Either the correct data type for signed 64 bit integer \
                     could not be found, or 64 bit integers are not supported in your environment.
-                    #warning If 64 bit integers are supported on your platform, \
+#warning If 64 bit integers are supported on your platform, \
                     please set s64 manually.
-                #endif
+#endif
 
-                /*unsigned integer types*/
-                typedef unsigned char u8;/**< used for unsigned 8bit */
-                typedef unsigned short int u16;/**< used for unsigned 16bit */
-                typedef unsigned long int u32;/**< used for unsigned 32bit */
+/*unsigned integer types*/
+typedef unsigned char u8;       /**< used for unsigned 8bit */
+typedef unsigned short int u16; /**< used for unsigned 16bit */
+typedef unsigned long int u32;  /**< used for unsigned 32bit */
 
-                /* If your machine support 32 bit
+/* If your machine support 32 bit
                 define the MACHINE_32_BIT*/
-            #elif defined MACHINE_32_BIT
-                /*signed integer types*/
-                typedef signed char  s8;/**< used for signed 8bit */
-                typedef signed short int s16;/**< used for signed 16bit */
-                typedef signed int s32;/**< used for signed 32bit */
-                typedef signed long long int s64;/**< used for signed 64bit */
+#elif defined MACHINE_32_BIT
+/*signed integer types*/
+typedef signed char s8;           /**< used for signed 8bit */
+typedef signed short int s16;     /**< used for signed 16bit */
+typedef signed int s32;           /**< used for signed 32bit */
+typedef signed long long int s64; /**< used for signed 64bit */
 
-                /*unsigned integer types*/
-                typedef unsigned char u8;/**< used for unsigned 8bit */
-                typedef unsigned short int u16;/**< used for unsigned 16bit */
-                typedef unsigned int u32;/**< used for unsigned 32bit */
-                typedef unsigned long long int u64;/**< used for unsigned 64bit */
+/*unsigned integer types*/
+typedef unsigned char u8;           /**< used for unsigned 8bit */
+typedef unsigned short int u16;     /**< used for unsigned 16bit */
+typedef unsigned int u32;           /**< used for unsigned 32bit */
+typedef unsigned long long int u64; /**< used for unsigned 64bit */
 
-                /* If your machine support 64 bit
+/* If your machine support 64 bit
                 define the MACHINE_64_BIT*/
-            #elif defined MACHINE_64_BIT
-                /*signed integer types*/
-                typedef signed char  s8;/**< used for signed 8bit */
-                typedef signed short int s16;/**< used for signed 16bit */
-                typedef signed int s32;/**< used for signed 32bit */
-                typedef signed long int s64;/**< used for signed 64bit */
+#elif defined MACHINE_64_BIT
+/*signed integer types*/
+typedef signed char s8;       /**< used for signed 8bit */
+typedef signed short int s16; /**< used for signed 16bit */
+typedef signed int s32;       /**< used for signed 32bit */
+typedef signed long int s64;  /**< used for signed 64bit */
 
-                /*unsigned integer types*/
-                typedef unsigned char u8;/**< used for unsigned 8bit */
-                typedef unsigned short int u16;/**< used for unsigned 16bit */
-                typedef unsigned int u32;/**< used for unsigned 32bit */
-                typedef unsigned long int u64;/**< used for unsigned 64bit */
+/*unsigned integer types*/
+typedef unsigned char u8;       /**< used for unsigned 8bit */
+typedef unsigned short int u16; /**< used for unsigned 16bit */
+typedef unsigned int u32;       /**< used for unsigned 32bit */
+typedef unsigned long int u64;  /**< used for unsigned 64bit */
 
-            #else
-                #warning The data types defined above which not supported \
+#else
+#warning The data types defined above which not supported \
                 define the data types manually
-            #endif
-        #endif
+#endif
+#endif
 
-        /*** This else will execute for the compilers
+/*** This else will execute for the compilers
         *  which are not supported the C standards
         *  Like C89/C99/C11***/
-    #else
-        /*!
+#else
+/*!
         * @brief By default it is defined as 32 bit machine configuration
         *   define your data types based on your
         *   machine/compiler/controller configuration
         */
-        #define  MACHINE_32_BIT
+#define MACHINE_32_BIT
 
-        /* If your machine support 16 bit
+/* If your machine support 16 bit
         define the MACHINE_16_BIT*/
-        #ifdef MACHINE_16_BIT
-            #include <limits.h>
-            /*signed integer types*/
-            typedef signed char  s8;/**< used for signed 8bit */
-            typedef signed short int s16;/**< used for signed 16bit */
-            typedef signed long int s32;/**< used for signed 32bit */
+#ifdef MACHINE_16_BIT
+#include <limits.h>
+/*signed integer types*/
+typedef signed char s8;       /**< used for signed 8bit */
+typedef signed short int s16; /**< used for signed 16bit */
+typedef signed long int s32;  /**< used for signed 32bit */
 
-            #if defined(LONG_MAX) && LONG_MAX == 0x7fffffffffffffffL
-                typedef long int s64;/**< used for signed 64bit */
-                typedef unsigned long int u64;/**< used for unsigned 64bit */
-            #elif defined(LLONG_MAX) && (LLONG_MAX == 0x7fffffffffffffffLL)
-                typedef long long int s64;/**< used for signed 64bit */
-                typedef unsigned long long int u64;/**< used for unsigned 64bit */
-            #else
-                #warning Either the correct data type for signed 64 bit integer \
+#if defined(LONG_MAX) && LONG_MAX == 0x7fffffffffffffffL
+typedef long int s64;          /**< used for signed 64bit */
+typedef unsigned long int u64; /**< used for unsigned 64bit */
+#elif defined(LLONG_MAX) && (LLONG_MAX == 0x7fffffffffffffffLL)
+typedef long long int s64;          /**< used for signed 64bit */
+typedef unsigned long long int u64; /**< used for unsigned 64bit */
+#else
+#warning Either the correct data type for signed 64 bit integer \
                 could not be found, or 64 bit integers are not supported in your environment.
-                #warning If 64 bit integers are supported on your platform, \
+#warning If 64 bit integers are supported on your platform, \
                 please set s64 manually.
-            #endif
+#endif
 
-            /*unsigned integer types*/
-            typedef unsigned char u8;/**< used for unsigned 8bit */
-            typedef unsigned short int u16;/**< used for unsigned 16bit */
-            typedef unsigned long int u32;/**< used for unsigned 32bit */
+/*unsigned integer types*/
+typedef unsigned char u8;       /**< used for unsigned 8bit */
+typedef unsigned short int u16; /**< used for unsigned 16bit */
+typedef unsigned long int u32;  /**< used for unsigned 32bit */
 
-            /*! @brief If your machine support 32 bit
+/*! @brief If your machine support 32 bit
             define the MACHINE_32_BIT*/
-        #elif defined MACHINE_32_BIT
-            /*signed integer types*/
-            typedef signed char  s8;/**< used for signed 8bit */
-            typedef signed short int s16;/**< used for signed 16bit */
-            typedef signed int s32;/**< used for signed 32bit */
-            typedef signed long long int s64;/**< used for signed 64bit */
+#elif defined MACHINE_32_BIT
+/*signed integer types*/
+typedef signed char s8;           /**< used for signed 8bit */
+typedef signed short int s16;     /**< used for signed 16bit */
+typedef signed int s32;           /**< used for signed 32bit */
+typedef signed long long int s64; /**< used for signed 64bit */
 
-            /*unsigned integer types*/
-            typedef unsigned char u8;/**< used for unsigned 8bit */
-            typedef unsigned short int u16;/**< used for unsigned 16bit */
-            typedef unsigned int u32;/**< used for unsigned 32bit */
-            typedef unsigned long long int u64;/**< used for unsigned 64bit */
+/*unsigned integer types*/
+typedef unsigned char u8;           /**< used for unsigned 8bit */
+typedef unsigned short int u16;     /**< used for unsigned 16bit */
+typedef unsigned int u32;           /**< used for unsigned 32bit */
+typedef unsigned long long int u64; /**< used for unsigned 64bit */
 
-            /* If your machine support 64 bit
+/* If your machine support 64 bit
             define the MACHINE_64_BIT*/
-        #elif defined MACHINE_64_BIT
-            /*signed integer types*/
-            typedef signed char  s8;/**< used for signed 8bit */
-            typedef signed short int s16;/**< used for signed 16bit */
-            typedef signed int s32;/**< used for signed 32bit */
-            typedef signed long int s64;/**< used for signed 64bit */
+#elif defined MACHINE_64_BIT
+/*signed integer types*/
+typedef signed char s8;       /**< used for signed 8bit */
+typedef signed short int s16; /**< used for signed 16bit */
+typedef signed int s32;       /**< used for signed 32bit */
+typedef signed long int s64;  /**< used for signed 64bit */
 
-            /*unsigned integer types*/
-            typedef unsigned char u8;/**< used for unsigned 8bit */
-            typedef unsigned short int u16;/**< used for unsigned 16bit */
-            typedef unsigned int u32;/**< used for unsigned 32bit */
-            typedef unsigned long int u64;/**< used for unsigned 64bit */
+/*unsigned integer types*/
+typedef unsigned char u8;       /**< used for unsigned 8bit */
+typedef unsigned short int u16; /**< used for unsigned 16bit */
+typedef unsigned int u32;       /**< used for unsigned 32bit */
+typedef unsigned long int u64;  /**< used for unsigned 64bit */
 
-        #else
-            #warning The data types defined above which not supported \
+#else
+#warning The data types defined above which not supported \
             define the data types manually
-        #endif
-    #endif
+#endif
+#endif
 #endif
 /***************************************************************/
 /**\name    BUS READ AND WRITE FUNCTION POINTERS        */
@@ -322,12 +320,12 @@
 */
 #define BMM050_BUS_WR_RETURN_TYPE s8
 #define BMM050_BUS_WR_PARAM_TYPES \
-u8, u8, u8 *, u8
+    u8, u8, u8 *, u8
 #define BMM050_BUS_WR_PARAM_ORDER \
-(device_addr, register_addr, register_data, wr_len)
-#define BMM050_BUS_WRITE_FUNC( \
-device_addr, register_addr, register_data, wr_len) \
-bus_write(device_addr, register_addr, register_data, wr_len)
+    (device_addr, register_addr, register_data, wr_len)
+#define BMM050_BUS_WRITE_FUNC(                         \
+    device_addr, register_addr, register_data, wr_len) \
+    bus_write(device_addr, register_addr, register_data, wr_len)
 
 /*!
     @brief  link macro between API function calls and bus read function
@@ -356,21 +354,21 @@ bus_write(device_addr, register_addr, register_data, wr_len)
 */
 #define BMM050_BUS_RD_RETURN_TYPE s8
 #define BMM050_BUS_RD_PARAM_TYPES \
-u8, u8, u8 *, u8
+    u8, u8, u8 *, u8
 #define BMM050_BUS_RD_PARAM_ORDER (device_addr, register_addr, register_data)
-#define BMM050_BUS_READ_FUNC(device_addr, register_addr, register_data, rd_len)\
-bus_read(device_addr, register_addr, register_data, rd_len)
+#define BMM050_BUS_READ_FUNC(device_addr, register_addr, register_data, rd_len) \
+    bus_read(device_addr, register_addr, register_data, rd_len)
 /***************************************************************/
 /**\name    RETURN TYPE DEFINITIONS        */
 /***************************************************************/
 #define BMM050_DELAY_RETURN_TYPE void
 #define BMM050_DELAY_FUNC(delay_in_msec) \
-delay_func(delay_in_msec)
-#define BMM050_RETURN_FUNCTION_TYPE        s8
+    delay_func(delay_in_msec)
+#define BMM050_RETURN_FUNCTION_TYPE s8
 /***************************************************************/
 /**\name    I2C ADDRESS DEFINITIONS        */
 /***************************************************************/
-#define BMM050_I2C_ADDRESS                 (0x10)
+#define BMM050_I2C_ADDRESS (0x10)
 /***************************************************************/
 /**\name    REGISTER ADDRESS DEFINITION        */
 /***************************************************************/
@@ -378,325 +376,325 @@ delay_func(delay_in_msec)
 /**\name    CHIP ID       */
 /********************************************/
 /* Fixed Data Registers */
-#define BMM050_CHIP_ID                     (0x40)
+#define BMM050_CHIP_ID (0x40)
 /********************************************/
 /**\name    DATA REGISTERS       */
 /********************************************/
 /* Data Registers*/
-#define BMM050_DATA_X_LSB                   (0x42)
-#define BMM050_DATA_X_MSB                   (0x43)
-#define BMM050_DATA_Y_LSB                   (0x44)
-#define BMM050_DATA_Y_MSB                   (0x45)
-#define BMM050_DATA_Z_LSB                   (0x46)
-#define BMM050_DATA_Z_MSB                   (0x47)
-#define BMM050_DATA_R_LSB                   (0x48)
-#define BMM050_DATA_R_MSB                   (0x49)
+#define BMM050_DATA_X_LSB (0x42)
+#define BMM050_DATA_X_MSB (0x43)
+#define BMM050_DATA_Y_LSB (0x44)
+#define BMM050_DATA_Y_MSB (0x45)
+#define BMM050_DATA_Z_LSB (0x46)
+#define BMM050_DATA_Z_MSB (0x47)
+#define BMM050_DATA_R_LSB (0x48)
+#define BMM050_DATA_R_MSB (0x49)
 /********************************************/
 /**\name    REMAPPED DATA REGISTERS      */
 /********************************************/
 /* Data Registers for remapped axis(XandY)
  * this only applicable for BMX055 */
-#define BMM050_REMAPPED_BMX055_DATA_Y_LSB      (0x42)
-#define BMM050_REMAPPED_BMX055_DATA_Y_MSB      (0x43)
-#define BMM050_REMAPPED_BMX055_DATA_X_LSB      (0x44)
-#define BMM050_REMAPPED_BMX055_DATA_X_MSB      (0x45)
+#define BMM050_REMAPPED_BMX055_DATA_Y_LSB (0x42)
+#define BMM050_REMAPPED_BMX055_DATA_Y_MSB (0x43)
+#define BMM050_REMAPPED_BMX055_DATA_X_LSB (0x44)
+#define BMM050_REMAPPED_BMX055_DATA_X_MSB (0x45)
 /********************************************/
 /**\name    INTERRUPT STATUS      */
 /********************************************/
 /* Status Registers */
-#define BMM050_INT_STAT_REG                    (0x4A)
+#define BMM050_INT_STAT_REG (0x4A)
 /********************************************/
 /**\name    POWER MODE DEFINITIONS      */
 /********************************************/
 /* Control Registers */
-#define BMM050_POWER_CONTROL               (0x4B)
-#define BMM050_CONTROL                     (0x4C)
-#define BMM050_INT_CONTROL                 (0x4D)
-#define BMM050_SENS_CONTROL                (0x4E)
-#define BMM050_LOW_THRES                   (0x4F)
-#define BMM050_HIGH_THRES                  (0x50)
+#define BMM050_POWER_CONTROL (0x4B)
+#define BMM050_CONTROL       (0x4C)
+#define BMM050_INT_CONTROL   (0x4D)
+#define BMM050_SENS_CONTROL  (0x4E)
+#define BMM050_LOW_THRES     (0x4F)
+#define BMM050_HIGH_THRES    (0x50)
 /********************************************/
 /**\name XY AND Z REPETITIONS DEFINITIONS  */
 /********************************************/
-#define BMM050_REP_XY                      (0x51)
-#define BMM050_REP_Z                       (0x52)
+#define BMM050_REP_XY (0x51)
+#define BMM050_REP_Z  (0x52)
 /********************************************/
 /**\name    TRIM REGISTERS      */
 /********************************************/
 /* Trim Extended Registers */
-#define BMM050_DIG_X1                      (0x5D)
-#define BMM050_DIG_Y1                      (0x5E)
-#define BMM050_DIG_Z4_LSB                  (0x62)
-#define BMM050_DIG_Z4_MSB                  (0x63)
-#define BMM050_DIG_X2                      (0x64)
-#define BMM050_DIG_Y2                      (0x65)
-#define BMM050_DIG_Z2_LSB                  (0x68)
-#define BMM050_DIG_Z2_MSB                  (0x69)
-#define BMM050_DIG_Z1_LSB                  (0x6A)
-#define BMM050_DIG_Z1_MSB                  (0x6B)
-#define BMM050_DIG_XYZ1_LSB                (0x6C)
-#define BMM050_DIG_XYZ1_MSB                (0x6D)
-#define BMM050_DIG_Z3_LSB                  (0x6E)
-#define BMM050_DIG_Z3_MSB                  (0x6F)
-#define BMM050_DIG_XY2                     (0x70)
-#define BMM050_DIG_XY1                     (0x71)
+#define BMM050_DIG_X1       (0x5D)
+#define BMM050_DIG_Y1       (0x5E)
+#define BMM050_DIG_Z4_LSB   (0x62)
+#define BMM050_DIG_Z4_MSB   (0x63)
+#define BMM050_DIG_X2       (0x64)
+#define BMM050_DIG_Y2       (0x65)
+#define BMM050_DIG_Z2_LSB   (0x68)
+#define BMM050_DIG_Z2_MSB   (0x69)
+#define BMM050_DIG_Z1_LSB   (0x6A)
+#define BMM050_DIG_Z1_MSB   (0x6B)
+#define BMM050_DIG_XYZ1_LSB (0x6C)
+#define BMM050_DIG_XYZ1_MSB (0x6D)
+#define BMM050_DIG_Z3_LSB   (0x6E)
+#define BMM050_DIG_Z3_MSB   (0x6F)
+#define BMM050_DIG_XY2      (0x70)
+#define BMM050_DIG_XY1      (0x71)
 
 /********************************************/
 /**\name BIT MASK, LENGTH AND POSITION OF DATA REGISTERS   */
 /********************************************/
 /* Data X LSB Register */
-#define BMM050_DATA_X_LSB_BIT__POS        (3)
-#define BMM050_DATA_X_LSB_BIT__LEN        (5)
-#define BMM050_DATA_X_LSB_BIT__MSK        (0xF8)
-#define BMM050_DATA_X_LSB_BIT__REG        (BMM050_DATA_X_LSB)
+#define BMM050_DATA_X_LSB_BIT__POS (3)
+#define BMM050_DATA_X_LSB_BIT__LEN (5)
+#define BMM050_DATA_X_LSB_BIT__MSK (0xF8)
+#define BMM050_DATA_X_LSB_BIT__REG (BMM050_DATA_X_LSB)
 
 /* Data X SelfTest Register */
-#define BMM050_DATA_X_LSB_TESTX__POS         (0)
-#define BMM050_DATA_X_LSB_TESTX__LEN         (1)
-#define BMM050_DATA_X_LSB_TESTX__MSK         (0x01)
-#define BMM050_DATA_X_LSB_TESTX__REG         (BMM050_DATA_X_LSB)
+#define BMM050_DATA_X_LSB_TESTX__POS (0)
+#define BMM050_DATA_X_LSB_TESTX__LEN (1)
+#define BMM050_DATA_X_LSB_TESTX__MSK (0x01)
+#define BMM050_DATA_X_LSB_TESTX__REG (BMM050_DATA_X_LSB)
 
 /* Data Y LSB Register */
-#define BMM050_DATA_Y_LSB_BIT__POS        (3)
-#define BMM050_DATA_Y_LSB_BIT__LEN        (5)
-#define BMM050_DATA_Y_LSB_BIT__MSK        (0xF8)
-#define BMM050_DATA_Y_LSB_BIT__REG        (BMM050_DATA_Y_LSB)
+#define BMM050_DATA_Y_LSB_BIT__POS (3)
+#define BMM050_DATA_Y_LSB_BIT__LEN (5)
+#define BMM050_DATA_Y_LSB_BIT__MSK (0xF8)
+#define BMM050_DATA_Y_LSB_BIT__REG (BMM050_DATA_Y_LSB)
 
 /* Data Y SelfTest Register */
-#define BMM050_DATA_Y_LSB_TESTY__POS         (0)
-#define BMM050_DATA_Y_LSB_TESTY__LEN         (1)
-#define BMM050_DATA_Y_LSB_TESTY__MSK         (0x01)
-#define BMM050_DATA_Y_LSB_TESTY__REG         (BMM050_DATA_Y_LSB)
+#define BMM050_DATA_Y_LSB_TESTY__POS (0)
+#define BMM050_DATA_Y_LSB_TESTY__LEN (1)
+#define BMM050_DATA_Y_LSB_TESTY__MSK (0x01)
+#define BMM050_DATA_Y_LSB_TESTY__REG (BMM050_DATA_Y_LSB)
 
 /* Data Z LSB Register */
-#define BMM050_DATA_Z_LSB_BIT__POS        (1)
-#define BMM050_DATA_Z_LSB_BIT__LEN        (7)
-#define BMM050_DATA_Z_LSB_BIT__MSK        (0xFE)
-#define BMM050_DATA_Z_LSB_BIT__REG        (BMM050_DATA_Z_LSB)
+#define BMM050_DATA_Z_LSB_BIT__POS (1)
+#define BMM050_DATA_Z_LSB_BIT__LEN (7)
+#define BMM050_DATA_Z_LSB_BIT__MSK (0xFE)
+#define BMM050_DATA_Z_LSB_BIT__REG (BMM050_DATA_Z_LSB)
 
 /* Data Z SelfTest Register */
-#define BMM050_DATA_Z_LSB_TESTZ__POS         (0)
-#define BMM050_DATA_Z_LSB_TESTZ__LEN         (1)
-#define BMM050_DATA_Z_LSB_TESTZ__MSK         (0x01)
-#define BMM050_DATA_Z_LSB_TESTZ__REG         (BMM050_DATA_Z_LSB)
+#define BMM050_DATA_Z_LSB_TESTZ__POS (0)
+#define BMM050_DATA_Z_LSB_TESTZ__LEN (1)
+#define BMM050_DATA_Z_LSB_TESTZ__MSK (0x01)
+#define BMM050_DATA_Z_LSB_TESTZ__REG (BMM050_DATA_Z_LSB)
 
 /* Hall Resistance LSB Register */
-#define BMM050_DATA_R_LSB_BIT__POS             (2)
-#define BMM050_DATA_R_LSB_BIT__LEN             (6)
-#define BMM050_DATA_R_LSB_BIT__MSK             (0xFC)
-#define BMM050_DATA_R_LSB_BIT__REG             (BMM050_DATA_R_LSB)
+#define BMM050_DATA_R_LSB_BIT__POS (2)
+#define BMM050_DATA_R_LSB_BIT__LEN (6)
+#define BMM050_DATA_R_LSB_BIT__MSK (0xFC)
+#define BMM050_DATA_R_LSB_BIT__REG (BMM050_DATA_R_LSB)
 
-#define BMM050_DATA_RDYSTAT__POS            (0)
-#define BMM050_DATA_RDYSTAT__LEN            (1)
-#define BMM050_DATA_RDYSTAT__MSK            (0x01)
-#define BMM050_DATA_RDYSTAT__REG            (BMM050_DATA_R_LSB)
+#define BMM050_DATA_RDYSTAT__POS (0)
+#define BMM050_DATA_RDYSTAT__LEN (1)
+#define BMM050_DATA_RDYSTAT__MSK (0x01)
+#define BMM050_DATA_RDYSTAT__REG (BMM050_DATA_R_LSB)
 /********************************************/
 /**\name BIT MASK, LENGTH AND POSITION OF REMAPPED DATA REGISTERS   */
 /********************************************/
 /* Data X LSB Remapped Register only applicable for BMX055 */
-#define BMM050_REMAPPED_BMX055_DATA_X_LSB_BIT__POS        (3)
-#define BMM050_REMAPPED_BMX055_DATA_X_LSB_BIT__LEN        (5)
-#define BMM050_REMAPPED_BMX055_DATA_X_LSB_BIT__MSK        (0xF8)
-#define BMM050_REMAPPED_BMX055_DATA_X_LSB_BIT__REG\
-(BMM050_REMAPPED_BMX055_DATA_X_LSB)
+#define BMM050_REMAPPED_BMX055_DATA_X_LSB_BIT__POS (3)
+#define BMM050_REMAPPED_BMX055_DATA_X_LSB_BIT__LEN (5)
+#define BMM050_REMAPPED_BMX055_DATA_X_LSB_BIT__MSK (0xF8)
+#define BMM050_REMAPPED_BMX055_DATA_X_LSB_BIT__REG \
+    (BMM050_REMAPPED_BMX055_DATA_X_LSB)
 
 /* Data Y LSB Remapped Register only applicable for BMX055  */
-#define BMM050_REMAPPED_BMX055_DATA_Y_LSB_BIT__POS        (3)
-#define BMM050_REMAPPED_BMX055_DATA_Y_LSB_BIT__LEN        (5)
-#define BMM050_REMAPPED_BMX055_DATA_Y_LSB_BIT__MSK        (0xF8)
-#define BMM050_REMAPPED_BMX055_DATA_Y_LSB_BIT__REG\
-(BMM050_REMAPPED_BMX055_DATA_Y_LSB)
+#define BMM050_REMAPPED_BMX055_DATA_Y_LSB_BIT__POS (3)
+#define BMM050_REMAPPED_BMX055_DATA_Y_LSB_BIT__LEN (5)
+#define BMM050_REMAPPED_BMX055_DATA_Y_LSB_BIT__MSK (0xF8)
+#define BMM050_REMAPPED_BMX055_DATA_Y_LSB_BIT__REG \
+    (BMM050_REMAPPED_BMX055_DATA_Y_LSB)
 /********************************************/
 /**\name BIT MASK, LENGTH AND POSITION OF INTERRUPT STATUS REGISTERS   */
 /********************************************/
 /* Interrupt Status Register */
-#define BMM050_INT_STAT_DOR__POS            (7)
-#define BMM050_INT_STAT_DOR__LEN            (1)
-#define BMM050_INT_STAT_DOR__MSK            (0x80)
-#define BMM050_INT_STAT_DOR__REG            (BMM050_INT_STAT_REG)
+#define BMM050_INT_STAT_DOR__POS (7)
+#define BMM050_INT_STAT_DOR__LEN (1)
+#define BMM050_INT_STAT_DOR__MSK (0x80)
+#define BMM050_INT_STAT_DOR__REG (BMM050_INT_STAT_REG)
 
-#define BMM050_INT_STAT_OVRFLOW__POS        (6)
-#define BMM050_INT_STAT_OVRFLOW__LEN        (1)
-#define BMM050_INT_STAT_OVRFLOW__MSK        (0x40)
-#define BMM050_INT_STAT_OVRFLOW__REG        (BMM050_INT_STAT_REG)
+#define BMM050_INT_STAT_OVRFLOW__POS (6)
+#define BMM050_INT_STAT_OVRFLOW__LEN (1)
+#define BMM050_INT_STAT_OVRFLOW__MSK (0x40)
+#define BMM050_INT_STAT_OVRFLOW__REG (BMM050_INT_STAT_REG)
 
-#define BMM050_INT_STAT_HIGH_THZ__POS       (5)
-#define BMM050_INT_STAT_HIGH_THZ__LEN       (1)
-#define BMM050_INT_STAT_HIGH_THZ__MSK       (0x20)
-#define BMM050_INT_STAT_HIGH_THZ__REG       (BMM050_INT_STAT_REG)
+#define BMM050_INT_STAT_HIGH_THZ__POS (5)
+#define BMM050_INT_STAT_HIGH_THZ__LEN (1)
+#define BMM050_INT_STAT_HIGH_THZ__MSK (0x20)
+#define BMM050_INT_STAT_HIGH_THZ__REG (BMM050_INT_STAT_REG)
 
-#define BMM050_INT_STAT_HIGH_THY__POS       (4)
-#define BMM050_INT_STAT_HIGH_THY__LEN       (1)
-#define BMM050_INT_STAT_HIGH_THY__MSK       (0x10)
-#define BMM050_INT_STAT_HIGH_THY__REG       (BMM050_INT_STAT_REG)
+#define BMM050_INT_STAT_HIGH_THY__POS (4)
+#define BMM050_INT_STAT_HIGH_THY__LEN (1)
+#define BMM050_INT_STAT_HIGH_THY__MSK (0x10)
+#define BMM050_INT_STAT_HIGH_THY__REG (BMM050_INT_STAT_REG)
 
-#define BMM050_INT_STAT_HIGH_THX__POS       (3)
-#define BMM050_INT_STAT_HIGH_THX__LEN       (1)
-#define BMM050_INT_STAT_HIGH_THX__MSK       (0x08)
-#define BMM050_INT_STAT_HIGH_THX__REG       (BMM050_INT_STAT_REG)
+#define BMM050_INT_STAT_HIGH_THX__POS (3)
+#define BMM050_INT_STAT_HIGH_THX__LEN (1)
+#define BMM050_INT_STAT_HIGH_THX__MSK (0x08)
+#define BMM050_INT_STAT_HIGH_THX__REG (BMM050_INT_STAT_REG)
 
-#define BMM050_INT_STAT_LOW_THZ__POS        (2)
-#define BMM050_INT_STAT_LOW_THZ__LEN        (1)
-#define BMM050_INT_STAT_LOW_THZ__MSK        (0x04)
-#define BMM050_INT_STAT_LOW_THZ__REG        (BMM050_INT_STAT_REG)
+#define BMM050_INT_STAT_LOW_THZ__POS (2)
+#define BMM050_INT_STAT_LOW_THZ__LEN (1)
+#define BMM050_INT_STAT_LOW_THZ__MSK (0x04)
+#define BMM050_INT_STAT_LOW_THZ__REG (BMM050_INT_STAT_REG)
 
-#define BMM050_INT_STAT_LOW_THY__POS        (1)
-#define BMM050_INT_STAT_LOW_THY__LEN        (1)
-#define BMM050_INT_STAT_LOW_THY__MSK        (0x02)
-#define BMM050_INT_STAT_LOW_THY__REG        (BMM050_INT_STAT_REG)
+#define BMM050_INT_STAT_LOW_THY__POS (1)
+#define BMM050_INT_STAT_LOW_THY__LEN (1)
+#define BMM050_INT_STAT_LOW_THY__MSK (0x02)
+#define BMM050_INT_STAT_LOW_THY__REG (BMM050_INT_STAT_REG)
 
-#define BMM050_INT_STAT_LOW_THX__POS        (0)
-#define BMM050_INT_STAT_LOW_THX__LEN        (1)
-#define BMM050_INT_STAT_LOW_THX__MSK        (0x01)
-#define BMM050_INT_STAT_LOW_THX__REG        (BMM050_INT_STAT_REG)
+#define BMM050_INT_STAT_LOW_THX__POS (0)
+#define BMM050_INT_STAT_LOW_THX__LEN (1)
+#define BMM050_INT_STAT_LOW_THX__MSK (0x01)
+#define BMM050_INT_STAT_LOW_THX__REG (BMM050_INT_STAT_REG)
 /********************************************/
 /**\name BIT MASK, LENGTH AND POSITION OF SOFT RESET REGISTERS   */
 /********************************************/
 /* Power Control Register */
-#define BMM050_POWER_CONTROL_SOFT_RST_7__POS       (7)
-#define BMM050_POWER_CONTROL_SOFT_RST_7__LEN       (1)
-#define BMM050_POWER_CONTROL_SOFT_RST_7__MSK       (0x80)
-#define BMM050_POWER_CONTROL_SOFT_RST_7__REG       (BMM050_POWER_CONTROL)
+#define BMM050_POWER_CONTROL_SOFT_RST_7__POS (7)
+#define BMM050_POWER_CONTROL_SOFT_RST_7__LEN (1)
+#define BMM050_POWER_CONTROL_SOFT_RST_7__MSK (0x80)
+#define BMM050_POWER_CONTROL_SOFT_RST_7__REG (BMM050_POWER_CONTROL)
 
-#define BMM050_POWER_CONTROL_SPI3_ENABLE__POS     (2)
-#define BMM050_POWER_CONTROL_SPI3_ENABLE__LEN     (1)
-#define BMM050_POWER_CONTROL_SPI3_ENABLE__MSK     (0x04)
-#define BMM050_POWER_CONTROL_SPI3_ENABLE__REG     (BMM050_POWER_CONTROL)
+#define BMM050_POWER_CONTROL_SPI3_ENABLE__POS (2)
+#define BMM050_POWER_CONTROL_SPI3_ENABLE__LEN (1)
+#define BMM050_POWER_CONTROL_SPI3_ENABLE__MSK (0x04)
+#define BMM050_POWER_CONTROL_SPI3_ENABLE__REG (BMM050_POWER_CONTROL)
 
-#define BMM050_POWER_CONTROL_SOFT_RST_1__POS       (1)
-#define BMM050_POWER_CONTROL_SOFT_RST_1__LEN       (1)
-#define BMM050_POWER_CONTROL_SOFT_RST_1__MSK       (0x02)
-#define BMM050_POWER_CONTROL_SOFT_RST_1__REG       (BMM050_POWER_CONTROL)
+#define BMM050_POWER_CONTROL_SOFT_RST_1__POS (1)
+#define BMM050_POWER_CONTROL_SOFT_RST_1__LEN (1)
+#define BMM050_POWER_CONTROL_SOFT_RST_1__MSK (0x02)
+#define BMM050_POWER_CONTROL_SOFT_RST_1__REG (BMM050_POWER_CONTROL)
 /********************************************/
 /**\name BIT MASK, LENGTH AND POSITION OF POWER MODE REGISTERS   */
 /********************************************/
-#define BMM050_POWER_CONTROL_POWER_CONTROL_BIT__POS         (0)
-#define BMM050_POWER_CONTROL_POWER_CONTROL_BIT__LEN         (1)
-#define BMM050_POWER_CONTROL_POWER_CONTROL_BIT__MSK         (0x01)
-#define BMM050_POWER_CONTROL_POWER_CONTROL_BIT__REG         \
-(BMM050_POWER_CONTROL)
+#define BMM050_POWER_CONTROL_POWER_CONTROL_BIT__POS (0)
+#define BMM050_POWER_CONTROL_POWER_CONTROL_BIT__LEN (1)
+#define BMM050_POWER_CONTROL_POWER_CONTROL_BIT__MSK (0x01)
+#define BMM050_POWER_CONTROL_POWER_CONTROL_BIT__REG \
+    (BMM050_POWER_CONTROL)
 /********************************************/
 /**\name BIT MASK, LENGTH AND POSITION OF SELF TEST REGISTERS   */
 /********************************************/
 /* Control Register */
-#define BMM050_CONTROL_ADVANCED_SELFTEST__POS            (6)
-#define BMM050_CONTROL_ADVANCED_SELFTEST__LEN            (2)
-#define BMM050_CONTROL_ADVANCED_SELFTEST__MSK            (0xC0)
-#define BMM050_CONTROL_ADVANCED_SELFTEST__REG            (BMM050_CONTROL)
+#define BMM050_CONTROL_ADVANCED_SELFTEST__POS (6)
+#define BMM050_CONTROL_ADVANCED_SELFTEST__LEN (2)
+#define BMM050_CONTROL_ADVANCED_SELFTEST__MSK (0xC0)
+#define BMM050_CONTROL_ADVANCED_SELFTEST__REG (BMM050_CONTROL)
 /********************************************/
 /**\name BIT MASK, LENGTH AND POSITION OF DATA RATE REGISTERS   */
 /********************************************/
-#define BMM050_CONTROL_DATA_RATE__POS                (3)
-#define BMM050_CONTROL_DATA_RATE__LEN                (3)
-#define BMM050_CONTROL_DATA_RATE__MSK                (0x38)
-#define BMM050_CONTROL_DATA_RATE__REG                (BMM050_CONTROL)
+#define BMM050_CONTROL_DATA_RATE__POS (3)
+#define BMM050_CONTROL_DATA_RATE__LEN (3)
+#define BMM050_CONTROL_DATA_RATE__MSK (0x38)
+#define BMM050_CONTROL_DATA_RATE__REG (BMM050_CONTROL)
 /********************************************/
 /**\name BIT MASK, LENGTH AND POSITION OF OPERATION MODE REGISTERS   */
 /********************************************/
-#define BMM050_CONTROL_OPERATION_MODE__POS            (1)
-#define BMM050_CONTROL_OPERATION_MODE__LEN            (2)
-#define BMM050_CONTROL_OPERATION_MODE__MSK            (0x06)
-#define BMM050_CONTROL_OPERATION_MODE__REG            (BMM050_CONTROL)
+#define BMM050_CONTROL_OPERATION_MODE__POS (1)
+#define BMM050_CONTROL_OPERATION_MODE__LEN (2)
+#define BMM050_CONTROL_OPERATION_MODE__MSK (0x06)
+#define BMM050_CONTROL_OPERATION_MODE__REG (BMM050_CONTROL)
 /********************************************/
 /**\name BIT MASK, LENGTH AND POSITION OF SELF TEST REGISTERS   */
 /********************************************/
-#define BMM050_CONTROL_SELFTEST__POS            (0)
-#define BMM050_CONTROL_SELFTEST__LEN            (1)
-#define BMM050_CONTROL_SELFTEST__MSK            (0x01)
-#define BMM050_CONTROL_SELFTEST__REG            (BMM050_CONTROL)
+#define BMM050_CONTROL_SELFTEST__POS (0)
+#define BMM050_CONTROL_SELFTEST__LEN (1)
+#define BMM050_CONTROL_SELFTEST__MSK (0x01)
+#define BMM050_CONTROL_SELFTEST__REG (BMM050_CONTROL)
 /********************************************/
 /**\name BIT MASK, LENGTH AND POSITION OF INTERRUPT CONTROL REGISTERS   */
 /********************************************/
 /* Interrupt Control Register */
-#define BMM050_INT_CONTROL_DOR_EN__POS            (7)
-#define BMM050_INT_CONTROL_DOR_EN__LEN            (1)
-#define BMM050_INT_CONTROL_DOR_EN__MSK            (0x80)
-#define BMM050_INT_CONTROL_DOR_EN__REG            (BMM050_INT_CONTROL)
+#define BMM050_INT_CONTROL_DOR_EN__POS (7)
+#define BMM050_INT_CONTROL_DOR_EN__LEN (1)
+#define BMM050_INT_CONTROL_DOR_EN__MSK (0x80)
+#define BMM050_INT_CONTROL_DOR_EN__REG (BMM050_INT_CONTROL)
 
-#define BMM050_INT_CONTROL_OVRFLOW_EN__POS        (6)
-#define BMM050_INT_CONTROL_OVRFLOW_EN__LEN        (1)
-#define BMM050_INT_CONTROL_OVRFLOW_EN__MSK        (0x40)
-#define BMM050_INT_CONTROL_OVRFLOW_EN__REG        (BMM050_INT_CONTROL)
+#define BMM050_INT_CONTROL_OVRFLOW_EN__POS (6)
+#define BMM050_INT_CONTROL_OVRFLOW_EN__LEN (1)
+#define BMM050_INT_CONTROL_OVRFLOW_EN__MSK (0x40)
+#define BMM050_INT_CONTROL_OVRFLOW_EN__REG (BMM050_INT_CONTROL)
 
-#define BMM050_INT_CONTROL_HIGH_THZ_EN__POS       (5)
-#define BMM050_INT_CONTROL_HIGH_THZ_EN__LEN       (1)
-#define BMM050_INT_CONTROL_HIGH_THZ_EN__MSK       (0x20)
-#define BMM050_INT_CONTROL_HIGH_THZ_EN__REG       (BMM050_INT_CONTROL)
+#define BMM050_INT_CONTROL_HIGH_THZ_EN__POS (5)
+#define BMM050_INT_CONTROL_HIGH_THZ_EN__LEN (1)
+#define BMM050_INT_CONTROL_HIGH_THZ_EN__MSK (0x20)
+#define BMM050_INT_CONTROL_HIGH_THZ_EN__REG (BMM050_INT_CONTROL)
 
-#define BMM050_INT_CONTROL_HIGH_THY_EN__POS       (4)
-#define BMM050_INT_CONTROL_HIGH_THY_EN__LEN       (1)
-#define BMM050_INT_CONTROL_HIGH_THY_EN__MSK       (0x10)
-#define BMM050_INT_CONTROL_HIGH_THY_EN__REG       (BMM050_INT_CONTROL)
+#define BMM050_INT_CONTROL_HIGH_THY_EN__POS (4)
+#define BMM050_INT_CONTROL_HIGH_THY_EN__LEN (1)
+#define BMM050_INT_CONTROL_HIGH_THY_EN__MSK (0x10)
+#define BMM050_INT_CONTROL_HIGH_THY_EN__REG (BMM050_INT_CONTROL)
 
-#define BMM050_INT_CONTROL_HIGH_THX_EN__POS       (3)
-#define BMM050_INT_CONTROL_HIGH_THX_EN__LEN       (1)
-#define BMM050_INT_CONTROL_HIGH_THX_EN__MSK       (0x08)
-#define BMM050_INT_CONTROL_HIGH_THX_EN__REG       (BMM050_INT_CONTROL)
+#define BMM050_INT_CONTROL_HIGH_THX_EN__POS (3)
+#define BMM050_INT_CONTROL_HIGH_THX_EN__LEN (1)
+#define BMM050_INT_CONTROL_HIGH_THX_EN__MSK (0x08)
+#define BMM050_INT_CONTROL_HIGH_THX_EN__REG (BMM050_INT_CONTROL)
 
-#define BMM050_INT_CONTROL_LOW_THZ_EN__POS        (2)
-#define BMM050_INT_CONTROL_LOW_THZ_EN__LEN        (1)
-#define BMM050_INT_CONTROL_LOW_THZ_EN__MSK        (0x04)
-#define BMM050_INT_CONTROL_LOW_THZ_EN__REG        (BMM050_INT_CONTROL)
+#define BMM050_INT_CONTROL_LOW_THZ_EN__POS (2)
+#define BMM050_INT_CONTROL_LOW_THZ_EN__LEN (1)
+#define BMM050_INT_CONTROL_LOW_THZ_EN__MSK (0x04)
+#define BMM050_INT_CONTROL_LOW_THZ_EN__REG (BMM050_INT_CONTROL)
 
-#define BMM050_INT_CONTROL_LOW_THY_EN__POS        (1)
-#define BMM050_INT_CONTROL_LOW_THY_EN__LEN        (1)
-#define BMM050_INT_CONTROL_LOW_THY_EN__MSK        (0x02)
-#define BMM050_INT_CONTROL_LOW_THY_EN__REG        (BMM050_INT_CONTROL)
+#define BMM050_INT_CONTROL_LOW_THY_EN__POS (1)
+#define BMM050_INT_CONTROL_LOW_THY_EN__LEN (1)
+#define BMM050_INT_CONTROL_LOW_THY_EN__MSK (0x02)
+#define BMM050_INT_CONTROL_LOW_THY_EN__REG (BMM050_INT_CONTROL)
 
-#define BMM050_INT_CONTROL_LOW_THX_EN__POS        (0)
-#define BMM050_INT_CONTROL_LOW_THX_EN__LEN        (1)
-#define BMM050_INT_CONTROL_LOW_THX_EN__MSK        (0x01)
-#define BMM050_INT_CONTROL_LOW_THX_EN__REG        (BMM050_INT_CONTROL)
+#define BMM050_INT_CONTROL_LOW_THX_EN__POS (0)
+#define BMM050_INT_CONTROL_LOW_THX_EN__LEN (1)
+#define BMM050_INT_CONTROL_LOW_THX_EN__MSK (0x01)
+#define BMM050_INT_CONTROL_LOW_THX_EN__REG (BMM050_INT_CONTROL)
 
 /* Sensor Control Register */
-#define BMM050_SENS_CONTROL_DRDY_EN__POS          (7)
-#define BMM050_SENS_CONTROL_DRDY_EN__LEN          (1)
-#define BMM050_SENS_CONTROL_DRDY_EN__MSK          (0x80)
-#define BMM050_SENS_CONTROL_DRDY_EN__REG          (BMM050_SENS_CONTROL)
+#define BMM050_SENS_CONTROL_DRDY_EN__POS (7)
+#define BMM050_SENS_CONTROL_DRDY_EN__LEN (1)
+#define BMM050_SENS_CONTROL_DRDY_EN__MSK (0x80)
+#define BMM050_SENS_CONTROL_DRDY_EN__REG (BMM050_SENS_CONTROL)
 
-#define BMM050_SENS_CONTROL_IE__POS               (6)
-#define BMM050_SENS_CONTROL_IE__LEN               (1)
-#define BMM050_SENS_CONTROL_IE__MSK               (0x40)
-#define BMM050_SENS_CONTROL_IE__REG               BMM050_SENS_CONTROL
+#define BMM050_SENS_CONTROL_IE__POS (6)
+#define BMM050_SENS_CONTROL_IE__LEN (1)
+#define BMM050_SENS_CONTROL_IE__MSK (0x40)
+#define BMM050_SENS_CONTROL_IE__REG BMM050_SENS_CONTROL
 
-#define BMM050_SENS_CONTROL_CHANNELZ__POS         (5)
-#define BMM050_SENS_CONTROL_CHANNELZ__LEN         (1)
-#define BMM050_SENS_CONTROL_CHANNELZ__MSK         (0x20)
-#define BMM050_SENS_CONTROL_CHANNELZ__REG         (BMM050_SENS_CONTROL)
+#define BMM050_SENS_CONTROL_CHANNELZ__POS (5)
+#define BMM050_SENS_CONTROL_CHANNELZ__LEN (1)
+#define BMM050_SENS_CONTROL_CHANNELZ__MSK (0x20)
+#define BMM050_SENS_CONTROL_CHANNELZ__REG (BMM050_SENS_CONTROL)
 
-#define BMM050_SENS_CONTROL_CHANNELY__POS         (4)
-#define BMM050_SENS_CONTROL_CHANNELY__LEN         (1)
-#define BMM050_SENS_CONTROL_CHANNELY__MSK         (0x10)
-#define BMM050_SENS_CONTROL_CHANNELY__REG         (BMM050_SENS_CONTROL)
+#define BMM050_SENS_CONTROL_CHANNELY__POS (4)
+#define BMM050_SENS_CONTROL_CHANNELY__LEN (1)
+#define BMM050_SENS_CONTROL_CHANNELY__MSK (0x10)
+#define BMM050_SENS_CONTROL_CHANNELY__REG (BMM050_SENS_CONTROL)
 
-#define BMM050_SENS_CONTROL_CHANNELX__POS         (3)
-#define BMM050_SENS_CONTROL_CHANNELX__LEN         (1)
-#define BMM050_SENS_CONTROL_CHANNELX__MSK         (0x08)
-#define BMM050_SENS_CONTROL_CHANNELX__REG         (BMM050_SENS_CONTROL)
+#define BMM050_SENS_CONTROL_CHANNELX__POS (3)
+#define BMM050_SENS_CONTROL_CHANNELX__LEN (1)
+#define BMM050_SENS_CONTROL_CHANNELX__MSK (0x08)
+#define BMM050_SENS_CONTROL_CHANNELX__REG (BMM050_SENS_CONTROL)
 
-#define BMM050_SENS_CONTROL_DR_POLARITY__POS      (2)
-#define BMM050_SENS_CONTROL_DR_POLARITY__LEN      (1)
-#define BMM050_SENS_CONTROL_DR_POLARITY__MSK      (0x04)
-#define BMM050_SENS_CONTROL_DR_POLARITY__REG      (BMM050_SENS_CONTROL)
+#define BMM050_SENS_CONTROL_DR_POLARITY__POS (2)
+#define BMM050_SENS_CONTROL_DR_POLARITY__LEN (1)
+#define BMM050_SENS_CONTROL_DR_POLARITY__MSK (0x04)
+#define BMM050_SENS_CONTROL_DR_POLARITY__REG (BMM050_SENS_CONTROL)
 
-#define BMM050_SENS_CONTROL_INTERRUPT_LATCH__POS    (1)
-#define BMM050_SENS_CONTROL_INTERRUPT_LATCH__LEN    (1)
-#define BMM050_SENS_CONTROL_INTERRUPT_LATCH__MSK    (0x02)
-#define BMM050_SENS_CONTROL_INTERRUPT_LATCH__REG    (BMM050_SENS_CONTROL)
+#define BMM050_SENS_CONTROL_INTERRUPT_LATCH__POS (1)
+#define BMM050_SENS_CONTROL_INTERRUPT_LATCH__LEN (1)
+#define BMM050_SENS_CONTROL_INTERRUPT_LATCH__MSK (0x02)
+#define BMM050_SENS_CONTROL_INTERRUPT_LATCH__REG (BMM050_SENS_CONTROL)
 
-#define BMM050_SENS_CONTROL_INTERRUPT_POLARITY__POS         (0)
-#define BMM050_SENS_CONTROL_INTERRUPT_POLARITY__LEN         (1)
-#define BMM050_SENS_CONTROL_INTERRUPT_POLARITY__MSK         (0x01)
-#define BMM050_SENS_CONTROL_INTERRUPT_POLARITY__REG         \
-(BMM050_SENS_CONTROL)
+#define BMM050_SENS_CONTROL_INTERRUPT_POLARITY__POS (0)
+#define BMM050_SENS_CONTROL_INTERRUPT_POLARITY__LEN (1)
+#define BMM050_SENS_CONTROL_INTERRUPT_POLARITY__MSK (0x01)
+#define BMM050_SENS_CONTROL_INTERRUPT_POLARITY__REG \
+    (BMM050_SENS_CONTROL)
 /********************************************/
 /**\name BIT MASK, LENGTH AND POSITION OF TRIM REGISTER   */
 /********************************************/
 /* Register 6D */
-#define BMM050_DIG_XYZ1_MSB__POS         (0)
-#define BMM050_DIG_XYZ1_MSB__LEN         (7)
-#define BMM050_DIG_XYZ1_MSB__MSK         (0x7F)
-#define BMM050_DIG_XYZ1_MSB__REG         (BMM050_DIG_XYZ1_MSB)
+#define BMM050_DIG_XYZ1_MSB__POS (0)
+#define BMM050_DIG_XYZ1_MSB__LEN (7)
+#define BMM050_DIG_XYZ1_MSB__MSK (0x7F)
+#define BMM050_DIG_XYZ1_MSB__REG (BMM050_DIG_XYZ1_MSB)
 /*****************************************************************/
 /********************************************/
 /**\name CONSTANTS DEFINITIONS  */
@@ -706,213 +704,213 @@ delay_func(delay_in_msec)
 /********************************************/
 
 /** Error code definitions**/
-#define E_BMM050_NULL_PTR           ((s8)-127)
-#define ERROR                       ((s8)-1)
-#define E_BMM050_OUT_OF_RANGE       ((s8)-2)
-#define BMM050_NULL                 (0)
-#define E_BMM050_UNDEFINED_MODE     (0)
+#define E_BMM050_NULL_PTR       ((s8) - 127)
+#define ERROR                   ((s8) - 1)
+#define E_BMM050_OUT_OF_RANGE   ((s8) - 2)
+#define BMM050_NULL             (0)
+#define E_BMM050_UNDEFINED_MODE (0)
 
 /********************************************/
 /**\name RESET DEFINITIONS */
 /********************************************/
 /*General Info data's*/
-#define BMM050_SOFT_RESET7_ON              (1)
-#define BMM050_SOFT_RESET1_ON              (1)
-#define BMM050_SOFT_RESET7_OFF             (0)
-#define BMM050_SOFT_RESET1_OFF             (0)
-#define BMM050_DELAY_SOFTRESET             (1)
+#define BMM050_SOFT_RESET7_ON  (1)
+#define BMM050_SOFT_RESET1_ON  (1)
+#define BMM050_SOFT_RESET7_OFF (0)
+#define BMM050_SOFT_RESET1_OFF (0)
+#define BMM050_DELAY_SOFTRESET (1)
 
 /********************************************/
 /**\name DELAY DEFINITIONS  */
 /********************************************/
 /* Constants */
-#define BMM050_DELAY_POWEROFF_SUSPEND      (1)
-#define BMM050_DELAY_SUSPEND_SLEEP         (3)
-#define BMM050_DELAY_SLEEP_ACTIVE          (1)
-#define BMM050_DELAY_ACTIVE_SLEEP          (1)
-#define BMM050_DELAY_SLEEP_SUSPEND         (1)
-#define BMM050_DELAY_ACTIVE_SUSPEND        (1)
-#define BMM050_DELAY_SLEEP_POWEROFF        (1)
-#define BMM050_DELAY_ACTIVE_POWEROFF       (1)
-#define BMM050_DELAY_SETTLING_TIME         (3)
-#define BMM050_MDELAY_DATA_TYPE           u32
+#define BMM050_DELAY_POWEROFF_SUSPEND (1)
+#define BMM050_DELAY_SUSPEND_SLEEP    (3)
+#define BMM050_DELAY_SLEEP_ACTIVE     (1)
+#define BMM050_DELAY_ACTIVE_SLEEP     (1)
+#define BMM050_DELAY_SLEEP_SUSPEND    (1)
+#define BMM050_DELAY_ACTIVE_SUSPEND   (1)
+#define BMM050_DELAY_SLEEP_POWEROFF   (1)
+#define BMM050_DELAY_ACTIVE_POWEROFF  (1)
+#define BMM050_DELAY_SETTLING_TIME    (3)
+#define BMM050_MDELAY_DATA_TYPE       u32
 /********************************************/
 /**\name XYZ AXIS DEFINITIONS  */
 /********************************************/
-#define BMM050_X_AXIS               (0)
-#define BMM050_Y_AXIS               (1)
-#define BMM050_Z_AXIS               (2)
-#define BMM050_RESISTANCE           (3)
-#define BMM050_X                    (1)
-#define BMM050_Y                    (2)
-#define BMM050_Z                    (4)
-#define BMM050_XYZ                  (7)
+#define BMM050_X_AXIS     (0)
+#define BMM050_Y_AXIS     (1)
+#define BMM050_Z_AXIS     (2)
+#define BMM050_RESISTANCE (3)
+#define BMM050_X          (1)
+#define BMM050_Y          (2)
+#define BMM050_Z          (4)
+#define BMM050_XYZ        (7)
 /********************************************/
 /**\name ENABLE/DISABLE DEFINITIONS  */
 /********************************************/
-#define BMM050_CHANNEL_DISABLE                  (1)
-#define BMM050_CHANNEL_ENABLE                   (0)
-#define BMM050_OFF                              (0)
-#define BMM050_ON                               (1)
+#define BMM050_CHANNEL_DISABLE (1)
+#define BMM050_CHANNEL_ENABLE  (0)
+#define BMM050_OFF             (0)
+#define BMM050_ON              (1)
 /********************************************/
 /**\name POWER MODE DEFINITIONS  */
 /********************************************/
-#define BMM050_NORMAL_MODE                      (0x00)
-#define BMM050_FORCED_MODE                      (0x01)
-#define BMM050_SUSPEND_MODE                     (0x02)
-#define BMM050_SLEEP_MODE                       (0x03)
+#define BMM050_NORMAL_MODE  (0x00)
+#define BMM050_FORCED_MODE  (0x01)
+#define BMM050_SUSPEND_MODE (0x02)
+#define BMM050_SLEEP_MODE   (0x03)
 /********************************************/
 /**\name SELF TEST DEFINITIONS  */
 /********************************************/
-#define BMM050_ADVANCED_SELFTEST_OFF            (0)
-#define BMM050_ADVANCED_SELFTEST_NEGATIVE       (2)
-#define BMM050_ADVANCED_SELFTEST_POSITIVE       (3)
+#define BMM050_ADVANCED_SELFTEST_OFF      (0)
+#define BMM050_ADVANCED_SELFTEST_NEGATIVE (2)
+#define BMM050_ADVANCED_SELFTEST_POSITIVE (3)
 
-#define BMM050_NEGATIVE_SATURATION_Z            (-32767)
-#define BMM050_POSITIVE_SATURATION_Z            (32767)
+#define BMM050_NEGATIVE_SATURATION_Z (-32767)
+#define BMM050_POSITIVE_SATURATION_Z (32767)
 /********************************************/
 /**\name SPI READ/WRITE DEFINITIONS  */
 /********************************************/
-#define BMM050_SPI_RD_MASK                      (0x80)
-#define BMM050_READ_SET                         (0x01)
+#define BMM050_SPI_RD_MASK (0x80)
+#define BMM050_READ_SET    (0x01)
 /********************************************/
 /**\name READ AND WRITE FUNCTION POINTERS  */
 /********************************************/
 /* Bus read and bus write */
-#define BMM050_WR_FUNC_PTR \
+#define BMM050_WR_FUNC_PTR  \
     s8 (*bus_write)(u8, u8, \
-    u8 *, u8)
+                    u8 *, u8)
 
 #define BMM050_RD_FUNC_PTR \
     s8 (*bus_read)(u8, u8, \
-    u8 *, u8)
+                   u8 *, u8)
 
 /********************************************/
 /**\name NUMERIC DEFINITIONS  */
 /********************************************/
-#define  BMM050_GEN_READ_WRITE_DATA_LENGTH      ((u8)1)
-#define  BMM050_TRIM_DATA_LENGTH        ((u8)2)
-#define  BMM050_SELFTEST_DELAY          ((u8)4)
-#define  BMM050_SELFTEST_DATA_LENGTH    ((u8)5)
-#define  BMM050_ALL_DATA_FRAME_LENGTH   ((u8)8)
+#define BMM050_GEN_READ_WRITE_DATA_LENGTH ((u8)1)
+#define BMM050_TRIM_DATA_LENGTH           ((u8)2)
+#define BMM050_SELFTEST_DELAY             ((u8)4)
+#define BMM050_SELFTEST_DATA_LENGTH       ((u8)5)
+#define BMM050_ALL_DATA_FRAME_LENGTH      ((u8)8)
 /**< Frame length refers the
 x,y,z and r values*/
-#define BMM050_INIT_VALUE               (0)
+#define BMM050_INIT_VALUE (0)
 
 /********************************************/
 /**\name GET AND SET BITSLICE FUNCTIONS  */
 /********************************************/
 /* get bit slice  */
-#define BMM050_GET_BITSLICE(regvar, bitname)\
+#define BMM050_GET_BITSLICE(regvar, bitname) \
     ((regvar & bitname##__MSK) >> bitname##__POS)
 
 /* Set bit slice */
-#define BMM050_SET_BITSLICE(regvar, bitname, val)\
-    ((regvar & ~bitname##__MSK) | ((val<<bitname##__POS)&bitname##__MSK))
+#define BMM050_SET_BITSLICE(regvar, bitname, val) \
+    ((regvar & ~bitname##__MSK) | ((val << bitname##__POS) & bitname##__MSK))
 
 /********************************************/
 /**\name OVERFLOW DEFINITIONS  */
 /********************************************/
 /* compensated output value returned if sensor had overflow */
-#define BMM050_OVERFLOW_OUTPUT          -32768
-#define BMM050_OVERFLOW_OUTPUT_S32      ((s32)(-2147483647-1))
-#define BMM050_OVERFLOW_OUTPUT_FLOAT    0.0f
-#define BMM050_FLIP_OVERFLOW_ADCVAL     -4096
-#define BMM050_HALL_OVERFLOW_ADCVAL     -16384
+#define BMM050_OVERFLOW_OUTPUT       -32768
+#define BMM050_OVERFLOW_OUTPUT_S32   ((s32)(-2147483647 - 1))
+#define BMM050_OVERFLOW_OUTPUT_FLOAT 0.0f
+#define BMM050_FLIP_OVERFLOW_ADCVAL  -4096
+#define BMM050_HALL_OVERFLOW_ADCVAL  -16384
 /********************************************/
 /**\name PRESET MODE DEFINITIONS  */
 /********************************************/
-#define BMM050_PRESETMODE_LOWPOWER                  (1)
-#define BMM050_PRESETMODE_REGULAR                   (2)
-#define BMM050_PRESETMODE_HIGHACCURACY              (3)
-#define BMM050_PRESETMODE_ENHANCED                  (4)
+#define BMM050_PRESETMODE_LOWPOWER     (1)
+#define BMM050_PRESETMODE_REGULAR      (2)
+#define BMM050_PRESETMODE_HIGHACCURACY (3)
+#define BMM050_PRESETMODE_ENHANCED     (4)
 
 /* PRESET MODES - DATA RATES */
-#define BMM050_LOWPOWER_DR                       (BMM050_DR_10HZ)
-#define BMM050_REGULAR_DR                        (BMM050_DR_10HZ)
-#define BMM050_HIGHACCURACY_DR                   (BMM050_DR_20HZ)
-#define BMM050_ENHANCED_DR                       (BMM050_DR_10HZ)
+#define BMM050_LOWPOWER_DR     (BMM050_DR_10HZ)
+#define BMM050_REGULAR_DR      (BMM050_DR_10HZ)
+#define BMM050_HIGHACCURACY_DR (BMM050_DR_20HZ)
+#define BMM050_ENHANCED_DR     (BMM050_DR_10HZ)
 
 /* PRESET MODES - REPETITIONS-XY RATES */
-#define BMM050_LOWPOWER_REPXY                     (1)
-#define BMM050_REGULAR_REPXY                      (4)
-#define BMM050_HIGHACCURACY_REPXY                (23)
-#define BMM050_ENHANCED_REPXY                     (7)
+#define BMM050_LOWPOWER_REPXY     (1)
+#define BMM050_REGULAR_REPXY      (4)
+#define BMM050_HIGHACCURACY_REPXY (23)
+#define BMM050_ENHANCED_REPXY     (7)
 
 /* PRESET MODES - REPETITIONS-Z RATES */
-#define BMM050_LOWPOWER_REPZ                      (2)
-#define BMM050_REGULAR_REPZ                      (14)
-#define BMM050_HIGHACCURACY_REPZ                 (82)
-#define BMM050_ENHANCED_REPZ                     (26)
+#define BMM050_LOWPOWER_REPZ     (2)
+#define BMM050_REGULAR_REPZ      (14)
+#define BMM050_HIGHACCURACY_REPZ (82)
+#define BMM050_ENHANCED_REPZ     (26)
 /********************************************/
 /**\name DATA RATE DEFINITIONS  */
 /********************************************/
 /* Data Rates */
-#define BMM050_DR_10HZ                     (0)
-#define BMM050_DR_02HZ                     (1)
-#define BMM050_DR_06HZ                     (2)
-#define BMM050_DR_08HZ                     (3)
-#define BMM050_DR_15HZ                     (4)
-#define BMM050_DR_20HZ                     (5)
-#define BMM050_DR_25HZ                     (6)
-#define BMM050_DR_30HZ                     (7)
+#define BMM050_DR_10HZ (0)
+#define BMM050_DR_02HZ (1)
+#define BMM050_DR_06HZ (2)
+#define BMM050_DR_08HZ (3)
+#define BMM050_DR_15HZ (4)
+#define BMM050_DR_20HZ (5)
+#define BMM050_DR_25HZ (6)
+#define BMM050_DR_30HZ (7)
 
-#define BMM050_DATA_RATE_10HZ        (0x00)
-#define BMM050_DATA_RATE_02HZ        (0x01)
-#define BMM050_DATA_RATE_06HZ        (0x02)
-#define BMM050_DATA_RATE_08HZ        (0x03)
-#define BMM050_DATA_RATE_15HZ        (0x04)
-#define BMM050_DATA_RATE_20HZ        (0x05)
-#define BMM050_DATA_RATE_25HZ        (0x06)
-#define BMM050_DATA_RATE_30HZ        (0x07)
+#define BMM050_DATA_RATE_10HZ (0x00)
+#define BMM050_DATA_RATE_02HZ (0x01)
+#define BMM050_DATA_RATE_06HZ (0x02)
+#define BMM050_DATA_RATE_08HZ (0x03)
+#define BMM050_DATA_RATE_15HZ (0x04)
+#define BMM050_DATA_RATE_20HZ (0x05)
+#define BMM050_DATA_RATE_25HZ (0x06)
+#define BMM050_DATA_RATE_30HZ (0x07)
 
 /********************************************/
 /**\name BIT SHIFTING DEFINITIONS  */
 /********************************************/
 /*Shifting Constants*/
-#define BMM050_SHIFT_BIT_POSITION_BY_01_BIT     (1)
-#define BMM050_SHIFT_BIT_POSITION_BY_02_BITS    (2)
-#define BMM050_SHIFT_BIT_POSITION_BY_03_BITS    (3)
-#define BMM050_SHIFT_BIT_POSITION_BY_05_BITS    (5)
-#define BMM050_SHIFT_BIT_POSITION_BY_06_BITS    (6)
-#define BMM050_SHIFT_BIT_POSITION_BY_07_BITS    (7)
-#define BMM050_SHIFT_BIT_POSITION_BY_08_BITS    (8)
-#define BMM050_SHIFT_BIT_POSITION_BY_09_BITS    (9)
-#define BMM050_SHIFT_BIT_POSITION_BY_12_BITS    (12)
-#define BMM050_SHIFT_BIT_POSITION_BY_13_BITS    (13)
-#define BMM050_SHIFT_BIT_POSITION_BY_16_BITS    (16)
-#define BMM050_SHIFT_BIT_POSITION_BY_14_BITS    (14)
-#define BMM050_SHIFT_BIT_POSITION_BY_15_BITS    (15)
+#define BMM050_SHIFT_BIT_POSITION_BY_01_BIT  (1)
+#define BMM050_SHIFT_BIT_POSITION_BY_02_BITS (2)
+#define BMM050_SHIFT_BIT_POSITION_BY_03_BITS (3)
+#define BMM050_SHIFT_BIT_POSITION_BY_05_BITS (5)
+#define BMM050_SHIFT_BIT_POSITION_BY_06_BITS (6)
+#define BMM050_SHIFT_BIT_POSITION_BY_07_BITS (7)
+#define BMM050_SHIFT_BIT_POSITION_BY_08_BITS (8)
+#define BMM050_SHIFT_BIT_POSITION_BY_09_BITS (9)
+#define BMM050_SHIFT_BIT_POSITION_BY_12_BITS (12)
+#define BMM050_SHIFT_BIT_POSITION_BY_13_BITS (13)
+#define BMM050_SHIFT_BIT_POSITION_BY_16_BITS (16)
+#define BMM050_SHIFT_BIT_POSITION_BY_14_BITS (14)
+#define BMM050_SHIFT_BIT_POSITION_BY_15_BITS (15)
 /****************************************************/
 /**\name    ARRAY SIZE DEFINITIONS      */
 /***************************************************/
-#define BMM050_DATA_FRAME_SIZE      (8)
-#define BMM050_INIT_DATA_SIZE       (2)
-#define BMM050_CHIP_ID_DATA         (0)
-#define BMM050_SELFTEST_DATA_SIZE   (5)
-#define BMM050_TRIM_DATA_SIZE       (2)
-#define BMM050_XLSB_DATA            (0)
-#define BMM050_XMSB_DATA            (1)
-#define BMM050_YLSB_DATA            (2)
-#define BMM050_YMSB_DATA            (3)
-#define BMM050_ZLSB_DATA            (4)
-#define BMM050_ZMSB_DATA            (5)
-#define BMM050_RLSB_DATA            (6)
-#define BMM050_RMSB_DATA            (7)
-#define BMM050_TRIM_DIG_Z1_LSB_DATA (0)
-#define BMM050_TRIM_DIG_Z1_MSB_DATA (1)
-#define BMM050_TRIM_DIG_Z2_LSB_DATA (0)
-#define BMM050_TRIM_DIG_Z2_MSB_DATA (1)
-#define BMM050_TRIM_DIG_Z3_LSB_DATA (0)
-#define BMM050_TRIM_DIG_Z3_MSB_DATA (1)
-#define BMM050_TRIM_DIG_Z4_LSB_DATA (0)
-#define BMM050_TRIM_DIG_Z4_MSB_DATA (1)
-#define BMM050_TRIM_DIG_XYZ1_LSB_DATA   (0)
-#define BMM050_TRIM_DIG_XYZ1_MSB_DATA   (1)
-#define BMM050_REMAPPED_YLSB_DATA           (0)
-#define BMM050_REMAPPED_YMSB_DATA           (1)
-#define BMM050_REMAPPED_XLSB_DATA           (2)
-#define BMM050_REMAPPED_XMSB_DATA           (3)
+#define BMM050_DATA_FRAME_SIZE        (8)
+#define BMM050_INIT_DATA_SIZE         (2)
+#define BMM050_CHIP_ID_DATA           (0)
+#define BMM050_SELFTEST_DATA_SIZE     (5)
+#define BMM050_TRIM_DATA_SIZE         (2)
+#define BMM050_XLSB_DATA              (0)
+#define BMM050_XMSB_DATA              (1)
+#define BMM050_YLSB_DATA              (2)
+#define BMM050_YMSB_DATA              (3)
+#define BMM050_ZLSB_DATA              (4)
+#define BMM050_ZMSB_DATA              (5)
+#define BMM050_RLSB_DATA              (6)
+#define BMM050_RMSB_DATA              (7)
+#define BMM050_TRIM_DIG_Z1_LSB_DATA   (0)
+#define BMM050_TRIM_DIG_Z1_MSB_DATA   (1)
+#define BMM050_TRIM_DIG_Z2_LSB_DATA   (0)
+#define BMM050_TRIM_DIG_Z2_MSB_DATA   (1)
+#define BMM050_TRIM_DIG_Z3_LSB_DATA   (0)
+#define BMM050_TRIM_DIG_Z3_MSB_DATA   (1)
+#define BMM050_TRIM_DIG_Z4_LSB_DATA   (0)
+#define BMM050_TRIM_DIG_Z4_MSB_DATA   (1)
+#define BMM050_TRIM_DIG_XYZ1_LSB_DATA (0)
+#define BMM050_TRIM_DIG_XYZ1_MSB_DATA (1)
+#define BMM050_REMAPPED_YLSB_DATA     (0)
+#define BMM050_REMAPPED_YMSB_DATA     (1)
+#define BMM050_REMAPPED_XLSB_DATA     (2)
+#define BMM050_REMAPPED_XMSB_DATA     (3)
 
 /********************************************/
 /**\name STRUCTURE DEFINITIONS  */
@@ -923,11 +921,11 @@ x,y,z and r values*/
  */
 struct bmm050_mag_data_s16_t
 {
-    s16 datax;/**<mag compensated X  data*/
-    s16 datay;/**<mag compensated Y  data*/
-    s16 dataz;/**<mag compensated Z  data*/
-    u16 resistance;/**<mag R  data*/
-    u8 data_ready;/**<mag data ready status*/
+    s16 datax;      /**<mag compensated X  data*/
+    s16 datay;      /**<mag compensated Y  data*/
+    s16 dataz;      /**<mag compensated Z  data*/
+    u16 resistance; /**<mag R  data*/
+    u8 data_ready;  /**<mag data ready status*/
 };
 /*!
  * @brief Structure containing mag xyz data
@@ -935,11 +933,11 @@ struct bmm050_mag_data_s16_t
  */
 struct bmm050_mag_s32_data_t
 {
-    s32 datax;/**<mag compensated X  data*/
-    s32 datay;/**<mag compensated Y  data*/
-    s32 dataz;/**<mag compensated Z  data*/
-    u16 resistance;/**<mag R  data*/
-    u8 data_ready;/**<mag data ready status*/
+    s32 datax;      /**<mag compensated X  data*/
+    s32 datay;      /**<mag compensated Y  data*/
+    s32 dataz;      /**<mag compensated Z  data*/
+    u16 resistance; /**<mag R  data*/
+    u8 data_ready;  /**<mag data ready status*/
 };
 /*!
  * @brief Structure containing mag xyz data
@@ -947,11 +945,11 @@ struct bmm050_mag_s32_data_t
  */
 struct bmm050_mag_data_float_t
 {
-    float datax;/**<mag compensated X  data*/
-    float datay;/**<mag compensated Y  data*/
-    float  dataz;/**<mag compensated Z  data*/
-    u16 resistance;/**<mag R  data*/
-    u8 data_ready;/**<mag data ready status*/
+    float datax;    /**<mag compensated X  data*/
+    float datay;    /**<mag compensated Y  data*/
+    float dataz;    /**<mag compensated Z  data*/
+    u16 resistance; /**<mag R  data*/
+    u8 data_ready;  /**<mag data ready status*/
 };
 /*!
  * @brief Structure containing mag remapped xyz data
@@ -960,11 +958,11 @@ struct bmm050_mag_data_float_t
  */
 struct bmm050_remapped_mag_s16_data_t
 {
-    s16 datax;/**<mag compensated remapped X  data*/
-    s16 datay;/**<mag compensated remapped Y  data*/
-    s16 dataz;/**<mag compensated Z  data*/
-    u16 resistance;/**<mag R  data*/
-    u8 data_ready;/**<mag data ready status*/
+    s16 datax;      /**<mag compensated remapped X  data*/
+    s16 datay;      /**<mag compensated remapped Y  data*/
+    s16 dataz;      /**<mag compensated Z  data*/
+    u16 resistance; /**<mag R  data*/
+    u8 data_ready;  /**<mag data ready status*/
 };
 /*!
  * @brief Structure containing mag remapped xyz data
@@ -973,11 +971,11 @@ struct bmm050_remapped_mag_s16_data_t
  */
 struct bmm050_remapped_mag_s32_data_t
 {
-    s32 datax;/**<mag compensated remapped X  data*/
-    s32 datay;/**<mag compensated remapped Y  data*/
-    s32 dataz;/**<mag compensated Z  data*/
-    u16 resistance;/**<mag R  data*/
-    u8 data_ready;/**<mag data ready status*/
+    s32 datax;      /**<mag compensated remapped X  data*/
+    s32 datay;      /**<mag compensated remapped Y  data*/
+    s32 dataz;      /**<mag compensated Z  data*/
+    u16 resistance; /**<mag R  data*/
+    u8 data_ready;  /**<mag data ready status*/
 };
 /*!
  * @brief Structure containing mag remapped xyz data
@@ -986,39 +984,39 @@ struct bmm050_remapped_mag_s32_data_t
  */
 struct bmm050_remapped_mag_data_float_t
 {
-    float datax;/**<mag compensated remapped X  data*/
-    float datay;/**<mag compensated remapped Y  data*/
-    float  dataz;/**<mag compensated Z  data*/
-    u16 resistance;/**<mag R  data*/
-    u8 data_ready;/**<mag data ready status*/
+    float datax;    /**<mag compensated remapped X  data*/
+    float datay;    /**<mag compensated remapped Y  data*/
+    float dataz;    /**<mag compensated Z  data*/
+    u16 resistance; /**<mag R  data*/
+    u8 data_ready;  /**<mag data ready status*/
 };
 /*!
  * @brief Structure containing mag initial parameters
  */
 struct bmm050_t
 {
-    u8 company_id;/**<mag chip id*/
-    u8 dev_addr;/**<mag device address*/
+    u8 company_id; /**<mag chip id*/
+    u8 dev_addr;   /**<mag device address*/
 
-    BMM050_WR_FUNC_PTR;/**< bus write function pointer*/
-    BMM050_RD_FUNC_PTR;/**< bus read function pointer*/
-    void (*delay_msec)(BMM050_MDELAY_DATA_TYPE);/**< delay function pointer*/
+    BMM050_WR_FUNC_PTR;                          /**< bus write function pointer*/
+    BMM050_RD_FUNC_PTR;                          /**< bus read function pointer*/
+    void (*delay_msec)(BMM050_MDELAY_DATA_TYPE); /**< delay function pointer*/
 
-    s8 dig_x1;/**< trim x1 data */
-    s8 dig_y1;/**< trim y1 data */
+    s8 dig_x1; /**< trim x1 data */
+    s8 dig_y1; /**< trim y1 data */
 
-    s8 dig_x2;/**< trim x2 data */
-    s8 dig_y2;/**< trim y2 data */
+    s8 dig_x2; /**< trim x2 data */
+    s8 dig_y2; /**< trim y2 data */
 
-    u16 dig_z1;/**< trim z1 data */
-    s16 dig_z2;/**< trim z2 data */
-    s16 dig_z3;/**< trim z3 data */
-    s16 dig_z4;/**< trim z4 data */
+    u16 dig_z1; /**< trim z1 data */
+    s16 dig_z2; /**< trim z2 data */
+    s16 dig_z3; /**< trim z3 data */
+    s16 dig_z4; /**< trim z4 data */
 
-    u8 dig_xy1;/**< trim xy1 data */
-    s8 dig_xy2;/**< trim xy2 data */
+    u8 dig_xy1; /**< trim xy1 data */
+    s8 dig_xy2; /**< trim xy2 data */
 
-    u16 dig_xyz1;/**< trim xyz1 data */
+    u16 dig_xyz1; /**< trim xyz1 data */
 };
 /********************************************/
 /**\name FUNCTION DECLARATIONS  */
@@ -1186,7 +1184,7 @@ BMM050_RETURN_FUNCTION_TYPE bmm050_read_bmx055_remapped_mag_data_XYZ_float(
  *
  */
 BMM050_RETURN_FUNCTION_TYPE bmm050_read_register(u8 v_addr_u8,
-        u8 *v_data_u8, u8 v_len_u8);
+                                                 u8 *v_data_u8, u8 v_len_u8);
 /*!
  * @brief
  *  This API write the data to
@@ -1205,7 +1203,7 @@ BMM050_RETURN_FUNCTION_TYPE bmm050_read_register(u8 v_addr_u8,
  *
  */
 BMM050_RETURN_FUNCTION_TYPE bmm050_write_register(u8 v_addr_u8,
-        u8 *v_data_u8, u8 v_len_u8);
+                                                  u8 *v_data_u8, u8 v_len_u8);
 /********************************************/
 /**\name SELF TEST FUNCTION  */
 /********************************************/
@@ -1618,7 +1616,7 @@ s16 bmm050_compensate_X(s16 mag_data_x, u16 data_r);
 */
 s32 bmm050_compensate_X_s32(s16 mag_data_x, u16 data_r);
 #ifdef ENABLE_FLOAT
-    /*!
+/*!
     *  @brief This API used to get the compensated X data
     *  the out put of X as float
     *
@@ -1630,7 +1628,7 @@ s32 bmm050_compensate_X_s32(s16 mag_data_x, u16 data_r);
     *  @return results of compensated X data value output as float
     *
     */
-    float bmm050_compensate_X_float(s16 mag_data_x, u16 data_r);
+float bmm050_compensate_X_float(s16 mag_data_x, u16 data_r);
 #endif
 /********************************************/
 /**\name COMPENSATE Y DATA   */
@@ -1662,7 +1660,7 @@ s16 bmm050_compensate_Y(s16 mag_data_y, u16 data_r);
 */
 s32 bmm050_compensate_Y_s32(s16 mag_data_y, u16 data_r);
 #ifdef ENABLE_FLOAT
-    /*!
+/*!
     *  @brief This API used to get the compensated Y data
     *  the out put of Y as float
     *
@@ -1674,7 +1672,7 @@ s32 bmm050_compensate_Y_s32(s16 mag_data_y, u16 data_r);
     *  @return results of compensated Y data value output as float
     *
     */
-    float bmm050_compensate_Y_float(s16 mag_data_y, u16 data_r);
+float bmm050_compensate_Y_float(s16 mag_data_y, u16 data_r);
 #endif
 /********************************************/
 /**\name COMPENSATE Z DATA   */
@@ -1706,7 +1704,7 @@ s16 bmm050_compensate_Z(s16 mag_data_z, u16 data_r);
 */
 s32 bmm050_compensate_Z_s32(s16 mag_data_z, u16 data_r);
 #ifdef ENABLE_FLOAT
-    /*!
+/*!
     *  @brief This API used to get the compensated Z data
     *  the out put of Z as float
     *
@@ -1718,7 +1716,7 @@ s32 bmm050_compensate_Z_s32(s16 mag_data_z, u16 data_r);
     *  @return results of compensated Z data value output as float
     *
     */
-    float bmm050_compensate_Z_float(s16 mag_data_z, u16 data_r);
+float bmm050_compensate_Z_float(s16 mag_data_z, u16 data_r);
 #endif
 /********************************************/
 /**\name CONTROL MEASUREMENT OF X AND Y  */

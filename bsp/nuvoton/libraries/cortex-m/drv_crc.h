@@ -10,11 +10,11 @@
 #include "rtdevice.h"
 
 #ifndef CRC_FLAG_REFIN
-#define CRC_FLAG_REFIN    (0x1 << 0)
+#define CRC_FLAG_REFIN (0x1 << 0)
 #endif
 
 #ifndef CRC_FLAG_REFOUT
-#define CRC_FLAG_REFOUT   (0x1 << 1)
+#define CRC_FLAG_REFOUT (0x1 << 1)
 #endif
 
 #if !defined(RT_USING_HWCRYPTO)

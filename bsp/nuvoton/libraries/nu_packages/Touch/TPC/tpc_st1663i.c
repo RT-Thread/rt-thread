@@ -29,10 +29,10 @@ static rt_err_t st1663i_write_reg(struct rt_i2c_client *dev, rt_uint8_t reg, rt_
     buf[0] = reg;
     buf[1] = value;
 
-    msgs.addr  = dev->client_addr;
+    msgs.addr = dev->client_addr;
     msgs.flags = RT_I2C_WR;
-    msgs.buf   = buf;
-    msgs.len   = sizeof(buf);
+    msgs.buf = buf;
+    msgs.len = sizeof(buf);
 
     if (rt_i2c_transfer(dev->bus, &msgs, 1) == 1)
     {
@@ -48,15 +48,15 @@ static rt_err_t st1663i_read_reg(struct rt_i2c_client *dev, rt_uint8_t reg, rt_u
 {
     struct rt_i2c_msg msgs[2];
 
-    msgs[0].addr  = dev->client_addr;
+    msgs[0].addr = dev->client_addr;
     msgs[0].flags = RT_I2C_WR;
-    msgs[0].buf   = &reg;
-    msgs[0].len   = ST_REGITER_LEN;
+    msgs[0].buf = &reg;
+    msgs[0].len = ST_REGITER_LEN;
 
-    msgs[1].addr  = dev->client_addr;
+    msgs[1].addr = dev->client_addr;
     msgs[1].flags = RT_I2C_RD;
-    msgs[1].buf   = data;
-    msgs[1].len   = len;
+    msgs[1].buf = data;
+    msgs[1].len = len;
 
     if (rt_i2c_transfer(dev->bus, msgs, 2) == 2)
     {
@@ -93,7 +93,7 @@ static void st1663i_touch_up(void *buf, rt_int8_t id)
     read_data[id].y_coordinate = pre_y[id];
     read_data[id].track_id = id;
 
-    pre_x[id] = -1;  /* last point is none */
+    pre_x[id] = -1; /* last point is none */
     pre_y[id] = -1;
     pre_w[id] = -1;
 
@@ -107,7 +107,6 @@ static void st1663i_touch_down(void *buf, rt_int8_t id, rt_int16_t x, rt_int16_t
     if (s_tp_dowm[id] == 1)
     {
         read_data[id].event = RT_TOUCH_EVENT_MOVE;
-
     }
     else
     {
@@ -137,7 +136,7 @@ static rt_size_t st1663i_read_point(struct rt_touch_device *touch, void *buf, rt
     int i;
 
     rt_err_t error = 0;
-    rt_int32_t   touch_event, touchid;
+    rt_int32_t touch_event, touchid;
 
     RT_ASSERT(touch);
     RT_ASSERT(buf);
@@ -157,20 +156,22 @@ static rt_size_t st1663i_read_point(struct rt_touch_device *touch, void *buf, rt
         goto exit_read_point;
     }
 
-    if (pre_touch > sStRegMap.u8Fingers)               /* point up */
+    if (pre_touch > sStRegMap.u8Fingers) /* point up */
     {
         for (i = 0; i < ST_MAX_TOUCH; i++)
         {
             rt_uint8_t j;
-            for (j = 0; j < sStRegMap.u8Fingers; j++)  /* this time touch num */
+            for (j = 0; j < sStRegMap.u8Fingers; j++) /* this time touch num */
             {
                 touchid = i;
 
-                if (pre_id[i] == touchid)                /* this id is not free */
+                if (pre_id[i] == touchid) /* this id is not free */
+                {
                     break;
+                }
             }
 
-            if ((j == sStRegMap.u8Fingers) && (pre_id[i] != -1))         /* free this node */
+            if ((j == sStRegMap.u8Fingers) && (pre_id[i] != -1)) /* free this node */
             {
                 // LOG_I("free %d tid=%d\n", i, pre_id[i]);
                 st1663i_touch_up(buf, pre_id[i]);
@@ -190,10 +191,10 @@ static rt_size_t st1663i_read_point(struct rt_touch_device *touch, void *buf, rt
 
         if (touch_event)
         {
-            rt_uint16_t  x, y, w;
+            rt_uint16_t x, y, w;
 
-            x = ((uint16_t)sStRegMap.m_sTP[i].u8X0_H << 8) |  sStRegMap.m_sTP[i].m_u8X0_L;
-            y = ((uint16_t)sStRegMap.m_sTP[i].u8Y0_H << 8) |  sStRegMap.m_sTP[i].m_u8Y0_L;
+            x = ((uint16_t)sStRegMap.m_sTP[i].u8X0_H << 8) | sStRegMap.m_sTP[i].m_u8X0_L;
+            y = ((uint16_t)sStRegMap.m_sTP[i].u8Y0_H << 8) | sStRegMap.m_sTP[i].m_u8Y0_L;
             w = sStRegMap.m_sTP[i].m_u8Z;
 
             //LOG_I("[%d] (%d %d %d %d)\n", touch_event, touchid, x, y, w);
@@ -255,8 +256,7 @@ static rt_err_t st1663i_control(struct rt_touch_device *touch, int cmd, void *ar
     return RT_EOK;
 }
 
-static struct rt_touch_ops st1663i_touch_ops =
-{
+static struct rt_touch_ops st1663i_touch_ops = {
     .touch_readpoint = st1663i_read_point,
     .touch_control = st1663i_control,
 };
@@ -313,11 +313,11 @@ int rt_hw_st1663i_init(const char *name, struct rt_touch_config *cfg)
 
     st1663i_init(&st1663i_client);
 
-    rt_memset(&pre_x[0], 0xff,  ST_MAX_TOUCH * sizeof(rt_int16_t));
-    rt_memset(&pre_y[0], 0xff,  ST_MAX_TOUCH * sizeof(rt_int16_t));
-    rt_memset(&pre_w[0], 0xff,  ST_MAX_TOUCH * sizeof(rt_int16_t));
+    rt_memset(&pre_x[0], 0xff, ST_MAX_TOUCH * sizeof(rt_int16_t));
+    rt_memset(&pre_y[0], 0xff, ST_MAX_TOUCH * sizeof(rt_int16_t));
+    rt_memset(&pre_w[0], 0xff, ST_MAX_TOUCH * sizeof(rt_int16_t));
     rt_memset(&s_tp_dowm[0], 0, ST_MAX_TOUCH * sizeof(rt_int8_t));
-    rt_memset(&pre_id[0], 0xff,  ST_MAX_TOUCH * sizeof(rt_int8_t));
+    rt_memset(&pre_id[0], 0xff, ST_MAX_TOUCH * sizeof(rt_int8_t));
 
     /* register touch device */
     touch_device->info.type = RT_TOUCH_TYPE_CAPACITANCE;

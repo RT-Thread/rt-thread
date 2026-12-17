@@ -183,7 +183,6 @@ void nutool_modclkcfg_deinit_epwm1(void)
     return;
 }
 
-
 void nutool_modclkcfg_init_pwm0(void)
 {
     CLK_EnableModuleClock(PWM0_MODULE);
@@ -570,7 +569,6 @@ void nutool_modclkcfg_deinit_spi3(void)
 
     return;
 }
-
 
 void nutool_modclkcfg_init_systick(void)
 {

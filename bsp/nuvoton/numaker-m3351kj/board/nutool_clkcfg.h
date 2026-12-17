@@ -16,8 +16,8 @@
 extern "C"
 {
 #endif
-#undef  __HXT
-#define __HXT         (12000000UL)  /*!< High Speed External Crystal Clock Frequency */
+#undef __HXT
+#define __HXT (12000000UL) /*!< High Speed External Crystal Clock Frequency */
 
 #ifdef __cplusplus
 }
