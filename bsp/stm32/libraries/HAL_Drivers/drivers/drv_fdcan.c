@@ -75,68 +75,32 @@ static const uint32_t fdcan_dlc_table[16] = {
     FDCAN_DLC_BYTES_24, FDCAN_DLC_BYTES_32, FDCAN_DLC_BYTES_48, FDCAN_DLC_BYTES_64
 };
 
-static const uint8_t fdcan_len_table[16] = {
-    0, 1, 2, 3, 4, 5, 6, 7,
-    8, 12, 16, 20, 24, 32, 48, 64
-};
-
+/**
+ * @brief  Convert STM32 HAL FDCAN DLC macro value to raw CAN/CAN-FD DLC index (0~15)
+ */
 static uint8_t dlc_to_length(uint32_t dlc)
 {
     for (uint32_t i = 0; i < sizeof(fdcan_dlc_table) / sizeof(fdcan_dlc_table[0]); i++)
     {
         if (fdcan_dlc_table[i] == dlc)
         {
-            return fdcan_len_table[i];
+            return (uint8_t)i;
         }
     }
     return 0;
 }
 
 /**
- * @brief  Convert CAN-FD frame length to STM32 HAL FDCAN DLC macro value
+ * @brief  Convert raw CAN/CAN-FD DLC index (0~15) to STM32 HAL FDCAN DLC macro value
  *
- * CAN-FD DLC mapping (length → DLC):
- *  Length 0~8   -> FDCAN_DLC_BYTES_0..8
- *  Length 9~12  -> FDCAN_DLC_BYTES_12
- *  Length 13~16 -> FDCAN_DLC_BYTES_16
- *  Length 17~20 -> FDCAN_DLC_BYTES_20
- *  Length 21~24 -> FDCAN_DLC_BYTES_24
- *  Length 25~32 -> FDCAN_DLC_BYTES_32
- *  Length 33~48 -> FDCAN_DLC_BYTES_48
- *  Length 49~64 -> FDCAN_DLC_BYTES_64
- *
- * @param len  Frame length in bytes (0~64)
- * @return     HAL FDCAN_DLC_BYTES_* value
+ * rt_can_msg.len carries the 4-bit raw DLC code (0~8 -> 0..8 bytes,
+ * 9 -> 12, 10 -> 16, 11 -> 20, 12 -> 24, 13 -> 32, 14 -> 48, 15 -> 64).
  */
-static uint32_t length_to_dlc(uint8_t len)
+static uint32_t length_to_dlc(uint8_t dlc)
 {
-    if (len <= 8)
+    if (dlc < sizeof(fdcan_dlc_table) / sizeof(fdcan_dlc_table[0]))
     {
-        return fdcan_dlc_table[len];
-    }
-    if (len <= 12)
-    {
-        return fdcan_dlc_table[9];
-    }
-    if (len <= 16)
-    {
-        return fdcan_dlc_table[10];
-    }
-    if (len <= 20)
-    {
-        return fdcan_dlc_table[11];
-    }
-    if (len <= 24)
-    {
-        return fdcan_dlc_table[12];
-    }
-    if (len <= 32)
-    {
-        return fdcan_dlc_table[13];
-    }
-    if (len <= 48)
-    {
-        return fdcan_dlc_table[14];
+        return fdcan_dlc_table[dlc];
     }
     return fdcan_dlc_table[15];
 }
