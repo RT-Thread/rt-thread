@@ -257,8 +257,14 @@ static rt_err_t drv_pwm_get(TIM_HandleTypeDef *htim, struct rt_pwm_configuration
     {
         return -RT_ERROR;
     }
-    configuration->period = (rt_uint32_t)(((rt_uint64_t)__HAL_TIM_GET_AUTORELOAD(htim) + 1ULL) * ((rt_uint64_t)htim->Instance->PSC + 1ULL) * 1000ULL / tim_clock);
-    configuration->pulse = (rt_uint32_t)((rt_uint64_t)__HAL_TIM_GET_COMPARE(htim, channel) * ((rt_uint64_t)htim->Instance->PSC + 1ULL) * 1000ULL / tim_clock);
+    rt_uint64_t period_ticks = (rt_uint64_t)__HAL_TIM_GET_AUTORELOAD(htim) + 1ULL;
+    rt_uint64_t pulse_ticks = (rt_uint64_t)__HAL_TIM_GET_COMPARE(htim, channel);
+    if (pulse_ticks > period_ticks)
+    {
+        pulse_ticks = period_ticks;
+    }
+    configuration->period = (rt_uint32_t)(period_ticks * ((rt_uint64_t)htim->Instance->PSC + 1ULL) * 1000ULL / tim_clock);
+    configuration->pulse = (rt_uint32_t)(pulse_ticks * ((rt_uint64_t)htim->Instance->PSC + 1ULL) * 1000ULL / tim_clock);
 
     return RT_EOK;
 }
