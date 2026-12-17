@@ -54,8 +54,21 @@ static int stm32_ospi_init(struct rt_ospi_device *device, struct rt_ospi_configu
         return -RT_ERROR;
     }
 
+    /* DeviceSize is log2(medium_size), so medium_size must be a power of two >= 2 */
+    if ((ospi_cfg->medium_size < 2) || ((ospi_cfg->medium_size & (ospi_cfg->medium_size - 1)) != 0))
+    {
+        LOG_E("OSPI init failed, invalid OSPI medium size(%u).", (unsigned int)ospi_cfg->medium_size);
+        return -RT_ERROR;
+    }
+
     ospi_clk = HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_OSPI);
-    prescaler = (ospi_clk + cfg->max_hz - 1) / cfg->max_hz;
+    if (ospi_clk == 0)
+    {
+        LOG_E("OSPI init failed, OSPI clock is 0.");
+        return -RT_ERROR;
+    }
+
+    prescaler = (ospi_clk - 1) / cfg->max_hz + 1;
     if (prescaler < 1 || prescaler > 256)
     {
         LOG_E("OSPI init failed, OSPI frequency(%d) is out of range.", cfg->max_hz);
@@ -346,7 +359,6 @@ static rt_err_t ospi_send_cmd(struct stm32_ospi_bus *ospi_bus, struct rt_ospi_me
 
 static rt_ssize_t ospixfer(struct rt_spi_device *device, struct rt_spi_message *message)
 {
-    rt_ssize_t result = 0;
     rt_err_t cmd_result;
 
     RT_ASSERT(device != RT_NULL);
@@ -361,6 +373,12 @@ static rt_ssize_t ospixfer(struct rt_spi_device *device, struct rt_spi_message *
 
     /* Length < 0 is invalid */
     if (length < 0)
+    {
+        return -RT_EINVAL;
+    }
+
+    /* Length and OSPI data phase must be configured together */
+    if ((length == 0) != (ospi_message->ospi_data_lines == 0))
     {
         return -RT_EINVAL;
     }
@@ -421,7 +439,7 @@ static rt_ssize_t ospixfer(struct rt_spi_device *device, struct rt_spi_message *
             LOG_E("OSPI recv data failed(%d)!", ospi_bus->OSPI_Handler.ErrorCode);
             if (stm32_ospi_recover(device) != RT_EOK)
             {
-                LOG_W("OSPI controller recovery failed after transmit error.");
+                LOG_W("OSPI controller recovery failed after receive error.");
             }
             return -RT_EIO;
         }
