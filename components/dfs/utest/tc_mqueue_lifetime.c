@@ -588,6 +588,10 @@ static void deleted_waiter_cleanup(struct rt_thread *tid)
     }
 }
 
+static struct pending_receive deleted_waiter_ctx;
+static struct pending_receive deleted_waiter_lock_ctx;
+static rt_bool_t pending_thread_busy = RT_FALSE;
+
 static void deleted_waiter_entry(void *parameter)
 {
     struct pending_receive *ctx = (struct pending_receive *)parameter;
@@ -599,38 +603,46 @@ static void deleted_waiter_entry(void *parameter)
 
 static void test_deleted_waiter_releases_queue(void)
 {
-    struct pending_receive ctx = { 0 };
+    struct pending_receive *ctx = &deleted_waiter_ctx;
     rt_thread_t thread = &pending_thread;
     rt_err_t init;
+    rt_err_t done_ret;
     int before = mq_count();
     int suspended = 0;
     int i;
 
-    test_name = "/mq12124k";
-    ctx.fd = create_queue();
-    uassert_true(ctx.fd >= 0);
-    if (ctx.fd < 0)
+    uassert_false(pending_thread_busy);
+    if (pending_thread_busy)
     {
         return;
     }
 
-    rt_sem_init(&ctx.ready, "mqwdel", 0, RT_IPC_FLAG_FIFO);
-    rt_sem_init(&ctx.done, "mqwcln", 0, RT_IPC_FLAG_FIFO);
-    init = rt_thread_init(thread, "mqwdel", deleted_waiter_entry, &ctx,
+    rt_memset(ctx, 0, sizeof(*ctx));
+    test_name = "/mq12124k";
+    ctx->fd = create_queue();
+    uassert_true(ctx->fd >= 0);
+    if (ctx->fd < 0)
+    {
+        return;
+    }
+
+    rt_sem_init(&ctx->ready, "mqwdel", 0, RT_IPC_FLAG_FIFO);
+    rt_sem_init(&ctx->done, "mqwcln", 0, RT_IPC_FLAG_FIFO);
+    init = rt_thread_init(thread, "mqwdel", deleted_waiter_entry, ctx,
                           pending_stack, sizeof(pending_stack), 20, 5);
     uassert_int_equal(init, RT_EOK);
     if (init != RT_EOK)
     {
         mq_unlink(MQ_TEST_NAME);
-        mq_close(ctx.fd);
-        rt_sem_detach(&ctx.ready);
-        rt_sem_detach(&ctx.done);
+        mq_close(ctx->fd);
+        rt_sem_detach(&ctx->ready);
+        rt_sem_detach(&ctx->done);
         return;
     }
     thread->cleanup = deleted_waiter_cleanup;
 
     rt_thread_startup(thread);
-    rt_sem_take(&ctx.ready, RT_WAITING_FOREVER);
+    rt_sem_take(&ctx->ready, RT_WAITING_FOREVER);
     for (i = 0; i < 100; ++i)
     {
         if (RT_SCHED_CTX(thread).stat & RT_THREAD_SUSPEND_MASK)
@@ -646,50 +658,64 @@ static void test_deleted_waiter_releases_queue(void)
     }
     uassert_true(suspended);
     uassert_int_equal(rt_thread_detach(thread), RT_EOK);
-    uassert_int_equal(rt_sem_take(&ctx.done, rt_tick_from_millisecond(1000)), RT_EOK);
+    done_ret = rt_sem_take(&ctx->done, rt_tick_from_millisecond(1000));
+    uassert_int_equal(done_ret, RT_EOK);
+    if (done_ret != RT_EOK)
+    {
+        pending_thread_busy = RT_TRUE;
+        return;
+    }
     uassert_int_equal(rt_object_get_type((rt_object_t)thread), RT_Object_Class_Null);
     uassert_int_equal(mq_unlink(MQ_TEST_NAME), 0);
-    uassert_int_equal(mq_close(ctx.fd), 0);
+    uassert_int_equal(mq_close(ctx->fd), 0);
     uassert_int_equal(mq_count(), before);
-    rt_sem_detach(&ctx.ready);
-    rt_sem_detach(&ctx.done);
+    rt_sem_detach(&ctx->ready);
+    rt_sem_detach(&ctx->done);
 }
 
 static void test_deleted_waiter_while_fdlock_held(void)
 {
-    struct pending_receive ctx = { 0 };
+    struct pending_receive *ctx = &deleted_waiter_lock_ctx;
     rt_thread_t thread = &pending_thread;
     rt_err_t init;
+    rt_err_t done_ret;
     int before = mq_count();
     int suspended = 0;
     int blocked_on_lock = 0;
     int i;
 
-    test_name = "/mq12124l";
-    ctx.fd = create_queue();
-    uassert_true(ctx.fd >= 0);
-    if (ctx.fd < 0)
+    uassert_false(pending_thread_busy);
+    if (pending_thread_busy)
     {
         return;
     }
 
-    rt_sem_init(&ctx.ready, "mqwlk", 0, RT_IPC_FLAG_FIFO);
-    rt_sem_init(&ctx.done, "mqwcl2", 0, RT_IPC_FLAG_FIFO);
-    init = rt_thread_init(thread, "mqwlk", deleted_waiter_entry, &ctx,
+    rt_memset(ctx, 0, sizeof(*ctx));
+    test_name = "/mq12124l";
+    ctx->fd = create_queue();
+    uassert_true(ctx->fd >= 0);
+    if (ctx->fd < 0)
+    {
+        return;
+    }
+
+    rt_sem_init(&ctx->ready, "mqwlk", 0, RT_IPC_FLAG_FIFO);
+    rt_sem_init(&ctx->done, "mqwcl2", 0, RT_IPC_FLAG_FIFO);
+    init = rt_thread_init(thread, "mqwlk", deleted_waiter_entry, ctx,
                           pending_stack, sizeof(pending_stack), 20, 5);
     uassert_int_equal(init, RT_EOK);
     if (init != RT_EOK)
     {
         mq_unlink(MQ_TEST_NAME);
-        mq_close(ctx.fd);
-        rt_sem_detach(&ctx.ready);
-        rt_sem_detach(&ctx.done);
+        mq_close(ctx->fd);
+        rt_sem_detach(&ctx->ready);
+        rt_sem_detach(&ctx->done);
         return;
     }
     thread->cleanup = deleted_waiter_cleanup;
 
     rt_thread_startup(thread);
-    rt_sem_take(&ctx.ready, RT_WAITING_FOREVER);
+    rt_sem_take(&ctx->ready, RT_WAITING_FOREVER);
     for (i = 0; i < 100; ++i)
     {
         if (RT_SCHED_CTX(thread).stat & RT_THREAD_SUSPEND_MASK)
@@ -707,7 +733,7 @@ static void test_deleted_waiter_while_fdlock_held(void)
 
     /* Hold fdlock, wake the waiter so it blocks on fdlock in mqueue_wait_end(), then detach it. */
     uassert_int_equal(dfs_file_lock(), RT_EOK);
-    uassert_int_equal(mq_send(ctx.fd, "x", 2, 0), 0);
+    uassert_int_equal(mq_send(ctx->fd, "x", 2, 0), 0);
     for (i = 0; i < 100; ++i)
     {
         if (RT_SCHED_CTX(thread).stat & RT_THREAD_SUSPEND_MASK)
@@ -725,13 +751,19 @@ static void test_deleted_waiter_while_fdlock_held(void)
     uassert_int_equal(rt_thread_detach(thread), RT_EOK);
     dfs_file_unlock();
 
-    uassert_int_equal(rt_sem_take(&ctx.done, rt_tick_from_millisecond(1000)), RT_EOK);
+    done_ret = rt_sem_take(&ctx->done, rt_tick_from_millisecond(1000));
+    uassert_int_equal(done_ret, RT_EOK);
+    if (done_ret != RT_EOK)
+    {
+        pending_thread_busy = RT_TRUE;
+        return;
+    }
     uassert_int_equal(rt_object_get_type((rt_object_t)thread), RT_Object_Class_Null);
     uassert_int_equal(mq_unlink(MQ_TEST_NAME), 0);
-    uassert_int_equal(mq_close(ctx.fd), 0);
+    uassert_int_equal(mq_close(ctx->fd), 0);
     uassert_int_equal(mq_count(), before);
-    rt_sem_detach(&ctx.ready);
-    rt_sem_detach(&ctx.done);
+    rt_sem_detach(&ctx->ready);
+    rt_sem_detach(&ctx->done);
 }
 #endif
 
