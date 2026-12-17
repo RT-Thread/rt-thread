@@ -389,6 +389,8 @@ static void can_virt_stop_restart_test(void)
     uassert_int_equal(rt_device_control(dev, RT_CAN_CMD_START, (void *)0), RT_EOK);
     uassert_int_equal(can_virt_sendmsg(&can_virt_dev.dev, &tx_msg, 0), -RT_ERROR);
     uassert_int_equal(can_virt_sendmsg_nonblocking(&can_virt_dev.dev, &tx_msg), -RT_ERROR);
+    rt_memset(&rx_msg, 0, sizeof(rx_msg));
+    rx_msg.hdr_index = -1;
     uassert_int_equal(rt_device_read(dev, 0, &rx_msg, sizeof(rx_msg)), 0);
 
     /* Restart controller: loopback TX/RX must succeed again. */
@@ -397,6 +399,7 @@ static void can_virt_stop_restart_test(void)
     uassert_int_equal(n, (rt_ssize_t)sizeof(tx_msg));
 
     rt_memset(&rx_msg, 0, sizeof(rx_msg));
+    rx_msg.hdr_index = -1;
     n = rt_device_read(dev, 0, &rx_msg, sizeof(rx_msg));
     uassert_int_equal(n, (rt_ssize_t)sizeof(rx_msg));
     uassert_int_equal(rx_msg.id, tx_msg.id);
