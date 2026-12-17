@@ -561,10 +561,14 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
         }
         else if (message->recv_buf)
         {
+#if !defined(SOC_SERIES_STM32H7) && !defined(SOC_SERIES_STM32H7RS) && \
+    !defined(SOC_SERIES_STM32H5) && !defined(SOC_SERIES_STM32U5) && \
+    !defined(SOC_SERIES_STM32MP1) && !defined(SOC_SERIES_STM32N6) && \
+    !defined(SOC_SERIES_STM32WBA)
             /*
-             * In 2-line master mode, HAL_SPI_Receive_DMA() delegates to
-             * HAL_SPI_TransmitReceive_DMA() to clock dummy bytes, which
-             * requires an active TX DMA channel as well.
+             * On legacy STM32 SPI HALs, 2-line master HAL_SPI_Receive_DMA()
+             * delegates to HAL_SPI_TransmitReceive_DMA() to clock dummy bytes,
+             * which requires an active TX DMA channel as well.
              */
             if (use_rx_dma &&
                 spi_handle->Init.Mode == SPI_MODE_MASTER &&
@@ -573,6 +577,7 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
             {
                 use_rx_dma = RT_FALSE;
             }
+#endif
             use_tx_dma = RT_FALSE;
         }
         else
