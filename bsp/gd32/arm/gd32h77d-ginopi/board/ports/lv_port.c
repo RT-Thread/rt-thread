@@ -229,7 +229,7 @@ static void lcd_flush(lv_display_t *display, const lv_area_t *area, uint8_t *col
     {
         goto failed;
     }
-    stride = draw_buf->header.stride;
+    stride = lv_draw_buf_get_header(draw_buf)->stride;
     if ((stride < width * LCD_BYTES_PER_PIXEL) || ((stride & 1U) != 0U) ||
         (stride > sizeof(lcd_draw_buffer_1) / height))
     {
