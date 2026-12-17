@@ -71,8 +71,19 @@ static rt_err_t stm32_rtc_get_timeval(struct timeval *tv)
     RTC_DateTypeDef RTC_DateStruct = {0};
     struct tm tm_new = {0};
 
-    HAL_RTC_GetTime(&RTC_Handler, &RTC_TimeStruct, RTC_FORMAT_BIN);
-    HAL_RTC_GetDate(&RTC_Handler, &RTC_DateStruct, RTC_FORMAT_BIN);
+    if (tv == RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
+
+    if (HAL_RTC_GetTime(&RTC_Handler, &RTC_TimeStruct, RTC_FORMAT_BIN) != HAL_OK)
+    {
+        return -RT_ERROR;
+    }
+    if (HAL_RTC_GetDate(&RTC_Handler, &RTC_DateStruct, RTC_FORMAT_BIN) != HAL_OK)
+    {
+        return -RT_ERROR;
+    }
 
     tm_new.tm_sec  = RTC_TimeStruct.Seconds;
     tm_new.tm_min  = RTC_TimeStruct.Minutes;
@@ -119,11 +130,14 @@ static rt_err_t set_rtc_time_stamp(time_t time_stamp)
     RTC_DateTypeDef RTC_DateStruct = {0};
     struct tm tm = {0};
 #ifdef RT_ALARM_USING_LOCAL_TIME
-    localtime_r(&time_stamp,&tm);
+    if (localtime_r(&time_stamp, &tm) == RT_NULL)
 #else
-    gmtime_r(&time_stamp, &tm);
+    if (gmtime_r(&time_stamp, &tm) == RT_NULL)
 #endif
-    if (tm.tm_year < 100)
+    {
+        return -RT_ERROR;
+    }
+    if (tm.tm_year < 100 || tm.tm_year > 199)
     {
         return -RT_ERROR;
     }
@@ -134,7 +148,7 @@ static rt_err_t set_rtc_time_stamp(time_t time_stamp)
     RTC_DateStruct.Date    = tm.tm_mday;
     RTC_DateStruct.Month   = tm.tm_mon + 1 ;
     RTC_DateStruct.Year    = tm.tm_year - 100;
-    RTC_DateStruct.WeekDay = tm.tm_wday + 1;
+    RTC_DateStruct.WeekDay = (tm.tm_wday == 0) ? RTC_WEEKDAY_SUNDAY : (uint8_t)tm.tm_wday;
 
     if (HAL_RTC_SetTime(&RTC_Handler, &RTC_TimeStruct, RTC_FORMAT_BIN) != HAL_OK)
     {
@@ -309,8 +323,18 @@ static rt_err_t stm32_rtc_init(void)
 static rt_err_t stm32_rtc_get_secs(time_t *sec)
 {
     struct timeval tv;
+    rt_err_t result;
 
-    stm32_rtc_get_timeval(&tv);
+    if (sec == RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
+
+    result = stm32_rtc_get_timeval(&tv);
+    if (result != RT_EOK)
+    {
+        return result;
+    }
     *(time_t *) sec = tv.tv_sec;
     LOG_D("RTC: get rtc_time %d", *sec);
 
@@ -321,13 +345,21 @@ static rt_err_t stm32_rtc_set_secs(time_t *sec)
 {
     rt_err_t result = RT_EOK;
 
+    if (sec == RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
+
     if (set_rtc_time_stamp(*sec))
     {
         result = -RT_ERROR;
     }
     LOG_D("RTC: set rtc_time %d", *sec);
 #ifdef RT_USING_ALARM
-    rt_alarm_update(&rtc_device.rtc_dev.parent, 1);
+    if (result == RT_EOK)
+    {
+        rt_alarm_update(&rtc_device.rtc_dev.parent, 1);
+    }
 #endif
     return result;
 }
@@ -335,6 +367,10 @@ static rt_err_t stm32_rtc_set_secs(time_t *sec)
 static rt_err_t stm32_rtc_get_alarm(struct rt_rtc_wkalarm *alarm)
 {
 #ifdef RT_USING_ALARM
+    if (alarm == RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
     *alarm = rtc_device.wkalarm;
     LOG_D("GET_ALARM %d:%d:%d",rtc_device.wkalarm.tm_hour,
         rtc_device.wkalarm.tm_min,rtc_device.wkalarm.tm_sec);
@@ -427,6 +463,10 @@ static rt_err_t rtc_alarm_time_set(struct rtc_device_object* p_dev)
             Alarm_InitStruct.AlarmTime.Minutes,
             Alarm_InitStruct.AlarmTime.Seconds);
         rt_rtc_alarm_enable();
+    }
+    else
+    {
+        rt_rtc_alarm_disable();
     }
 
     return RT_EOK;
