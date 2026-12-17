@@ -393,12 +393,12 @@ static void gicv3_redist_enable(rt_bool_t enable)
     } while (0);
 }
 
-static void gicv3_redist_init(void)
+static rt_err_t gicv3_redist_init(void)
 {
     void *base;
     rt_uint32_t affinity;
     int cpu_id = rt_hw_cpu_id();
-    rt_bool_t find_ok = RT_TRUE;
+    rt_bool_t find_ok = RT_FALSE;
     rt_uint64_t mpidr = rt_cpu_mpidr_table[cpu_id], gicr_typer;
 
     affinity = (MPIDR_AFFINITY_LEVEL(mpidr, 3) << 24 |
@@ -466,10 +466,14 @@ static void gicv3_redist_init(void)
         }
     }
 
-    if (find_ok)
+    if (!find_ok)
     {
-        gicv3_redist_enable(RT_TRUE);
+        LOG_E("GICv3 redistributor not found for cpu %d (affinity 0x%08x)", cpu_id, affinity);
+        return -RT_ERROR;
     }
+
+    gicv3_redist_enable(RT_TRUE);
+    return RT_EOK;
 }
 
 static void gicv3_cpu_init(void)
@@ -521,7 +525,13 @@ static void gicv3_cpu_init(void)
 
 static rt_err_t gicv3_irq_init(struct rt_pic *pic)
 {
-    gicv3_redist_init();
+    rt_err_t err = gicv3_redist_init();
+
+    if (err != RT_EOK)
+    {
+        return err;
+    }
+
     gicv3_cpu_init();
 
     return RT_EOK;
