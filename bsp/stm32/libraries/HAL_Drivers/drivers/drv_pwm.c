@@ -23,7 +23,7 @@
 
 #define MAX_PERIOD 65535
 #define MIN_PERIOD 1
-#define MIN_PULSE  1
+#define MIN_PULSE  0
 
 enum
 {
@@ -258,7 +258,7 @@ static rt_err_t drv_pwm_get(TIM_HandleTypeDef *htim, struct rt_pwm_configuration
         return -RT_ERROR;
     }
     configuration->period = (rt_uint32_t)(((rt_uint64_t)__HAL_TIM_GET_AUTORELOAD(htim) + 1ULL) * ((rt_uint64_t)htim->Instance->PSC + 1ULL) * 1000ULL / tim_clock);
-    configuration->pulse = (rt_uint32_t)(((rt_uint64_t)__HAL_TIM_GET_COMPARE(htim, channel) + 1ULL) * ((rt_uint64_t)htim->Instance->PSC + 1ULL) * 1000ULL / tim_clock);
+    configuration->pulse = (rt_uint32_t)((rt_uint64_t)__HAL_TIM_GET_COMPARE(htim, channel) * ((rt_uint64_t)htim->Instance->PSC + 1ULL) * 1000ULL / tim_clock);
 
     return RT_EOK;
 }
@@ -296,16 +296,12 @@ static rt_err_t drv_pwm_set(TIM_HandleTypeDef *htim, struct rt_pwm_configuration
     __HAL_TIM_SET_AUTORELOAD(htim, (rt_uint32_t)(period - 1));
 
     pulse = (rt_uint64_t)configuration->pulse * tim_clock / psc / 1000ULL;
-    if (pulse < MIN_PULSE)
+    /* In PWM1 up-counting mode, active ticks equal CCR in [0, ARR + 1]. */
+    if (pulse > period)
     {
-        pulse = MIN_PULSE;
+        pulse = period;
     }
-    /*To determine user input, output high level is required*/
-    else if (pulse >= period)
-    {
-        pulse = period + 1;
-    }
-    __HAL_TIM_SET_COMPARE(htim, channel, (rt_uint32_t)(pulse - 1));
+    __HAL_TIM_SET_COMPARE(htim, channel, (rt_uint32_t)pulse);
 
     /* If you want the PWM setting to take effect immediately,
     please uncommon the following code, but it will cause the last PWM cycle not complete. */
@@ -367,15 +363,11 @@ static rt_err_t drv_pwm_set_pulse(TIM_HandleTypeDef *htim, struct rt_pwm_configu
     period_ticks = (rt_uint64_t)__HAL_TIM_GET_AUTORELOAD(htim) + 1ULL;
     pulse = (rt_uint64_t)configuration->pulse * tim_clock / psc / 1000ULL;
 
-    if (pulse < MIN_PULSE)
+    if (pulse > period_ticks)
     {
-        pulse = MIN_PULSE;
+        pulse = period_ticks;
     }
-    else if (pulse >= period_ticks)
-    {
-        pulse = period_ticks + 1ULL;
-    }
-    __HAL_TIM_SET_COMPARE(htim, channel, (rt_uint32_t)(pulse - 1ULL));
+    __HAL_TIM_SET_COMPARE(htim, channel, (rt_uint32_t)pulse);
 
     return RT_EOK;
 }
