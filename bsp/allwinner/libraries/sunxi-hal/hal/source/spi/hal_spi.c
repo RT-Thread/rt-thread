@@ -1269,6 +1269,10 @@ static spi_master_status_t spi_clk_init(sunxi_spi_t *sspi, u32 mode_clk)
     hal_clk_id_t clk_bus_id;
     /* hal_clk_t clk; */
 
+#ifdef SPI_FIXED_MOD_CLK
+    mode_clk = SPI_FIXED_MOD_CLK;
+#endif
+
     switch (sspi->port)
     {
     case 0:
@@ -1371,7 +1375,7 @@ static spi_master_status_t spi_cpu_complete(sunxi_spi_t *sspi)
 
     while (!sspi->result && timeout--)
         ;
-    if (timeout <= 0)
+    if (!sspi->result)
     {
         SPI_ERR("[spi%d] xfer timeout\n", sspi->port);
         SPI_INFO("[spi%d] dump reg:\n", sspi->port);
@@ -1679,7 +1683,12 @@ static void spi_set_clk(u32 spi_clk, u32 ahb_clk, unsigned long base_addr, u32 c
     /* CDR2 */
     if (cdr)
     {
-        div_clk = ahb_clk / (spi_clk * 2) - 1;
+        div_clk = ahb_clk / (spi_clk * 2);
+        div_clk = div_clk ? div_clk - 1 : 0;
+        if (div_clk > SPI_CLK_CTL_CDR2)
+        {
+            div_clk = SPI_CLK_CTL_CDR2;
+        }
         reg_val &= ~SPI_CLK_CTL_CDR2;
         reg_val |= (div_clk | SPI_CLK_CTL_DRS);
         SPI_INFO("CDR2 - n = %ld\n", div_clk);
@@ -1752,6 +1761,12 @@ spi_master_status_t hal_spi_hw_config(hal_spi_master_port_t port, hal_spi_master
     {
         SPI_INFO("spi clk error ! \n");
     }
+#ifdef SPI_FIXED_MOD_CLK
+    else
+    {
+        spi_set_clk(clock_frequency, sclk_freq, sspi->base, 1);
+    }
+#else
     else if (sclk_freq != clock_frequency)
     {
         spi_clk_exit(sspi);
@@ -1761,6 +1776,7 @@ spi_master_status_t hal_spi_hw_config(hal_spi_master_port_t port, hal_spi_master
             return SPI_MASTER_ERROR;
         }
     }
+#endif
     //spi_set_clk(clock_frequency, sclk_freq, sspi->base, 0);
 
     if (spi_config->slave_port)

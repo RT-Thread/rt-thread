@@ -35,8 +35,14 @@
 
 #define SUNXI_SPI0_PBASE         (0x04025000ul) /* 4K */
 #define SUNXI_SPI1_PBASE         (0x04026000ul) /* 4K */
+#if defined(CONFIG_ARCH_SUN8IW20)
+#define SUNXI_IRQ_SPI0    (32 + 15) /* GIC id = 32 + SPI number */
+#define SUNXI_IRQ_SPI1    (32 + 16)
+#define SPI_FIXED_MOD_CLK 200000000
+#else
 #define SUNXI_IRQ_SPI0                 31
 #define SUNXI_IRQ_SPI1                 32
+#endif
 
 #define SPI_MAX_NUM 2
 #define SPI0_PARAMS \
