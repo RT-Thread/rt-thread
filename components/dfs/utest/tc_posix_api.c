@@ -564,6 +564,70 @@ static rt_err_t utest_tc_cleanup(void)
     return RT_EOK;
 }
 
+#ifdef RT_USING_DFS_V2
+static unsigned int test_close_count;
+
+static int test_lifetime_close(struct dfs_file *file)
+{
+    RT_UNUSED(file);
+    test_close_count++;
+    return 0;
+}
+
+static const struct dfs_file_ops test_lifetime_ops =
+{
+    .close = test_lifetime_close,
+};
+
+static void test_posix_active_file_ref(void)
+{
+    struct dfs_file *active;
+    struct dfs_file *ref;
+    int test_fd = fd_new();
+
+    uassert_true(test_fd >= 0);
+    if (test_fd < 0)
+    {
+        return;
+    }
+
+    active = fd_get_active(test_fd);
+    uassert_not_null(active);
+    if (active == RT_NULL)
+    {
+        fd_release(test_fd);
+        return;
+    }
+
+    active->vnode = rt_calloc(1, sizeof(*active->vnode));
+    uassert_not_null(active->vnode);
+    if (active->vnode == RT_NULL)
+    {
+        dfs_file_put_active(active);
+        fd_release(test_fd);
+        return;
+    }
+    rt_atomic_store(&active->vnode->ref_count, 1);
+
+    if (dfs_file_get_refs(&test_fd, 1, &ref) != 0)
+    {
+        uassert_true(RT_FALSE);
+        dfs_file_put_active(active);
+        close(test_fd);
+        return;
+    }
+
+    test_close_count = 0;
+    active->fops = &test_lifetime_ops;
+    uassert_int_equal(close(test_fd), 0);
+    uassert_null(fd_get(test_fd));
+    dfs_file_put_ref(ref);
+    uassert_int_equal(test_close_count, 0);
+    dfs_file_put_active(active);
+    uassert_int_equal(test_close_count, 1);
+}
+#endif
+
 static void testcase(void)
 {
     UTEST_UNIT_RUN(test_mkfs);
@@ -572,6 +636,9 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_posix_write);
     UTEST_UNIT_RUN(test_posix_read);
     UTEST_UNIT_RUN(test_posix_close);
+#ifdef RT_USING_DFS_V2
+    UTEST_UNIT_RUN(test_posix_active_file_ref);
+#endif
     UTEST_UNIT_RUN(test_posix_open_full);
     UTEST_UNIT_RUN(test_posix_stat);
     UTEST_UNIT_RUN(test_posix_unlink);

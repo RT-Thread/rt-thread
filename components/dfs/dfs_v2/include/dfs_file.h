@@ -89,6 +89,9 @@ struct dfs_file
 
     uint32_t flags;
     rt_atomic_t ref_count;
+    rt_atomic_t active_count;   /* in-flight read/write operations */
+    rt_bool_t close_pending;    /* run final close after in-flight I/O */
+    rt_bool_t release_pending;  /* last owner has released its reference */
 
     off_t fpos;
     struct rt_mutex pos_lock;
@@ -151,6 +154,7 @@ void dfs_file_deinit(struct dfs_file *file);
 int dfs_file_open(struct dfs_file *file, const char *path, int flags, mode_t mode);
 int dfs_file_mknod(const char *path, int type, mode_t mode);
 int dfs_file_close(struct dfs_file *file);
+void dfs_file_release(struct dfs_file *file);
 
 off_t dfs_file_get_fpos(struct dfs_file *file);
 void dfs_file_set_fpos(struct dfs_file *file, off_t fpos);

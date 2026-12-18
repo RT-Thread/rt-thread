@@ -132,6 +132,8 @@ void fdt_fd_release(struct dfs_fdtable* fdt, int fd);
 int fd_new(void);
 int fdt_fd_associate_file(struct dfs_fdtable *fdt, int fd, struct dfs_file *file);
 struct dfs_file *fd_get(int fd);
+struct dfs_file *fd_get_active(int fd);
+void dfs_file_put_active(struct dfs_file *file);
 void fd_release(int fd);
 
 /* Reference helpers used when an open file description crosses fd tables. */
