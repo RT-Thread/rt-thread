@@ -164,6 +164,8 @@ _match_idf_spi_lock_stub_to_spi_config()
 
 objs = PrepareBuilding(env, RTT_ROOT, remove_components = ['libc'])
 
+# libc is removed from this build, but the lwIP port needs the host name APIs
+objs.extend(SConscript(os.path.join(RTT_ROOT, 'components', 'libc', 'posix', 'hostname', 'SConscript'), variant_dir='build/kernel/components/libc/posix/hostname', duplicate=0))
 objs.extend(SConscript(os.path.join(libraries_path_prefix, 'drivers', 'SConscript'), variant_dir='build/libraries/drivers', duplicate=0))
 DoBuilding(TARGET, objs)
 

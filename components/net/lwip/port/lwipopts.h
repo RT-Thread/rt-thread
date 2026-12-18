@@ -634,7 +634,11 @@
  * LWIP_NETIF_HOSTNAME==1: Support netif hostname
  */
 #ifndef LWIP_NETIF_HOSTNAME
+#ifdef RT_LWIP_NETIF_HOSTNAME
 #define LWIP_NETIF_HOSTNAME             1
+#else
+#define LWIP_NETIF_HOSTNAME             0
+#endif
 #endif
 
 /**

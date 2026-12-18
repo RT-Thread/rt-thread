@@ -47,6 +47,14 @@ struct eth_device
     /* eth device interface */
     struct pbuf* (*eth_rx)(rt_device_t dev);
     rt_err_t (*eth_tx)(rt_device_t dev, struct pbuf* p);
+
+#if LWIP_NETIF_HOSTNAME && defined(RT_USING_HOSTNAME)
+#ifdef RT_LWIP_HOSTNAME_APPEND_MAC
+    char hostname[RT_NAME_MAX + 5];
+#else
+    char hostname[RT_NAME_MAX];
+#endif
+#endif
 };
 
 int eth_system_device_init(void);
