@@ -144,19 +144,55 @@ class ClientTests(unittest.TestCase):
 
 
 class CommandParsingTests(unittest.TestCase):
-    def test_accepts_only_standalone_commands(self):
-        self.assertEqual(issue_claim.parse_command("/claim"), "claim")
-        self.assertEqual(issue_claim.parse_command("/UNCLAIM"), "unclaim")
+    def test_accepts_claim_at_start_of_comment(self):
         for body in (
-            " /claim",
-            "/claim\n",
-            "/claim me",
+            "/claim",
+            "/claim I can investigate this.",
+            "/claim\nI can investigate this.",
+            "   /claim  ",
+            "/claim\tI can investigate this.\n",
+            " \r\n /CLAIM\r\nI can investigate this.",
+            "/claim\u3000I can investigate this.",
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(issue_claim.parse_command(body), "claim")
+
+    def test_accepts_unclaim_at_start_of_comment(self):
+        for body in (
+            "/unclaim",
+            "/UNCLAIM",
+            "/unclaim I cannot continue.",
+            "/unclaim\nI cannot continue.",
+            "   /unclaim  ",
+            " \r\n /UNCLAIM\r\nI cannot continue.",
+            "/unclaim\u3000I cannot continue.",
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(issue_claim.parse_command(body), "unclaim")
+
+    def test_ignores_prose_code_quotes_and_other_commands(self):
+        for body in (
+            "Thanks for reporting this.",
             "please /claim",
-            "/claim\nthanks",
+            "I can help.\n/claim",
+            "> /claim",
             "`/claim`",
+            "```text\n/claim\n```",
+            "\n    /claim in an indented code block",
+            "\t/claim",
+            "/claiming",
+            "/claim-next",
+            "/claim: explanation",
+            "/assign /claim",
+            "please /unclaim",
+            "> /unclaim",
+            "```\n/unclaim\n```",
+            "    /unclaim in an indented code block",
+            "/unclaiming",
             "",
         ):
-            self.assertIsNone(issue_claim.parse_command(body))
+            with self.subTest(body=body):
+                self.assertIsNone(issue_claim.parse_command(body))
 
     def test_filters_pull_requests_bots_and_other_actions(self):
         pull_request = make_event()
@@ -291,6 +327,32 @@ class HandlerTests(unittest.TestCase):
         self.assertIn("<!-- rt-thread-issue-claim:100 -->", comment[3])
         self.assertNotIn("state:claimed", comment[3])
 
+    def test_claim_with_explanation_assigns_comment_author(self):
+        client = FakeClient(
+            [make_issue(), make_issue(), make_issue(assignees=("alice",))]
+        )
+        event = make_event(" /claim I can investigate this.\n")
+
+        self.assertEqual(issue_claim.handle_event(event, client), "claimed")
+        self.assertIn(
+            ("add_assignees", "RT-Thread/rt-thread", 42, ("alice",)),
+            client.calls,
+        )
+
+    def test_claim_with_explanation_still_rejects_closed_or_assigned_issues(self):
+        for issue, expected in (
+            (make_issue(state="closed"), "closed"),
+            (make_issue(assignees=("bob",)), "assigned"),
+        ):
+            with self.subTest(expected=expected):
+                client = FakeClient([issue])
+                event = make_event("/claim I can investigate this.")
+
+                self.assertEqual(issue_claim.handle_event(event, client), expected)
+                self.assertFalse(
+                    any(call[0] == "add_assignees" for call in client.calls)
+                )
+
     def test_unassignable_user_is_tracked_by_comment_and_label(self):
         client = FakeClient(
             [make_issue(), make_issue(), make_issue()],
@@ -354,11 +416,15 @@ class HandlerTests(unittest.TestCase):
         self.assertFalse(any(call[0] == "add_labels" for call in client.calls))
 
     def test_non_assignee_cannot_unclaim(self):
-        client = FakeClient([make_issue(assignees=("bob",))])
-        result = issue_claim.handle_event(make_event("/unclaim"), client)
+        for body in ("/unclaim", "/unclaim This issue can be reassigned."):
+            with self.subTest(body=body):
+                client = FakeClient([make_issue(assignees=("bob",))])
+                result = issue_claim.handle_event(make_event(body), client)
 
-        self.assertEqual(result, "unauthorized")
-        self.assertFalse(any(call[0] == "remove_assignees" for call in client.calls))
+                self.assertEqual(result, "unauthorized")
+                self.assertFalse(
+                    any(call[0] == "remove_assignees" for call in client.calls)
+                )
 
     def test_assignee_can_unclaim_and_remove_existing_progress_label(self):
         client = FakeClient(
@@ -369,7 +435,8 @@ class HandlerTests(unittest.TestCase):
             ],
             progress_label={"name": "in progress"},
         )
-        result = issue_claim.handle_event(make_event("/unclaim"), client)
+        event = make_event("/unclaim I cannot continue.")
+        result = issue_claim.handle_event(event, client)
 
         self.assertEqual(result, "unclaimed")
         self.assertIn(
