@@ -197,4 +197,26 @@ if RT_UTEST_CAN
 
 endif
 
+
+config RT_UTEST_CAN_VIRT_DEV
+    bool "CAN virtual loopback controller (software)"
+    depends on !RT_USING_DM
+    select RT_USING_CAN
+    default n
+    help
+        Compile and register a pure software CAN/CAN-FD loopback controller
+        for BSPs without a real CAN peripheral (such as QEMU targets) or CI
+        runs without external CAN hardware.
+
+if RT_UTEST_CAN_VIRT_DEV
+
+config RT_UTEST_CAN_VIRT_DEV_NAME
+    string "CAN virtual controller device name"
+    default "can_virt"
+    help
+        Device name registered by can_virt_dev.c. Set RT_CAN_TC_DEVICE_NAME
+        to the same value when running RT_UTEST_CAN in self-loopback mode.
+
+endif
+
 endmenu
