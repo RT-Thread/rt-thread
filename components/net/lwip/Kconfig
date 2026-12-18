@@ -55,6 +55,47 @@ if RT_USING_LWIP
             select NETDEV_IPV6_SCOPES if RT_USING_LWIP212 || RT_USING_LWIP221
     endif
 
+    config RT_LWIP_NETIF_HOSTNAME
+        bool "Enable netif hostname (DHCP option 12)"
+        default y
+        select RT_USING_HOSTNAME
+        help
+            lwIP network interfaces get a hostname and send it as DHCP
+            option 12. This option selects RT_USING_HOSTNAME, so the system
+            hostname is always available to send the option.
+            Disable this option to build lwIP without the netif hostname
+            support and without the DHCP option 12.
+
+    choice RT_LWIP_HOSTNAME_SEL
+        prompt "Hostname format"
+        depends on RT_USING_HOSTNAME
+        default RT_LWIP_HOSTNAME_APPEND_MAC
+
+        config RT_LWIP_HOSTNAME_SYSTEM
+            bool "System hostname"
+
+        config RT_LWIP_HOSTNAME_APPEND_MAC
+            bool "System hostname + interface MAC"
+            help
+                Append the interface MAC address to the system hostname.
+                This is the default to keep compatibility with the
+                historical rtthread_%02x%02x netif naming, so hostnames
+                stay unique when a board has multiple interfaces.
+    endchoice
+
+    config RT_LWIP_HOSTNAME_DHCP_RESERVE
+        int "Bytes reserved for extra DHCP options"
+        depends on RT_USING_HOSTNAME
+        default 0
+        range 0 255
+        help
+            Number of bytes kept free in the DHCP options for options
+            appended through LWIP_HOOK_DHCP_APPEND_OPTIONS. The hostname
+            (DHCP option 12) is shortened/rejected accordingly so that the
+            total stays within DHCP_OPTIONS_LEN. 0 reserves nothing. The fixed
+            DHCP options overhead is 29 bytes, so keep the value within
+            DHCP_OPTIONS_LEN - 29 (DHCP_OPTIONS_LEN defaults to 68).
+
     config RT_LWIP_MEM_ALIGNMENT
         int "Memory alignment"
         default 8 if ARCH_CPU_64BIT

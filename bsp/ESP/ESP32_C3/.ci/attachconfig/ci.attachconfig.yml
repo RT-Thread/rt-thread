@@ -58,6 +58,8 @@ devices.wifi:
       - CONFIG_RT_USING_WIFI=y
       - CONFIG_RT_USING_LWIP=y
       - CONFIG_RT_USING_NETDEV=y
+      # The ESP BSP uses the IDF network stack; the RT-Thread netif hostname path is not used.
+      - "# CONFIG_RT_LWIP_NETIF_HOSTNAME is not set"
 devices.at:
     kconfig:
       - CONFIG_RT_USING_AT=y

@@ -1,0 +1,8 @@
+menu "POSIX Test"
+
+    config RT_UTEST_POSIX_HOSTNAME
+        bool "Hostname Test"
+        depends on RT_USING_HOSTNAME
+        default n
+
+endmenu
