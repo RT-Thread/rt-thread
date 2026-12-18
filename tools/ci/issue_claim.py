@@ -20,7 +20,9 @@ from urllib.request import Request, urlopen
 
 
 # A leading tab or four spaces would put the command in a Markdown code block.
-CLAIM_PATTERN = re.compile(r"(?:[ \t]*\r?\n)* {0,3}(?ai:/claim)(?=\s|\Z)")
+COMMAND_PATTERN = re.compile(
+    r"(?:[ \t]*\r?\n)* {0,3}(?ai:/(claim|unclaim))(?=\s|\Z)"
+)
 PROGRESS_LABEL = "in progress"
 MAINTAINER_ROLES = frozenset(("admin", "maintain"))
 MARKER_TEMPLATE = "<!-- rt-thread-issue-claim:{comment_id} -->"
@@ -287,11 +289,8 @@ class GitHubClient:
 def parse_command(body):
     if not isinstance(body, str):
         return None
-    if CLAIM_PATTERN.match(body):
-        return "claim"
-    if body.lower() == "/unclaim":
-        return "unclaim"
-    return None
+    match = COMMAND_PATTERN.match(body)
+    return match.group(1).lower() if match else None
 
 
 def is_bot(user):
