@@ -141,6 +141,60 @@ static struct dfs_vnode *dfs_vnode_find(const char *path, rt_list_t **hash_head)
 }
 
 /**
+ * @brief Drop one reference on a DFS vnode and destroy it once the last one goes.
+ *
+ * When the last reference is dropped the vnode is unlinked from the hash
+ * table, its path strings are released and the reference it holds on its file
+ * system is returned, so that dfs_unmount() is only allowed again after every
+ * vnode of that file system is gone.
+ *
+ * @param vnode Pointer to the DFS vnode structure to drop a reference on.
+ *              NULL and vnodes without a live reference are ignored.
+ *
+ * @note The caller must hold the vnode manager lock (dfs_fm_lock()) and must
+ *       not touch @p vnode after this call returns.
+ */
+void dfs_vnode_put(struct dfs_vnode *vnode)
+{
+    struct dfs_filesystem *fs;
+    rt_bool_t fs_ref_held;
+
+    if (vnode == RT_NULL || vnode->ref_count <= 0)
+    {
+        return;
+    }
+
+    vnode->ref_count--;
+    if (vnode->ref_count > 0)
+    {
+        /* still referenced by another file descriptor */
+        return;
+    }
+
+    /* remove from hash */
+    rt_list_remove(&vnode->list);
+
+    fs = vnode->fs;
+    /* Only give back a reference this vnode actually took. A vnode created on
+     * a device backed mount never held one, and its file system slot may have
+     * been reused by another mount in the meantime, so the current dev_id of
+     * the slot must never be consulted here. */
+    fs_ref_held = (vnode->fs_ref_held != 0);
+    if (vnode->path != vnode->fullpath)
+    {
+        rt_free(vnode->fullpath);
+    }
+    rt_free(vnode->path);
+    rt_free(vnode);
+
+    /* drop the file system reference only after the vnode is gone */
+    if (fs_ref_held)
+    {
+        dfs_filesystem_put(fs);
+    }
+}
+
+/**
  * @addtogroup group_fs_file_api
  * @{
  */
@@ -189,6 +243,8 @@ int dfs_file_open(struct dfs_file *fd, const char *path, int flags)
     int result;
     struct dfs_vnode *vnode = NULL;
     rt_list_t *hash_head;
+    rt_bool_t fm_locked;
+    rt_bool_t fs_ref_held;
 
     /* parameter check */
     if (fd == NULL)
@@ -204,6 +260,8 @@ int dfs_file_open(struct dfs_file *fd, const char *path, int flags)
     LOG_D("open file:%s", fullpath);
 
     dfs_fm_lock();
+    fm_locked = RT_TRUE;
+
     /* vnode find */
     vnode = dfs_vnode_find(fullpath, &hash_head);
     if (vnode)
@@ -211,13 +269,16 @@ int dfs_file_open(struct dfs_file *fd, const char *path, int flags)
         vnode->ref_count++;
         fd->pos   = 0;
         fd->vnode = vnode;
+        /* the file system specific open may block (pipe), so it must not be
+         * called with the vnode manager lock held */
         dfs_fm_unlock();
+        fm_locked = RT_FALSE;
         rt_free(fullpath); /* release path */
     }
     else
     {
-        /* find filesystem */
-        fs = dfs_filesystem_lookup(fullpath);
+        /* find filesystem, and take a reference on it for this vnode */
+        fs = dfs_filesystem_lookup_ref(fullpath, &fs_ref_held);
         if (fs == NULL)
         {
             dfs_fm_unlock();
@@ -228,6 +289,10 @@ int dfs_file_open(struct dfs_file *fd, const char *path, int flags)
         vnode = rt_calloc(1, sizeof(struct dfs_vnode));
         if (!vnode)
         {
+            if (fs_ref_held)
+            {
+                dfs_filesystem_put(fs);
+            }
             dfs_fm_unlock();
             rt_free(fullpath); /* release path */
             return -ENOMEM;
@@ -236,6 +301,7 @@ int dfs_file_open(struct dfs_file *fd, const char *path, int flags)
 
         LOG_D("open in filesystem:%s", fs->ops->name);
         vnode->fs    = fs;             /* set file system */
+        vnode->fs_ref_held = fs_ref_held ? 1 : 0;
         vnode->fops  = fs->ops->fops;  /* set file ops */
 
         /* initialize the fd item */
@@ -267,6 +333,10 @@ int dfs_file_open(struct dfs_file *fd, const char *path, int flags)
             }
             rt_free(vnode->path);
             rt_free(vnode);
+            if (fs_ref_held)
+            {
+                dfs_filesystem_put(fs);
+            }
 
             return -ENOSYS;
         }
@@ -282,23 +352,26 @@ int dfs_file_open(struct dfs_file *fd, const char *path, int flags)
 
     if ((result = vnode->fops->open(fd)) < 0)
     {
-        vnode->ref_count--;
-        if (vnode->ref_count == 0)
+        /* roll back the reference taken above. The lock may have been dropped
+         * before the open callback, so take it again before touching the
+         * vnode manager state. */
+        if (!fm_locked)
         {
-            /* remove from hash */
-            rt_list_remove(&vnode->list);
-            /* clear fd */
-            if (vnode->path != vnode->fullpath)
-            {
-                rt_free(vnode->fullpath);
-            }
-            rt_free(vnode->path);
-            fd->vnode = NULL;
-            rt_free(vnode);
+            dfs_fm_lock();
         }
 
+        /* this descriptor must not keep the vnode alive any more: the caller
+         * releases the descriptor right after a failed open, and that release
+         * would otherwise drop a reference which belongs to another, still
+         * open descriptor sharing this vnode. */
+        fd->vnode = RT_NULL;
+        dfs_vnode_put(vnode);
+
         dfs_fm_unlock();
-        LOG_D("%s open failed", fullpath);
+        fm_locked = RT_FALSE;
+
+        /* fullpath may already be released here, log the caller's path */
+        LOG_D("%s open failed", path);
 
         return result;
     }
@@ -309,7 +382,11 @@ int dfs_file_open(struct dfs_file *fd, const char *path, int flags)
         fd->vnode->type = FT_DIRECTORY;
         fd->flags |= DFS_F_DIRECTORY;
     }
-    dfs_fm_unlock();
+
+    if (fm_locked)
+    {
+        dfs_fm_unlock();
+    }
 
     LOG_D("open successful");
     return 0;
@@ -348,20 +425,8 @@ int dfs_file_close(struct dfs_file *fd)
             result = vnode->fops->close(fd);
         }
 
-        vnode->ref_count--;
-        fd->vnode = NULL;
-        if (vnode->ref_count == 0)
-        {
-            /* remove from hash */
-            rt_list_remove(&vnode->list);
-
-            if (vnode->path != vnode->fullpath)
-            {
-                rt_free(vnode->fullpath);
-            }
-            rt_free(vnode->path);
-            rt_free(vnode);
-        }
+        fd->vnode = RT_NULL;
+        dfs_vnode_put(vnode);
         dfs_fm_unlock();
     }
 
