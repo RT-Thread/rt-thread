@@ -563,8 +563,7 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
         {
 #if !defined(SOC_SERIES_STM32H7) && !defined(SOC_SERIES_STM32H7RS) && \
     !defined(SOC_SERIES_STM32H5) && !defined(SOC_SERIES_STM32U5) &&   \
-    !defined(SOC_SERIES_STM32MP1) && !defined(SOC_SERIES_STM32N6) &&  \
-    !defined(SOC_SERIES_STM32WBA)
+    !defined(SOC_SERIES_STM32N6) && !defined(SOC_SERIES_STM32WBA)
             /*
              * On legacy STM32 SPI HALs, 2-line master HAL_SPI_Receive_DMA()
              * delegates to HAL_SPI_TransmitReceive_DMA() to clock dummy bytes,
