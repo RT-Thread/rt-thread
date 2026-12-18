@@ -13,6 +13,14 @@
 
 #include "board.h"
 
+#ifdef BSP_USING_SUNXI_HAL
+#include <hal_clk.h>
+#endif
+
+#ifdef DRIVERS_DMA
+#include <hal_dma.h>
+#endif
+
 #include "mm_aspace.h"
 #include <mmu.h>
 
@@ -46,6 +54,14 @@ void rt_hw_board_init(void)
     rt_system_heap_init(HEAP_BEGIN, HEAP_END);
 
     rt_hw_interrupt_init();
+
+#ifdef BSP_USING_SUNXI_HAL
+    hal_clock_init();
+#endif
+
+#ifdef DRIVERS_DMA
+    hal_dma_init();
+#endif
 
     rt_components_board_init();
 #if defined(RT_USING_CONSOLE) && defined(RT_USING_DEVICE)
