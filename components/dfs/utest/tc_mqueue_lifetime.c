@@ -507,15 +507,58 @@ static void pending_receive_entry(void *arg)
     rt_sem_release(&ctx->done);
 }
 
+static struct pending_receive deleted_waiter_ctx;
+static struct pending_receive deleted_waiter_lock_ctx;
+static struct pending_receive *pending_reclaim_ctx = RT_NULL;
+static const char *pending_reclaim_name = RT_NULL;
+
+static rt_bool_t reclaim_pending_thread(void)
+{
+    rt_err_t done_ret;
+
+    if (pending_reclaim_ctx == RT_NULL)
+    {
+        return RT_TRUE;
+    }
+
+    done_ret = rt_sem_take(&pending_reclaim_ctx->done, rt_tick_from_millisecond(1000));
+    if (done_ret != RT_EOK)
+    {
+        return RT_FALSE;
+    }
+
+    if (pending_reclaim_name != RT_NULL)
+    {
+        mq_unlink(pending_reclaim_name);
+    }
+    if (pending_reclaim_ctx->fd >= 0)
+    {
+        mq_close(pending_reclaim_ctx->fd);
+        pending_reclaim_ctx->fd = -1;
+    }
+    rt_sem_detach(&pending_reclaim_ctx->ready);
+    rt_sem_detach(&pending_reclaim_ctx->done);
+    pending_reclaim_ctx = RT_NULL;
+    pending_reclaim_name = RT_NULL;
+    return RT_TRUE;
+}
+
 static void test_pending_receive_close(void)
 {
     struct pending_receive ctx = { 0 };
     rt_thread_t thread = &pending_thread;
     rt_err_t init;
-    int before = mq_count();
+    int before;
     int suspended = 0;
     int i;
 
+    if (!reclaim_pending_thread())
+    {
+        uassert_true(RT_FALSE);
+        return;
+    }
+
+    before = mq_count();
     test_name = "/mq12124j";
     ctx.fd = create_queue();
     uassert_true(ctx.fd >= 0);
@@ -588,10 +631,6 @@ static void deleted_waiter_cleanup(struct rt_thread *tid)
     }
 }
 
-static struct pending_receive deleted_waiter_ctx;
-static struct pending_receive deleted_waiter_lock_ctx;
-static rt_bool_t pending_thread_busy = RT_FALSE;
-
 static void deleted_waiter_entry(void *parameter)
 {
     struct pending_receive *ctx = (struct pending_receive *)parameter;
@@ -607,16 +646,17 @@ static void test_deleted_waiter_releases_queue(void)
     rt_thread_t thread = &pending_thread;
     rt_err_t init;
     rt_err_t done_ret;
-    int before = mq_count();
+    int before;
     int suspended = 0;
     int i;
 
-    uassert_false(pending_thread_busy);
-    if (pending_thread_busy)
+    if (!reclaim_pending_thread())
     {
+        uassert_true(RT_FALSE);
         return;
     }
 
+    before = mq_count();
     rt_memset(ctx, 0, sizeof(*ctx));
     test_name = "/mq12124k";
     ctx->fd = create_queue();
@@ -662,7 +702,8 @@ static void test_deleted_waiter_releases_queue(void)
     uassert_int_equal(done_ret, RT_EOK);
     if (done_ret != RT_EOK)
     {
-        pending_thread_busy = RT_TRUE;
+        pending_reclaim_ctx = ctx;
+        pending_reclaim_name = test_name;
         return;
     }
     uassert_int_equal(rt_object_get_type((rt_object_t)thread), RT_Object_Class_Null);
@@ -679,17 +720,18 @@ static void test_deleted_waiter_while_fdlock_held(void)
     rt_thread_t thread = &pending_thread;
     rt_err_t init;
     rt_err_t done_ret;
-    int before = mq_count();
+    int before;
     int suspended = 0;
     int blocked_on_lock = 0;
     int i;
 
-    uassert_false(pending_thread_busy);
-    if (pending_thread_busy)
+    if (!reclaim_pending_thread())
     {
+        uassert_true(RT_FALSE);
         return;
     }
 
+    before = mq_count();
     rt_memset(ctx, 0, sizeof(*ctx));
     test_name = "/mq12124l";
     ctx->fd = create_queue();
@@ -755,7 +797,8 @@ static void test_deleted_waiter_while_fdlock_held(void)
     uassert_int_equal(done_ret, RT_EOK);
     if (done_ret != RT_EOK)
     {
-        pending_thread_busy = RT_TRUE;
+        pending_reclaim_ctx = ctx;
+        pending_reclaim_name = test_name;
         return;
     }
     uassert_int_equal(rt_object_get_type((rt_object_t)thread), RT_Object_Class_Null);
