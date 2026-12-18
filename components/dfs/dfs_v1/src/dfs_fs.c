@@ -72,21 +72,17 @@ int dfs_register(const struct dfs_filesystem_ops *ops)
  *
  * @param path the specified path string.
  *
- * @return the found file system or NULL if no file system mounted on
- * specified path
+ * @return the found file system or NULL if no file system matches the
+ *         specified path, or if the longest match is still being mounted.
+ *         errno is set to -ENOENT or -EBUSY respectively.
  */
-struct dfs_filesystem *dfs_filesystem_lookup(const char *path)
+static struct dfs_filesystem *_dfs_filesystem_lookup(const char *path)
 {
     struct dfs_filesystem *iter;
     struct dfs_filesystem *fs = NULL;
     uint32_t fspath, prefixlen;
 
     prefixlen = 0;
-
-    RT_ASSERT(path);
-
-    /* lock filesystem */
-    dfs_lock();
 
     /* lookup it in the filesystem table */
     for (iter = &filesystem_table[0];
@@ -108,9 +104,93 @@ struct dfs_filesystem *dfs_filesystem_lookup(const char *path)
         prefixlen = fspath;
     }
 
+    /* The longest match stays authoritative while its mount callback is
+     * running. Falling back to a parent here would expose a same-name file
+     * hidden by the mount and cache its vnode under the new mount's path. */
+    if (fs != RT_NULL && fs->mounting != 0)
+    {
+        rt_set_errno(-EBUSY);
+        return RT_NULL;
+    }
+
+    if (fs == RT_NULL)
+    {
+        rt_set_errno(-ENOENT);
+    }
+
+    return fs;
+}
+
+struct dfs_filesystem *dfs_filesystem_lookup(const char *path)
+{
+    struct dfs_filesystem *fs;
+
+    RT_ASSERT(path);
+
+    /* lock filesystem */
+    dfs_lock();
+    fs = _dfs_filesystem_lookup(path);
     dfs_unlock();
 
     return fs;
+}
+
+/**
+ * this function will return the file system mounted on specified path and,
+ * for a file system without an underlying device, take a reference on it.
+ *
+ * The reference is taken while the filesystem lock is still held, so a
+ * concurrent dfs_unmount() either observes it and refuses to unmount, or runs
+ * after the table entry has been cleared and finds nothing. Every reference
+ * taken here must be released by dfs_filesystem_put().
+ *
+ * A device backed file system is deliberately not referenced: the hot-plug
+ * paths unmount it while descriptors are still open and reuse the very same
+ * table slot right afterwards. A late vnode of the old mount must not be able
+ * to decrement the counter of the new occupant, so the caller is told whether
+ * a reference was taken and has to remember it in the vnode.
+ *
+ * @param path the specified path string.
+ * @param ref_held set to RT_TRUE when a reference was taken on the returned
+ *                 file system, RT_FALSE otherwise. It is never left untouched.
+ *
+ * @return the found file system or NULL if no file system matches the
+ *         specified path, or if the longest match is still being mounted.
+ *         errno is set to -ENOENT or -EBUSY respectively.
+ */
+struct dfs_filesystem *dfs_filesystem_lookup_ref(const char *path, rt_bool_t *ref_held)
+{
+    struct dfs_filesystem *fs;
+
+    RT_ASSERT(path);
+    RT_ASSERT(ref_held);
+
+    *ref_held = RT_FALSE;
+
+    /* lock filesystem */
+    dfs_lock();
+    fs = _dfs_filesystem_lookup(path);
+    if (fs != NULL && fs->dev_id == RT_NULL)
+    {
+        rt_atomic_add(&fs->ref_count, 1);
+        *ref_held = RT_TRUE;
+    }
+    dfs_unlock();
+
+    return fs;
+}
+
+/**
+ * this function will release a reference taken by dfs_filesystem_lookup_ref().
+ *
+ * @param fs the file system to release a reference on, NULL is ignored.
+ */
+void dfs_filesystem_put(struct dfs_filesystem *fs)
+{
+    if (fs != NULL)
+    {
+        rt_atomic_sub(&fs->ref_count, 1);
+    }
 }
 
 /**
@@ -272,12 +352,14 @@ int dfs_mount(const char   *device_name,
     if ((strcmp(fullpath, "/") != 0) && (strcmp(fullpath, "/dev") != 0))
     {
         struct dfs_file fd;
+        int open_result;
 
         fd_init(&fd);
-        if (dfs_file_open(&fd, fullpath, O_RDONLY | O_DIRECTORY) < 0)
+        open_result = dfs_file_open(&fd, fullpath, O_RDONLY | O_DIRECTORY);
+        if (open_result < 0)
         {
             rt_free(fullpath);
-            rt_set_errno(-ENOTDIR);
+            rt_set_errno(open_result == -EBUSY ? -EBUSY : -ENOTDIR);
 
             return -1;
         }
@@ -315,6 +397,21 @@ int dfs_mount(const char   *device_name,
     fs->dev_id = dev_id;
     /* For UFS, record the real filesystem name */
     fs->data = (void *) filesystemtype;
+    /* A mount without an underlying device is published for ops->mount()
+     * below, but a failing mount wipes the entry again. Lookups therefore
+     * select this entry by its longest prefix and report -EBUSY until the
+     * callback succeeds, rather than falling back to the parent file system
+     * or taking a reference which the rollback could invalidate.
+     * ops->mount() itself may still read fs->path and fs->ops.
+     *
+     * A device backed mount is deliberately left unguarded: the hot-plug paths
+     * (cherryusb MSC, legacy udisk, block device, SD card) unmount it while
+     * descriptors are still open and may reuse the very same slot right
+     * afterwards, so it keeps its original behaviour. */
+    fs->mounting = (dev_id == RT_NULL) ? RT_TRUE : RT_FALSE;
+    /* Start from a clean reference count: the slot may be reused by a later
+     * mount while a vnode of the previous occupant is still alive. */
+    rt_atomic_store(&fs->ref_count, 0);
 
     /* release filesystem_table lock */
     dfs_unlock();
@@ -348,6 +445,18 @@ int dfs_mount(const char   *device_name,
         goto err1;
     }
 
+    /* the mount is complete, references may be taken on the entry now. The
+     * flag is only ever set for a mount without an underlying device, and
+     * such a slot can never be recycled by dfs_unmount() while the flag is
+     * set, so clearing it here can never wipe the flag of another mount which
+     * took the slot over in the meantime. */
+    if (dev_id == RT_NULL)
+    {
+        dfs_lock();
+        fs->mounting = RT_FALSE;
+        dfs_unlock();
+    }
+
     return 0;
 
 err1:
@@ -369,6 +478,7 @@ int dfs_unmount(const char *specialfile)
     char *fullpath;
     struct dfs_filesystem *iter;
     struct dfs_filesystem *fs = NULL;
+    int result = 0;
 
     fullpath = dfs_normalize_path(NULL, specialfile);
     if (fullpath == NULL)
@@ -392,8 +502,43 @@ int dfs_unmount(const char *specialfile)
         }
     }
 
-    if (fs == NULL ||
-        fs->ops->unmount == NULL ||
+    if (fs == NULL)
+    {
+        goto err1;
+    }
+
+    /* Refuse to unmount a file system without an underlying device which is
+     * either not published yet or still referenced by a live vnode.
+     *
+     * Not published yet: ops->mount() may still be running on the slot, so
+     * tearing it down now would free the superblock below the in-flight mount,
+     * hand the type name stored in fs->data to ops->unmount() when the callback
+     * has not run yet, and let the resuming dfs_mount() clear the mounting
+     * flag of, or write into, whatever occupies the slot afterwards. The
+     * in-flight dfs_mount() rolls the entry back on its own when its callback
+     * fails.
+     *
+     * Still referenced: an open file descriptor would be left pointing at
+     * objects released by ops->unmount().
+     *
+     * The check is deliberately limited to file systems without an underlying
+     * device (tmpfs, ramfs, ...). The hot-plug paths (cherryusb MSC, legacy
+     * udisk, block device, SD card) call dfs_unmount(), ignore its return
+     * value and unregister plus free the device right away, so refusing there
+     * would leave fs->dev_id dangling and the next unmount would close a
+     * freed device. dfs_unmount_device() keeps its original behaviour for the
+     * same reason. Device backed file systems need a separate change that
+     * marks the device offline and defers the release until the references
+     * drain. */
+    if (fs->dev_id == RT_NULL &&
+        (fs->mounting != 0 || rt_atomic_load(&fs->ref_count) > 0))
+    {
+        result = -EBUSY;
+        rt_set_errno(result);
+        goto err1;
+    }
+
+    if (fs->ops->unmount == NULL ||
         fs->ops->unmount(fs) < 0)
     {
         goto err1;
@@ -416,7 +561,12 @@ int dfs_unmount(const char *specialfile)
 
 err1:
     dfs_unlock();
+    if (result == 0)
+    {
+        result = rt_get_errno();
+    }
     rt_free(fullpath);
+    rt_set_errno(result);
 
     return -1;
 }
@@ -487,12 +637,23 @@ int dfs_mkfs(const char *fs_name, const char *device_name)
 int dfs_statfs(const char *path, struct statfs *buffer)
 {
     struct dfs_filesystem *fs;
+    int result;
 
     fs = dfs_filesystem_lookup(path);
-    if (fs != NULL)
+    if (fs == NULL)
     {
-        if (fs->ops->statfs != NULL)
-            return fs->ops->statfs(fs, buffer);
+        result = rt_get_errno();
+        if (result != -EBUSY)
+        {
+            result = -ENOSYS;
+        }
+        rt_set_errno(result);
+        return result;
+    }
+
+    if (fs->ops->statfs != NULL)
+    {
+        return fs->ops->statfs(fs, buffer);
     }
 
     rt_set_errno(-ENOSYS);
