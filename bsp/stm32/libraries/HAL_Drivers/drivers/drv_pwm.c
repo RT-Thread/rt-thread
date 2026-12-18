@@ -23,7 +23,7 @@
 
 #define MAX_PERIOD 65535
 #define MIN_PERIOD 1
-#define MIN_PULSE  1
+#define MIN_PULSE  0
 
 enum
 {
@@ -192,8 +192,15 @@ static struct rt_pwm_ops drv_ops = {
 
 static rt_err_t drv_pwm_enable(TIM_HandleTypeDef *htim, struct rt_pwm_configuration *configuration, rt_bool_t enable)
 {
+    rt_uint32_t channel;
+
+    if (configuration->channel < 1 || configuration->channel > 4)
+    {
+        return -RT_EINVAL;
+    }
+
     /* Converts the channel number to the channel number of Hal library */
-    rt_uint32_t channel = 0x04 * (configuration->channel - 1);
+    channel = 0x04 * (configuration->channel - 1);
 
     if (!configuration->complementary)
     {
@@ -223,9 +230,16 @@ static rt_err_t drv_pwm_enable(TIM_HandleTypeDef *htim, struct rt_pwm_configurat
 
 static rt_err_t drv_pwm_get(TIM_HandleTypeDef *htim, struct rt_pwm_configuration *configuration)
 {
-    /* Converts the channel number to the channel number of Hal library */
-    rt_uint32_t channel = 0x04 * (configuration->channel - 1);
+    rt_uint32_t channel;
     rt_uint64_t tim_clock;
+
+    if (configuration->channel < 1 || configuration->channel > 4)
+    {
+        return -RT_EINVAL;
+    }
+
+    /* Converts the channel number to the channel number of Hal library */
+    channel = 0x04 * (configuration->channel - 1);
 
     tim_clock = tim_clock_get(htim);
     if (__HAL_TIM_GET_CLOCKDIVISION(htim) == TIM_CLOCKDIVISION_DIV2)
@@ -239,45 +253,61 @@ static rt_err_t drv_pwm_get(TIM_HandleTypeDef *htim, struct rt_pwm_configuration
 
     /* Convert nanosecond to frequency and duty cycle. 1s = 1 * 1000 * 1000 * 1000 ns */
     tim_clock /= 1000000UL;
-    configuration->period = (__HAL_TIM_GET_AUTORELOAD(htim) + 1) * (htim->Instance->PSC + 1) * 1000UL / tim_clock;
-    configuration->pulse = (__HAL_TIM_GET_COMPARE(htim, channel) + 1) * (htim->Instance->PSC + 1) * 1000UL / tim_clock;
+    if (tim_clock == 0)
+    {
+        return -RT_ERROR;
+    }
+    rt_uint64_t period_ticks = (rt_uint64_t)__HAL_TIM_GET_AUTORELOAD(htim) + 1ULL;
+    rt_uint64_t pulse_ticks = (rt_uint64_t)__HAL_TIM_GET_COMPARE(htim, channel);
+    if (pulse_ticks > period_ticks)
+    {
+        pulse_ticks = period_ticks;
+    }
+    configuration->period = (rt_uint32_t)(period_ticks * ((rt_uint64_t)htim->Instance->PSC + 1ULL) * 1000ULL / tim_clock);
+    configuration->pulse = (rt_uint32_t)(pulse_ticks * ((rt_uint64_t)htim->Instance->PSC + 1ULL) * 1000ULL / tim_clock);
 
     return RT_EOK;
 }
 
 static rt_err_t drv_pwm_set(TIM_HandleTypeDef *htim, struct rt_pwm_configuration *configuration)
 {
-    rt_uint32_t period, pulse;
-    rt_uint64_t tim_clock, psc;
+    rt_uint32_t channel;
+    rt_uint64_t tim_clock, psc, period, pulse;
+
+    if (configuration->channel < 1 || configuration->channel > 4)
+    {
+        return -RT_EINVAL;
+    }
+
     /* Converts the channel number to the channel number of Hal library */
-    rt_uint32_t channel = 0x04 * (configuration->channel - 1);
+    channel = 0x04 * (configuration->channel - 1);
 
     tim_clock = tim_clock_get(htim);
     /* Convert nanosecond to frequency and duty cycle. 1s = 1 * 1000 * 1000 * 1000 ns */
     tim_clock /= 1000000UL;
+    if (tim_clock == 0)
+    {
+        return -RT_ERROR;
+    }
     period = (rt_uint64_t)configuration->period * tim_clock / 1000ULL;
     /* Use the minimum prescaler while reserving one count for 100% duty cycle. */
     psc = period > 0 ? (period - 1) / MAX_PERIOD + 1 : 1;
     period = period / psc;
-    __HAL_TIM_SET_PRESCALER(htim, psc - 1);
+    __HAL_TIM_SET_PRESCALER(htim, (rt_uint32_t)(psc - 1));
 
     if (period < MIN_PERIOD)
     {
         period = MIN_PERIOD;
     }
-    __HAL_TIM_SET_AUTORELOAD(htim, period - 1);
+    __HAL_TIM_SET_AUTORELOAD(htim, (rt_uint32_t)(period - 1));
 
     pulse = (rt_uint64_t)configuration->pulse * tim_clock / psc / 1000ULL;
-    if (pulse < MIN_PULSE)
+    /* In PWM1 up-counting mode, active ticks equal CCR in [0, ARR + 1]. */
+    if (pulse > period)
     {
-        pulse = MIN_PULSE;
+        pulse = period;
     }
-    /*To determine user input, output high level is required*/
-    else if (pulse >= period)
-    {
-        pulse = period + 1;
-    }
-    __HAL_TIM_SET_COMPARE(htim, channel, pulse - 1);
+    __HAL_TIM_SET_COMPARE(htim, channel, (rt_uint32_t)pulse);
 
     /* If you want the PWM setting to take effect immediately,
     please uncommon the following code, but it will cause the last PWM cycle not complete. */
@@ -290,50 +320,60 @@ static rt_err_t drv_pwm_set(TIM_HandleTypeDef *htim, struct rt_pwm_configuration
 
 static rt_err_t drv_pwm_set_period(TIM_HandleTypeDef *htim, struct rt_pwm_configuration *configuration)
 {
-    rt_uint32_t period;
-    rt_uint64_t tim_clock, psc;
+    rt_uint64_t tim_clock, psc, period;
 
     tim_clock = tim_clock_get(htim);
     /* Convert nanosecond to frequency and duty cycle. 1s = 1 * 1000 * 1000 * 1000 ns */
     tim_clock /= 1000000UL;
+    if (tim_clock == 0)
+    {
+        return -RT_ERROR;
+    }
     period = (rt_uint64_t)configuration->period * tim_clock / 1000ULL;
     /* Use the minimum prescaler while reserving one count for 100% duty cycle. */
     psc = period > 0 ? (period - 1) / MAX_PERIOD + 1 : 1;
     period = period / psc;
-    __HAL_TIM_SET_PRESCALER(htim, psc - 1);
+    __HAL_TIM_SET_PRESCALER(htim, (rt_uint32_t)(psc - 1));
 
     if (period < MIN_PERIOD)
     {
         period = MIN_PERIOD;
     }
-    __HAL_TIM_SET_AUTORELOAD(htim, period - 1);
+    __HAL_TIM_SET_AUTORELOAD(htim, (rt_uint32_t)(period - 1));
 
     return RT_EOK;
 }
 
 static rt_err_t drv_pwm_set_pulse(TIM_HandleTypeDef *htim, struct rt_pwm_configuration *configuration)
 {
-    rt_uint32_t period, pulse;
-    rt_uint64_t tim_clock;
+    rt_uint32_t channel;
+    rt_uint64_t tim_clock, psc, period_ticks, pulse;
+
+    if (configuration->channel < 1 || configuration->channel > 4)
+    {
+        return -RT_EINVAL;
+    }
+
     /* Converts the channel number to the channel number of Hal library */
-    rt_uint32_t channel = 0x04 * (configuration->channel - 1);
+    channel = 0x04 * (configuration->channel - 1);
 
     tim_clock = tim_clock_get(htim);
     /* Convert nanosecond to frequency and duty cycle. 1s = 1 * 1000 * 1000 * 1000 ns */
     tim_clock /= 1000000UL;
-
-    period = (__HAL_TIM_GET_AUTORELOAD(htim) + 1) * (htim->Instance->PSC + 1) * 1000UL / tim_clock;
-    pulse = (rt_uint64_t)configuration->pulse * (__HAL_TIM_GET_AUTORELOAD(htim) + 1) / period;
-
-    if (pulse < MIN_PULSE)
+    if (tim_clock == 0)
     {
-        pulse = MIN_PULSE;
+        return -RT_ERROR;
     }
-    else if (pulse > period)
+
+    psc = (rt_uint64_t)htim->Instance->PSC + 1ULL;
+    period_ticks = (rt_uint64_t)__HAL_TIM_GET_AUTORELOAD(htim) + 1ULL;
+    pulse = (rt_uint64_t)configuration->pulse * tim_clock / psc / 1000ULL;
+
+    if (pulse > period_ticks)
     {
-        pulse = period;
+        pulse = period_ticks;
     }
-    __HAL_TIM_SET_COMPARE(htim, channel, pulse - 1);
+    __HAL_TIM_SET_COMPARE(htim, channel, (rt_uint32_t)pulse);
 
     return RT_EOK;
 }
@@ -342,6 +382,11 @@ static rt_err_t drv_pwm_control(struct rt_device_pwm *device, int cmd, void *arg
 {
     struct rt_pwm_configuration *configuration = (struct rt_pwm_configuration *)arg;
     TIM_HandleTypeDef *htim = (TIM_HandleTypeDef *)device->parent.user_data;
+
+    if (configuration == RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
 
     switch (cmd)
     {
