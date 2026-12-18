@@ -68,41 +68,41 @@ static const stm32_fdcan_timing_t st_FDCAN_DataTiming[] =
  * @param  dlc  DLC code (0~15)
  * @return      Actual length in bytes (0~64)
  */
+static const uint32_t fdcan_dlc_table[16] = {
+    FDCAN_DLC_BYTES_0, FDCAN_DLC_BYTES_1, FDCAN_DLC_BYTES_2, FDCAN_DLC_BYTES_3,
+    FDCAN_DLC_BYTES_4, FDCAN_DLC_BYTES_5, FDCAN_DLC_BYTES_6, FDCAN_DLC_BYTES_7,
+    FDCAN_DLC_BYTES_8, FDCAN_DLC_BYTES_12, FDCAN_DLC_BYTES_16, FDCAN_DLC_BYTES_20,
+    FDCAN_DLC_BYTES_24, FDCAN_DLC_BYTES_32, FDCAN_DLC_BYTES_48, FDCAN_DLC_BYTES_64
+};
+
+/**
+ * @brief  Convert STM32 HAL FDCAN DLC macro value to raw CAN/CAN-FD DLC index (0~15)
+ */
 static uint8_t dlc_to_length(uint32_t dlc)
 {
-    const uint8_t dlc_to_len_table[16] = {
-        0,  1,  2,  3,  4,  5,  6,  7,
-        8, 12, 16, 20, 24, 32, 48, 64
-    };
-
-    if (dlc > 15) return 8;
-    return dlc_to_len_table[dlc];
+    for (uint32_t i = 0; i < sizeof(fdcan_dlc_table) / sizeof(fdcan_dlc_table[0]); i++)
+    {
+        if (fdcan_dlc_table[i] == dlc)
+        {
+            return (uint8_t)i;
+        }
+    }
+    return 0;
 }
 
 /**
- * @brief  Convert CAN-FD frame length to DLC (Data Length Code)
+ * @brief  Convert raw CAN/CAN-FD DLC index (0~15) to STM32 HAL FDCAN DLC macro value
  *
- * CAN-FD DLC mapping (length → DLC):
- *  Length 0~8   -> DLC 0~8
- *  Length 9~12  -> DLC 9
- *  Length 13~16 -> DLC 10
- *  Length 17~20 -> DLC 11
- *  Length 21~24 -> DLC 12
- *  Length 25~32 -> DLC 13
- *  Length 33~48 -> DLC 14
- *  Length 49~64 -> DLC 15
- *
- * @param len  Frame length in bytes (0~64)
- * @return     DLC code (0~15)
+ * rt_can_msg.len carries the 4-bit raw DLC code (0~8 -> 0..8 bytes,
+ * 9 -> 12, 10 -> 16, 11 -> 20, 12 -> 24, 13 -> 32, 14 -> 48, 15 -> 64).
  */
-uint8_t length_to_dlc(uint8_t len) {
-    return (len <= 8) ? len :
-           (len <= 12) ? 9 :
-           (len <= 16) ? 10 :
-           (len <= 20) ? 11 :
-           (len <= 24) ? 12 :
-           (len <= 32) ? 13 :
-           (len <= 48) ? 14 : 15;
+static uint32_t length_to_dlc(uint8_t dlc)
+{
+    if (dlc < sizeof(fdcan_dlc_table) / sizeof(fdcan_dlc_table[0]))
+    {
+        return fdcan_dlc_table[dlc];
+    }
+    return fdcan_dlc_table[15];
 }
 
 /**
@@ -361,7 +361,7 @@ static rt_err_t _inline_can_control(struct rt_can_device *can, int cmd, void *ar
                 HAL_FDCAN_ConfigFilter(&pdrv_can->fdcanHandle, &pdrv_can->FilterConfig);
             } else {
                 filter_cfg = (struct rt_can_filter_config *) arg;
-                _inline_can_filter_config(pdrv_can, filter_cfg);
+                return _inline_can_filter_config(pdrv_can, filter_cfg);
             }
             break;
         case RT_CAN_CMD_SET_MODE:
@@ -447,7 +447,11 @@ static int _inline_can_sendmsg(struct rt_can_device *can, const void *buf, rt_ui
     pmsg = (struct rt_can_msg *) buf;
 
     /* Check the parameters */
-    tmp_u32DataLen = length_to_dlc( pmsg->len);
+    if (pmsg->len >= sizeof(fdcan_dlc_table) / sizeof(fdcan_dlc_table[0]))
+    {
+        return -RT_EINVAL;
+    }
+    tmp_u32DataLen = length_to_dlc(pmsg->len);
 
     if(pmsg->ide == RT_CAN_EXTID)
     {
@@ -487,14 +491,23 @@ static int _inline_can_sendmsg(struct rt_can_device *can, const void *buf, rt_ui
         pdrv_can->TxHeader.BitRateSwitch = FDCAN_BRS_OFF;
     }
 
-    if(HAL_FDCAN_AddMessageToTxBuffer(&pdrv_can->fdcanHandle, &pdrv_can->TxHeader, pmsg->data, FDCAN_TX_BUFFER0 + box_num) != HAL_OK)
+    if (box_num >= pdrv_can->fdcanHandle.Init.TxBuffersNbr || box_num >= 32U)
+    {
+        return -RT_EINVAL;
+    }
+    uint32_t tx_buffer = FDCAN_TX_BUFFER0 << box_num;
+
+    if (HAL_FDCAN_AddMessageToTxBuffer(&pdrv_can->fdcanHandle, &pdrv_can->TxHeader, pmsg->data, tx_buffer) != HAL_OK)
     {
         return -RT_ERROR;
     }
     else
     {
         /* Request transmission */
-        HAL_FDCAN_EnableTxBufferRequest(&pdrv_can->fdcanHandle,FDCAN_TX_BUFFER0+box_num);
+        if (HAL_FDCAN_EnableTxBufferRequest(&pdrv_can->fdcanHandle, tx_buffer) != HAL_OK)
+        {
+            return -RT_ERROR;
+        }
         return RT_EOK;
     }
 }
@@ -509,7 +522,21 @@ static int _inline_can_recvmsg(struct rt_can_device *can, void *buf, rt_uint32_t
 
     pdrv_can = (stm32_fdcan_t *)can->parent.user_data;
     pmsg = (struct rt_can_msg *) buf;
-    if(HAL_FDCAN_GetRxMessage(&pdrv_can->fdcanHandle,FDCAN_RX_FIFO0+fifo, &pdrv_can->RxHeader, pmsg->data) != HAL_OK)
+    uint32_t rx_fifo;
+    if (fifo == 0U)
+    {
+        rx_fifo = FDCAN_RX_FIFO0;
+    }
+    else if (fifo == 1U)
+    {
+        rx_fifo = FDCAN_RX_FIFO1;
+    }
+    else
+    {
+        return -RT_EINVAL;
+    }
+
+    if (HAL_FDCAN_GetRxMessage(&pdrv_can->fdcanHandle, rx_fifo, &pdrv_can->RxHeader, pmsg->data) != HAL_OK)
     {
         return 0;
     }
@@ -539,8 +566,8 @@ static int _inline_can_recvmsg(struct rt_can_device *can, void *buf, rt_uint32_t
 
         pmsg->hdr_index = pdrv_can->RxHeader.FilterIndex;
 #ifdef RT_CAN_USING_CANFD
-        pmsg->fd_frame =  (pdrv_can->RxHeader.FDFormat >> 16) && 0x20;
-        pmsg->brs = (pdrv_can->RxHeader.BitRateSwitch >> 16) && 0x10;
+        pmsg->fd_frame = (pdrv_can->RxHeader.FDFormat == FDCAN_FD_CAN) ? 1 : 0;
+        pmsg->brs = (pdrv_can->RxHeader.BitRateSwitch == FDCAN_BRS_ON) ? 1 : 0;
 #endif
 
         return sizeof(struct rt_can_msg);
@@ -578,20 +605,37 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
     }
 }
 
+static void _fdcan_notify_tx_done(stm32_fdcan_t *pdrv_can, uint32_t buffer_indexes)
+{
+    uint32_t max_boxes = pdrv_can->fdcanHandle.Init.TxBuffersNbr;
+    if (max_boxes > 32U)
+    {
+        max_boxes = 32U;
+    }
+
+    for (uint32_t box = 0; box < max_boxes && buffer_indexes != 0U; box++)
+    {
+        uint32_t mask = FDCAN_TX_BUFFER0 << box;
+        if (buffer_indexes & mask)
+        {
+            rt_hw_can_isr(&pdrv_can->device, RT_CAN_EVENT_TX_DONE | (box << 8));
+            buffer_indexes &= ~mask;
+        }
+    }
+}
+
 void HAL_FDCAN_TxBufferCompleteCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t BufferIndexes)
 {
-    if(hfdcan->Instance == FDCAN1)
+    if (hfdcan->Instance == FDCAN1)
     {
 #ifdef BSP_USING_FDCAN1
-        //can1
-        rt_hw_can_isr(&st_DrvCan1.device, RT_CAN_EVENT_TX_DONE | ((BufferIndexes-1) << 8));
+        _fdcan_notify_tx_done(&st_DrvCan1, BufferIndexes);
 #endif
     }
     else
     {
 #ifdef BSP_USING_FDCAN2
-        //can2
-        rt_hw_can_isr(&st_DrvCan2.device, RT_CAN_EVENT_TX_DONE | ((BufferIndexes-1) << 8));
+        _fdcan_notify_tx_done(&st_DrvCan2, BufferIndexes);
 #endif
     }
 }
