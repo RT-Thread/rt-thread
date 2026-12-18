@@ -499,6 +499,7 @@ struct rt_dlmodule* dlmodule_load(const char* filename)
 #endif
     rt_err_t ret = RT_EOK;
     rt_uint8_t *module_ptr = RT_NULL;
+    rt_size_t module_len = 0;
     struct rt_dlmodule *module = RT_NULL;
 
 #ifdef RT_USING_POSIX_FS
@@ -508,13 +509,18 @@ struct rt_dlmodule* dlmodule_load(const char* filename)
         length = lseek(fd, 0, SEEK_END);
         lseek(fd, 0, SEEK_SET);
 
-        if (length == 0) goto __exit;
+        if (length < (int)sizeof(Elf_Ehdr))
+        {
+            goto __exit;
+        }
 
         module_ptr = (uint8_t*) rt_malloc (length);
         if (!module_ptr) goto __exit;
 
         if (read(fd, module_ptr, length) != length)
             goto __exit;
+
+        module_len = (rt_size_t)length;
 
         /* close file and release fd */
         close(fd);
@@ -553,7 +559,7 @@ struct rt_dlmodule* dlmodule_load(const char* filename)
 
     if (elf_module->e_type == ET_REL)
     {
-        ret = dlmodule_load_relocated_object(module, module_ptr);
+        ret = dlmodule_load_relocated_object_with_size(module, module_ptr, module_len);
     }
     else if (elf_module->e_type == ET_DYN)
     {
@@ -657,6 +663,7 @@ struct rt_dlmodule* dlmodule_load_custom(const char* filename, struct rt_dlmodul
 #endif
     rt_err_t ret = RT_EOK;
     rt_uint8_t *module_ptr = RT_NULL;
+    rt_size_t module_len = 0;
     struct rt_dlmodule *module = RT_NULL;
 
     if (ops)
@@ -674,13 +681,18 @@ struct rt_dlmodule* dlmodule_load_custom(const char* filename, struct rt_dlmodul
             length = lseek(fd, 0, SEEK_END);
             lseek(fd, 0, SEEK_SET);
 
-            if (length == 0) goto __exit;
+            if (length < (int)sizeof(Elf_Ehdr))
+            {
+                goto __exit;
+            }
 
             module_ptr = (uint8_t*) rt_malloc (length);
             if (!module_ptr) goto __exit;
 
             if (read(fd, module_ptr, length) != length)
                 goto __exit;
+
+            module_len = (rt_size_t)length;
 
             /* close file and release fd */
             close(fd);
@@ -720,7 +732,7 @@ struct rt_dlmodule* dlmodule_load_custom(const char* filename, struct rt_dlmodul
 
     if (elf_module->e_type == ET_REL)
     {
-        ret = dlmodule_load_relocated_object(module, module_ptr);
+        ret = dlmodule_load_relocated_object_with_size(module, module_ptr, module_len);
     }
     else if (elf_module->e_type == ET_DYN)
     {

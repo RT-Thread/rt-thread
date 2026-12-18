@@ -36,6 +36,7 @@ menu "RT-Thread Utestcases"
             rsource "../../../components/mm/utest/Kconfig"
             rsource "../../../components/net/utest/Kconfig"
             rsource "../../../components/utilities/utest/utest/Kconfig"
+            rsource "../../../components/utilities/ulog/utest/Kconfig"
 
         endmenu
 

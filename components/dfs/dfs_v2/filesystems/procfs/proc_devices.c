@@ -176,20 +176,29 @@ static void save_info(struct device_show *dev, char *dev_name)
     }
     else
     {
+        char *new_buf;
+
         if (dev->buf == RT_NULL)
         {
-            dev->buf = rt_calloc(1, 4096);
+            new_buf = rt_calloc(1, 4096);
         }
         else
         {
-            dev->buf = rt_realloc(dev->buf, dev->size + 4096);
+            new_buf = rt_realloc(dev->buf, dev->size + 4096);
         }
-        if (dev->buf)
+
+        if (new_buf == RT_NULL)
         {
-            dev->size += 4096;
-            strcat(dev->buf, tmp);
-            dev->len += len;
+            /* Keep the old buffer so it can be retried or freed by the caller. */
+            LOG_W("save_info: cannot grow to %d bytes, dropping the rest",
+                  dev->size + 4096);
+            return;
         }
+
+        dev->buf = new_buf;
+        dev->size += 4096;
+        strcat(dev->buf, tmp);
+        dev->len += len;
     }
 }
 

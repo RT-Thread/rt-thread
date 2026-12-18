@@ -54,9 +54,8 @@ on:
         default: 'manual'
         type: string
       utest_loop:
-        description: '自动运行重复次数 (1-18)，大于 1 时每轮结束后执行 free/ps 观测内存与线程变化'
+        description: '自动运行重复次数 (1-18)，留空用矩阵默认值（ulog 默认配置 5 轮，其余 1 轮）；大于 1 时每轮结束后执行 free/ps 观测内存与线程变化'
         required: false
-        default: '1'
         type: string
 
 concurrency:
@@ -175,6 +174,24 @@ jobs:
             config_file: "components/i2c.cfg"
           - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
             config_file: "components/dlmodule.cfg"
+          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
+            config_file: "components/ulog-default.cfg"
+            utest_loop: 5
+          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
+            config_file: "components/ulog-lean.cfg"
+            utest_loop: 1
+          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
+            config_file: "components/ulog-lean-threadname.cfg"
+            utest_loop: 1
+          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
+            config_file: "components/ulog-async.cfg"
+            utest_loop: 1
+          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
+            config_file: "components/ulog-timestamp.cfg"
+            utest_loop: 1
+          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
+            config_file: "components/ulog-float.cfg"
+            utest_loop: 1
 
     env:
       TEST_QEMU_ARCH: ${{ matrix.platform.QEMU_ARCH }}
@@ -316,7 +333,13 @@ jobs:
           # must be a plain decimal integer in 1..18: 18 loops x 20 minutes is the
           # 360 minute step budget of the monitor step, so a larger value could only
           # be cancelled by GitHub without a useful message.
-          UTEST_LOOP="${UTEST_LOOP_INPUT:-1}"
+          # An explicit manual input wins over the matrix, so the loop count asked for
+          # on workflow_dispatch applies to the ulog jobs as well. The matrix value is
+          # the default of a job: the default ulog set runs 5 loops to watch resources
+          # across loops, the lean representative configurations run once. Without both
+          # the run is a single loop.
+          UTEST_LOOP="${UTEST_LOOP_INPUT:-${{ matrix.utest_loop }}}"
+          UTEST_LOOP="${UTEST_LOOP:-1}"
           case "$UTEST_LOOP" in
             ''|*[!0-9]*)
               echo "ERROR: utest_loop must be a decimal integer in 1..18, got '$UTEST_LOOP'"
@@ -329,6 +352,7 @@ jobs:
             echo "ERROR: utest_loop must be in 1..18, got '$UTEST_LOOP'"
             exit 1
           fi
+
           echo "UTEST_LOOP=$UTEST_LOOP" >> $GITHUB_ENV
           echo "utest auto run loop: $UTEST_LOOP"
 

@@ -81,6 +81,7 @@
         "apollo2",
         "asm9260t",
         "allwinner_tina",
+        "allwinner/t113",
         "ft32/ft32f072xb-starter",
         "ft32/ft32f407xe-starter",
         "mini2440",
@@ -290,24 +291,6 @@
         "renesas/ra2e2-ek",
         "frdm-k64f",
         "xplorer4330/M4"
-      ]
-    },
-    {
-      "RTT_BSP": "nuvoton",
-      "RTT_TOOL_CHAIN": "sourcery-arm",
-      "SUB_RTT_BSP": [
-        "nuvoton/numaker-pfm-m487",
-        "nuvoton/numaker-hmi-ma35d1",
-        "nuvoton/numaker-iot-m487",
-        "nuvoton/numaker-m032ki",
-        "nuvoton/numaker-iot-m467",
-        "nuvoton/numaker-m467hj",
-        "nuvoton/nk-n9h30",
-        "nuvoton/nk-rtu980",
-        "nuvoton/ma35-rtp",
-        "nuvoton/nk-980iot",
-        "nuvoton/numaker-iot-ma35d1",
-        "nuvoton/numaker-m2354"
       ]
     },
     {
@@ -544,6 +527,16 @@
       "SUB_RTT_BSP": [
         "qemu-vexpress-a9",
         "nxp/imx/imx6ull-smart"
+      ]
+    },
+    {
+      "RTT_BSP": "qemu-arm",
+      "RTT_TOOL_CHAIN": "sourcery-arm",
+      "ATTACHCONFIG_RTT_BSP": [
+        "qemu-arm"
+      ],
+      "SUB_RTT_BSP": [
+        "qemu-arm"
       ]
     },
     {

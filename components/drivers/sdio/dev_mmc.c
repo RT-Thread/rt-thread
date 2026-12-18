@@ -80,7 +80,7 @@ rt_inline rt_uint32_t GET_BITS(rt_uint32_t *resp,
                                rt_uint32_t size)
 {
     const rt_int32_t __size = size;
-    const rt_uint32_t __mask = (__size < 32 ? 1 << __size : 0) - 1;
+    const rt_uint32_t __mask = (__size < 32 ? 1U << __size : 0U) - 1U;
     const rt_int32_t __off = 3 - ((start) / 32);
     const rt_int32_t __shft = (start) & 31;
     rt_uint32_t __res;
@@ -328,7 +328,7 @@ static int mmc_poll_for_busy(struct rt_mmcsd_card *card, rt_uint32_t timeout_ms,
         rt_thread_mdelay(1);
 
         err = mmc_send_status(card, &status, retries);
-        if (R1_STATUS(err))
+        if (err)
         {
             LOG_E("error %d requesting status", err);
             return err;

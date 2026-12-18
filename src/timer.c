@@ -670,12 +670,15 @@ RTM_EXPORT(rt_timer_stop);
  * @param cmd the control command
  * @param arg the argument
  *
- * @return the statu of control
+ * @return RT_EOK on success. Non-thread timers return -RT_EINVAL if the
+ *         requested period is out of range; thread timers clamp it to
+ *         RT_TICK_MAX / 2 - 1.
  */
 rt_err_t rt_timer_control(rt_timer_t timer, int cmd, void *arg)
 {
     struct rt_spinlock *spinlock;
     rt_base_t level;
+    rt_err_t result = RT_EOK;
 
     /* parameter check */
     RT_ASSERT(timer != RT_NULL);
@@ -691,14 +694,32 @@ rt_err_t rt_timer_control(rt_timer_t timer, int cmd, void *arg)
         break;
 
     case RT_TIMER_CTRL_SET_TIME:
-        RT_ASSERT((*(rt_tick_t *)arg) < RT_TICK_MAX / 2);
+    {
+        rt_tick_t period = *(rt_tick_t *)arg;
+
+        if (period >= RT_TICK_MAX / 2)
+        {
+            if (timer->parent.flag & RT_TIMER_FLAG_THREAD_TIMER)
+            {
+                /* Preserve finite thread timeouts such as INT32_MAX. Their
+                 * callers start the timer unconditionally, so rejecting the
+                 * setting would make them reuse a stale period instead. */
+                period = RT_TICK_MAX / 2 - 1;
+            }
+            else
+            {
+                result = -RT_EINVAL;
+                break;
+            }
+        }
         if (timer->parent.flag & RT_TIMER_FLAG_ACTIVATED)
         {
             _timer_remove(timer);
             timer->parent.flag &= ~RT_TIMER_FLAG_ACTIVATED;
         }
-        timer->init_tick = *(rt_tick_t *)arg;
+        timer->init_tick = period;
         break;
+    }
 
     case RT_TIMER_CTRL_SET_ONESHOT:
         timer->parent.flag &= ~RT_TIMER_FLAG_PERIODIC;
@@ -745,7 +766,7 @@ rt_err_t rt_timer_control(rt_timer_t timer, int cmd, void *arg)
     }
     rt_spin_unlock_irqrestore(spinlock, level);
 
-    return RT_EOK;
+    return result;
 }
 RTM_EXPORT(rt_timer_control);
 

@@ -1154,7 +1154,7 @@ void *rt_virtqueue_read_buf(struct rt_virtqueue *vq, rt_size_t *out_len)
         buf = vq_split_read_buf(vq, &len);
     }
 
-    if (len && out_len)
+    if (out_len)
     {
         *out_len = len;
     }
