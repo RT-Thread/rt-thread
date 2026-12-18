@@ -333,9 +333,9 @@ void RTC_IRQHandler(void)
 {
     rt_interrupt_enter();
 
-    if (RTC_GET_TICK_INT_FLAG())
+    if (RTC_GET_TICK_INT_FLAG(RTC))
     {
-        RTC_CLEAR_TICK_INT_FLAG();
+        RTC_CLEAR_TICK_INT_FLAG(RTC);
     }
 
 #if defined(RT_USING_ALARM)

@@ -527,7 +527,7 @@ static rt_err_t _wakeup(void)
     return RT_EOK;
 }
 
-void _USBD20_IRQHandler(void)
+void _HSUSBD_IRQHandler(void)
 {
     __IO rt_uint32_t IrqStL, IrqSt;
     int i;
@@ -783,11 +783,11 @@ void _USBD20_IRQHandler(void)
     }
 }
 
-void USBD20_IRQHandler(void)
+void HSUSBD_IRQHandler(void)
 {
     rt_interrupt_enter();
 
-    _USBD20_IRQHandler();
+    _HSUSBD_IRQHandler();
 
     /* leave interrupt */
     rt_interrupt_leave();
@@ -834,7 +834,7 @@ static rt_err_t _init(rt_device_t device)
     _nu_ep_partition();
 
     /* Enable USBD interrupt */
-    NVIC_EnableIRQ(USBD20_IRQn);
+    NVIC_EnableIRQ(HSUSBD_IRQn);
 
     /* Start transaction */
 #if ENABLE_FULL_SPEED_MODE_ONLY

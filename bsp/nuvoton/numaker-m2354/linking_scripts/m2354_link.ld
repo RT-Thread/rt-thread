@@ -23,7 +23,7 @@ SECTIONS
     {
         . = ALIGN(4);
         _stext = .;
-        KEEP(*(.isr_vector))            /* Startup code */
+        KEEP(*(.vectors .isr_vector))            /* Startup code */
     } > CODE = 0
     
     .text :
@@ -70,11 +70,25 @@ SECTIONS
     .ARM.exidx :
     {
         *(.ARM.exidx* .gnu.linkonce.armexidx.*)
-
-        /* This is used by the startup in order to initialize the .data section */
-        _sidata = .;
     } > CODE
     __exidx_end = .;
+
+    /* CMSIS startup copies and clears 32-bit words before calling entry(). */
+    .copy.table : ALIGN(4)
+    {
+        __copy_table_start__ = .;
+        LONG(LOADADDR(.data))
+        LONG(ADDR(.data))
+        LONG(SIZEOF(.data) / 4)
+        __copy_table_end__ = .;
+    } > CODE
+    .zero.table : ALIGN(4)
+    {
+        __zero_table_start__ = .;
+        LONG(_sbss)
+        LONG((_ebss - _sbss) / 4)
+        __zero_table_end__ = .;
+    } > CODE
 
     .stack : 
     {
@@ -82,10 +96,11 @@ SECTIONS
         . = . + _system_stack_size;
         . = ALIGN(4);
         _estack = .;
+        __StackTop = .;
     } >DATA
 
     /* .data section which is used for initialized data */
-    .data : AT (_sidata)
+    .data :
     {
         . = ALIGN(4);
         /* This is used by the startup in order to initialize the .data section */
@@ -98,7 +113,8 @@ SECTIONS
         . = ALIGN(4);
         /* This is used by the startup in order to initialize the .data section */
         _edata = . ;
-    } >DATA
+    } >DATA AT> CODE
+    _sidata = LOADADDR(.data);
 
     __bss_start = .;
     .bss :

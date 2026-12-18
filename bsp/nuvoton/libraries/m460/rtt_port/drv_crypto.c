@@ -76,13 +76,13 @@ static rt_err_t nu_crypto_init(void)
 #if defined(RT_HWCRYPTO_USING_AES)
     result = rt_mutex_init(&s_AES_mutex, NU_HWCRYPTO_AES_NAME, RT_IPC_FLAG_PRIO);
     RT_ASSERT(result == RT_EOK);
-    AES_ENABLE_INT(CRPT);
+    AES_ENABLE_INT(CRYPTO);
 #endif
 
 #if defined(RT_HWCRYPTO_USING_SHA1) || defined(RT_HWCRYPTO_USING_SHA2)
     result = rt_mutex_init(&s_SHA_mutex, NU_HWCRYPTO_SHA_NAME, RT_IPC_FLAG_PRIO);
     RT_ASSERT(result == RT_EOK);
-    SHA_ENABLE_INT(CRPT);
+    SHA_ENABLE_INT(CRYPTO);
 #endif
 
     return result;
@@ -129,27 +129,33 @@ static rt_err_t nu_aes_crypt_run(
     RT_ASSERT(result == RT_EOK);
 
     //Using Channel 0
-    AES_Open(CRPT, 0, bEncrypt, u32OpMode, u32KeySize, AES_IN_OUT_SWAP);
-    AES_SetKey(CRPT, 0, (uint32_t *)&au32SwapKey[0], u32KeySize);
-    AES_SetInitVect(CRPT, 0, (uint32_t *)au32SwapIV);
+    AES_Open(CRYPTO, 0, bEncrypt, u32OpMode, u32KeySize, AES_IN_OUT_SWAP);
+    AES_SetKey(CRYPTO, 0, (uint32_t *)&au32SwapKey[0], u32KeySize);
+    AES_SetInitVect(CRYPTO, 0, (uint32_t *)au32SwapIV);
 
     //Setup AES DMA
-    AES_SetDMATransfer(CRPT, 0, (uint32_t)pu8InData, (uint32_t)pu8OutData, u32DataLen);
-    AES_CLR_INT_FLAG(CRPT);
+    AES_SetDMATransfer(CRYPTO, 0, (uint32_t)pu8InData, (uint32_t)pu8OutData, u32DataLen);
+    AES_CLR_INT_FLAG(CRYPTO);
 
     /* Start AES encryption/decryption */
-    AES_Start(CRPT, 0, CRYPTO_DMA_ONE_SHOT);
+    AES_Start(CRYPTO, 0, CRYPTO_DMA_ONE_SHOT);
 
     /* Wait done */
-    while (!(CRPT->INTSTS & CRPT_INTEN_AESIEN_Msk)) {};
+    while (!(CRYPTO->INTSTS & CRYPTO_INTEN_AESIEN_Msk))
+    {
+    };
 
-    if ((u32DataLen % 16) && (CRPT->AES_STS & (CRPT_AES_STS_OUTBUFEMPTY_Msk | CRPT_AES_STS_INBUFEMPTY_Msk)))
+    if ((u32DataLen % 16) && (CRYPTO->AES_STS & (CRYPTO_AES_STS_OUTBUFEMPTY_Msk | CRYPTO_AES_STS_INBUFEMPTY_Msk)))
+    {
         rt_kprintf("AES WARNING - AES Data length(%d) is not enough. -> %d \n", u32DataLen, RT_ALIGN(u32DataLen, 16));
-    else if (CRPT->INTSTS & (CRPT_INTSTS_AESEIF_Msk) || (CRPT->AES_STS & (CRPT_AES_STS_BUSERR_Msk | CRPT_AES_STS_CNTERR_Msk)))
-        rt_kprintf("AES ERROR - CRPT->INTSTS-%08x, CRPT->AES_STS-%08x\n", CRPT->INTSTS, CRPT->AES_STS);
+    }
+    else if (CRYPTO->INTSTS & (CRYPTO_INTSTS_AESEIF_Msk) || (CRYPTO->AES_STS & (CRYPTO_AES_STS_BUSERR_Msk | CRYPTO_AES_STS_CNTERR_Msk)))
+    {
+        rt_kprintf("AES ERROR - CRYPTO->INTSTS-%08x, CRYPTO->AES_STS-%08x\n", CRYPTO->INTSTS, CRYPTO->AES_STS);
+    }
 
     /* Clear AES interrupt status */
-    AES_CLR_INT_FLAG(CRPT);
+    AES_CLR_INT_FLAG(CRYPTO);
 
     result = rt_mutex_release(&s_AES_mutex);
     RT_ASSERT(result == RT_EOK);
@@ -168,7 +174,7 @@ static rt_err_t nu_prng_init(void)
 #endif
 
     //Open PRNG 128 bits.
-    PRNG_Open(CRPT, PRNG_KEY_SIZE_128, PRNG_SEED_RELOAD, u32Seed);
+    PRNG_Open(CRYPTO, PRNG_KEY_SIZE_128, PRNG_SEED_RELOAD, u32Seed);
 
     return RT_EOK;
 }
@@ -177,9 +183,9 @@ static rt_uint32_t nu_prng_rand(struct hwcrypto_rng *ctx)
 {
     uint32_t au32RNGValue[4];
 
-    PRNG_Start(CRPT);
+    PRNG_Start(CRYPTO);
 
-    PRNG_Read(CRPT, &au32RNGValue[0]);
+    PRNG_Read(CRYPTO, &au32RNGValue[0]);
 
     return au32RNGValue[0] ^ au32RNGValue[1] ^ au32RNGValue[2] ^ au32RNGValue[3];
 }
@@ -312,27 +318,31 @@ static rt_err_t nu_aes_crypt(struct hwcrypto_symmetric *symmetric_ctx, struct hw
 
 static void SHABlockUpdate(uint32_t u32OpMode, uint32_t u32SrcAddr, uint32_t u32Len, uint32_t u32Mode)
 {
-    SHA_Open(CRPT, u32OpMode, SHA_IN_OUT_SWAP, 0);
+    SHA_Open(CRYPTO, u32OpMode, SHA_IN_OUT_SWAP, 0);
 
     //Setup SHA DMA
-    SHA_SetDMATransfer(CRPT, u32SrcAddr, u32Len);
+    SHA_SetDMATransfer(CRYPTO, u32SrcAddr, u32Len);
 
     if (u32Mode == CRYPTO_DMA_FIRST)
-        CRPT->HMAC_CTL |= CRPT_HMAC_CTL_DMAFIRST_Msk;
+        CRYPTO->HMAC_CTL |= CRYPTO_HMAC_CTL_DMAFIRST_Msk;
     else
-        CRPT->HMAC_CTL &= ~CRPT_HMAC_CTL_DMAFIRST_Msk;
+        CRYPTO->HMAC_CTL &= ~CRYPTO_HMAC_CTL_DMAFIRST_Msk;
     //Start SHA
-    SHA_CLR_INT_FLAG(CRPT);
-    SHA_Start(CRPT, u32Mode);
+    SHA_CLR_INT_FLAG(CRYPTO);
+    SHA_Start(CRYPTO, u32Mode);
 
     /* Wait done */
-    while (!(CRPT->INTSTS & CRPT_INTSTS_HMACIF_Msk)) {};
+    while (!(CRYPTO->INTSTS & CRYPTO_INTSTS_HMACIF_Msk))
+    {
+    };
 
-    if (CRPT->INTSTS & (CRPT_INTSTS_HMACEIF_Msk) || (CRPT->HMAC_STS & (CRPT_HMAC_STS_DMAERR_Msk)))
-        rt_kprintf("SHA ERROR - CRPT->INTSTS-%08x, CRPT->HMAC_STS-%08x\n", CRPT->INTSTS, CRPT->HMAC_STS);
+    if (CRYPTO->INTSTS & (CRYPTO_INTSTS_HMACEIF_Msk) || (CRYPTO->HMAC_STS & (CRYPTO_HMAC_STS_DMAERR_Msk)))
+    {
+        rt_kprintf("SHA ERROR - CRYPTO->INTSTS-%08x, CRYPTO->HMAC_STS-%08x\n", CRYPTO->INTSTS, CRYPTO->HMAC_STS);
+    }
 
     /* Clear SHA interrupt status */
-    SHA_CLR_INT_FLAG(CRPT);
+    SHA_CLR_INT_FLAG(CRYPTO);
 }
 
 static rt_err_t nu_sha_hash_run(
@@ -576,7 +586,7 @@ static rt_err_t nu_sha_finish(struct hwcrypto_hash *hash_ctx, rt_uint8_t *out, r
         SHABlockUpdate(u32SHAOpMode, (uint32_t)NULL, 0, CRYPTO_DMA_LAST);
     }
 
-    SHA_Read(CRPT, (uint32_t *)nu_out);
+    SHA_Read(CRYPTO, (uint32_t *)nu_out);
 
     if (out_align_flag)
     {

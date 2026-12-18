@@ -83,6 +83,21 @@ static void *nu_emac_memcpy(void *dest, void *src, unsigned int count);
 /* Public functions -------------------------------------------------------------*/
 
 /* Private variables ------------------------------------------------------------*/
+/* The DMA engine and both IRQ handlers share these rings for the life of e0. */
+rt_align(4) static EMAC_DESCRIPTOR_T tx_desc[EMAC_TX_DESC_SIZE];
+rt_align(4) static EMAC_DESCRIPTOR_T rx_desc[EMAC_RX_DESC_SIZE];
+rt_align(4) static EMAC_FRAME_T tx_frames[EMAC_TX_DESC_SIZE];
+rt_align(4) static EMAC_FRAME_T rx_frames[EMAC_RX_DESC_SIZE];
+static EMAC_MEMMGR_T emac_mem = {
+    .psEmac = EMAC0,
+    .u32TxDescSize = EMAC_TX_DESC_SIZE,
+    .u32RxDescSize = EMAC_RX_DESC_SIZE,
+    .psTXDescs = tx_desc,
+    .psRXDescs = rx_desc,
+    .psTXFrames = tx_frames,
+    .psRXFrames = rx_frames,
+};
+
 static struct nu_emac nu_emac_dev = {0};
 static struct rt_thread eth_tid;
 static rt_uint8_t eth_stack[NU_EMAC_TID_STACK_SIZE];
@@ -114,8 +129,8 @@ static void nu_emac_pkt_dump(const char *msg, const struct pbuf *p)
 
 static void nu_emac_halt(void)
 {
-    EMAC_DISABLE_RX();
-    EMAC_DISABLE_TX();
+    EMAC_DISABLE_RX(EMAC0);
+    EMAC_DISABLE_TX(EMAC0);
 }
 
 static void *nu_emac_memcpy(void *dest, void *src, unsigned int count)
@@ -134,32 +149,32 @@ static void nu_emac_reinit(void)
     rt_uint32_t EMAC_CAMEN;
 
     // Backup MAC address.
-    EMAC_CAMEN = EMAC->CAMEN;
+    EMAC_CAMEN = EMAC0->CAMEN;
     for (rt_uint8_t index = 0 ; index < EMAC_CAMENTRY_NB; index ++)
     {
-        rt_uint32_t *CAMxM = (rt_uint32_t *)((rt_uint32_t)&EMAC->CAM0M + (index * 8));
-        rt_uint32_t *CAMxL = (rt_uint32_t *)((rt_uint32_t)&EMAC->CAM0L + (index * 8));
+        rt_uint32_t *CAMxM = (rt_uint32_t *)((rt_uint32_t)&EMAC0->CAM0M + (index * 8));
+        rt_uint32_t *CAMxL = (rt_uint32_t *)((rt_uint32_t)&EMAC0->CAM0L + (index * 8));
 
         EMAC_CAMxM[index] = *CAMxM;
         EMAC_CAMxL[index] = *CAMxL;
     }
 
     nu_emac_halt();
-    EMAC_Close();
-    EMAC_Open((uint8_t *)&nu_emac_dev.mac_addr[0]);
-    EMAC_ENABLE_TX();
-    EMAC_ENABLE_RX();
+    EMAC_Close(EMAC0);
+    EMAC_Open(&emac_mem, (uint8_t *)&nu_emac_dev.mac_addr[0]);
+    EMAC_ENABLE_TX(EMAC0);
+    EMAC_ENABLE_RX(EMAC0);
 
     // Restore MAC address.
     for (rt_uint8_t index = 0 ; index < EMAC_CAMENTRY_NB; index ++)
     {
-        rt_uint32_t *CAMxM = (rt_uint32_t *)((rt_uint32_t)&EMAC->CAM0M + (index * 8));
-        rt_uint32_t *CAMxL = (rt_uint32_t *)((rt_uint32_t)&EMAC->CAM0L + (index * 8));
+        rt_uint32_t *CAMxM = (rt_uint32_t *)((rt_uint32_t)&EMAC0->CAM0M + (index * 8));
+        rt_uint32_t *CAMxL = (rt_uint32_t *)((rt_uint32_t)&EMAC0->CAM0L + (index * 8));
 
         *CAMxM = EMAC_CAMxM[index];
         *CAMxL = EMAC_CAMxL[index];
     }
-    EMAC->CAMEN = EMAC_CAMEN;
+    EMAC0->CAMEN = EMAC_CAMEN;
 }
 
 #if LWIP_IPV4 && LWIP_IGMP
@@ -176,7 +191,7 @@ static err_t nu_igmp_mac_filter(struct netif *netif, const ip4_addr_t *ip4_addr,
     mac[4] = *(p + 2);
     mac[5] = *(p + 3);
 
-    ret = EMAC_FillCamEntry((uint8_t *)&mac[0]);
+    ret = EMAC_FillCamEntry(EMAC0, (uint8_t *)&mac[0]);
     if (ret >= 0)
     {
         NU_EMAC_TRACE("%s %s %s ", __FUNCTION__, (action == NETIF_ADD_MAC_FILTER) ? "add" : "del", ip4addr_ntoa(ip4_addr));
@@ -192,11 +207,11 @@ static void link_monitor(void *param)
     nu_emac_t psNuEMAC = (nu_emac_t)param;
     uint32_t LinkStatus_Last = EMAC_LINK_DOWN;
 
-    EMAC_PhyInit();
+    EMAC_PhyInit(EMAC0);
 
     while (1)
     {
-        uint32_t LinkStatus_Current = EMAC_CheckLinkStatus();
+        uint32_t LinkStatus_Current = EMAC_CheckLinkStatus(EMAC0);
         /* linkchange */
         if (LinkStatus_Last != LinkStatus_Current)
         {
@@ -246,18 +261,21 @@ static rt_err_t nu_emac_init(rt_device_t dev)
 
     nu_emac_t psNuEMAC = (nu_emac_t)dev;
 
-    EMAC_Close();
-    EMAC_Open((uint8_t *)&psNuEMAC->mac_addr[0]);
-    EMAC_ENABLE_RX();
-    EMAC_ENABLE_TX();
-
-    NVIC_SetPriority(EMAC_TX_IRQn, 1);
-    NVIC_EnableIRQ(EMAC_TX_IRQn);
-    NVIC_SetPriority(EMAC_RX_IRQn, 1);
-    NVIC_EnableIRQ(EMAC_RX_IRQn);
-
     result = rt_sem_init(&psNuEMAC->eth_sem, "eth_sem", 0, RT_IPC_FLAG_FIFO);
     RT_ASSERT(result == RT_EOK);
+    /* TX completions wake the sender to recheck descriptor ownership. */
+    result = rt_sem_control(&psNuEMAC->eth_sem, RT_IPC_CMD_SET_VLIMIT, (void *)1);
+    RT_ASSERT(result == RT_EOK);
+
+    EMAC_Close(EMAC0);
+    EMAC_Open(&emac_mem, (uint8_t *)&psNuEMAC->mac_addr[0]);
+    EMAC_ENABLE_RX(EMAC0);
+    EMAC_ENABLE_TX(EMAC0);
+
+    NVIC_SetPriority(EMAC0_TX_IRQn, 1);
+    NVIC_EnableIRQ(EMAC0_TX_IRQn);
+    NVIC_SetPriority(EMAC0_RX_IRQn, 1);
+    NVIC_EnableIRQ(EMAC0_RX_IRQn);
 
     result = rt_thread_init(&eth_tid, "eth", link_monitor, (void *)psNuEMAC, eth_stack, sizeof(eth_stack), RT_THREAD_PRIORITY_MAX - 2, 10);
     RT_ASSERT(result == RT_EOK);
@@ -315,28 +333,32 @@ static rt_err_t nu_emac_control(rt_device_t dev, int cmd, void *args)
 
 static rt_err_t nu_emac_tx(rt_device_t dev, struct pbuf *p)
 {
-    rt_err_t result;
     nu_emac_t psNuEMAC = (nu_emac_t)dev;
     struct pbuf *q;
     rt_uint32_t offset = 0;
 
-    rt_uint8_t *buf = (rt_uint8_t *)EMAC_ClaimFreeTXBuf();
+    rt_uint8_t *buf;
+    rt_base_t level;
 
-    /* Get free TX buffer */
-    if (buf == RT_NULL)
+    if (p->tot_len > EMAC_MAX_PKT_SIZE)
     {
-        result = rt_sem_control(&psNuEMAC->eth_sem, RT_IPC_CMD_RESET, 0);
-        RT_ASSERT(result == RT_EOK);
+        return -RT_EINVAL;
+    }
 
-        EMAC_CLEAR_INT_FLAG(EMAC, EMAC_INTSTS_TXCPIF_Msk);
-        EMAC_ENABLE_INT(EMAC, EMAC_INTEN_TXCPIEN_Msk);
+    buf = EMAC_ClaimFreeTXBuf(&emac_mem);
 
-        do
+    while (buf == RT_NULL)
+    {
+        level = rt_hw_interrupt_disable();
+        EMAC0->INTEN |= EMAC_INTEN_TXCPIEN_Msk;
+        rt_hw_interrupt_enable(level);
+        /* Recheck ownership after arming the completion IRQ. */
+        buf = EMAC_ClaimFreeTXBuf(&emac_mem);
+        if (buf == RT_NULL)
         {
-            while (rt_sem_take(&psNuEMAC->eth_sem, 10) != RT_EOK) ;
-            buf = (rt_uint8_t *)EMAC_ClaimFreeTXBuf();
+            rt_sem_take(&psNuEMAC->eth_sem, 10);
+            buf = EMAC_ClaimFreeTXBuf(&emac_mem);
         }
-        while (buf == RT_NULL);
     }
 
     for (q = p; q != NULL; q = q->next)
@@ -350,6 +372,10 @@ static rt_err_t nu_emac_tx(rt_device_t dev, struct pbuf *p)
         nu_emac_memcpy(&buf[offset], ptr, len);
 
         offset += len;
+        if (q->tot_len == q->len)
+        {
+            break;
+        }
     }
 
 #if defined(NU_EMAC_TX_DUMP)
@@ -357,23 +383,26 @@ static rt_err_t nu_emac_tx(rt_device_t dev, struct pbuf *p)
 #endif
 
     /* Return SUCCESS */
-    return (EMAC_SendPktWoCopy(offset) == 1) ? RT_EOK : -RT_ERROR;
+    __DMB();
+    return (EMAC_SendPktWoCopy(&emac_mem, offset) == 1) ? RT_EOK : -RT_ERROR;
 }
 
 static struct pbuf *nu_emac_rx(rt_device_t dev)
 {
     struct pbuf *p = RT_NULL;
     uint8_t *pu8DataBuf = NULL;
-    unsigned int avaialbe_size;
+    uint32_t available_size;
+    rt_base_t level;
 
-    if ((avaialbe_size = EMAC_GetAvailRXBufSize(&pu8DataBuf)) > 0)
+    if ((available_size = EMAC_GetAvailRXBufSize(&emac_mem, &pu8DataBuf)) > 0)
     {
+        __DMB();
         /* Allocate RX packet buffer. */
-        p = pbuf_alloc(PBUF_RAW, avaialbe_size, PBUF_RAM);
+        p = pbuf_alloc(PBUF_RAW, available_size, PBUF_RAM);
         if (p != RT_NULL)
         {
             RT_ASSERT(p->next == RT_NULL);
-            nu_emac_memcpy((void *)p->payload, (void *)pu8DataBuf, avaialbe_size);
+            nu_emac_memcpy((void *)p->payload, (void *)pu8DataBuf, available_size);
 
 #if defined(NU_EMAC_RX_DUMP)
             nu_emac_pkt_dump("RX dump", p);
@@ -381,55 +410,43 @@ static struct pbuf *nu_emac_rx(rt_device_t dev)
         }
         else
         {
-            NU_EMAC_TRACE("Can't allocate memory for RX packet.(%d)\n", avaialbe_size);
+            NU_EMAC_TRACE("Can't allocate memory for RX packet.(%d)\n", available_size);
         }
 
         /* Update RX descriptor */
-        EMAC_RecvPktDoneWoRxTrigger();
+        __DMB();
+        EMAC_RecvPktDoneWoRxTrigger(&emac_mem);
+    }
 
-    } // if ( (avaialbe_size= EMAC_GetAvaiableRXBufSize()) > 0 )
-    else
+    if (p == RT_NULL)
     {
-        /* No avaiable RX packet, we enable RXGD/RDUIEN interrupts. */
-        if (!(EMAC->INTEN & EMAC_INTEN_RDUIEN_Msk))
-        {
-            EMAC_CLEAR_INT_FLAG(EMAC, (EMAC_INTSTS_RDUIF_Msk | EMAC_INTSTS_RXGDIF_Msk));
-            EMAC_ENABLE_INT(EMAC, (EMAC_INTEN_RDUIEN_Msk | EMAC_INTEN_RXGDIEN_Msk));
-        }
-        else
-        {
-            EMAC_CLEAR_INT_FLAG(EMAC, EMAC_INTSTS_RXGDIF_Msk);
-            EMAC_ENABLE_INT(EMAC, EMAC_INTEN_RXGDIEN_Msk);
-        }
-        EMAC_TRIGGER_RX();
-    } //else
+        level = rt_hw_interrupt_disable();
+        EMAC0->INTEN |= EMAC_INTEN_RDUIEN_Msk | EMAC_INTEN_RXGDIEN_Msk;
+        rt_hw_interrupt_enable(level);
+        EMAC_TRIGGER_RX(EMAC0);
+    }
 
     return p;
 }
 
-void EMAC_RX_IRQHandler(void)
+void EMAC0_RX_IRQHandler(void)
 {
     /* Enter interrupt */
     rt_interrupt_enter();
 
-    /* No RX descriptor avaiable, we need to get data from RX pool */
-    if (EMAC_GET_INT_FLAG(EMAC, EMAC_INTSTS_RDUIF_Msk))
+    uint32_t flags = EMAC0->INTSTS & (EMAC_INTSTS_RDUIF_Msk | EMAC_INTSTS_RXGDIF_Msk);
+    if (flags)
     {
-        EMAC_DISABLE_INT(EMAC, (EMAC_INTEN_RDUIEN_Msk | EMAC_INTEN_RXGDIEN_Msk));
-        eth_device_ready(&nu_emac_dev.eth);
-    }
-    /* A good packet ready. */
-    else if (EMAC_GET_INT_FLAG(EMAC, EMAC_INTSTS_RXGDIF_Msk))
-    {
-        EMAC_DISABLE_INT(EMAC, EMAC_INTEN_RXGDIEN_Msk);
+        EMAC0->INTEN &= ~(EMAC_INTEN_RDUIEN_Msk | EMAC_INTEN_RXGDIEN_Msk);
+        EMAC0->INTSTS = flags;
         eth_device_ready(&nu_emac_dev.eth);
     }
 
     /* Receive Bus Error Interrupt */
-    if (EMAC_GET_INT_FLAG(EMAC, EMAC_INTSTS_RXBEIF_Msk))
+    if (EMAC0->INTSTS & EMAC_INTSTS_RXBEIF_Msk)
     {
         NU_EMAC_TRACE("Reinit Rx EMAC\n");
-        EMAC_CLEAR_INT_FLAG(EMAC, EMAC_INTSTS_RXBEIF_Msk);
+        EMAC0->INTSTS = EMAC_INTSTS_RXBEIF_Msk;
         nu_emac_reinit();
     }
 
@@ -437,32 +454,31 @@ void EMAC_RX_IRQHandler(void)
     rt_interrupt_leave();
 }
 
-void EMAC_TX_IRQHandler(void)
+void EMAC0_TX_IRQHandler(void)
 {
     /* Enter interrupt */
     rt_interrupt_enter();
 
-    unsigned int status = EMAC->INTSTS;
-
     /* Wake-up suspended process to send */
-    if (EMAC_GET_INT_FLAG(EMAC, EMAC_INTSTS_TXCPIF_Msk))
+    if (EMAC0->INTSTS & EMAC_INTSTS_TXCPIF_Msk)
     {
         rt_err_t result;
 
-        EMAC_DISABLE_INT(EMAC, EMAC_INTEN_TXCPIEN_Msk);
+        EMAC0->INTEN &= ~EMAC_INTEN_TXCPIEN_Msk;
         result = rt_sem_release(&nu_emac_dev.eth_sem);
-        RT_ASSERT(result == RT_EOK);
+        RT_ASSERT(result == RT_EOK || result == -RT_EFULL);
     }
 
-    if (EMAC_GET_INT_FLAG(EMAC, EMAC_INTSTS_TXBEIF_Msk))
+    if (EMAC0->INTSTS & EMAC_INTSTS_TXBEIF_Msk)
     {
         NU_EMAC_TRACE("Reinit Tx EMAC\n");
-        EMAC->INTSTS = EMAC_INTSTS_TXBEIF_Msk;
-        EMAC_CLEAR_INT_FLAG(EMAC, EMAC_INTSTS_TXBEIF_Msk);
+        EMAC0->INTSTS = EMAC_INTSTS_TXBEIF_Msk;
         nu_emac_reinit();
     }
     else
-        EMAC_SendPktDone();
+    {
+        EMAC_SendPktDone(&emac_mem);
+    }
 
     /* Leave interrupt */
     rt_interrupt_leave();

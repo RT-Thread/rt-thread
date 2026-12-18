@@ -8,7 +8,10 @@ LR_IROM1 0x00000000 0x80000  {    ; load region size_region
    *(InRoot$$Sections)
    .ANY (+RO)
   }
-  RW_IRAM1 0x20000000 0x00028000  {  ; RW data
+  ; CMSIS C startup takes its initial SP from ARM_LIB_STACK.
+  ARM_LIB_STACK 0x20000000 EMPTY 0x800 { }
+  ARM_LIB_HEAP  +0 EMPTY 0x100 { }
+  RW_IRAM1 0x20000900 0x00027700  {  ; RW data
    .ANY (+RW +ZI)
   }
 }

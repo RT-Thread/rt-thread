@@ -60,7 +60,7 @@ struct nu_gmac
 {
     struct eth_device   eth;
     char               *name;
-    EMAC_T             *base;
+    uintptr_t base;
     IRQn_Type           irqn;
     rt_timer_t          link_timer;
     rt_uint8_t          mac_addr[8];
@@ -72,14 +72,11 @@ typedef struct nu_gmac *nu_gmac_t;
 /* Private variables ------------------------------------------------------------*/
 LWIP_MEMPOOL_DECLARE(gmac0_rx, RECEIVE_DESC_SIZE, sizeof(struct nu_gmac_lwip_pbuf), "GMAC0 RX PBUF pool");
 
-static struct nu_gmac nu_gmac_arr[] =
-{
-    {
-        .name            =  "e0",
-        .base            =  EMAC,
-        .irqn         =  EMAC0_TXRX_IRQn,
-        .memp_rx_pool    =  &memp_gmac0_rx
-    },
+static struct nu_gmac nu_gmac_arr[] = {
+    { .name = "e0",
+      .base = EMAC0_BASE,
+      .irqn = EMAC0_IRQn,
+      .memp_rx_pool = &memp_gmac0_rx },
 };
 
 void nu_gmac_pkt_dump(const char *msg, const struct pbuf *p)
@@ -286,7 +283,7 @@ void EMAC0_IRQHandler(void)
     /* enter interrupt */
     rt_interrupt_enter();
 
-    nu_gmac_isr(EMAC0_TXRX_IRQn, &nu_gmac_arr[EMAC0_IDX]);
+    nu_gmac_isr(EMAC0_IRQn, &nu_gmac_arr[EMAC0_IDX]);
 
     /* leave interrupt */
     rt_interrupt_leave();
