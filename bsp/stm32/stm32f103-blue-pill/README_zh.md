@@ -73,6 +73,15 @@ STM32F103C8T6最小系统，采用SWD调试接口，可以用3个接口就能完
 ```bash
 pkgs --update
 ```
+之后，我们还需要执行以下指令来重新生成MDK/IAR工程，使其能链接到新拉取的库：
+```bash
+# 若使用IAR，执行下面这行
+scons --target=iar
+# 若使用MDK4，执行下面这行
+scons --target=mdk4
+# 若使用MDK5，执行下面这行
+scons --target=mdk5
+```
 
 #### 硬件连接
 
