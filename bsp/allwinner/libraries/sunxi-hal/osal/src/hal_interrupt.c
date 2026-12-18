@@ -22,6 +22,19 @@
 #include <kconfig.h>
 #include <rthw.h>
 
+#ifdef CONFIG_ARCH_SUN8IW20
+/* the two functions that hal_interrupt_enable/disable call, nothing else defines them */
+void local_irq_enable(void)
+{
+    asm volatile("cpsie i" ::: "memory");
+}
+
+void local_irq_disable(void)
+{
+    asm volatile("cpsid i" ::: "memory");
+}
+#endif
+
 uint32_t hal_interrupt_get_nest(void)
 {
     uint32_t nest = rt_interrupt_get_nest();
