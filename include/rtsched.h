@@ -19,6 +19,7 @@ extern "C" {
 #endif
 
 struct rt_thread;
+struct rt_timer;
 
 typedef rt_uint8_t rt_sched_thread_status_t;
 
@@ -134,6 +135,9 @@ rt_err_t rt_sched_thread_bind_cpu(struct rt_thread *thread, int cpu);
 rt_uint8_t rt_sched_thread_is_suspended(struct rt_thread *thread);
 rt_err_t rt_sched_thread_timer_stop(struct rt_thread *thread);
 rt_err_t rt_sched_thread_timer_start(struct rt_thread *thread);
+
+/* start a thread timer while the caller already holds the scheduler lock */
+rt_err_t rt_timer_start_sched_locked(struct rt_timer *timer);
 void rt_sched_insert_thread(struct rt_thread *thread);
 void rt_sched_remove_thread(struct rt_thread *thread);
 struct rt_thread *rt_sched_thread_self(void);
