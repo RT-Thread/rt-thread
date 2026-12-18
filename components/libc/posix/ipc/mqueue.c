@@ -27,6 +27,23 @@
  *          If mqstat is RT_NULL, the function behaves as a query and retrieves the attributes without setting new values.
  *          If an error occurs during the operation, errno is set to indicate the error, and the function returns -1.
  */
+static struct mqueue_file *mq_file_from_fd(mqd_t id)
+{
+#ifdef RT_USING_DFS_MQUEUE
+    struct dfs_file *file = fd_get(id);
+
+    if (file == RT_NULL || !dfs_mqueue_is_mqueue(file) || file->vnode->data == RT_NULL)
+    {
+        return RT_NULL;
+    }
+
+    return (struct mqueue_file *)file->vnode->data;
+#else
+    (void)id;
+    return RT_NULL;
+#endif
+}
+
 int mq_setattr(mqd_t                 id,
                const struct mq_attr *mqstat,
                struct mq_attr       *omqstat)
@@ -59,7 +76,12 @@ int mq_getattr(mqd_t id, struct mq_attr *mqstat)
 {
     rt_mq_t mq;
     struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
+    mq_file = mq_file_from_fd(id);
+    if (mq_file == RT_NULL)
+    {
+        rt_set_errno(EBADF);
+        return -1;
+    }
     mq = (rt_mq_t)mq_file->data;
     if ((mq == RT_NULL) || mqstat == RT_NULL)
     {
@@ -194,7 +216,12 @@ ssize_t mq_receive(mqd_t id, char *msg_ptr, size_t msg_len, unsigned *msg_prio)
     rt_mq_t mq;
     rt_err_t result;
     struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
+    mq_file = mq_file_from_fd(id);
+    if (mq_file == RT_NULL)
+    {
+        rt_set_errno(EBADF);
+        return -1;
+    }
     mq = (rt_mq_t)mq_file->data;
     if ((mq == RT_NULL) || (msg_ptr == RT_NULL))
     {
@@ -236,7 +263,12 @@ int mq_send(mqd_t id, const char *msg_ptr, size_t msg_len, unsigned msg_prio)
     rt_mq_t mq;
     rt_err_t result;
     struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
+    mq_file = mq_file_from_fd(id);
+    if (mq_file == RT_NULL)
+    {
+        rt_set_errno(EBADF);
+        return -1;
+    }
     mq = (rt_mq_t)mq_file->data;
 
     if ((mq == RT_NULL) || (msg_ptr == RT_NULL))
@@ -296,7 +328,12 @@ ssize_t mq_timedreceive(mqd_t                  id,
     rt_err_t result;
     int tick = 0;
     struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
+    mq_file = mq_file_from_fd(id);
+    if (mq_file == RT_NULL)
+    {
+        rt_set_errno(EBADF);
+        return -1;
+    }
     mq = (rt_mq_t)mq_file->data;
     /* parameters check */
     if ((mq == RT_NULL) || (msg_ptr == RT_NULL))
@@ -350,7 +387,12 @@ int mq_timedsend(mqd_t                  id,
     rt_err_t result;
     int tick = 0;
     struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
+    mq_file = mq_file_from_fd(id);
+    if (mq_file == RT_NULL)
+    {
+        rt_set_errno(EBADF);
+        return -1;
+    }
     mq = (rt_mq_t)mq_file->data;
 
     if ((mq == RT_NULL) || (msg_ptr == RT_NULL))
@@ -397,7 +439,12 @@ int mq_notify(mqd_t id, const struct sigevent *notification)
 {
     rt_mq_t mq;
     struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
+    mq_file = mq_file_from_fd(id);
+    if (mq_file == RT_NULL)
+    {
+        rt_set_errno(EBADF);
+        return -1;
+    }
     mq = (rt_mq_t)mq_file->data;
     if (mq == RT_NULL)
     {
