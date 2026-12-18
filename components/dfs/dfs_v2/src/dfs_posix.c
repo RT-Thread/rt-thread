@@ -642,6 +642,7 @@ RTM_EXPORT(fsync);
 int fcntl(int fildes, int cmd, ...)
 {
     int ret = -1;
+    rt_bool_t skip_fcntl_fallback = RT_FALSE;
     struct dfs_file *file;
 
     file = fd_get(fildes);
@@ -661,7 +662,25 @@ int fcntl(int fildes, int cmd, ...)
         else
         {
             ret = dfs_file_ioctl(file, cmd, arg);
-            if (ret < 0)
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU) && defined(RT_USING_RTC)
+            /*
+             * A driver may refuse an argument the caller cannot access. That
+             * verdict has to reach the caller: falling back to dfs_file_fcntl()
+             * here would replace it with the -EPERM of an unsupported command.
+             * The exception is deliberately limited to the RTC control commands
+             * rejected by dfs_devfs_ioctl() / soft_rtc_control(), so every
+             * ordinary fcntl command keeps the fallback it always had. The RTC
+             * command macros come from drivers/dev_rtc.h, which <rtdevice.h>
+             * pulls in under RT_USING_RTC.
+             */
+            if (ret == -RT_EFAULT &&
+                (rt_uint32_t)cmd >= (rt_uint32_t)RT_DEVICE_CTRL_RTC_GET_TIME &&
+                (rt_uint32_t)cmd <= (rt_uint32_t)RT_DEVICE_CTRL_RTC_GET_TIMERES)
+            {
+                skip_fcntl_fallback = RT_TRUE;
+            }
+#endif
+            if (ret < 0 && !skip_fcntl_fallback)
             {
                 ret = dfs_file_fcntl(fildes, cmd, (unsigned long)arg);
             }

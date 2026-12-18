@@ -6,6 +6,7 @@
  * Change Logs:
  * Date           Author       Notes
  * 2018-02-11     Bernard      Ignore O_CREAT flag in open.
+ * 2026-12-18     seteiro      reject RTC ioctl args outside the caller address space
  */
 #include <rthw.h>
 #include <rtdbg.h>
@@ -20,6 +21,11 @@
 #include <dfs_file.h>
 #include <dfs_dentry.h>
 #include <dfs_mnt.h>
+
+#ifdef RT_USING_LWP
+#include <lwp.h>
+#include <lwp_user_mm.h>
+#endif
 
 static int dfs_devfs_open(struct dfs_file *file)
 {
@@ -227,6 +233,24 @@ static int dfs_devfs_ioctl(struct dfs_file *file, int cmd, void *args)
 
         if ((file->dentry->pathname[0] == '/') && (file->dentry->pathname[1] == '\0'))
             return -RT_ENOSYS;
+
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
+        /*
+         * args is an untrusted pointer supplied by the calling process. Every
+         * RTC control command takes a pointer argument, so refuse to forward
+         * anything outside the caller address space: a device control
+         * implementation may copy it in/out, but an unprivileged ioctl must
+         * never be able to hand it a kernel address to dereference.
+         */
+        if (device->type == RT_Device_Class_RTC && args != RT_NULL &&
+            (rt_uint32_t)cmd >= (rt_uint32_t)RT_DEVICE_CTRL_RTC_GET_TIME &&
+            (rt_uint32_t)cmd <= (rt_uint32_t)RT_DEVICE_CTRL_RTC_GET_TIMERES &&
+            ((char *)args < (char *)USER_VADDR_START ||
+             (char *)args >= (char *)USER_VADDR_TOP))
+        {
+            return -RT_EFAULT;
+        }
+#endif
 
 #ifdef RT_USING_POSIX_DEVIO
         if (device->fops && device->fops->ioctl)
