@@ -161,6 +161,44 @@ static void test_nonzero_length(void)
     uassert_int_equal(unlink(TEST_PATH), 0);
 }
 
+static void test_truncate_statfs(void)
+{
+    const char *other_path = TEST_MOUNT "/other";
+    const size_t other_blocks = 8;
+    const size_t blocks[] = { 2, 4, 2, 0, 0 };
+    struct statfs base = { 0 };
+    struct statfs current = { 0 };
+    size_t i;
+    int fd = open(TEST_PATH, O_CREAT | O_RDWR, 0600);
+    int other;
+
+    uassert_true(fd >= 0);
+    if (fd < 0)
+    {
+        return;
+    }
+    other = open(other_path, O_CREAT | O_RDWR, 0600);
+    uassert_true(other >= 0);
+    if (other >= 0)
+    {
+        /* Measure metadata first and resize in whole blocks to avoid rounding. */
+        uassert_int_equal(statfs(TEST_PATH, &base), 0);
+        uassert_true(base.f_bsize > 0);
+        uassert_int_equal(ftruncate(other, other_blocks * base.f_bsize), 0);
+
+        for (i = 0; i < sizeof(blocks) / sizeof(blocks[0]); i++)
+        {
+            uassert_int_equal(ftruncate(fd, blocks[i] * base.f_bsize), 0);
+            uassert_int_equal(statfs(TEST_PATH, &current), 0);
+            uassert_int_equal(current.f_blocks, base.f_blocks + other_blocks + blocks[i]);
+        }
+        uassert_int_equal(close(other), 0);
+        uassert_int_equal(unlink(other_path), 0);
+    }
+    uassert_int_equal(close(fd), 0);
+    uassert_int_equal(unlink(TEST_PATH), 0);
+}
+
 static void test_allocation_failure(void)
 {
     const uintmax_t off_max = sizeof(off_t) == sizeof(int64_t) ? INT64_MAX : INT32_MAX;
@@ -340,6 +378,7 @@ static rt_err_t test_cleanup(void)
 
 static void test_truncate(void)
 {
+    test_truncate_statfs();
     test_zero_length();
     test_eof_after_truncate(0);
 #ifdef RT_USING_PAGECACHE

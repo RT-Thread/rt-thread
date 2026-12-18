@@ -1072,8 +1072,16 @@ static int dfs_tmpfs_truncate(struct dfs_file *file, off_t offset)
         d_file->data = ptr;
     }
 
+    /* Only account for this file's change in the mount-wide total. */
     rt_spin_lock(&superblock->lock);
-    superblock->df_size = new_size;
+    if (new_size >= d_file->size)
+    {
+        superblock->df_size += new_size - d_file->size;
+    }
+    else
+    {
+        superblock->df_size -= d_file->size - new_size;
+    }
     rt_spin_unlock(&superblock->lock);
 
     /* update d_file and file size */
