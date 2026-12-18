@@ -642,9 +642,26 @@ RTM_EXPORT(fsync);
 int fcntl(int fildes, int cmd, ...)
 {
     int ret = -1;
+    rt_bool_t rtc_fault = RT_FALSE;
     struct dfs_file *file;
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU) && defined(RT_USING_RTC)
+    rt_bool_t rtc_cmd = (rt_uint32_t)cmd >= (rt_uint32_t)RT_DEVICE_CTRL_RTC_GET_TIME &&
+                        (rt_uint32_t)cmd <= (rt_uint32_t)RT_DEVICE_CTRL_RTC_GET_TIMERES;
 
-    file = fd_get(fildes);
+    if (rtc_cmd)
+    {
+        ret = dfs_file_get_refs(&fildes, 1, &file);
+        if (ret < 0)
+        {
+            rt_set_errno(ret);
+            return -1;
+        }
+    }
+    else
+#endif
+    {
+        file = fd_get(fildes);
+    }
     if (file)
     {
         void *arg;
@@ -661,7 +678,16 @@ int fcntl(int fildes, int cmd, ...)
         else
         {
             ret = dfs_file_ioctl(file, cmd, arg);
-            if (ret < 0)
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU) && defined(RT_USING_RTC)
+            if (rtc_cmd)
+            {
+                /* Preserve RTC copy faults instead of replacing them with -EPERM. */
+                rtc_fault = ret == -RT_EFAULT && file->vnode && file->vnode->type == FT_DEVICE &&
+                            file->vnode->data && ((rt_device_t)file->vnode->data)->type == RT_Device_Class_RTC;
+                dfs_file_put_ref(file);
+            }
+#endif
+            if (ret < 0 && !rtc_fault)
             {
                 ret = dfs_file_fcntl(fildes, cmd, (unsigned long)arg);
             }

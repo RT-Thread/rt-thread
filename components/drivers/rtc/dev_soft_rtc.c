@@ -7,6 +7,8 @@
  * Date           Author       Notes
  * 2018-01-30     armink       the first version
  * 2025-10-30     dongly       fix timespec/timeval error, optimize soft_rtc implementation
+ * 2026-12-18     seteiro      copy ioctl args in/out instead of dereferencing the
+ *                             raw user pointer on RT-Smart
  */
 
 #include <sys/time.h>
@@ -15,6 +17,11 @@
 
 #ifdef RT_USING_CLOCK_TIME
 #include <drivers/clock_time.h>
+#endif
+
+#ifdef RT_USING_LWP
+#include <lwp.h>
+#include <lwp_user_mm.h>
 #endif
 
 #ifdef RT_USING_SOFT_RTC
@@ -165,12 +172,93 @@ static void get_rtc_time(struct timespec *ts)
     rt_spin_unlock_irqrestore(&_spinlock, level);
 }
 
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
+/**
+ * @brief Check whether a control argument lives in the user address space
+ * @param args Argument pointer handed over by the caller
+ * @return rt_bool_t RT_TRUE if args points into the user address space
+ *
+ * The range tested here is the one lwp_in_user_space() uses in
+ * components/lwp/lwp_internal.h. Kernel callers (ctime.c _control_rtc(),
+ * dev_alarm.c, rt_soft_rtc_sync()) pass kernel addresses and therefore keep
+ * the direct access they had before.
+ */
+static rt_bool_t soft_rtc_arg_in_user_space(void *args)
+{
+    return ((char *)args >= (char *)USER_VADDR_START &&
+            (char *)args < (char *)USER_VADDR_TOP);
+}
+#endif
+
+/**
+ * @brief Copy a control argument from the caller into a kernel buffer
+ * @param kbuf Kernel buffer that receives the argument
+ * @param args Argument pointer handed over by the caller
+ * @param size Size of the argument in bytes
+ * @return rt_err_t RT_EOK on success, -RT_EFAULT if args is not accessible
+ *
+ * On RT-Smart an argument supplied by a user process is validated and copied
+ * in with lwp_get_from_user() instead of being dereferenced directly. Kernel
+ * callers keep passing kernel addresses, which are copied as before.
+ */
+static rt_err_t soft_rtc_copy_in(void *kbuf, void *args, size_t size)
+{
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
+    if (soft_rtc_arg_in_user_space(args))
+    {
+        if (!lwp_user_accessable(args, size) ||
+            lwp_get_from_user(kbuf, args, size) != size)
+        {
+            return -RT_EFAULT;
+        }
+
+        return RT_EOK;
+    }
+#endif
+
+    rt_memcpy(kbuf, args, size);
+
+    return RT_EOK;
+}
+
+/**
+ * @brief Copy a control argument from a kernel buffer back to the caller
+ * @param args Argument pointer handed over by the caller
+ * @param kbuf Kernel buffer holding the argument
+ * @param size Size of the argument in bytes
+ * @return rt_err_t RT_EOK on success, -RT_EFAULT if args is not accessible
+ *
+ * On RT-Smart the result is written back with lwp_put_to_user() instead of
+ * storing it through the raw pointer. Kernel callers keep passing kernel
+ * addresses, which are written as before.
+ */
+static rt_err_t soft_rtc_copy_out(void *args, void *kbuf, size_t size)
+{
+#if defined(RT_USING_LWP) && defined(ARCH_MM_MMU)
+    if (soft_rtc_arg_in_user_space(args))
+    {
+        if (!lwp_user_accessable(args, size) ||
+            lwp_put_to_user(args, kbuf, size) != size)
+        {
+            return -RT_EFAULT;
+        }
+
+        return RT_EOK;
+    }
+#endif
+
+    rt_memcpy(args, kbuf, size);
+
+    return RT_EOK;
+}
+
 /**
  * @brief RTC device control function
  * @param dev Pointer to RTC device
  * @param cmd Control command (RT_DEVICE_CTRL_RTC_*)
  * @param args Command arguments (varies by command)
- * @return rt_err_t RT_EOK on success, -RT_EINVAL on error
+ * @return rt_err_t RT_EOK on success, -RT_EINVAL on error, -RT_EFAULT if args
+ *         is a user pointer that cannot be accessed by the calling process
  *
  * This function handles various RTC control commands including:
  * - RT_DEVICE_CTRL_RTC_GET_TIME: Get current time as time_t
@@ -185,11 +273,9 @@ static void get_rtc_time(struct timespec *ts)
  */
 static rt_err_t soft_rtc_control(rt_device_t dev, int cmd, void *args)
 {
-    time_t *t;
-    struct timeval *tv;
-    struct timespec *ts;
     struct timespec ts_temp;
     rt_base_t level;
+    rt_err_t ret;
 
     RT_ASSERT(dev != RT_NULL);
 
@@ -202,67 +288,100 @@ static rt_err_t soft_rtc_control(rt_device_t dev, int cmd, void *args)
     {
     case RT_DEVICE_CTRL_RTC_GET_TIME:
     {
-        t = (time_t *)args;
+        time_t t;
+
         get_rtc_time(&ts_temp);
-        *t = ts_temp.tv_sec;
-        break;
+        t = ts_temp.tv_sec;
+        return soft_rtc_copy_out(args, &t, sizeof(t));
     }
     case RT_DEVICE_CTRL_RTC_SET_TIME:
     {
-        t = (time_t *)args;
-        ts_temp.tv_sec = *t;
+        time_t t;
+
+        ret = soft_rtc_copy_in(&t, args, sizeof(t));
+        if (ret != RT_EOK)
+        {
+            return ret;
+        }
+        ts_temp.tv_sec = t;
         set_rtc_time(&ts_temp);
         break;
     }
 #ifdef RT_USING_ALARM
     case RT_DEVICE_CTRL_RTC_GET_ALARM:
-        *((struct rt_rtc_wkalarm *)args) = wkalarm;
-        break;
+        return soft_rtc_copy_out(args, &wkalarm, sizeof(wkalarm));
     case RT_DEVICE_CTRL_RTC_SET_ALARM:
-        wkalarm = *((struct rt_rtc_wkalarm *)args);
+    {
+        struct rt_rtc_wkalarm alarm;
+
+        ret = soft_rtc_copy_in(&alarm, args, sizeof(alarm));
+        if (ret != RT_EOK)
+        {
+            return ret;
+        }
+        wkalarm = alarm;
         soft_rtc_alarm_update(&wkalarm);
         break;
+    }
 #endif
     case RT_DEVICE_CTRL_RTC_GET_TIMEVAL:
     {
-        tv = (struct timeval *)args;
+        struct timeval tv;
+
+        rt_memset(&tv, 0, sizeof(tv));
         get_rtc_time(&ts_temp);
-        tv->tv_sec = ts_temp.tv_sec;
-        tv->tv_usec = ts_temp.tv_nsec / 1000;
-        break;
+        tv.tv_sec = ts_temp.tv_sec;
+        tv.tv_usec = ts_temp.tv_nsec / 1000;
+        return soft_rtc_copy_out(args, &tv, sizeof(tv));
     }
     case RT_DEVICE_CTRL_RTC_SET_TIMEVAL:
     {
-        tv = (struct timeval *)args;
-        ts_temp.tv_sec = tv->tv_sec;
-        ts_temp.tv_nsec = tv->tv_usec * 1000;
+        struct timeval tv;
+
+        ret = soft_rtc_copy_in(&tv, args, sizeof(tv));
+        if (ret != RT_EOK)
+        {
+            return ret;
+        }
+        ts_temp.tv_sec = tv.tv_sec;
+        ts_temp.tv_nsec = tv.tv_usec * 1000;
         set_rtc_time(&ts_temp);
         break;
     }
     case RT_DEVICE_CTRL_RTC_GET_TIMESPEC:
     {
-        ts = (struct timespec *)args;
-        get_rtc_time(ts);
-        break;
+        struct timespec ts;
+
+        rt_memset(&ts, 0, sizeof(ts));
+        get_rtc_time(&ts);
+        return soft_rtc_copy_out(args, &ts, sizeof(ts));
     }
     case RT_DEVICE_CTRL_RTC_SET_TIMESPEC:
     {
-        ts = (struct timespec *)args;
-        set_rtc_time(ts);
+        struct timespec ts;
+
+        ret = soft_rtc_copy_in(&ts, args, sizeof(ts));
+        if (ret != RT_EOK)
+        {
+            return ret;
+        }
+        set_rtc_time(&ts);
         break;
     }
     case RT_DEVICE_CTRL_RTC_GET_TIMERES:
     {
-        ts = (struct timespec *)args;
+        struct timespec ts;
+
+        rt_memset(&ts, 0, sizeof(ts));
         level = rt_spin_lock_irqsave(&_spinlock);
-        ts->tv_sec = 0;
+        ts.tv_sec = 0;
 #ifdef RT_USING_CLOCK_TIME
-        ts->tv_nsec = (rt_clock_time_get_res_scaled() / RT_CLOCK_TIME_RESMUL);
+        ts.tv_nsec = (rt_clock_time_get_res_scaled() / RT_CLOCK_TIME_RESMUL);
 #else
-        ts->tv_nsec = (1000UL * 1000 * 1000) / RT_TICK_PER_SECOND;
+        ts.tv_nsec = (1000UL * 1000 * 1000) / RT_TICK_PER_SECOND;
 #endif
         rt_spin_unlock_irqrestore(&_spinlock, level);
-        break;
+        return soft_rtc_copy_out(args, &ts, sizeof(ts));
     }
     default:
         return -RT_EINVAL;
