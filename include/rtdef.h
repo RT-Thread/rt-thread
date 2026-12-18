@@ -757,6 +757,28 @@ typedef struct rt_cpu *rt_cpu_t;
 #define rt_current_thread rt_thread_self()
 
 struct rt_thread;
+struct rt_completion;
+
+#ifdef RT_USING_DEVICE_IPC
+/**
+ * Private arbitration state of the completion wait of a thread, kept in
+ * thread->completion_wait_state and written under the scheduler lock only.
+ *
+ * The state separates the outcome of *this* wait from the shared completion
+ * word, so that a waiter which was already delivered never reads nor writes
+ * the shared completed flag again, and a done event published for the next
+ * wait can never be swallowed by the previous waiter.
+ *
+ * RT_COMPLETION_WAIT_NONE       not waiting on any completion
+ * RT_COMPLETION_WAIT_PENDING    registered on a completion, still waiting
+ * RT_COMPLETION_WAIT_DELIVERED  a producer claimed and delivered this wait
+ * RT_COMPLETION_WAIT_REVOKED    rt_completion_detach_thread() aborted this wait
+ */
+#define RT_COMPLETION_WAIT_NONE      0
+#define RT_COMPLETION_WAIT_PENDING   1
+#define RT_COMPLETION_WAIT_DELIVERED 2
+#define RT_COMPLETION_WAIT_REVOKED   3
+#endif /* RT_USING_DEVICE_IPC */
 
 /**
  * interrupt/exception frame handling
@@ -881,6 +903,28 @@ struct rt_thread
     RT_SCHED_THREAD_CTX
     struct rt_timer             thread_timer;           /**< built-in thread timer */
     rt_thread_cleanup_t         cleanup;                /**< cleanup function when thread exit */
+
+#ifdef RT_USING_DEVICE_IPC
+    /* completion that this thread is suspended on, so that the reference can
+     * be invalidated before the thread object is reclaimed. It is written and
+     * read under the scheduler lock only. */
+    struct rt_completion *pending_completion;
+    /* outcome of the completion wait of this thread, one of
+     * RT_COMPLETION_WAIT_*. It is private to the waiter and to the producers
+     * that claim it, so a delivery never has to touch the shared completed
+     * flag of the completion. Written and read under the scheduler lock only. */
+    rt_uint8_t completion_wait_state;
+    /* errno this very wait has to report once it is delivered, snapshotted by
+     * the producer that claimed it. A thread timer that already left the timer
+     * list can still run _thread_timeout() afterwards and overwrite
+     * thread->error, so the delivery result must not be read back from the
+     * thread errno. Written and read under the scheduler lock only. */
+    rt_err_t completion_delivered_errno;
+    /* RT_TRUE when the producer passed an explicit, non negative errno. A
+     * negative argument never updates the errno of the waiter, so the value
+     * snapshotted above then is the errno the waiter carried at delivery. */
+    rt_uint8_t completion_delivered_errno_set;
+#endif /* RT_USING_DEVICE_IPC */
 
 #ifdef RT_USING_MUTEX
     /* object for IPC */
