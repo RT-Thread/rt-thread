@@ -40,10 +40,14 @@ struct rt_workqueue
     rt_list_t      delayed_list;
     struct rt_work *work_current; /* current work */
 
-    struct rt_semaphore sem;
+    rt_list_t cancel_waiters;
+    rt_list_t running_node; /* linked only while executing a callback */
     rt_thread_t    work_thread;
     struct rt_spinlock spinlock;
     struct rt_completion wakeup_completion;
+    struct rt_completion stopped;
+    rt_bool_t stopping;
+    rt_bool_t shutdown_waiter;
 };
 
 struct rt_work
