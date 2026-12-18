@@ -402,6 +402,12 @@ rt_err_t smc911x_emac_tx(rt_device_t dev, struct pbuf *p)
     emac = SMC911X_EMAC_DEVICE(dev);
     RT_ASSERT(emac != RT_NULL);
 
+    if (p == RT_NULL || p->tot_len > sizeof(tx_buf) ||
+        p->tot_len > LAN9118_TXC_A_BS_MAX)
+    {
+        return -RT_EINVAL;
+    }
+
     /* copy pbuf to a whole ETH frame */
     pbuf_copy_partial(p, tx_buf, p->tot_len, 0);
 
