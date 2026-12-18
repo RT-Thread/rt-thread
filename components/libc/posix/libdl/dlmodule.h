@@ -17,6 +17,8 @@
 #define RT_DLMODULE_STAT_RUNNING    0x01
 #define RT_DLMODULE_STAT_CLOSING    0x02
 #define RT_DLMODULE_STAT_CLOSED     0x03
+#define RT_DLMODULE_STAT_DESTROYING 0x04
+#define RT_DLMODULE_STAT_LOADING    0x05
 
 struct rt_dlmodule;
 typedef void* rt_addr_t;
@@ -67,6 +69,35 @@ struct rt_dlmodule_ops
 
 struct rt_dlmodule *dlmodule_create(void);
 rt_err_t dlmodule_destroy(struct rt_dlmodule* module);
+
+/**
+ * @brief the context a cancellable load publishes its unpublished module to.
+ *
+ * @note Every member is guarded by the module object list lock, which is the
+ *       lock the canceller takes as well. That makes cancelling a load and
+ *       publishing its first reference mutually exclusive: a load that was
+ *       cancelled can never publish.
+ */
+struct dlmodule_load_ctx
+{
+    struct rt_dlmodule *module; /**< the module or reference owned by this load */
+    rt_bool_t aborted;          /**< the load was cancelled */
+    rt_bool_t reaped;           /**< a reclaimer took the module over */
+};
+
+struct rt_dlmodule *dlmodule_load_ctx(const char *filename, struct dlmodule_load_ctx *ctx);
+rt_err_t dlmodule_reclaim(struct dlmodule_load_ctx *ctx);
+
+/* Provided by dlopen.c. A thread that is closed or deleted cannot drop the
+ * dlopen() reservation it owns, and a thread that is destroyed can no longer
+ * run the load it started. */
+void rt_dlopen_thread_cleanup(rt_thread_t thread);
+void rt_dlopen_thread_gone(rt_thread_t thread);
+
+/* Roll back what cancelled loads left behind. RT_EOK when nothing is left,
+ * -RT_EBUSY while a cancelled flow may still be running, and -RT_ERROR when a
+ * rollback or a close failed: the ownership is kept and retried later. */
+rt_err_t rt_dlopen_reclaim(void);
 
 struct rt_dlmodule *dlmodule_self(void);
 
