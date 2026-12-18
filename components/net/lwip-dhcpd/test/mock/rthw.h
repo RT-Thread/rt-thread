@@ -1,0 +1,1 @@
+/* The WLAN protocol layer does not call hardware APIs. */
