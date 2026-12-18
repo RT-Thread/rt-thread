@@ -522,6 +522,10 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
 #ifdef BSP_SPI_USING_DMA
         const rt_uint8_t *dma_send_buf = send_buf;
         rt_uint8_t *dma_recv_buf = recv_buf;
+#if defined(SOC_SERIES_STM32H7) || defined(SOC_SERIES_STM32F7)
+        rt_size_t dma_send_len = send_length;
+        rt_size_t dma_recv_len = send_length;
+#endif
 
         rt_uint8_t *aligned_send_buf = RT_NULL;
         rt_uint8_t *aligned_recv_buf = RT_NULL;
@@ -538,23 +542,83 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
         rt_bool_t use_rx_dma = RT_FALSE;
 #endif /* BSP_SPI_RX_USING_DMA */
 
-
         if (!async_allowed)
         {
-            use_rx_dma = use_tx_dma = dma_eligible = RT_FALSE;
+            use_rx_dma = use_tx_dma = RT_FALSE;
         }
+        else if (message->send_buf && message->recv_buf)
+        {
+            /* Full-duplex DMA requires both TX and RX DMA channels. */
+            if (!(use_tx_dma && use_rx_dma))
+            {
+                use_tx_dma = RT_FALSE;
+                use_rx_dma = RT_FALSE;
+            }
+        }
+        else if (message->send_buf)
+        {
+            use_rx_dma = RT_FALSE;
+        }
+        else if (message->recv_buf)
+        {
+#if !defined(SOC_SERIES_STM32H7) && !defined(SOC_SERIES_STM32H7RS) && \
+    !defined(SOC_SERIES_STM32H5) && !defined(SOC_SERIES_STM32U5) &&   \
+    !defined(SOC_SERIES_STM32N6) && !defined(SOC_SERIES_STM32WBA)
+            /*
+             * On legacy STM32 SPI HALs, 2-line master HAL_SPI_Receive_DMA()
+             * delegates to HAL_SPI_TransmitReceive_DMA() to clock dummy bytes,
+             * which requires an active TX DMA channel as well.
+             */
+            if (use_rx_dma &&
+                spi_handle->Init.Mode == SPI_MODE_MASTER &&
+                spi_handle->Init.Direction == SPI_DIRECTION_2LINES &&
+                (!use_tx_dma || spi_handle->hdmatx == RT_NULL))
+            {
+                use_rx_dma = RT_FALSE;
+            }
+#endif
+            use_tx_dma = RT_FALSE;
+        }
+        else
+        {
+            use_tx_dma = RT_FALSE;
+            use_rx_dma = RT_FALSE;
+        }
+
+        dma_eligible = (use_tx_dma || use_rx_dma);
 
         if (dma_eligible)
         {
 #if defined(SOC_SERIES_STM32H7) || defined(SOC_SERIES_STM32F7)
-            const rt_uint8_t align_size = 32;
+            const rt_size_t align_size = 32;
+            const rt_size_t aligned_len = RT_ALIGN(send_length, align_size);
+            const rt_bool_t rx_need_bounce = (!RT_IS_ALIGN((rt_ubase_t)recv_buf, align_size) ||
+                                              !RT_IS_ALIGN(send_length, align_size));
 #else
-            const rt_uint8_t align_size = 4;
+            const rt_size_t align_size = 4;
+            const rt_size_t aligned_len = send_length;
+            const rt_bool_t rx_need_bounce = !RT_IS_ALIGN((rt_ubase_t)recv_buf, align_size);
+#endif
+            const rt_bool_t tx_need_bounce = (send_buf && use_tx_dma &&
+                                              !RT_IS_ALIGN((rt_ubase_t)send_buf, align_size));
+            const rt_bool_t rx_use_bounce = (recv_buf && use_rx_dma && rx_need_bounce);
+#if defined(SOC_SERIES_STM32H7) && defined(SPI6)
+            /*
+             * SPI6 on STM32H7 uses BDMA, which can only access D3 SRAM4.
+             * Avoid bouncing through the default heap (typically AXI/D2 SRAM)
+             * and fall back to interrupt/polling instead.
+             */
+            if (spi_handle->Instance == SPI6 && (tx_need_bounce || rx_use_bounce))
+            {
+                use_tx_dma = RT_FALSE;
+                use_rx_dma = RT_FALSE;
+                dma_eligible = RT_FALSE;
+            }
 #endif
             /* Prepare DMA buffers only if the corresponding DMA will be used */
-            if (send_buf && use_tx_dma && !RT_IS_ALIGN((rt_uint32_t)send_buf, align_size))
+            if (dma_eligible && tx_need_bounce)
             {
-                aligned_send_buf = rt_malloc_align(send_length, align_size);
+                aligned_send_buf = rt_malloc_align(aligned_len, align_size);
                 if (aligned_send_buf == RT_NULL)
                 {
                     state = HAL_ERROR;
@@ -563,11 +627,14 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
                 }
                 rt_memcpy(aligned_send_buf, send_buf, send_length);
                 dma_send_buf = aligned_send_buf;
+#if defined(SOC_SERIES_STM32H7) || defined(SOC_SERIES_STM32F7)
+                dma_send_len = aligned_len;
+#endif
             }
 
-            if (recv_buf && use_rx_dma && !RT_IS_ALIGN((rt_uint32_t)recv_buf, align_size))
+            if (dma_eligible && rx_use_bounce)
             {
-                aligned_recv_buf = rt_malloc_align(send_length, align_size);
+                aligned_recv_buf = rt_malloc_align(aligned_len, align_size);
                 if (aligned_recv_buf == RT_NULL)
                 {
                     state = HAL_ERROR;
@@ -575,17 +642,21 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
                     goto transfer_cleanup;
                 }
                 dma_recv_buf = aligned_recv_buf;
+#if defined(SOC_SERIES_STM32H7) || defined(SOC_SERIES_STM32F7)
+                dma_recv_len = aligned_len;
+#endif
             }
 
 #if defined(SOC_SERIES_STM32H7) || defined(SOC_SERIES_STM32F7)
-            // D-Cache maintenance for buffers that will be used by DMA
-            if (dma_send_buf)
+            /* D-Cache flush for TX DMA and full-duplex RX DMA buffers.
+             * Receive-only RX DMA is flushed right after preloading 0xFF dummy bytes. */
+            if (use_tx_dma && dma_send_buf)
             {
-                rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, (void *)dma_send_buf, send_length);
+                rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, (void *)dma_send_buf, dma_send_len);
             }
-            if (dma_recv_buf)
+            if (use_rx_dma && dma_recv_buf && message->send_buf)
             {
-                rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, dma_recv_buf, send_length);
+                rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, dma_recv_buf, dma_recv_len);
             }
 #endif
         }
@@ -677,6 +748,9 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
 #ifdef BSP_SPI_USING_DMA
             if (use_rx_dma)
             {
+#if defined(SOC_SERIES_STM32H7) || defined(SOC_SERIES_STM32F7)
+                rt_hw_cpu_dcache_ops(RT_HW_CACHE_FLUSH, dma_recv_buf, dma_recv_len);
+#endif
                 state = HAL_SPI_Receive_DMA(spi_handle, dma_recv_buf, send_length);
             }
             else
@@ -772,11 +846,14 @@ static rt_ssize_t spixfer(struct rt_spi_device *device, struct rt_spi_message *m
         /* Post-transfer processing */
         if (state == HAL_OK)
         {
+#if defined(SOC_SERIES_STM32H7) || defined(SOC_SERIES_STM32F7)
+            if (use_rx_dma && dma_recv_buf != RT_NULL)
+            {
+                rt_hw_cpu_dcache_ops(RT_HW_CACHE_INVALIDATE, dma_recv_buf, dma_recv_len);
+            }
+#endif
             if (aligned_recv_buf != RT_NULL)
             {
-#if defined(SOC_SERIES_STM32H7) || defined(SOC_SERIES_STM32F7)
-                rt_hw_cpu_dcache_ops(RT_HW_CACHE_INVALIDATE, aligned_recv_buf, send_length);
-#endif
                 rt_memcpy(recv_buf, aligned_recv_buf, send_length);
             }
         }
