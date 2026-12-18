@@ -321,6 +321,8 @@ struct rt_serial_rx_fifo
     rt_size_t rx_cpt_index;
 
     rt_atomic_t rx_timeout;
+
+    rt_atomic_t ref_count;
 };
 
 /**
@@ -338,6 +340,10 @@ struct rt_serial_tx_fifo
     rt_atomic_t tx_timeout;
 
     rt_atomic_t activated;
+
+    rt_atomic_t ref_count;
+    rt_size_t hw_users;
+    struct rt_completion hw_idle;
 };
 
 /**
@@ -381,6 +387,9 @@ struct rt_uart_ops
     rt_err_t (*configure)(struct rt_serial_device       *serial,
                           struct serial_configure       *cfg);
 
+    /* RT_DEVICE_CTRL_CLR_INT must stop interrupt and DMA buffer access
+     * for the selected direction before returning.
+     */
     rt_err_t (*control)(struct rt_serial_device         *serial,
                                             int          cmd,
                                             void        *arg);
