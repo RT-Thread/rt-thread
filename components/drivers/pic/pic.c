@@ -245,7 +245,7 @@ int rt_pic_config_irq(struct rt_pic *pic, int irq_index, int hwirq)
 {
     int irq;
 
-    if (pic && hwirq >= 0)
+    if (pic && irq_index >= 0 && (rt_size_t)irq_index < pic->irq_nr && hwirq >= 0)
     {
         irq = pic->irq_start + irq_index;
 
