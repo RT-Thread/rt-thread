@@ -39,7 +39,7 @@ struct rtc_device_object
 };
 
 #ifdef RT_USING_ALARM
-static rt_err_t rtc_alarm_time_set(struct rtc_device_object* p_dev);
+static rt_err_t rtc_alarm_time_set(const struct rt_rtc_wkalarm *wkalarm);
 static int rt_rtc_alarm_init(void);
 static RTC_AlarmTypeDef Alarm_InitStruct = { 0 };
 #endif
@@ -383,9 +383,16 @@ static rt_err_t stm32_rtc_get_alarm(struct rt_rtc_wkalarm *alarm)
 static rt_err_t stm32_rtc_set_alarm(struct rt_rtc_wkalarm *alarm)
 {
 #ifdef RT_USING_ALARM
+    rt_err_t result;
+
     LOG_D("RT_DEVICE_CTRL_RTC_SET_ALARM");
     if (alarm != RT_NULL)
     {
+        result = rtc_alarm_time_set(alarm);
+        if (result != RT_EOK)
+        {
+            return result;
+        }
         rtc_device.wkalarm.enable = alarm->enable;
         rtc_device.wkalarm.tm_hour = alarm->tm_hour;
         rtc_device.wkalarm.tm_min = alarm->tm_min;
@@ -395,15 +402,14 @@ static rt_err_t stm32_rtc_set_alarm(struct rt_rtc_wkalarm *alarm)
         rtc_device.wkalarm.tm_year = alarm->tm_year;
         rtc_device.wkalarm.tm_mon = alarm->tm_mon;
         rtc_device.wkalarm.tm_mday = alarm->tm_mday;
-        rtc_alarm_time_set(&rtc_device);
     }
     else
     {
         LOG_E("RT_DEVICE_CTRL_RTC_SET_ALARM error!!");
         return -RT_ERROR;
     }
-    LOG_D("SET_ALARM %d:%d:%d",alarm->tm_hour,
-        alarm->tm_min, alarm->tm_sec);
+    LOG_D("SET_ALARM %d:%d:%d", alarm->tm_hour,
+          alarm->tm_min, alarm->tm_sec);
     return RT_EOK;
 #else
     return -RT_ERROR;
@@ -422,21 +428,39 @@ static const struct rt_rtc_ops stm32_rtc_ops =
 };
 
 #ifdef RT_USING_ALARM
-void rt_rtc_alarm_enable(void)
+rt_err_t rt_rtc_alarm_enable(void)
 {
-    HAL_RTC_SetAlarm_IT(&RTC_Handler,&Alarm_InitStruct,RTC_FORMAT_BIN);
-    HAL_RTC_GetAlarm(&RTC_Handler,&Alarm_InitStruct,RTC_ALARM_A,RTC_FORMAT_BIN);
+    HAL_StatusTypeDef status = HAL_RTC_SetAlarm_IT(&RTC_Handler, &Alarm_InitStruct, RTC_FORMAT_BIN);
+    if (status == HAL_BUSY)
+    {
+        return -RT_EBUSY;
+    }
+    if (status != HAL_OK)
+    {
+        return -RT_ERROR;
+    }
+    HAL_RTC_GetAlarm(&RTC_Handler, &Alarm_InitStruct, RTC_ALARM_A, RTC_FORMAT_BIN);
     LOG_D("alarm read:%d:%d:%d", Alarm_InitStruct.AlarmTime.Hours,
-        Alarm_InitStruct.AlarmTime.Minutes,
-        Alarm_InitStruct.AlarmTime.Seconds);
+          Alarm_InitStruct.AlarmTime.Minutes,
+          Alarm_InitStruct.AlarmTime.Seconds);
     HAL_NVIC_SetPriority(RTC_Alarm_IRQn, 0x02, 0);
     HAL_NVIC_EnableIRQ(RTC_Alarm_IRQn);
+    return RT_EOK;
 }
 
-void rt_rtc_alarm_disable(void)
+rt_err_t rt_rtc_alarm_disable(void)
 {
-    HAL_RTC_DeactivateAlarm(&RTC_Handler, RTC_ALARM_A);
+    HAL_StatusTypeDef status = HAL_RTC_DeactivateAlarm(&RTC_Handler, RTC_ALARM_A);
+    if (status == HAL_BUSY)
+    {
+        return -RT_EBUSY;
+    }
+    if (status != HAL_OK)
+    {
+        return -RT_ERROR;
+    }
     HAL_NVIC_DisableIRQ(RTC_Alarm_IRQn);
+    return RT_EOK;
 }
 
 static int rt_rtc_alarm_init(void)
@@ -444,32 +468,30 @@ static int rt_rtc_alarm_init(void)
     return RT_EOK;
 }
 
-static rt_err_t rtc_alarm_time_set(struct rtc_device_object* p_dev)
+static rt_err_t rtc_alarm_time_set(const struct rt_rtc_wkalarm *wkalarm)
 {
-    if (p_dev->wkalarm.enable)
+    if (wkalarm->enable)
     {
         Alarm_InitStruct.Alarm = RTC_ALARM_A;
-        Alarm_InitStruct.AlarmTime.Hours = p_dev->wkalarm.tm_hour;
-        Alarm_InitStruct.AlarmTime.Minutes = p_dev->wkalarm.tm_min;
-        Alarm_InitStruct.AlarmTime.Seconds = p_dev->wkalarm.tm_sec;
+        Alarm_InitStruct.AlarmTime.Hours = wkalarm->tm_hour;
+        Alarm_InitStruct.AlarmTime.Minutes = wkalarm->tm_min;
+        Alarm_InitStruct.AlarmTime.Seconds = wkalarm->tm_sec;
 #ifndef SOC_SERIES_STM32F1
         Alarm_InitStruct.AlarmDateWeekDay = RTC_WEEKDAY_MONDAY;
         Alarm_InitStruct.AlarmDateWeekDaySel = RTC_ALARMDATEWEEKDAYSEL_WEEKDAY;
         Alarm_InitStruct.AlarmMask = RTC_ALARMMASK_DATEWEEKDAY;
         Alarm_InitStruct.AlarmSubSecondMask = RTC_ALARMSUBSECONDMASK_NONE;
         Alarm_InitStruct.AlarmTime.TimeFormat = RTC_HOURFORMAT12_AM;
-#endif  /* SOC_SERIES_STM32F1 */
+#endif /* SOC_SERIES_STM32F1 */
         LOG_D("alarm set:%d:%d:%d", Alarm_InitStruct.AlarmTime.Hours,
-            Alarm_InitStruct.AlarmTime.Minutes,
-            Alarm_InitStruct.AlarmTime.Seconds);
-        rt_rtc_alarm_enable();
+              Alarm_InitStruct.AlarmTime.Minutes,
+              Alarm_InitStruct.AlarmTime.Seconds);
+        return rt_rtc_alarm_enable();
     }
     else
     {
-        rt_rtc_alarm_disable();
+        return rt_rtc_alarm_disable();
     }
-
-    return RT_EOK;
 }
 
 void HAL_RTC_AlarmAEventCallback(RTC_HandleTypeDef *hrtc)
