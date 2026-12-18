@@ -400,6 +400,38 @@ sysret_t sys_close(int fd)
 sysret_t sys_ioctl(int fd, unsigned long cmd, void *data)
 {
 #ifdef ARCH_MM_MMU
+#if defined(RT_USING_LWP) && defined(RT_USING_RTC) && defined(RT_USING_DFS_V2)
+    /* ioctl() takes an int command. Check the same bits the driver sees. */
+    if ((rt_uint32_t)cmd >= (rt_uint32_t)RT_DEVICE_CTRL_RTC_GET_TIME &&
+        (rt_uint32_t)cmd <= (rt_uint32_t)RT_DEVICE_CTRL_RTC_GET_TIMERES &&
+        data != RT_NULL && !lwp_in_user_space(data))
+    {
+        struct dfs_file *file;
+        int ret = dfs_file_get_refs(&fd, 1, &file);
+
+        if (ret < 0)
+        {
+            return ret;
+        }
+
+        /* Dispatch on the checked file even if another thread reuses fd. */
+        if (file->vnode && file->vnode->type == FT_DEVICE && file->vnode->data &&
+            ((rt_device_t)file->vnode->data)->type == RT_Device_Class_RTC)
+        {
+            ret = -RT_EFAULT;
+        }
+        else
+        {
+            ret = dfs_file_ioctl(file, cmd, data);
+            if (ret < 0)
+            {
+                ret = dfs_file_fcntl(fd, cmd, (unsigned long)data);
+            }
+        }
+        dfs_file_put_ref(file);
+        return ret;
+    }
+#endif
     if (cmd == F_GETLK || cmd == F_SETLK || cmd == F_SETLKW)
     {
         struct flock lock;
