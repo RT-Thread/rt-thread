@@ -1,0 +1,26 @@
+import os
+from building import *
+from env_package import find_package_path
+
+cwd = GetCurrentDir()
+bsp = os.path.dirname(cwd)
+device = find_package_path(bsp, 'stm32c5_cmsis_driver-v2.1.0', marker='Include/stm32c5xx.h')
+core = find_package_path(bsp, 'stm32_cmsis6_core-v6.3.0', marker='CMSIS/Core/Include/core_cm33.h')
+VariantDir('cmsis_device', os.path.join(device, 'Source'), duplicate=0)
+src = ['board.c', 'cmsis_device/startup_stm32c5a3xx.c',
+       'cmsis_device/Templates/system_stm32c5xx.c']
+path = [cwd, os.path.join(device, 'Include'), os.path.join(core, 'CMSIS', 'Core', 'Include')]
+
+if GetDepend(['BSP_USING_UART2', 'RT_USING_SERIAL_V2']):
+    libraries = os.path.join(bsp, 'libraries')
+    if not os.path.isdir(libraries):
+        libraries = os.path.join(os.path.dirname(bsp), 'libraries')
+    hal = os.path.join(libraries, 'HAL_Drivers')
+    drivers = os.path.join(hal, 'drivers')
+    VariantDir('stm32_drivers', drivers, duplicate=0)
+    src += ['stm32_drivers/drv_usart_v2.c']
+    path += [hal, drivers, os.path.join(drivers, 'config')]
+
+group = DefineGroup('Board', src, depend=[''], CPPPATH=path,
+                    CPPDEFINES=['STM32C5A3xx'])
+Return('group')
