@@ -1,9 +1,20 @@
 /*
+ * Copyright (c) 2026, RT-Thread Development Team
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Change Logs:
+ * Date           Author       Notes
+ * 2026-12-16     RT-Thread    add C5 support and header guard
+ */
+/*
  * Automatically generated file. DO NOT EDIT.
  * Espressif IoT Development Framework (ESP-IDF) Configuration Header
  */
+#ifndef __SDKCONFIG_H__
+#define __SDKCONFIG_H__
+
 #include "rtconfig.h"
-#pragma once
 /*
  * ESP-IDF v6.1 moved the newlib compatibility shims into esp_libc.  They are
  * only enabled when CONFIG_LIBC_NEWLIB is set, otherwise esp_libc declares an
@@ -17,6 +28,8 @@
 #define CONFIG_LOG_VERSION 1
 #ifdef SOC_ESP32_C6
 #include "sdkconfig_c6.h"
+#elif defined(SOC_ESP32_C5)
+#include "sdkconfig_c5.h"
 #else
 #define CONFIG_SOC_ADC_SUPPORTED 1
 #define CONFIG_SOC_DEDICATED_GPIO_SUPPORTED 1
@@ -423,6 +436,10 @@
 #define CONFIG_XTAL_FREQ_40 1
 #define CONFIG_XTAL_FREQ 40
 #if defined(BSP_USING_WIFI) || defined(BSP_USING_BLE)
+#define CONFIG_ESP_WIFI_ENABLED 1
+/* esp_wifi_init() powers the WiFi modem domain up and runs early modem init
+ * only under this switch. */
+#define CONFIG_ESP_PHY_ENABLED 1
 #define CONFIG_LCD_PANEL_IO_FORMAT_BUF_SIZE 32
 #define CONFIG_ESP_NETIF_IP_LOST_TIMER_INTERVAL 120
 #define CONFIG_ESP_NETIF_TCPIP_LWIP 1
@@ -839,3 +856,5 @@
 #define CONFIG_UDP_RECVMBOX_SIZE CONFIG_LWIP_UDP_RECVMBOX_SIZE
 #endif
 #endif
+
+#endif /* __SDKCONFIG_H__ */
