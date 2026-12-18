@@ -329,45 +329,121 @@ static void cancle_delay_work_test01(void)
     rt_workqueue_destroy(queue);
 }
 
-static void repeat_work_test01_fun(struct rt_work *work, void *work_data)
+struct repeat_work_case
 {
-    *((int *)work_data) += 1;
+    struct rt_workqueue *queue;
+    struct rt_work initial;
+    struct rt_work target;
+    rt_err_t submit_result;
+    int count;
+};
+
+static rt_bool_t wait_repeat_queue_idle(struct rt_workqueue *queue)
+{
+    rt_thread_t worker = queue->work_thread;
+    rt_tick_t start = rt_tick_get();
+
+    do
+    {
+        rt_sched_lock_level_t level;
+        rt_bool_t parked;
+
+        rt_sched_lock(&level);
+        parked = (RT_SCHED_CTX(worker).stat & RT_THREAD_SUSPEND_MASK) != 0;
+#ifdef RT_USING_SMP
+        parked = parked && RT_SCHED_CTX(worker).oncpu == RT_CPU_DETACHED;
+#endif
+        rt_sched_unlock(level);
+
+        /* These callbacks never block or submit delayed work. Once the sole
+         * worker parks on its empty queue, no callback can submit more work. */
+        if (parked)
+        {
+            return RT_TRUE;
+        }
+        rt_thread_delay(1);
+    } while (rt_tick_get() - start < RT_TICK_PER_SECOND);
+
+    return RT_FALSE;
+}
+
+static rt_bool_t finish_repeat_queue(struct repeat_work_case *test)
+{
+    rt_bool_t idle = wait_repeat_queue_idle(test->queue);
+
+    uassert_true(idle);
+    if (idle)
+    {
+        uassert_null(test->queue->work_current);
+        uassert_true(rt_list_isempty(&test->queue->work_list));
+        if (test->queue->work_current == RT_NULL)
+        {
+            rt_err_t err = rt_workqueue_cancel_work_sync(test->queue, &test->initial);
+            uassert_int_equal(err, RT_EOK);
+        }
+        rt_workqueue_destroy(test->queue);
+        test->queue = RT_NULL;
+    }
+    return idle;
+}
+
+static void run_repeat_work_test(struct repeat_work_case *test, const char *name,
+                                 rt_uint8_t priority, void (*entry)(struct rt_work *, void *),
+                                 int expected_count)
+{
+    rt_err_t err;
+
+    /* Retain the queue and callback data after a timeout. A later run can
+     * reclaim them once the worker has actually stopped using them. */
+    if (test->queue != RT_NULL && !finish_repeat_queue(test))
+    {
+        return;
+    }
+    test->queue = rt_workqueue_create(name, 2048, priority);
+    uassert_not_null(test->queue);
+    if (test->queue == RT_NULL)
+    {
+        return;
+    }
+
+    test->count = 0;
+    test->submit_result = RT_EOK;
+    rt_work_init(&test->initial, entry, test);
+    err = rt_workqueue_submit_work(test->queue, &test->initial, 0);
+    uassert_int_equal(err, RT_EOK);
+    if (finish_repeat_queue(test))
+    {
+        uassert_int_equal(test->submit_result, RT_EOK);
+        uassert_int_equal(test->count, expected_count);
+    }
+}
+
+static void count_work(struct rt_work *work, void *work_data)
+{
+    struct repeat_work_case *test = work_data;
+
+    test->count++;
+}
+
+static void submit_pending_work_twice(struct rt_work *work, void *work_data)
+{
+    struct repeat_work_case *test = work_data;
+
+    /* The same worker cannot dequeue the target between these submissions. */
+    rt_work_init(&test->target, count_work, test);
+    test->submit_result = rt_workqueue_submit_work(test->queue, &test->target, 0);
+    if (test->submit_result == RT_EOK)
+    {
+        test->submit_result = rt_workqueue_submit_work(test->queue, &test->target, 0);
+    }
 }
 
 static void repeat_work_test01(void)
 {
-    struct rt_workqueue *queue;
-    rt_uint8_t curr_priority;
-    struct rt_work work;
-    volatile int work_flag = 0;
-    rt_err_t err;
+    static struct repeat_work_case test;
 
-    /* 1 lower priority than the current test thread */
-    curr_priority = get_test_thread_priority(1);
-    queue = rt_workqueue_create("test01", 2048, curr_priority);
-    if (queue == RT_NULL)
-    {
-        LOG_E("queue create failed, L:%d", __LINE__);
-        return;
-    }
-    work_flag = 0;
-    rt_work_init(&work, repeat_work_test01_fun, (void *)&work_flag);
-    /* Multiple submissions of the same work */
-    err = rt_workqueue_submit_work(queue, &work, 0);
-    uassert_int_equal(err, RT_EOK);
-
-    /* The same work, before it is executed, can be submitted repeatedly and executed only once */
-    err = rt_workqueue_submit_work(queue, &work, 0);
-    if (err != RT_EOK)
-    {
-        LOG_E("L:%d err. %d", __LINE__, err);
-    }
-    rt_thread_delay(100);
-    /* Check if it was executed only once */
-    uassert_int_equal(work_flag, 1);
-
-    rt_thread_delay(100);
-    rt_workqueue_destroy(queue);
+    run_repeat_work_test(&test, "test01", get_test_thread_priority(1),
+                         submit_pending_work_twice, 1);
 }
 
 static void repeat_work_test02_fun(struct rt_work *work, void *work_data)
@@ -413,47 +489,23 @@ static void repeat_work_test02(void)
     rt_workqueue_destroy(queue);
 }
 
-static struct rt_workqueue *queue_3;
-
 static void repeat_work_test03_fun(struct rt_work *work, void *work_data)
 {
-    int *work_flag = (int *)work_data;
-    (*work_flag) += 1;
-    rt_kprintf("work_flag:%d\n", *work_flag);
-    if (*work_flag < 20)
+    struct repeat_work_case *test = work_data;
+
+    test->count++;
+    if (test->count < 20)
     {
-        rt_workqueue_submit_work(queue_3, work, 0);
+        test->submit_result = rt_workqueue_submit_work(test->queue, work, 0);
     }
 }
 
 static void repeat_work_test03(void)
 {
-    rt_uint8_t curr_priority;
-    struct rt_work work;
-    volatile int work_flag = 0;
-    rt_err_t err;
+    static struct repeat_work_case test;
 
-    /* 1 priority higher than current test thread */
-    curr_priority = get_test_thread_priority(-1);
-    queue_3 = rt_workqueue_create("test03", 2048, curr_priority);
-    if (queue_3 == RT_NULL)
-    {
-        LOG_E("queue create failed, L:%d", __LINE__);
-        return;
-    }
-    rt_work_init(&work, repeat_work_test03_fun, (void *)&work_flag);
-    /* Submit work with high queue priority that will be executed immediately */
-    err = rt_workqueue_submit_work(queue_3, &work, 0);
-    uassert_int_equal(err, RT_EOK);
-
-    /* Wait for the work to be executed 20 times with a timeout */
-    err = rt_workqueue_cancel_work_sync(queue_3, &work);
-    uassert_int_equal(err, RT_EOK);
-
-    /* Check if the work was executed 20 times */
-    uassert_int_equal(work_flag, 20);
-
-    rt_workqueue_destroy(queue_3);
+    run_repeat_work_test(&test, "test03", get_test_thread_priority(-1),
+                         repeat_work_test03_fun, 20);
 }
 
 static void repeat_delay_work_test01_fun(struct rt_work *work, void *work_data)
