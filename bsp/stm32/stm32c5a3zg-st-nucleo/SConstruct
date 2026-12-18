@@ -1,0 +1,20 @@
+import os
+import sys
+import rtconfig
+
+RTT_ROOT = os.getenv('RTT_ROOT', os.path.abspath('../../..'))
+sys.path.append(os.path.join(RTT_ROOT, 'tools'))
+from building import *
+
+DefaultEnvironment(tools=[])
+env = Environment(tools=['mingw'],
+                  AS=rtconfig.AS, ASFLAGS=rtconfig.AFLAGS,
+                  CC=rtconfig.CC, CFLAGS=rtconfig.CFLAGS,
+                  CXX=rtconfig.CXX, CXXFLAGS=rtconfig.CXXFLAGS,
+                  AR=rtconfig.AR, ARFLAGS='-rc',
+                  LINK=rtconfig.LINK, LINKFLAGS=rtconfig.LFLAGS)
+env.PrependENVPath('PATH', rtconfig.EXEC_PATH)
+Export('RTT_ROOT', 'env', 'rtconfig')
+
+objs = PrepareBuilding(env, RTT_ROOT, has_libcpu=False)
+DoBuilding('rt-thread.' + rtconfig.TARGET_EXT, objs)

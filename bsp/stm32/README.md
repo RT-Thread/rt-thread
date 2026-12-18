@@ -4,6 +4,8 @@ STM32 系列 BSP 目前支持情况如下表所示：
 
 | **BSP 文件夹名称**                                                  | **开发板名称**                                         |
 |:-------------------------------------------------------------- |:------------------------------------------------- |
+| **C5 系列**                                                      |                                                   |
+| [stm32c5a3zg-st-nucleo](stm32c5a3zg-st-nucleo)                 | ST 官方 NUCLEO-C5A3ZG 开发板                          |
 | **F0 系列**                                                      |                                                   |
 | [stm32f072-st-nucleo](stm32f072-st-nucleo)                     | ST 官方 STM32F072-nucleo 开发板                        |
 | [stm32f091-st-nucleo](stm32f091-st-nucleo)                     | ST 官方 STM32F091-nucleo 开发板                        |
