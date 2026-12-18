@@ -241,7 +241,10 @@ static rt_err_t _inline_can_config(struct rt_can_device *can, struct can_configu
     }
 #endif
     /* default filter config */
-    HAL_FDCAN_ConfigFilter(&pdrv_can->fdcanHandle, &pdrv_can->FilterConfig);
+    if (HAL_FDCAN_ConfigFilter(&pdrv_can->fdcanHandle, &pdrv_can->FilterConfig) != HAL_OK)
+    {
+        return -RT_ERROR;
+    }
     /* FIFO RX INT */
     HAL_FDCAN_ActivateNotification(&pdrv_can->fdcanHandle, FDCAN_IT_RX_FIFO0_NEW_MESSAGE, 0);
     /*init fdcan tx header*/
@@ -270,23 +273,18 @@ static rt_err_t _inline_can_filter_config(stm32_fdcan_t *pdrv_can, struct rt_can
     /* get default filter */
     for (tmp_i32IndexCount = 0; tmp_i32IndexCount < puser_can_filter_config->count; tmp_i32IndexCount++)
     {
-        pdrv_can->FilterConfig.FilterIndex = puser_can_filter_config->items[tmp_i32IndexCount].hdr_bank;
-        pdrv_can->FilterConfig.FilterID1 = puser_can_filter_config->items[tmp_i32IndexCount].id;
-        pdrv_can->FilterConfig.FilterID2 = puser_can_filter_config->items[tmp_i32IndexCount].mask;
-        if (puser_can_filter_config->items[tmp_i32IndexCount].ide == RT_CAN_EXTID)
-        {
-            pdrv_can->FilterConfig.IdType = FDCAN_EXTENDED_ID;
-        }
-        else
-        {
-            pdrv_can->FilterConfig.IdType = FDCAN_STANDARD_ID;
-        }
-        pdrv_can->FilterConfig.FilterType = FDCAN_FILTER_MASK;
-        pdrv_can->FilterConfig.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
-        if (HAL_FDCAN_ConfigFilter(&pdrv_can->fdcanHandle, &pdrv_can->FilterConfig) != HAL_OK)
+        FDCAN_FilterTypeDef filter = pdrv_can->FilterConfig;
+        filter.FilterIndex = puser_can_filter_config->items[tmp_i32IndexCount].hdr_bank;
+        filter.FilterID1 = puser_can_filter_config->items[tmp_i32IndexCount].id;
+        filter.FilterID2 = puser_can_filter_config->items[tmp_i32IndexCount].mask;
+        filter.IdType = puser_can_filter_config->items[tmp_i32IndexCount].ide == RT_CAN_EXTID ? FDCAN_EXTENDED_ID : FDCAN_STANDARD_ID;
+        filter.FilterType = FDCAN_FILTER_MASK;
+        filter.FilterConfig = puser_can_filter_config->actived ? FDCAN_FILTER_TO_RXFIFO0 : FDCAN_FILTER_DISABLE;
+        if (HAL_FDCAN_ConfigFilter(&pdrv_can->fdcanHandle, &filter) != HAL_OK)
         {
             return -RT_ERROR;
         }
+        pdrv_can->FilterConfig = filter;
     }
     return RT_EOK;
 }
@@ -413,14 +411,14 @@ static rt_err_t _inline_can_control(struct rt_can_device *can, int cmd, void *ar
         if (RT_NULL == arg)
         {
             /* default filter config */
-            HAL_FDCAN_ConfigFilter(&pdrv_can->fdcanHandle, &pdrv_can->FilterConfig);
+            if (HAL_FDCAN_ConfigFilter(&pdrv_can->fdcanHandle, &pdrv_can->FilterConfig) != HAL_OK)
+            {
+                return -RT_ERROR;
+            }
+            return RT_EOK;
         }
-        else
-        {
-            filter_cfg = (struct rt_can_filter_config *)arg;
-            _inline_can_filter_config(pdrv_can, filter_cfg);
-        }
-        break;
+        filter_cfg = (struct rt_can_filter_config *)arg;
+        return _inline_can_filter_config(pdrv_can, filter_cfg);
     case RT_CAN_CMD_SET_MODE:
         argval = (rt_uint32_t)arg;
         if (argval != RT_CAN_MODE_NORMAL &&
@@ -432,8 +430,16 @@ static rt_err_t _inline_can_control(struct rt_can_device *can, int cmd, void *ar
         }
         if (argval != pdrv_can->device.config.mode)
         {
-            pdrv_can->device.config.mode = argval;
-            return _inline_can_config(&pdrv_can->device, &pdrv_can->device.config);
+            struct can_configure cfg = pdrv_can->device.config;
+            rt_err_t result;
+
+            cfg.mode = argval;
+            result = _inline_can_config(&pdrv_can->device, &cfg);
+            if (result == RT_EOK)
+            {
+                pdrv_can->device.config.mode = cfg.mode;
+            }
+            return result;
         }
         break;
     case RT_CAN_CMD_SET_BAUD:
@@ -445,8 +451,16 @@ static rt_err_t _inline_can_control(struct rt_can_device *can, int cmd, void *ar
         }
         if (argval != pdrv_can->device.config.baud_rate)
         {
-            pdrv_can->device.config.baud_rate = argval;
-            return _inline_can_config(&pdrv_can->device, &pdrv_can->device.config);
+            struct can_configure cfg = pdrv_can->device.config;
+            rt_err_t result;
+
+            cfg.baud_rate = argval;
+            result = _inline_can_config(&pdrv_can->device, &cfg);
+            if (result == RT_EOK)
+            {
+                pdrv_can->device.config.baud_rate = cfg.baud_rate;
+            }
+            return result;
         }
         break;
 
@@ -558,8 +572,16 @@ static rt_err_t _inline_can_control(struct rt_can_device *can, int cmd, void *ar
         }
         if (argval != pdrv_can->device.config.baud_rate_fd)
         {
-            pdrv_can->device.config.baud_rate_fd = argval;
-            return _inline_can_config(&pdrv_can->device, &pdrv_can->device.config);
+            struct can_configure cfg = pdrv_can->device.config;
+            rt_err_t result;
+
+            cfg.baud_rate_fd = argval;
+            result = _inline_can_config(&pdrv_can->device, &cfg);
+            if (result == RT_EOK)
+            {
+                pdrv_can->device.config.baud_rate_fd = cfg.baud_rate_fd;
+            }
+            return result;
         }
         break;
     }

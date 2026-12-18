@@ -731,7 +731,6 @@ static rt_ssize_t mcan_sendmsg(struct rt_can_device *device, const void *buf, rt
     stc_mcan_tx_msg_t ll_tx_msg = { 0 };
     struct rt_can_msg *tx_msg;
     /* LL submission result distinguishes a full FIFO from invalid parameters. */
-    int32_t ll_result;
     int32_t ll_ret;
 
     RT_ASSERT(device);
@@ -770,12 +769,12 @@ static rt_ssize_t mcan_sendmsg(struct rt_can_device *device, const void *buf, rt
 #endif
 
     rt_memcpy(ll_tx_msg.au8Data, tx_msg->data, m_mcan_data_size[ll_tx_msg.DLC]);
-    ll_result = MCAN_AddMsgToTxFifoQueue(hard->instance, &ll_tx_msg);
-    if (ll_result == LL_ERR_BUF_FULL)
+    ll_ret = MCAN_AddMsgToTxFifoQueue(hard->instance, &ll_tx_msg);
+    if (ll_ret == LL_ERR_BUF_FULL)
     {
         return -RT_EBUSY;
     }
-    if (ll_result != LL_OK)
+    if (ll_ret != LL_OK)
     {
         return -RT_ERROR;
     }
