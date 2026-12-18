@@ -1,0 +1,26 @@
+config RT_USING_HOSTNAME
+    bool "Enable system hostname"
+    default n
+
+config RT_HOSTNAME
+    string "Default system hostname"
+    depends on RT_USING_HOSTNAME
+    default "r" if RT_NAME_MAX <= 2
+    default "rt" if RT_NAME_MAX <= 3
+    default "rtt" if RT_NAME_MAX < 9
+    default "rtthread"
+    help
+        Use 1 to RT_NAME_MAX - 1 printable ASCII characters without spaces.
+        The default scales with RT_NAME_MAX so it fits every BSP:
+        "r" (sizeof = 2) when RT_NAME_MAX is 2, "rt" (sizeof = 3) when it is
+        3, "rtt" (sizeof = 4) when it is at most 8, and "rtthread"
+        (sizeof = 9) when it is at least 9.
+        Adjust this value if needed, keeping sizeof(the string, including the
+        trailing NUL) <= RT_NAME_MAX.
+
+config RT_USING_HOSTNAME_MSH
+    bool "Provide msh hostname command"
+    depends on RT_USING_HOSTNAME && RT_USING_FINSH
+    default y
+    help
+        Register the msh 'hostname' command to get or set the system hostname.

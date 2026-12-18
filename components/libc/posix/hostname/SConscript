@@ -1,0 +1,12 @@
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['hostname.c']
+CPPPATH = [cwd]
+
+group = DefineGroup('POSIX', src, depend = ['RT_USING_HOSTNAME'], CPPPATH = CPPPATH)
+
+if GetDepend('RT_UTEST_POSIX_HOSTNAME'):
+    group += SConscript('utest/SConscript')
+
+Return('group')
