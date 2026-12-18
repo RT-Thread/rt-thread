@@ -154,6 +154,8 @@ extern "C" {
 #include "h7/tim_config.h"
 #include "h7/pwm_config.h"
 #include "h7/usbd_config.h"
+#elif defined(SOC_SERIES_STM32U0)
+#include "u0/uart_config.h"
 #elif defined(SOC_SERIES_STM32U5)
 #include "u5/dma_config.h"
 #include "u5/uart_config.h"
