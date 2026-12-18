@@ -1,36 +1,35 @@
-/**************************************************************************//**
-*
-* @copyright (C) 2019 Nuvoton Technology Corp. All rights reserved.
-*
-* SPDX-License-Identifier: Apache-2.0
-*
-* Change Logs:
-* Date            Author       Notes
-* 2020-8-26       Wayne        First version
-*
-******************************************************************************/
+/*
+ * @copyright (C) 2026 Nuvoton Technology Corp. All rights reserved.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
 
-#include <rtconfig.h>
+#include <rtthread.h>
 #include <rtdevice.h>
-#include <drv_gpio.h>
 
-/* defined the LEDR pin: PD3 */
-#define LEDR   NU_GET_PININDEX(NU_PD, 3)
+/* defined the LEDR pin: PD.3 */
+#define LEDR "PD.3"
 
-int main(int argc, char **argv)
+int main(void)
 {
 #if defined(RT_USING_PIN)
-    int counter = 100;
-    /* set LEDR pin mode to output */
-    rt_pin_mode(LEDR, PIN_MODE_OUTPUT);
+    rt_int32_t counter = 100;
+    rt_base_t pin_ledr = rt_pin_get(LEDR);
 
-    while (counter--)
+    if (pin_ledr >= 0)
     {
-        rt_pin_write(LEDR, PIN_HIGH);
-        rt_thread_mdelay(500);
-        rt_pin_write(LEDR, PIN_LOW);
-        rt_thread_mdelay(500);
+        /* set LEDR pin mode to output */
+        rt_pin_mode(pin_ledr, PIN_MODE_OUTPUT);
+
+        while (counter--)
+        {
+            rt_pin_write(pin_ledr, PIN_HIGH);
+            rt_thread_mdelay(500);
+            rt_pin_write(pin_ledr, PIN_LOW);
+            rt_thread_mdelay(500);
+        }
     }
 #endif
+
     return 0;
 }
