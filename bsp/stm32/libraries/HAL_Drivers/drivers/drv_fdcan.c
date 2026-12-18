@@ -64,6 +64,16 @@ static const stm32_fdcan_timing_t st_FDCAN_DataTiming[] = {
  * @param  dlc  DLC code (0~15)
  * @return      Actual length in bytes (0~64)
  */
+static const uint32_t fdcan_dlc_table[16] = {
+    FDCAN_DLC_BYTES_0, FDCAN_DLC_BYTES_1, FDCAN_DLC_BYTES_2, FDCAN_DLC_BYTES_3,
+    FDCAN_DLC_BYTES_4, FDCAN_DLC_BYTES_5, FDCAN_DLC_BYTES_6, FDCAN_DLC_BYTES_7,
+    FDCAN_DLC_BYTES_8, FDCAN_DLC_BYTES_12, FDCAN_DLC_BYTES_16, FDCAN_DLC_BYTES_20,
+    FDCAN_DLC_BYTES_24, FDCAN_DLC_BYTES_32, FDCAN_DLC_BYTES_48, FDCAN_DLC_BYTES_64
+};
+
+/**
+ * @brief  Convert STM32 HAL FDCAN DLC macro value to raw CAN/CAN-FD DLC index (0~15)
+ */
 static uint8_t dlc_to_length(uint32_t dlc)
 {
     const uint8_t dlc_to_len_table[16] = {

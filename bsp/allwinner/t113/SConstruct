@@ -1,0 +1,48 @@
+import os
+import sys
+import rtconfig
+
+if os.getenv('RTT_ROOT'):
+    RTT_ROOT = os.getenv('RTT_ROOT')
+else:
+    RTT_ROOT = os.path.join(os.getcwd(), '..', '..', '..')
+
+sys.path = sys.path + [os.path.join(RTT_ROOT, 'tools')]
+from building import *
+
+TARGET = 'rtthread.' + rtconfig.TARGET_EXT
+
+DefaultEnvironment(tools=[])
+env = Environment(tools = ['mingw'],
+    AS   = rtconfig.AS, ASFLAGS = rtconfig.AFLAGS,
+    CC   = rtconfig.CC, CFLAGS = rtconfig.CFLAGS,
+    CXX  = rtconfig.CXX, CXXFLAGS = rtconfig.CXXFLAGS,
+    AR   = rtconfig.AR, ARFLAGS = '-rc',
+    LINK = rtconfig.LINK, LINKFLAGS = rtconfig.LFLAGS)
+env.PrependENVPath('PATH', rtconfig.EXEC_PATH)
+
+env['ASCOM'] = env['ASPPCOM']
+
+Export('RTT_ROOT')
+Export('rtconfig')
+
+# libraries are next to the BSP in the tree and inside the BSP in a dist project
+if os.path.isdir(os.path.join(os.getcwd(), 'libraries')):
+    SDK_LIB = os.path.join(os.getcwd(), 'libraries')
+else:
+    SDK_LIB = os.path.join(os.path.abspath('..'), 'libraries')
+Export('SDK_LIB')
+
+rtconfig.BSP_LIBRARY_TYPE = 'sunxi-hal'
+
+# prepare building environment
+objs = PrepareBuilding(env, RTT_ROOT)
+
+if GetDepend('BSP_USING_SUNXI_HAL'):
+    objs.extend(SConscript(os.path.join(SDK_LIB, 'sunxi-hal', 'SConscript'), variant_dir='build/libraries/sunxi-hal', duplicate=0))
+    objs.extend(SConscript(os.path.join(SDK_LIB, 'libos', 'SConscript'), variant_dir='build/libraries/libos', duplicate=0))
+    # the HAL libraries reference each other, link them as a group
+    env['LINKCOM'] = '$LINK -o $TARGET $LINKFLAGS $__RPATH $SOURCES $_LIBDIRFLAGS -Wl,--start-group $_LIBFLAGS -Wl,--end-group'
+
+# make a building
+DoBuilding(TARGET, objs)
