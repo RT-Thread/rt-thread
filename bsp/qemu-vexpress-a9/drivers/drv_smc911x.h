@@ -283,6 +283,7 @@
 #define LAN9118_TXC_A_FS        (1 << 13) /* First Segment */
 #define LAN9118_TXC_A_LS        (1 << 12) /* Last Segment */
 #define LAN9118_TXC_A_BS(x)     ((x) << 0) /* Buffer Size */
+#define LAN9118_TXC_A_BS_MAX    0x7ffU      /* 11-bit Buffer Size field */
 
 /* TX Command 'B' Format */
 #define LAN9118_TXC_B_PT(x)     ((x) << 16) /* Packet Tag */
