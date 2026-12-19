@@ -46,7 +46,7 @@
  * 2022-10-16     Bernard      add prioceiling feature in mutex
  * 2023-04-16     Xin-zheqi    redesigen queue recv and send function return real message size
  * 2023-09-15     xqyjlj       perf rt_hw_interrupt_disable/enable
- * 2026-12-19     BoXuesong    fix rt_susp_list_print long irq disable causing uart ore and rx loss 
+ * 2026-12-19     BoXuesong    fix rt_susp_list_print long irq disable causing uart ore and rx loss
  */
 
 #include <rtthread.h>
@@ -56,7 +56,7 @@
 #define DBG_LVL DBG_INFO
 #include <rtdbg.h>
 
-#define SUSP_LIST_PRINT_NR  8
+#define SUSP_LIST_PRINT_NR 8
 
 #define GET_MESSAGEBYTE_ADDR(msg) ((struct rt_mq_message *)msg + 1)
 #if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
@@ -307,11 +307,11 @@ void rt_susp_list_print(rt_list_t *list)
         count = 0;
         rt_sched_lock(&slvl);
         /* snapshot at most SUSP_LIST_PRINT_NR thread pointers under lock */
-        while(count < SUSP_LIST_PRINT_NR)
+        while (count < SUSP_LIST_PRINT_NR)
         {
             node = node->next;
             /* wrapped back to head, list exhausted */
-            if(node == list)
+            if (node == list)
             {
                 break;
             }
@@ -319,17 +319,17 @@ void rt_susp_list_print(rt_list_t *list)
         }
         rt_sched_unlock(slvl);
 
-        for(i = 0; i < count; i++)
+        for (i = 0; i < count; i++)
         {
-            if(first == RT_FALSE)
+            if (first == RT_FALSE)
             {
                 rt_kprintf("/");
             }
             rt_kprintf("%.*s", RT_NAME_MAX, threads[i]->parent.name);
 
             first = RT_FALSE;
-        }        
-    } while(node != list);
+        }
+    } while (node != list);
 
 #else
     (void)list;
