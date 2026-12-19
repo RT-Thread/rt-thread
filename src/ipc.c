@@ -1706,6 +1706,12 @@ rt_err_t rt_mutex_release(rt_mutex_t mutex)
                     mutex->priority = 0xff;
                 }
 
+                /* the new owner runs at the ceiling, as in _rt_mutex_take() */
+                if (mutex->ceiling_priority < rt_sched_thread_get_curr_prio(next_thread))
+                {
+                    _thread_update_priority(next_thread, mutex->ceiling_priority, RT_UNINTERRUPTIBLE);
+                }
+
                 need_schedule = RT_TRUE;
             }
             else
