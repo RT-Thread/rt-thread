@@ -46,6 +46,7 @@
  * 2022-10-16     Bernard      add prioceiling feature in mutex
  * 2023-04-16     Xin-zheqi    redesigen queue recv and send function return real message size
  * 2023-09-15     xqyjlj       perf rt_hw_interrupt_disable/enable
+ * 2026-12-19     BoXuesong    fix rt_susp_list_print long irq disable causing uart ore and rx loss 
  */
 
 #include <rtthread.h>
@@ -54,6 +55,8 @@
 #define DBG_TAG "kernel.ipc"
 #define DBG_LVL DBG_INFO
 #include <rtdbg.h>
+
+#define SUSP_LIST_PRINT_NR  8
 
 #define GET_MESSAGEBYTE_ADDR(msg) ((struct rt_mq_message *)msg + 1)
 #if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
@@ -293,23 +296,41 @@ void rt_susp_list_print(rt_list_t *list)
 {
 #ifdef RT_USING_CONSOLE
     rt_sched_lock_level_t slvl;
-    struct rt_thread *thread;
     struct rt_list_node *node;
+    struct rt_thread *threads[SUSP_LIST_PRINT_NR];
+    rt_size_t count, i;
+    rt_bool_t first = RT_TRUE;
 
-    rt_sched_lock(&slvl);
-
-    for (node = list->next; node != list; node = node->next)
+    node = list;
+    do
     {
-        thread = RT_THREAD_LIST_NODE_ENTRY(node);
-        rt_kprintf("%.*s", RT_NAME_MAX, thread->parent.name);
-
-        if (node->next != list)
+        count = 0;
+        rt_sched_lock(&slvl);
+        /* snapshot at most SUSP_LIST_PRINT_NR thread pointers under lock */
+        while(count < SUSP_LIST_PRINT_NR)
         {
-            rt_kprintf("/");
+            node = node->next;
+            /* wrapped back to head, list exhausted */
+            if(node == list)
+            {
+                break;
+            }
+            threads[count++] = RT_THREAD_LIST_NODE_ENTRY(node);
         }
-    }
+        rt_sched_unlock(slvl);
 
-    rt_sched_unlock(slvl);
+        for(i = 0; i < count; i++)
+        {
+            if(first == RT_FALSE)
+            {
+                rt_kprintf("/");
+            }
+            rt_kprintf("%.*s", RT_NAME_MAX, threads[i]->parent.name);
+
+            first = RT_FALSE;
+        }        
+    } while(node != list);
+
 #else
     (void)list;
 #endif
