@@ -22,10 +22,25 @@ static rt_uint64_t _clock_time_tick_get_freq(struct rt_clock_time_device *dev)
     return RT_TICK_PER_SECOND;
 }
 
+static rt_uint64_t _clock_time_tick_read_raw(struct rt_clock_time_counter_ext *ext)
+{
+    RT_UNUSED(ext);
+    return (rt_uint64_t)rt_tick_get();
+}
+
+static struct rt_clock_time_counter_ext _clock_time_tick_ext = {
+    .mask = (rt_uint64_t)RT_TICK_MAX,
+    .last_raw = 0,
+    .total = 0,
+    .lock = RT_SPINLOCK_INIT,
+    .read_raw = _clock_time_tick_read_raw,
+};
+
+/* NOTE: Must call once on rt_tick overflow period */
 static rt_uint64_t _clock_time_tick_get_counter(struct rt_clock_time_device *dev)
 {
     RT_UNUSED(dev);
-    return (rt_uint64_t)rt_tick_get();
+    return rt_clock_time_counter_ext_read(&_clock_time_tick_ext);
 }
 
 static rt_err_t _clock_time_tick_set_timeout(struct rt_clock_time_device *dev, rt_uint64_t delta)
@@ -35,11 +50,11 @@ static rt_err_t _clock_time_tick_set_timeout(struct rt_clock_time_device *dev, r
     return -RT_ENOSYS;
 }
 
-static const struct rt_clock_time_ops _clock_time_tick_ops =
-{
+static const struct rt_clock_time_ops _clock_time_tick_ops = {
     _clock_time_tick_get_freq,
     _clock_time_tick_get_counter,
     _clock_time_tick_set_timeout,
+    RT_NULL,
 };
 
 static struct rt_clock_time_device _clock_time_tick_dev =
@@ -195,28 +210,65 @@ rt_uint64_t rt_clock_time_get_event_res_scaled(void)
     return _clock_time_get_res_scaled(event);
 }
 
-rt_uint64_t rt_clock_time_counter_to_ns(rt_uint64_t cnt)
+rt_uint64_t rt_clock_time_cycles_to_ns(rt_uint64_t cycles, rt_uint64_t freq)
 {
-    rt_uint64_t res = rt_clock_time_get_res_scaled();
-
-    if (res == 0)
+    if (freq == 0)
     {
         return 0;
     }
 
-    return (cnt * res) / RT_CLOCK_TIME_RESMUL;
+    rt_uint64_t sec = cycles / freq;
+    rt_uint64_t rem = cycles % freq;
+
+    if (sec > RT_UINT64_MAX / CLOCK_TIME_NSEC_PER_SEC)
+    {
+        return RT_UINT64_MAX;
+    }
+
+    rt_uint64_t sec_ns = sec * CLOCK_TIME_NSEC_PER_SEC;
+    /* never overflow under freq <= 18.4 GHz */
+    rt_uint64_t rem_ns = (rem * CLOCK_TIME_NSEC_PER_SEC) / freq;
+
+    if (sec_ns > RT_UINT64_MAX - rem_ns)
+    {
+        return RT_UINT64_MAX;
+    }
+
+    return sec_ns + rem_ns;
+}
+
+rt_uint64_t rt_clock_time_ns_to_cycles(rt_uint64_t ns, rt_uint64_t freq)
+{
+    if (freq == 0)
+    {
+        return 0;
+    }
+
+    rt_uint64_t sec = ns / CLOCK_TIME_NSEC_PER_SEC;
+    rt_uint64_t rem = ((ns % CLOCK_TIME_NSEC_PER_SEC) * freq) / CLOCK_TIME_NSEC_PER_SEC;
+
+    if (sec > RT_UINT64_MAX / freq)
+    {
+        return RT_UINT64_MAX;
+    }
+
+    rt_uint64_t sec_cnt = sec * freq;
+    if (sec_cnt > RT_UINT64_MAX - rem)
+    {
+        return RT_UINT64_MAX;
+    }
+
+    return sec_cnt + rem;
+}
+
+rt_uint64_t rt_clock_time_counter_to_ns(rt_uint64_t cnt)
+{
+    return rt_clock_time_cycles_to_ns(cnt, rt_clock_time_get_freq());
 }
 
 rt_uint64_t rt_clock_time_ns_to_counter(rt_uint64_t ns)
 {
-    rt_uint64_t res = rt_clock_time_get_res_scaled();
-
-    if (res == 0)
-    {
-        return 0;
-    }
-
-    return (ns * RT_CLOCK_TIME_RESMUL) / res;
+    return rt_clock_time_ns_to_cycles(ns, rt_clock_time_get_freq());
 }
 
 rt_err_t rt_clock_time_set_timeout(rt_uint64_t delta)
@@ -229,4 +281,63 @@ rt_err_t rt_clock_time_set_timeout(rt_uint64_t delta)
     }
 
     return event->ops->set_timeout(event, delta);
+}
+
+rt_err_t rt_clock_time_cancel_timeout(void)
+{
+    struct rt_clock_time_device *event = rt_clock_time_get_default_event();
+
+    if (event == RT_NULL || event->ops == RT_NULL || event->ops->cancel_timeout == RT_NULL)
+    {
+        return -RT_ENOSYS;
+    }
+
+    return event->ops->cancel_timeout(event);
+}
+
+rt_err_t rt_clock_time_counter_ext_init(rt_clock_time_counter_ext_t ext,
+                                        rt_uint64_t mask,
+                                        rt_clock_time_read_raw_func_t read_raw)
+{
+    rt_base_t level;
+    rt_uint64_t raw;
+
+    if (ext == RT_NULL || mask == 0 || (mask & (mask + 1ULL)) != 0 || read_raw == RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
+
+    rt_spin_lock_init(&ext->lock);
+    level = rt_spin_lock_irqsave(&ext->lock);
+    ext->mask = mask;
+    ext->read_raw = read_raw;
+    raw = read_raw(ext) & mask;
+    ext->last_raw = raw;
+    ext->total = raw;
+    rt_spin_unlock_irqrestore(&ext->lock, level);
+
+    return RT_EOK;
+}
+
+rt_uint64_t rt_clock_time_counter_ext_read(rt_clock_time_counter_ext_t ext)
+{
+    rt_base_t level;
+    rt_uint64_t raw;
+    rt_uint64_t delta;
+    rt_uint64_t total;
+
+    if (ext == RT_NULL || ext->read_raw == RT_NULL)
+    {
+        return 0;
+    }
+
+    level = rt_spin_lock_irqsave(&ext->lock);
+    raw = ext->read_raw(ext) & ext->mask;
+    delta = (raw - ext->last_raw) & ext->mask;
+    ext->total += delta;
+    ext->last_raw = raw;
+    total = ext->total;
+    rt_spin_unlock_irqrestore(&ext->lock, level);
+
+    return total;
 }
