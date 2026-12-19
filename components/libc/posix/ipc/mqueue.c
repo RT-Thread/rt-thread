@@ -10,8 +10,188 @@
  */
 
 #include <dfs_file.h>
+#ifdef RT_USING_DFS_V2
+#include <dfs_mnt.h>
+#endif
 #include <unistd.h>
 #include "mqueue.h"
+
+/*
+ * Pin the open file while a POSIX operation uses its queue.  Closing the last
+ * descriptor can otherwise release the vnode during a concurrent operation.
+ */
+static rt_mq_t mqueue_acquire(mqd_t id, struct dfs_file **file_ref)
+{
+#ifdef RT_USING_DFS_V2
+    struct dfs_file *file;
+    struct mqueue_file *mq_file;
+
+    *file_ref = RT_NULL;
+    if (dfs_file_get_refs(&id, 1, &file) != 0)
+    {
+        rt_set_errno(EBADF);
+        return RT_NULL;
+    }
+
+    if (file->vnode == RT_NULL || file->vnode->mnt == RT_NULL ||
+        file->vnode->mnt->fs_ops == RT_NULL ||
+        rt_strcmp(file->vnode->mnt->fs_ops->name, "mqueue") != 0 ||
+        file->vnode->type != FT_REGULAR ||
+        file->vnode->data == RT_NULL)
+    {
+        dfs_file_put_ref(file);
+        rt_set_errno(EBADF);
+        return RT_NULL;
+    }
+
+    mq_file = (struct mqueue_file *)file->vnode->data;
+    if (mq_file->data == RT_NULL)
+    {
+        dfs_file_put_ref(file);
+        rt_set_errno(EBADF);
+        return RT_NULL;
+    }
+
+    *file_ref = file;
+    return (rt_mq_t)mq_file->data;
+#else
+    struct mqueue_file *mq_file = fd_get(id)->vnode->data;
+    *file_ref = RT_NULL;
+    return (rt_mq_t)mq_file->data;
+#endif
+}
+
+static void mqueue_release(struct dfs_file *file_ref)
+{
+#ifdef RT_USING_DFS_V2
+    if (file_ref != RT_NULL)
+    {
+        dfs_file_put_ref(file_ref);
+    }
+#else
+    RT_UNUSED(file_ref);
+#endif
+}
+
+#ifdef RT_USING_DFS_V2
+struct mqueue_wait_guard
+{
+    rt_list_t list;
+    rt_thread_t thread;
+    struct dfs_file *file_ref;
+    rt_thread_cleanup_t prev_cleanup;
+};
+
+static rt_list_t _mqueue_wait_list = RT_LIST_OBJECT_INIT(_mqueue_wait_list);
+static struct rt_spinlock _mqueue_wait_lock = RT_SPINLOCK_INIT;
+
+static void mqueue_wait_cleanup(struct rt_thread *tid)
+{
+    rt_list_t *node;
+    rt_list_t *next;
+    struct dfs_file *file_ref = RT_NULL;
+    rt_thread_cleanup_t prev_cleanup = RT_NULL;
+    rt_base_t level;
+
+    level = rt_spin_lock_irqsave(&_mqueue_wait_lock);
+    rt_list_for_each_safe(node, next, &_mqueue_wait_list)
+    {
+        struct mqueue_wait_guard *guard = rt_list_entry(node, struct mqueue_wait_guard, list);
+        if (guard->thread == tid)
+        {
+            file_ref = guard->file_ref;
+            guard->file_ref = RT_NULL;
+            prev_cleanup = guard->prev_cleanup;
+            rt_list_remove(&guard->list);
+            if (tid->cleanup == mqueue_wait_cleanup)
+            {
+                tid->cleanup = prev_cleanup;
+            }
+            break;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_mqueue_wait_lock, level);
+
+    mqueue_release(file_ref);
+
+    if (prev_cleanup != RT_NULL)
+    {
+        prev_cleanup(tid);
+    }
+}
+
+static void mqueue_wait_begin(struct mqueue_wait_guard *guard, struct dfs_file *file_ref)
+{
+    rt_thread_t self = rt_thread_self();
+    rt_base_t level;
+
+    rt_list_init(&guard->list);
+    guard->thread = self;
+    guard->file_ref = file_ref;
+    guard->prev_cleanup = RT_NULL;
+
+    if (self == RT_NULL || file_ref == RT_NULL)
+    {
+        return;
+    }
+
+    level = rt_spin_lock_irqsave(&_mqueue_wait_lock);
+    guard->prev_cleanup = self->cleanup;
+    rt_list_insert_after(&_mqueue_wait_list, &guard->list);
+    self->cleanup = mqueue_wait_cleanup;
+    rt_spin_unlock_irqrestore(&_mqueue_wait_lock, level);
+}
+
+static void mqueue_wait_end(struct mqueue_wait_guard *guard)
+{
+    rt_thread_t self = rt_thread_self();
+    struct dfs_file *file_ref = RT_NULL;
+    rt_base_t level;
+    rt_err_t lock_ret;
+
+    /*
+     * Keep the exit cleanup armed while waiting on fdlock so that deleting
+     * this thread while blocked on fdlock still returns file_ref. Once fdlock
+     * is acquired here, dfs_file_put_ref() re-enters it without blocking.
+     */
+    lock_ret = dfs_file_lock();
+
+    level = rt_spin_lock_irqsave(&_mqueue_wait_lock);
+    file_ref = guard->file_ref;
+    guard->file_ref = RT_NULL;
+    if (!rt_list_isempty(&guard->list))
+    {
+        rt_list_remove(&guard->list);
+    }
+    if (self != RT_NULL && self->cleanup == mqueue_wait_cleanup)
+    {
+        self->cleanup = guard->prev_cleanup;
+    }
+    rt_spin_unlock_irqrestore(&_mqueue_wait_lock, level);
+
+    mqueue_release(file_ref);
+    if (lock_ret == RT_EOK)
+    {
+        dfs_file_unlock();
+    }
+}
+#else
+struct mqueue_wait_guard
+{
+    struct dfs_file *file_ref;
+};
+
+static void mqueue_wait_begin(struct mqueue_wait_guard *guard, struct dfs_file *file_ref)
+{
+    guard->file_ref = file_ref;
+}
+
+static void mqueue_wait_end(struct mqueue_wait_guard *guard)
+{
+    mqueue_release(guard->file_ref);
+    guard->file_ref = RT_NULL;
+}
+#endif
 
 /**
  * @brief   Sets the attributes of a message queue.
@@ -58,11 +238,11 @@ RTM_EXPORT(mq_setattr);
 int mq_getattr(mqd_t id, struct mq_attr *mqstat)
 {
     rt_mq_t mq;
-    struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
-    mq = (rt_mq_t)mq_file->data;
+    struct dfs_file *file_ref;
+    mq = mqueue_acquire(id, &file_ref);
     if ((mq == RT_NULL) || mqstat == RT_NULL)
     {
+        mqueue_release(file_ref);
         rt_set_errno(EBADF);
         return -1;
     }
@@ -72,6 +252,7 @@ int mq_getattr(mqd_t id, struct mq_attr *mqstat)
     mqstat->mq_curmsgs = 0;
     mqstat->mq_flags = 0;
 
+    mqueue_release(file_ref);
     return 0;
 }
 RTM_EXPORT(mq_getattr);
@@ -100,6 +281,108 @@ RTM_EXPORT(mq_getattr);
  *          Finally, the function constructs the path to the message queue device file, opens it with the specified flags,
  *          and returns the file descriptor as a message queue descriptor (mqd_t).
  */
+#ifdef RT_USING_DFS_V2
+mqd_t mq_open(const char *name, int oflag, ...)
+{
+    static const char mq_path[] = "/dev/mqueue/";
+    const struct mq_attr default_attr = { 0, 10, 8192, 0 };
+    const struct mq_attr *attr = &default_attr;
+    struct mqueue_file *mq_file, *created = RT_NULL;
+    char mq_name[RT_NAME_MAX + sizeof(mq_path)];
+    rt_size_t size;
+    mode_t mode = 0;
+    int mq_fd = -1;
+
+    if (name == RT_NULL)
+    {
+        rt_set_errno(EINVAL);
+        return -1;
+    }
+    if (oflag & O_CREAT)
+    {
+        va_list arg;
+        va_start(arg, oflag);
+        mode = (mode_t)va_arg(arg, unsigned int);
+        attr = va_arg(arg, const struct mq_attr *);
+        va_end(arg);
+        if (attr == RT_NULL)
+        {
+            attr = &default_attr;
+        }
+    }
+    if (*name == '/')
+    {
+        name++;
+    }
+    if (rt_strnlen(name, RT_NAME_MAX + 1) > RT_NAME_MAX)
+    {
+        rt_set_errno(ENAMETOOLONG);
+        return -1;
+    }
+
+    if (dfs_file_lock() != RT_EOK)
+    {
+        rt_set_errno(ENOSYS);
+        return -1;
+    }
+
+    mq_file = dfs_mqueue_lookup(name, &size);
+    if (mq_file != RT_NULL)
+    {
+        if ((oflag & O_CREAT) && (oflag & O_EXCL))
+        {
+            rt_set_errno(EEXIST);
+            goto out;
+        }
+    }
+    else if (oflag & O_CREAT)
+    {
+        if (attr->mq_maxmsg <= 0 || attr->mq_maxmsg > 65535 ||
+            attr->mq_msgsize <= 0 || attr->mq_msgsize > 65535)
+        {
+            rt_set_errno(EINVAL);
+            goto out;
+        }
+        {
+            rt_size_t msg_slot_size = RT_ALIGN((rt_size_t)attr->mq_msgsize, RT_ALIGN_SIZE) +
+                                      sizeof(struct rt_mq_message);
+            if ((rt_size_t)attr->mq_maxmsg > ((rt_size_t)-1) / msg_slot_size)
+            {
+                rt_set_errno(EINVAL);
+                goto out;
+            }
+        }
+        created = (struct mqueue_file *)rt_calloc(1, sizeof(*created));
+        if (created == RT_NULL)
+        {
+            rt_set_errno(ENOMEM);
+            goto out;
+        }
+        created->msg_size = attr->mq_msgsize;
+        created->max_msgs = attr->mq_maxmsg;
+        rt_strncpy(created->name, name, RT_NAME_MAX);
+        dfs_mqueue_insert_after(&created->list);
+    }
+    else
+    {
+        rt_set_errno(ENOENT);
+        goto out;
+    }
+
+    rt_snprintf(mq_name, sizeof(mq_name), "%s%s", mq_path, name);
+    mq_fd = open(mq_name, oflag, mode);
+    if (mq_fd < 0 && created != RT_NULL)
+    {
+        int error = created->create_failed ? ENOMEM : rt_get_errno();
+        dfs_mqueue_remove(created);
+        rt_set_errno(error);
+    }
+
+out:
+    dfs_file_unlock();
+    return (mqd_t)mq_fd;
+}
+#else
 mqd_t mq_open(const char *name, int oflag, ...)
 {
     int mq_fd;
@@ -167,6 +450,7 @@ mqd_t mq_open(const char *name, int oflag, ...)
 
     return (mqd_t)(mq_fd);
 }
+#endif
 RTM_EXPORT(mq_open);
 
 /**
@@ -193,16 +477,26 @@ ssize_t mq_receive(mqd_t id, char *msg_ptr, size_t msg_len, unsigned *msg_prio)
 {
     rt_mq_t mq;
     rt_err_t result;
-    struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
-    mq = (rt_mq_t)mq_file->data;
+    struct dfs_file *file_ref;
+    mq = mqueue_acquire(id, &file_ref);
     if ((mq == RT_NULL) || (msg_ptr == RT_NULL))
     {
-        rt_set_errno(EINVAL);
+#ifdef RT_USING_DFS_V2
+        int error = (mq == RT_NULL) ? EBADF : EINVAL;
+#else
+        int error = EINVAL;
+#endif
+        mqueue_release(file_ref);
+        rt_set_errno(error);
         return -1;
     }
 
-    result = rt_mq_recv_prio(mq, msg_ptr, msg_len, (rt_int32_t *)msg_prio, RT_WAITING_FOREVER, RT_UNINTERRUPTIBLE);
+    {
+        struct mqueue_wait_guard wait_guard;
+        mqueue_wait_begin(&wait_guard, file_ref);
+        result = rt_mq_recv_prio(mq, msg_ptr, msg_len, (rt_int32_t *)msg_prio, RT_WAITING_FOREVER, RT_UNINTERRUPTIBLE);
+        mqueue_wait_end(&wait_guard);
+    }
     if (result >= 0)
         return result;
 
@@ -235,16 +529,26 @@ int mq_send(mqd_t id, const char *msg_ptr, size_t msg_len, unsigned msg_prio)
 {
     rt_mq_t mq;
     rt_err_t result;
-    struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
-    mq = (rt_mq_t)mq_file->data;
+    struct dfs_file *file_ref;
+    mq = mqueue_acquire(id, &file_ref);
 
     if ((mq == RT_NULL) || (msg_ptr == RT_NULL))
     {
-        rt_set_errno(EINVAL);
+#ifdef RT_USING_DFS_V2
+        int error = (mq == RT_NULL) ? EBADF : EINVAL;
+#else
+        int error = EINVAL;
+#endif
+        mqueue_release(file_ref);
+        rt_set_errno(error);
         return -1;
     }
-    result = rt_mq_send_wait_prio(mq, (void *)msg_ptr, msg_len, msg_prio, RT_WAITING_FOREVER, RT_UNINTERRUPTIBLE);
+    {
+        struct mqueue_wait_guard wait_guard;
+        mqueue_wait_begin(&wait_guard, file_ref);
+        result = rt_mq_send_wait_prio(mq, (void *)msg_ptr, msg_len, msg_prio, RT_WAITING_FOREVER, RT_UNINTERRUPTIBLE);
+        mqueue_wait_end(&wait_guard);
+    }
     if (result == RT_EOK)
         return 0;
 
@@ -295,13 +599,18 @@ ssize_t mq_timedreceive(mqd_t                  id,
     rt_mq_t mq;
     rt_err_t result;
     int tick = 0;
-    struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
-    mq = (rt_mq_t)mq_file->data;
+    struct dfs_file *file_ref;
+    mq = mqueue_acquire(id, &file_ref);
     /* parameters check */
     if ((mq == RT_NULL) || (msg_ptr == RT_NULL))
     {
-        rt_set_errno(EINVAL);
+#ifdef RT_USING_DFS_V2
+        int error = (mq == RT_NULL) ? EBADF : EINVAL;
+#else
+        int error = EINVAL;
+#endif
+        mqueue_release(file_ref);
+        rt_set_errno(error);
         return -1;
     }
     if (abs_timeout != RT_NULL)
@@ -309,7 +618,12 @@ ssize_t mq_timedreceive(mqd_t                  id,
     else
         tick = RT_WAITING_FOREVER;
 
-    result = rt_mq_recv_prio(mq, msg_ptr, msg_len, (rt_int32_t *)msg_prio, tick, RT_UNINTERRUPTIBLE);
+    {
+        struct mqueue_wait_guard wait_guard;
+        mqueue_wait_begin(&wait_guard, file_ref);
+        result = rt_mq_recv_prio(mq, msg_ptr, msg_len, (rt_int32_t *)msg_prio, tick, RT_UNINTERRUPTIBLE);
+        mqueue_wait_end(&wait_guard);
+    }
 
     if (result >= 0)
         return result;
@@ -349,13 +663,18 @@ int mq_timedsend(mqd_t                  id,
     rt_mq_t mq;
     rt_err_t result;
     int tick = 0;
-    struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
-    mq = (rt_mq_t)mq_file->data;
+    struct dfs_file *file_ref;
+    mq = mqueue_acquire(id, &file_ref);
 
     if ((mq == RT_NULL) || (msg_ptr == RT_NULL))
     {
-        rt_set_errno(EINVAL);
+#ifdef RT_USING_DFS_V2
+        int error = (mq == RT_NULL) ? EBADF : EINVAL;
+#else
+        int error = EINVAL;
+#endif
+        mqueue_release(file_ref);
+        rt_set_errno(error);
         return -1;
     }
 
@@ -364,7 +683,12 @@ int mq_timedsend(mqd_t                  id,
     else
         tick = RT_WAITING_FOREVER;
 
-    result = rt_mq_send_wait_prio(mq, (void *)msg_ptr, msg_len, msg_prio, tick, RT_UNINTERRUPTIBLE);
+    {
+        struct mqueue_wait_guard wait_guard;
+        mqueue_wait_begin(&wait_guard, file_ref);
+        result = rt_mq_send_wait_prio(mq, (void *)msg_ptr, msg_len, msg_prio, tick, RT_UNINTERRUPTIBLE);
+        mqueue_wait_end(&wait_guard);
+    }
     if (result == RT_EOK)
         return 0;
 
@@ -396,14 +720,15 @@ RTM_EXPORT(mq_timedsend);
 int mq_notify(mqd_t id, const struct sigevent *notification)
 {
     rt_mq_t mq;
-    struct mqueue_file *mq_file;
-    mq_file = fd_get(id)->vnode->data;
-    mq = (rt_mq_t)mq_file->data;
+    struct dfs_file *file_ref;
+    mq = mqueue_acquire(id, &file_ref);
     if (mq == RT_NULL)
     {
+        mqueue_release(file_ref);
         rt_set_errno(EBADF);
         return -1;
     }
+    mqueue_release(file_ref);
     rt_set_errno(-RT_ERROR);
 
     return -1;
@@ -463,7 +788,16 @@ RTM_EXPORT(mq_close);
  */
 int mq_unlink(const char *name)
 {
-    if(*name == '/')
+    static const char mq_path[] = "/dev/mqueue/";
+    char mq_name[RT_NAME_MAX + sizeof(mq_path)] = { 0 };
+    int ret;
+
+    if (name == RT_NULL)
+    {
+        rt_set_errno(EINVAL);
+        return -1;
+    }
+    if (*name == '/')
     {
         name++;
     }
@@ -472,9 +806,18 @@ int mq_unlink(const char *name)
         rt_set_errno(ENAMETOOLONG);
         return -1;
     }
-    static const char mq_path[] = "/dev/mqueue/";
-    char mq_name[RT_NAME_MAX + sizeof(mq_path)] = { 0 };
     rt_snprintf(mq_name, sizeof(mq_name), "%s%s", mq_path, name);
-    return unlink(mq_name);
+#ifdef RT_USING_DFS_V2
+    if (dfs_file_lock() != RT_EOK)
+    {
+        rt_set_errno(ENOSYS);
+        return -1;
+    }
+    ret = unlink(mq_name);
+    dfs_file_unlock();
+#else
+    ret = unlink(mq_name);
+#endif
+    return ret;
 }
 RTM_EXPORT(mq_unlink);
