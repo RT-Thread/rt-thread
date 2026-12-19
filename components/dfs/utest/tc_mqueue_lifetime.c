@@ -516,30 +516,34 @@ static rt_bool_t reclaim_pending_thread(void)
 {
     rt_err_t done_ret;
 
-    if (pending_reclaim_ctx == RT_NULL)
+    if (pending_reclaim_ctx != RT_NULL)
     {
-        return RT_TRUE;
-    }
+        done_ret = rt_sem_take(&pending_reclaim_ctx->done, rt_tick_from_millisecond(1000));
+        if (done_ret != RT_EOK)
+        {
+            return RT_FALSE;
+        }
 
-    done_ret = rt_sem_take(&pending_reclaim_ctx->done, rt_tick_from_millisecond(1000));
-    if (done_ret != RT_EOK)
-    {
-        return RT_FALSE;
+        if (pending_reclaim_ctx->fd >= 0)
+        {
+            mq_close(pending_reclaim_ctx->fd);
+            pending_reclaim_ctx->fd = -1;
+        }
+        rt_sem_detach(&pending_reclaim_ctx->ready);
+        rt_sem_detach(&pending_reclaim_ctx->done);
+        pending_reclaim_ctx = RT_NULL;
     }
 
     if (pending_reclaim_name != RT_NULL)
     {
-        mq_unlink(pending_reclaim_name);
+        errno = 0;
+        if (mq_unlink(pending_reclaim_name) != 0 && errno != ENOENT)
+        {
+            return RT_FALSE;
+        }
+        pending_reclaim_name = RT_NULL;
     }
-    if (pending_reclaim_ctx->fd >= 0)
-    {
-        mq_close(pending_reclaim_ctx->fd);
-        pending_reclaim_ctx->fd = -1;
-    }
-    rt_sem_detach(&pending_reclaim_ctx->ready);
-    rt_sem_detach(&pending_reclaim_ctx->done);
-    pending_reclaim_ctx = RT_NULL;
-    pending_reclaim_name = RT_NULL;
+
     return RT_TRUE;
 }
 
