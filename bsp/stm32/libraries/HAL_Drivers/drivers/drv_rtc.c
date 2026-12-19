@@ -35,6 +35,7 @@ struct rtc_device_object
     rt_rtc_dev_t  rtc_dev;
 #ifdef RT_USING_ALARM
     struct rt_rtc_wkalarm   wkalarm;
+    rt_bool_t               wkalarm_invalid;
 #endif
 };
 
@@ -371,6 +372,10 @@ static rt_err_t stm32_rtc_get_alarm(struct rt_rtc_wkalarm *alarm)
     {
         return -RT_EINVAL;
     }
+    if (rtc_device.wkalarm_invalid)
+    {
+        return -RT_ERROR;
+    }
     *alarm = rtc_device.wkalarm;
     LOG_D("GET_ALARM %d:%d:%d",rtc_device.wkalarm.tm_hour,
         rtc_device.wkalarm.tm_min,rtc_device.wkalarm.tm_sec);
@@ -391,8 +396,13 @@ static rt_err_t stm32_rtc_set_alarm(struct rt_rtc_wkalarm *alarm)
         result = rtc_alarm_time_set(alarm);
         if (result != RT_EOK)
         {
+            if (result != -RT_EBUSY)
+            {
+                rtc_device.wkalarm_invalid = RT_TRUE;
+            }
             return result;
         }
+        rtc_device.wkalarm_invalid = RT_FALSE;
         rtc_device.wkalarm.enable = alarm->enable;
         rtc_device.wkalarm.tm_hour = alarm->tm_hour;
         rtc_device.wkalarm.tm_min = alarm->tm_min;
