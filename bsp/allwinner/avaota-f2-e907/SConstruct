@@ -1,0 +1,44 @@
+import os
+import sys
+import rtconfig
+
+if os.getenv('RTT_ROOT'):
+    RTT_ROOT = os.getenv('RTT_ROOT')
+else:
+    RTT_ROOT = os.path.normpath(os.path.join(os.getcwd(), '..', '..', '..'))
+
+sys.path.insert(0, os.path.join(RTT_ROOT, 'tools'))
+from building import *
+
+TARGET = 'rtthread.' + rtconfig.TARGET_EXT
+
+DefaultEnvironment(tools=[])
+env = Environment(tools=['mingw'],
+    AS=rtconfig.AS, ASFLAGS=rtconfig.AFLAGS,
+    CC=rtconfig.CC, CFLAGS=rtconfig.CFLAGS,
+    CXX=rtconfig.CXX, CXXFLAGS=rtconfig.CXXFLAGS,
+    AR=rtconfig.AR, ARFLAGS='-rc',
+    LINK=rtconfig.LINK, LINKFLAGS=rtconfig.LFLAGS)
+env.PrependENVPath('PATH', rtconfig.EXEC_PATH)
+env['ASCOM'] = env['ASPPCOM']
+
+Export('RTT_ROOT')
+Export('rtconfig')
+
+# PrepareBuilding opens rtconfig.h before dispatching Kconfig commands.
+# Bootstrap a missing header with the same option aliases and handlers.
+if not os.path.isfile('rtconfig.h'):
+    import env_utility
+    from options import AddOptions
+    AddOptions()
+    os.environ['RTT_DIR'] = RTT_ROOT
+    for command in ('menuconfig', 'defconfig', 'guiconfig'):
+        if GetOption(command):
+            getattr(env_utility, command)(RTT_ROOT)
+            Exit(0)
+    Exit('Missing rtconfig.h. Run scons --defconfig first.')
+
+objs = PrepareBuilding(env, RTT_ROOT)
+# Define the stack size before ld reads link.lds.
+env.Prepend(LINKFLAGS='-Wl,--defsym=__STACKSIZE__=%d ' % rtconfig.stack_size())
+DoBuilding(TARGET, objs)
