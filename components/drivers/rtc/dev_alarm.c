@@ -87,7 +87,9 @@ rt_inline rt_bool_t alarm_is_due(rt_uint32_t now, rt_uint32_t alarm,
  * the configured sub-field.  This detects a delayed scan of the pending
  * trigger without mistaking a future reschedule for one.  A previous-day
  * trigger whose scan crossed midnight may be a full period late or more, so
- * any previous-day difference is treated as overdue.
+ * any previous-day difference is treated as overdue.  A same-day trigger can
+ * also be more than one period late; only a trigger less than two periods
+ * ahead can be the next-day wrap and must stay future.
  */
 rt_inline rt_bool_t alarm_is_late(rt_uint32_t now, rt_uint32_t alarm,
                                   rt_uint32_t period)
@@ -99,7 +101,7 @@ rt_inline rt_bool_t alarm_is_late(rt_uint32_t now, rt_uint32_t alarm,
         return RT_TRUE;
     }
 
-    return (diff > 0) && (diff < (rt_int32_t)period);
+    return (diff > 0) && (diff < (rt_int32_t)(24 * 3600 - 2 * period));
 }
 
 static void alarm_advance_minute(struct rt_alarm *alarm, const struct tm *now)
