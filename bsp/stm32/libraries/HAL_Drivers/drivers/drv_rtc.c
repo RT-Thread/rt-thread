@@ -35,7 +35,7 @@ struct rtc_device_object
     rt_rtc_dev_t  rtc_dev;
 #ifdef RT_USING_ALARM
     struct rt_rtc_wkalarm   wkalarm;
-    rt_bool_t               wkalarm_invalid;
+    rt_bool_t wkalarm_invalid;
 #endif
 };
 
