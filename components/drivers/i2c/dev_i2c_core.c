@@ -103,7 +103,7 @@ rt_err_t rt_i2c_control(struct rt_i2c_bus_device *bus,
     rt_err_t ret = RT_EOK;
     rt_err_t err;
 
-    /* Serialize configuration changes with transfers on this bus. */
+    /* Serialize configuration and explicit recovery with transfers. */
     err = rt_mutex_take(&bus->lock, RT_WAITING_FOREVER);
     if (err != RT_EOK)
     {
@@ -151,6 +151,80 @@ rt_err_t rt_i2c_control(struct rt_i2c_bus_device *bus,
         return err;
     }
     return ret;
+}
+
+rt_err_t rt_i2c_bus_clear(const struct rt_i2c_bus_clear_ops *ops, rt_uint32_t delay_us)
+{
+    rt_int32_t scl;
+    rt_int32_t sda;
+    rt_uint8_t pulse;
+    rt_err_t result = -RT_EIO;
+
+    if (ops == RT_NULL || !ops->get_scl || !ops->get_sda ||
+        !ops->set_scl || !ops->set_sda || !ops->udelay)
+    {
+        return -RT_ENOSYS;
+    }
+
+    /* Use at least standard-mode timing for the recovery pulses and STOP. */
+    delay_us = delay_us < 5 ? 5 : delay_us;
+    ops->set_sda(ops->ctx, 1);
+    ops->set_scl(ops->ctx, 1);
+    ops->udelay(delay_us);
+    scl = ops->get_scl(ops->ctx);
+    if (scl <= 0)
+    {
+        return scl == 0 ? -RT_EBUSY : -RT_EIO;
+    }
+    sda = ops->get_sda(ops->ctx);
+    if (sda != 0)
+    {
+        return sda > 0 ? RT_EOK : -RT_EIO;
+    }
+
+    /* UM10204 section 3.1.16. Try a STOP on every high phase, finishing
+     * immediately when SDA releases to limit clocks into an incomplete write.
+     */
+    for (pulse = 0; pulse < 9; pulse++)
+    {
+        ops->set_scl(ops->ctx, 0);
+        ops->udelay(delay_us);
+        if (ops->get_scl(ops->ctx) != 0)
+        {
+            break;
+        }
+        ops->set_sda(ops->ctx, 0);
+        ops->udelay(delay_us);
+        ops->set_scl(ops->ctx, 1);
+        ops->udelay(delay_us);
+        scl = ops->get_scl(ops->ctx);
+        if (scl <= 0)
+        {
+            result = scl == 0 ? -RT_EBUSY : -RT_EIO;
+            break;
+        }
+        ops->set_sda(ops->ctx, 1);
+        ops->udelay(delay_us);
+        scl = ops->get_scl(ops->ctx);
+        if (scl <= 0)
+        {
+            result = scl == 0 ? -RT_EBUSY : -RT_EIO;
+            break;
+        }
+        sda = ops->get_sda(ops->ctx);
+        if (sda > 0)
+        {
+            return RT_EOK;
+        }
+        if (sda < 0)
+        {
+            break;
+        }
+    }
+
+    ops->set_sda(ops->ctx, 1);
+    ops->set_scl(ops->ctx, 1);
+    return result;
 }
 
 rt_ssize_t rt_i2c_master_send(struct rt_i2c_bus_device *bus,
