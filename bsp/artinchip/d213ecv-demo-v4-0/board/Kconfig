@@ -16,6 +16,11 @@ config SOC_D213
 
 menu "Board options"
 
+config BSP_USING_GPIO
+    bool "Enable GPIO pin device"
+    select RT_USING_PIN
+    default y
+
 config BSP_USING_UART0
     bool "Enable UART0 console"
     depends on RT_USING_SERIAL_V1
@@ -24,6 +29,41 @@ config BSP_USING_UART0
         UART0 on PA.0/PA.1. Transmit is polled; a polling thread supplies
         the serial-v1 receive FIFO. UART hardware interrupts and DMA are
         not supported in this initial BSP.
+
+config BSP_USING_UART1
+    bool "Enable UART1"
+    depends on RT_USING_SERIAL_V1
+    default n
+
+config BSP_USING_UART2
+    bool "Enable UART2"
+    depends on RT_USING_SERIAL_V1
+    default n
+
+config BSP_USING_UART3
+    bool "Enable UART3"
+    depends on RT_USING_SERIAL_V1
+    default n
+
+config BSP_USING_UART4
+    bool "Enable UART4"
+    depends on RT_USING_SERIAL_V1
+    default n
+
+config BSP_USING_UART5
+    bool "Enable UART5"
+    depends on RT_USING_SERIAL_V1
+    default n
+
+config BSP_USING_UART6
+    bool "Enable UART6"
+    depends on RT_USING_SERIAL_V1
+    default n
+
+config BSP_USING_UART7
+    bool "Enable UART7"
+    depends on RT_USING_SERIAL_V1
+    default n
 
 config BSP_UART_CLK_FREQ
     int "Bootloader-configured UART0 input clock (Hz)"

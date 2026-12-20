@@ -29,9 +29,7 @@ void rt_hw_board_init(void)
     aic_clock_init();
 
 #ifdef BSP_USING_UART0
-    /* D213ECV-DEMO-V4-0: PA.0 TX / PA.1 RX, function 5, drive 3. */
-    aic_write32(AIC_GPIO_BASE + 0x80, 0x35);
-    aic_write32(AIC_GPIO_BASE + 0x84, 0x335);
+    aic_pinmux_uart0();
 #endif
 
 #ifdef RT_USING_HEAP

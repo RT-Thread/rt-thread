@@ -4,29 +4,38 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Gate/reset sequencing adapted from Luban-Lite bsp/artinchip/hal/cmu.
- * DDR, PLLs and the bus clock tree belong to the loader.
+ * D21x peripheral clock setup. The bootloader owns DDR, PLL and bus clock
+ * programming. This file only enables clocks required by the selected BSP.
  */
 
-#include <rthw.h>
-#include "aic_soc.h"
-
-#define CMU_BUS_GATE    (1U << 12)
-#define CMU_RESET_N     (1U << 13)
-#define CMU_MODULE_GATE (1U << 8)
-
-static void aic_clock_enable(rt_ubase_t reg, rt_uint32_t gates)
-{
-    aic_write32(reg, aic_read32(reg) | gates);
-    rt_hw_us_delay(30);
-    aic_write32(reg, aic_read32(reg) | CMU_RESET_N);
-    rt_hw_us_delay(30);
-}
+#include "aic_clk.h"
+#include "aic_clk_id.h"
 
 void aic_clock_init(void)
 {
 #ifdef BSP_USING_UART0
-    aic_clock_enable(AIC_CMU_UART0, CMU_BUS_GATE | CMU_MODULE_GATE);
+    (void)aic_clk_enable_deassertrst(CLK_UART0);
 #endif
-    aic_clock_enable(AIC_CMU_BASE + 0x83c, CMU_BUS_GATE); /* GPIO */
+#ifdef BSP_USING_UART1
+    (void)aic_clk_enable_deassertrst(CLK_UART1);
+#endif
+#ifdef BSP_USING_UART2
+    (void)aic_clk_enable_deassertrst(CLK_UART2);
+#endif
+#ifdef BSP_USING_UART3
+    (void)aic_clk_enable_deassertrst(CLK_UART3);
+#endif
+#ifdef BSP_USING_UART4
+    (void)aic_clk_enable_deassertrst(CLK_UART4);
+#endif
+#ifdef BSP_USING_UART5
+    (void)aic_clk_enable_deassertrst(CLK_UART5);
+#endif
+#ifdef BSP_USING_UART6
+    (void)aic_clk_enable_deassertrst(CLK_UART6);
+#endif
+#ifdef BSP_USING_UART7
+    (void)aic_clk_enable_deassertrst(CLK_UART7);
+#endif
+    (void)aic_clk_enable_deassertrst(CLK_GPIO);
 }

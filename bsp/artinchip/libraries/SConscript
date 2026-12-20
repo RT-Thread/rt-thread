@@ -1,4 +1,19 @@
 from building import *
 
-group = SConscript('soc/d21x/SConscript')
+cwd = GetCurrentDir()
+
+if GetDepend('AIC_SOC_D21X'):
+    hal_src = [
+        'soc/d21x/port/aic_clk.c',
+        'soc/d21x/port/aic_reset.c',
+    ]
+    hal_group = DefineGroup('ArtInChipHAL', hal_src,
+                            depend=['AIC_SOC_D21X'],
+                            CPPPATH=[cwd + '/include',
+                                     cwd + '/soc/d21x/include'])
+    soc_group = SConscript('soc/d21x/SConscript')
+    group = hal_group + soc_group
+else:
+    group = []
+
 Return('group')

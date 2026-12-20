@@ -160,6 +160,7 @@
 #define RT_USING_SERIAL
 #define RT_USING_SERIAL_V1
 #define RT_SERIAL_RB_BUFSZ 512
+#define RT_USING_PIN
 /* end of Device Drivers */
 
 /* C/C++ and POSIX layer */
@@ -210,10 +211,15 @@
 
 /* end of RT-Thread Utestcases */
 #define AIC_SOC_D21X
+#define AIC_PLL_INT1_FREQ 1200000000
+#define AIC_PLL_FRA0_FREQ 600000000
+#define AIC_AHB0_FREQ 240000000
+#define AIC_APB1_FREQ 24000000
 #define SOC_D213
 
 /* Board options */
 
+#define BSP_USING_GPIO
 #define BSP_USING_UART0
 #define BSP_UART_CLK_FREQ 48000000
 #define BSP_CLINT_FREQ 4000000

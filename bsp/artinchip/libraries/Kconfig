@@ -2,5 +2,29 @@ config AIC_SOC_D21X
     bool
     default n
     help
-        Selects the ArtInChip D21x SoC layer. This initial port supports
-        D213 only; other family members require separate validation.
+        Build the common D21x SoC definitions and clock/reset support.
+        Individual RT-Thread device drivers are enabled by the board Kconfig.
+
+config AIC_PLL_INT1_FREQ
+    int "D21x PLL_INT1 frequency (Hz)"
+    range 1000000 2000000000
+    default 1200000000
+    help
+        Frequency programmed by the bootloader for the PLL_INT1 output.
+
+config AIC_PLL_FRA0_FREQ
+    int "D21x PLL_FRA0 frequency (Hz)"
+    range 1000000 2000000000
+    default 600000000
+    help
+        Frequency programmed by the bootloader for the PLL_FRA0 output.
+
+config AIC_AHB0_FREQ
+    int "D21x AHB0 frequency (Hz)"
+    range 1000000 2000000000
+    default 240000000
+
+config AIC_APB1_FREQ
+    int "D21x APB1 frequency (Hz)"
+    range 1000000 2000000000
+    default 24000000
