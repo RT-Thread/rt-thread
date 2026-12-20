@@ -12,6 +12,14 @@
 #include <unistd.h>
 #include <sys/errno.h>
 
+/**
+ * @brief Tests whether a file descriptor is associated with a terminal device.
+ *
+ * @param fd is the file descriptor to be tested.
+ *
+ * @return Returns 1 if the file descriptor is associated with a terminal,
+ *         otherwise returns 0 and sets errno to ENOTTY.
+ */
 int isatty(int fd)
 {
 #if defined(RT_USING_CONSOLE) && defined(RT_USING_DEVICE)
