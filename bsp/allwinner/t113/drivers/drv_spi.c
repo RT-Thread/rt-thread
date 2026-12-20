@@ -131,12 +131,13 @@ static rt_ssize_t spi_xfer(struct rt_spi_device *device, struct rt_spi_message *
     const rt_uint8_t *tx = message->send_buf;
     rt_uint8_t *rx = message->recv_buf;
     rt_uint32_t done = 0, len;
+    rt_ssize_t ret = RT_EOK;
     hal_spi_master_port_t port = spi_of(device)->port;
 
     /* the HAL sends or receives in one transfer, a full duplex message is not supported */
     if (tx && rx)
     {
-        return 0;
+        return -RT_ENOSYS;
     }
 
     if (message->cs_take && cs)
@@ -165,6 +166,7 @@ static rt_ssize_t spi_xfer(struct rt_spi_device *device, struct rt_spi_message *
 
         if (hal_spi_xfer(port, &tr) != SPI_MASTER_OK)
         {
+            ret = -RT_EIO;
             break;
         }
         done += len;
@@ -175,7 +177,7 @@ static rt_ssize_t spi_xfer(struct rt_spi_device *device, struct rt_spi_message *
         hal_spi_cs(port, !cs_on);
     }
 
-    return done;
+    return ret < 0 ? ret : (rt_ssize_t)done;
 }
 
 static const struct rt_spi_ops spi_ops = {
