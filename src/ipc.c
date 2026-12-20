@@ -56,7 +56,7 @@
 #define DBG_LVL DBG_INFO
 #include <rtdbg.h>
 
-#define SUSP_LIST_PRINT_NR 8
+#define SUSP_LIST_PRINT_NR 2
 
 #define GET_MESSAGEBYTE_ADDR(msg) ((struct rt_mq_message *)msg + 1)
 #if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
@@ -297,27 +297,39 @@ void rt_susp_list_print(rt_list_t *list)
 #ifdef RT_USING_CONSOLE
     rt_sched_lock_level_t slvl;
     struct rt_list_node *node;
-    struct rt_thread *threads[SUSP_LIST_PRINT_NR];
+    struct rt_thread *thread;
+    char names[SUSP_LIST_PRINT_NR][RT_NAME_MAX];
     rt_size_t count, i;
+    rt_size_t printed = 0;
     rt_bool_t first = RT_TRUE;
 
-    node = list;
-    do
+    for (;;)
     {
         count = 0;
         rt_sched_lock(&slvl);
-        /* snapshot at most SUSP_LIST_PRINT_NR thread pointers under lock */
-        while (count < SUSP_LIST_PRINT_NR)
+
+        /* re-scan from list head, skipping already printed entries */
+        node = list->next;
+        for (i = 0; (i < printed) && (node != list); i++)
         {
             node = node->next;
-            /* wrapped back to head, list exhausted */
-            if (node == list)
-            {
-                break;
-            }
-            threads[count++] = RT_THREAD_LIST_NODE_ENTRY(node);
         }
+
+        /* snapshot at most SUSP_LIST_PRINT_NR thread names under lock */
+        while ((node != list) && (count < SUSP_LIST_PRINT_NR))
+        {
+            thread = RT_THREAD_LIST_NODE_ENTRY(node);
+            rt_memcpy(names[count], thread->parent.name, RT_NAME_MAX);
+            count++;
+            node = node->next;
+        }
+
         rt_sched_unlock(slvl);
+
+        if (count == 0)
+        {
+            break;
+        }
 
         for (i = 0; i < count; i++)
         {
@@ -325,12 +337,18 @@ void rt_susp_list_print(rt_list_t *list)
             {
                 rt_kprintf("/");
             }
-            rt_kprintf("%.*s", RT_NAME_MAX, threads[i]->parent.name);
+            rt_kprintf("%.*s", RT_NAME_MAX, names[i]);
 
             first = RT_FALSE;
         }
-    } while (node != list);
 
+        printed += count;
+
+        if (count < SUSP_LIST_PRINT_NR)
+        {
+            break;
+        }
+    }
 #else
     (void)list;
 #endif
