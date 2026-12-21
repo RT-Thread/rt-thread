@@ -85,6 +85,8 @@ struct nu_canfd
 #if defined(RT_CAN_USING_HDR)
     rt_int8_t sid_hdr_map[NU_CANFD_SID_FILTER_NUM]; /* Maps SID filter index -> RT-Thread hdr_bank */
     rt_int8_t xid_hdr_map[NU_CANFD_XID_FILTER_NUM]; /* Maps XID filter index -> RT-Thread hdr_bank */
+    rt_uint32_t sid_rmt_mask;                       /* Bitmask of SID filter slots accepting remote frames */
+    rt_uint32_t xid_rmt_mask;                       /* Bitmask of XID filter slots accepting remote frames */
 #endif
     CANFD_FD_T sCANFD_Config; /* Nuvoton StdDriver CANFD configuration & RAM layout */
 };
@@ -97,6 +99,7 @@ static rt_ssize_t nu_canfd_sendmsg(struct rt_can_device *can, const void *buf, r
 static rt_ssize_t nu_canfd_sendmsg_nonblocking(struct rt_can_device *can, const void *buf);
 static rt_ssize_t nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint32_t boxno);
 static void nu_canfd_isr(nu_canfd_t psNuCANFD);
+static void nu_canfd_kick_nb_tx(nu_canfd_t psNuCANFD);
 
 /* Static Variables ----------------------------------------------------------*/
 static struct nu_canfd nu_canfd_arr[] = {
@@ -331,6 +334,25 @@ static void nu_canfd_ie(nu_canfd_t psNuCANFD)
 
 #if defined(RT_CAN_USING_HDR)
 /**
+ * @brief Detach any unread RX FIFO messages linked to @p hdr_slot before resetting or disabling it.
+ * @note  Caller must hold interrupt disable lock while mutating hdrlist and owner links.
+ */
+static void nu_canfd_detach_hdr_slot(struct rt_can_hdr *hdr_slot, rt_bool_t clear_connected)
+{
+    while (!rt_list_isempty(&hdr_slot->list))
+    {
+        struct rt_can_msg_list *listmsg = rt_list_entry(hdr_slot->list.next, struct rt_can_msg_list, hdrlist);
+        rt_list_remove(&listmsg->hdrlist);
+        listmsg->owner = RT_NULL;
+    }
+    hdr_slot->msgs = 0U;
+    if (clear_connected)
+    {
+        hdr_slot->connected = 0U;
+    }
+}
+
+/**
  * @brief Clear all SID/XID filter elements in Message RAM and reset hdr_bank mappings.
  */
 static void nu_canfd_clear_hw_filters(nu_canfd_t psNuCANFD)
@@ -342,6 +364,8 @@ static void nu_canfd_clear_hw_filters(nu_canfd_t psNuCANFD)
 
     sStdDis.SFEC = eCANFD_FLTR_ELEM_DIS;
     sXidDis.EFEC = eCANFD_FLTR_ELEM_DIS;
+    psNuCANFD->sid_rmt_mask = 0U;
+    psNuCANFD->xid_rmt_mask = 0U;
 
     for (idx = 0U; idx < NU_CANFD_SID_FILTER_NUM; idx++)
     {
@@ -365,10 +389,12 @@ static void nu_canfd_write_filter_item(nu_canfd_t psNuCANFD,
                                        rt_uint32_t *xid_idx)
 {
     CANFD_T *base = (CANFD_T *)psNuCANFD->m_module.base;
+    rt_bool_t accepts_rmt = ((item->rtr != 0U) || (item->mode != RT_CAN_MODE_MASK)) ? RT_TRUE : RT_FALSE;
 
     if (item->ide == RT_CAN_STDID)
     {
         CANFD_SID_FILTER_T sStdFilter = { 0 };
+        rt_uint32_t idx = (*sid_idx)++;
 
         sStdFilter.SFID1 = item->id & RT_CAN_STD_ID_MASK;
         sStdFilter.SFID2 = (item->mode == RT_CAN_MODE_LIST)
@@ -376,12 +402,21 @@ static void nu_canfd_write_filter_item(nu_canfd_t psNuCANFD,
                                : (item->mask & RT_CAN_STD_ID_MASK);
         sStdFilter.SFEC = eCANFD_FLTR_ELEM_STO_FIFO0;
         sStdFilter.SFT = eCANFD_SID_FLTR_TYPE_CLASSIC;
-        psNuCANFD->sid_hdr_map[*sid_idx] = (rt_int8_t)item->hdr_bank;
-        CANFD_Transfer(base, eCANFD_MSG_SID, &sStdFilter, (*sid_idx)++);
+        psNuCANFD->sid_hdr_map[idx] = (rt_int8_t)item->hdr_bank;
+        if (accepts_rmt)
+        {
+            psNuCANFD->sid_rmt_mask |= (1UL << idx);
+        }
+        else
+        {
+            psNuCANFD->sid_rmt_mask &= ~(1UL << idx);
+        }
+        CANFD_Transfer(base, eCANFD_MSG_SID, &sStdFilter, idx);
     }
     else
     {
         CANFD_XID_FILTER_T sXidFilter = { 0 };
+        rt_uint32_t idx = (*xid_idx)++;
 
         sXidFilter.EFID1 = item->id & RT_CAN_EXT_ID_MASK;
         sXidFilter.EFID2 = (item->mode == RT_CAN_MODE_LIST)
@@ -389,8 +424,16 @@ static void nu_canfd_write_filter_item(nu_canfd_t psNuCANFD,
                                : (item->mask & RT_CAN_EXT_ID_MASK);
         sXidFilter.EFEC = eCANFD_FLTR_ELEM_STO_FIFO0;
         sXidFilter.EFT = eCANFD_XID_FLTR_TYPE_CLASSIC;
-        psNuCANFD->xid_hdr_map[*xid_idx] = (rt_int8_t)item->hdr_bank;
-        CANFD_Transfer(base, eCANFD_MSG_XID, &sXidFilter, (*xid_idx)++);
+        psNuCANFD->xid_hdr_map[idx] = (rt_int8_t)item->hdr_bank;
+        if (accepts_rmt)
+        {
+            psNuCANFD->xid_rmt_mask |= (1UL << idx);
+        }
+        else
+        {
+            psNuCANFD->xid_rmt_mask &= ~(1UL << idx);
+        }
+        CANFD_Transfer(base, eCANFD_MSG_XID, &sXidFilter, idx);
     }
 }
 
@@ -430,8 +473,7 @@ static void nu_canfd_restore_hdr_filters(nu_canfd_t psNuCANFD)
     struct rt_can_device *can = &psNuCANFD->dev;
     rt_uint32_t sid_idx = 0;
     rt_uint32_t xid_idx = 0;
-    rt_bool_t allow_rmt_std = RT_FALSE;
-    rt_bool_t allow_rmt_ext = RT_FALSE;
+
     nu_canfd_clear_hw_filters(psNuCANFD);
 
     if (can->hdr != RT_NULL)
@@ -442,23 +484,14 @@ static void nu_canfd_restore_hdr_filters(nu_canfd_t psNuCANFD)
             if (can->hdr[bank].connected != 0U)
             {
                 const struct rt_can_filter_item *item = &can->hdr[bank].filter;
-                rt_bool_t accepts_rmt = ((item->rtr != 0U) || (item->mode != RT_CAN_MODE_MASK)) ? RT_TRUE : RT_FALSE;
 
                 if ((item->ide == RT_CAN_STDID) && (sid_idx < psNuCANFD->sCANFD_Config.sElemSize.u32SIDFC))
                 {
                     nu_canfd_write_filter_item(psNuCANFD, item, &sid_idx, &xid_idx);
-                    if (accepts_rmt)
-                    {
-                        allow_rmt_std = RT_TRUE;
-                    }
                 }
                 else if ((item->ide != RT_CAN_STDID) && (xid_idx < psNuCANFD->sCANFD_Config.sElemSize.u32XIDFC))
                 {
                     nu_canfd_write_filter_item(psNuCANFD, item, &sid_idx, &xid_idx);
-                    if (accepts_rmt)
-                    {
-                        allow_rmt_ext = RT_TRUE;
-                    }
                 }
             }
         }
@@ -467,8 +500,8 @@ static void nu_canfd_restore_hdr_filters(nu_canfd_t psNuCANFD)
     nu_canfd_apply_gfc(psNuCANFD,
                        (sid_idx > 0U) ? RT_TRUE : RT_FALSE,
                        (xid_idx > 0U) ? RT_TRUE : RT_FALSE,
-                       allow_rmt_std,
-                       allow_rmt_ext);
+                       (psNuCANFD->sid_rmt_mask != 0U) ? RT_TRUE : RT_FALSE,
+                       (psNuCANFD->xid_rmt_mask != 0U) ? RT_TRUE : RT_FALSE);
 }
 #endif
 
@@ -686,11 +719,13 @@ static rt_err_t nu_canfd_configure(struct rt_can_device *can, struct can_configu
  */
 static rt_err_t nu_canfd_reconfigure(struct rt_can_device *can, struct can_configure *new_cfg)
 {
+    nu_canfd_t psNuCANFD = (nu_canfd_t)can;
     rt_err_t ret = nu_canfd_configure(can, new_cfg);
 
     if (ret == RT_EOK)
     {
         can->config = *new_cfg;
+        nu_canfd_kick_nb_tx(psNuCANFD);
     }
 
     return ret;
@@ -710,8 +745,6 @@ static rt_err_t nu_canfd_set_filter(nu_canfd_t psNuCANFD, struct rt_can_filter_c
     rt_uint32_t xid_cnt = 0;
     rt_uint32_t sid_idx = 0;
     rt_uint32_t xid_idx = 0;
-    rt_bool_t allow_rmt_std = RT_FALSE;
-    rt_bool_t allow_rmt_ext = RT_FALSE;
     rt_bool_t was_running;
     rt_uint32_t i;
     rt_base_t level;
@@ -748,14 +781,18 @@ static rt_err_t nu_canfd_set_filter(nu_canfd_t psNuCANFD, struct rt_can_filter_c
             {
                 for (i = 0U; i < can->config.maxhdr; i++)
                 {
-                    can->hdr[i].connected = 0U;
+                    nu_canfd_detach_hdr_slot(&can->hdr[i], RT_TRUE);
+                    rt_memset(&can->hdr[i].filter, 0, sizeof(struct rt_can_filter_item));
                 }
             }
         }
         else
         {
-            CANFD_SID_FILTER_T sStdDis = { .SFEC = eCANFD_FLTR_ELEM_DIS };
-            CANFD_XID_FILTER_T sXidDis = { .EFEC = eCANFD_FLTR_ELEM_DIS };
+            CANFD_SID_FILTER_T sStdDis = { 0 };
+            CANFD_XID_FILTER_T sXidDis = { 0 };
+
+            sStdDis.SFEC = eCANFD_FLTR_ELEM_DIS;
+            sXidDis.EFEC = eCANFD_FLTR_ELEM_DIS;
 
             for (i = 0U; i < filter_cfg->count; i++)
             {
@@ -767,11 +804,17 @@ static rt_err_t nu_canfd_set_filter(nu_canfd_t psNuCANFD, struct rt_can_filter_c
                     continue;
                 }
 
+                if ((can->hdr != RT_NULL) && ((rt_uint32_t)hdr_bank < can->config.maxhdr))
+                {
+                    nu_canfd_detach_hdr_slot(&can->hdr[hdr_bank], RT_FALSE);
+                }
+
                 for (idx = 0U; idx < NU_CANFD_SID_FILTER_NUM; idx++)
                 {
                     if (psNuCANFD->sid_hdr_map[idx] == hdr_bank)
                     {
                         psNuCANFD->sid_hdr_map[idx] = -1;
+                        psNuCANFD->sid_rmt_mask &= ~(1UL << idx);
                         CANFD_Transfer(base, eCANFD_MSG_SID, &sStdDis, idx);
                     }
                 }
@@ -780,6 +823,7 @@ static rt_err_t nu_canfd_set_filter(nu_canfd_t psNuCANFD, struct rt_can_filter_c
                     if (psNuCANFD->xid_hdr_map[idx] == hdr_bank)
                     {
                         psNuCANFD->xid_hdr_map[idx] = -1;
+                        psNuCANFD->xid_rmt_mask &= ~(1UL << idx);
                         CANFD_Transfer(base, eCANFD_MSG_XID, &sXidDis, idx);
                     }
                 }
@@ -801,7 +845,11 @@ static rt_err_t nu_canfd_set_filter(nu_canfd_t psNuCANFD, struct rt_can_filter_c
             }
         }
 
-        nu_canfd_apply_gfc(psNuCANFD, has_std, has_ext, has_std, has_ext);
+        nu_canfd_apply_gfc(psNuCANFD,
+                           has_std,
+                           has_ext,
+                           (psNuCANFD->sid_rmt_mask != 0U) ? RT_TRUE : RT_FALSE,
+                           (psNuCANFD->xid_rmt_mask != 0U) ? RT_TRUE : RT_FALSE);
 
         if (was_running && (CANFD_RunToNormal(base, TRUE) != CANFD_OK))
         {
@@ -824,6 +872,10 @@ static rt_err_t nu_canfd_set_filter(nu_canfd_t psNuCANFD, struct rt_can_filter_c
         }
         if (hdr_bank >= 0)
         {
+            if ((used_hdr_mask & (1UL << (rt_uint32_t)hdr_bank)) != 0U)
+            {
+                return -RT_EINVAL;
+            }
             used_hdr_mask |= (1UL << (rt_uint32_t)hdr_bank);
         }
 
@@ -882,34 +934,20 @@ static rt_err_t nu_canfd_set_filter(nu_canfd_t psNuCANFD, struct rt_can_filter_c
     {
         for (i = 0U; i < can->config.maxhdr; i++)
         {
-            can->hdr[i].connected = 0U;
+            nu_canfd_detach_hdr_slot(&can->hdr[i], RT_TRUE);
         }
     }
 
     for (i = 0U; i < filter_cfg->count; i++)
     {
-        const struct rt_can_filter_item *item = &filter_cfg->items[i];
-        rt_bool_t accepts_rmt = ((item->rtr != 0U) || (item->mode != RT_CAN_MODE_MASK)) ? RT_TRUE : RT_FALSE;
-
-        nu_canfd_write_filter_item(psNuCANFD, item, &sid_idx, &xid_idx);
-        if (item->ide == RT_CAN_STDID)
-        {
-            if (accepts_rmt)
-            {
-                allow_rmt_std = RT_TRUE;
-            }
-        }
-        else if (accepts_rmt)
-        {
-            allow_rmt_ext = RT_TRUE;
-        }
+        nu_canfd_write_filter_item(psNuCANFD, &filter_cfg->items[i], &sid_idx, &xid_idx);
     }
 
     nu_canfd_apply_gfc(psNuCANFD,
                        (sid_idx > 0U) ? RT_TRUE : RT_FALSE,
                        (xid_idx > 0U) ? RT_TRUE : RT_FALSE,
-                       allow_rmt_std,
-                       allow_rmt_ext);
+                       (psNuCANFD->sid_rmt_mask != 0U) ? RT_TRUE : RT_FALSE,
+                       (psNuCANFD->xid_rmt_mask != 0U) ? RT_TRUE : RT_FALSE);
 
     if (was_running && (CANFD_RunToNormal(base, TRUE) != CANFD_OK))
     {
@@ -982,6 +1020,10 @@ static rt_err_t nu_canfd_control(struct rt_can_device *can, int cmd, void *arg)
     {
         CANFD_T *base = (CANFD_T *)psNuCANFD->m_module.base;
         rt_base_t level = rt_hw_interrupt_disable();
+        if ((argval & RT_DEVICE_FLAG_INT_TX) != 0U)
+        {
+            psNuCANFD->tx_pending_mask &= base->TXBRP;
+        }
         psNuCANFD->int_flag |= argval;
         nu_canfd_ie(psNuCANFD);
         rt_hw_interrupt_enable(level);
@@ -995,13 +1037,38 @@ static rt_err_t nu_canfd_control(struct rt_can_device *can, int cmd, void *arg)
                 return -RT_ETIMEOUT;
             }
         }
+        if ((argval & RT_DEVICE_FLAG_INT_TX) != 0U)
+        {
+            nu_canfd_kick_nb_tx(psNuCANFD);
+        }
         break;
     }
     case RT_DEVICE_CTRL_CLR_INT:
     {
+        CANFD_T *base = (CANFD_T *)psNuCANFD->m_module.base;
         rt_base_t level = rt_hw_interrupt_disable();
         psNuCANFD->int_flag &= ~argval;
         nu_canfd_ie(psNuCANFD);
+        if ((argval & RT_DEVICE_FLAG_INT_TX) != 0U)
+        {
+            rt_uint32_t tx_buf_cnt = psNuCANFD->sCANFD_Config.sElemSize.u32TxBuf;
+            rt_uint32_t start_box = (can->config.sndboxnumber < tx_buf_cnt) ? can->config.sndboxnumber : 0U;
+            rt_uint32_t nb_mask = ((tx_buf_cnt >= 32U) ? 0xFFFFFFFFUL : ((1UL << tx_buf_cnt) - 1UL)) &
+                                  (~((1UL << start_box) - 1UL));
+            rt_uint32_t active_nb = nb_mask & base->TXBRP;
+
+            if (active_nb != 0U)
+            {
+                base->TXBCR = active_nb;
+            }
+            psNuCANFD->tx_pending_mask &= ~nb_mask;
+            if (can->nb_tx_rb.buffer_ptr != RT_NULL)
+            {
+                rt_size_t queued_bytes = rt_ringbuffer_data_len(&can->nb_tx_rb);
+                can->status.dropedsndpkg += (rt_uint32_t)(queued_bytes / sizeof(struct rt_can_msg));
+                rt_ringbuffer_reset(&can->nb_tx_rb);
+            }
+        }
         rt_hw_interrupt_enable(level);
         break;
     }
@@ -1082,6 +1149,14 @@ static rt_err_t nu_canfd_control(struct rt_can_device *can, int cmd, void *arg)
             {
                 return -RT_ETIMEOUT;
             }
+#if defined(RT_CAN_USING_HDR)
+            if (can->hdr == RT_NULL)
+            {
+                base->CCCR |= CANFD_CCCR_CCE_Msk;
+                nu_canfd_clear_hw_filters(psNuCANFD);
+                nu_canfd_apply_gfc(psNuCANFD, RT_FALSE, RT_FALSE, RT_FALSE, RT_FALSE);
+            }
+#endif
             CANFD_ClearStatusFlag(base, 0xFFFFFFFFUL);
         }
         break;
@@ -1295,6 +1370,13 @@ static rt_ssize_t nu_canfd_sendmsg_nonblocking(struct rt_can_device *can, const 
     RT_ASSERT(can);
     RT_ASSERT(buf);
 
+    /* Non-blocking TX relies on TX completion ISR to clear pending mask and drain nb_tx_rb */
+    if (((can->parent.open_flag & RT_DEVICE_FLAG_INT_TX) == 0U) ||
+        ((psNuCANFD->int_flag & RT_DEVICE_FLAG_INT_TX) == 0U))
+    {
+        return -RT_ENOSYS;
+    }
+
     prep_ret = nu_canfd_prepare_tx_buf(can, pmsg, &sTxMsg);
     if (prep_ret != RT_EOK)
     {
@@ -1307,6 +1389,12 @@ static rt_ssize_t nu_canfd_sendmsg_nonblocking(struct rt_can_device *can, const 
     valid_mask = ((tx_buf_cnt >= 32U) ? 0xFFFFFFFFUL : ((1UL << tx_buf_cnt) - 1UL)) & (~((1UL << start_box) - 1UL));
 
     level = rt_hw_interrupt_disable();
+    if (((can->parent.open_flag & RT_DEVICE_FLAG_INT_TX) == 0U) ||
+        ((psNuCANFD->int_flag & RT_DEVICE_FLAG_INT_TX) == 0U))
+    {
+        rt_hw_interrupt_enable(level);
+        return -RT_ENOSYS;
+    }
     avail_mask = valid_mask & (~(psNuCANFD->tx_pending_mask | base->TXBRP));
     if (avail_mask != 0U)
     {
@@ -1327,6 +1415,61 @@ static rt_ssize_t nu_canfd_sendmsg_nonblocking(struct rt_can_device *can, const 
 }
 
 /**
+ * @brief Reconcile completed TX buffer bits and kick any frames queued in can->nb_tx_rb.
+ */
+static void nu_canfd_kick_nb_tx(nu_canfd_t psNuCANFD)
+{
+    struct rt_can_device *can = &psNuCANFD->dev;
+    CANFD_T *base = (CANFD_T *)psNuCANFD->m_module.base;
+    rt_base_t level;
+
+    if (can->nb_tx_rb.buffer_ptr == RT_NULL)
+    {
+        return;
+    }
+
+    level = rt_hw_interrupt_disable();
+    psNuCANFD->tx_pending_mask &= base->TXBRP;
+    rt_hw_interrupt_enable(level);
+
+    while (((can->parent.open_flag & RT_DEVICE_FLAG_INT_TX) != 0U) &&
+           ((psNuCANFD->int_flag & RT_DEVICE_FLAG_INT_TX) != 0U))
+    {
+        struct rt_can_msg msg_to_send;
+        rt_bool_t has_msg = RT_FALSE;
+        rt_ssize_t ret;
+
+        level = rt_hw_interrupt_disable();
+        if (rt_ringbuffer_data_len(&can->nb_tx_rb) >= sizeof(struct rt_can_msg))
+        {
+            rt_ringbuffer_get(&can->nb_tx_rb, (rt_uint8_t *)&msg_to_send, sizeof(struct rt_can_msg));
+            has_msg = RT_TRUE;
+        }
+        rt_hw_interrupt_enable(level);
+
+        if (!has_msg)
+        {
+            break;
+        }
+
+        ret = nu_canfd_sendmsg_nonblocking(can, &msg_to_send);
+        if (ret == -RT_EBUSY)
+        {
+            level = rt_hw_interrupt_disable();
+            rt_ringbuffer_put_force(&can->nb_tx_rb, (rt_uint8_t *)&msg_to_send, sizeof(struct rt_can_msg));
+            rt_hw_interrupt_enable(level);
+            break;
+        }
+        else if (ret != RT_EOK)
+        {
+            level = rt_hw_interrupt_disable();
+            can->status.dropedsndpkg++;
+            rt_hw_interrupt_enable(level);
+        }
+    }
+}
+
+/**
  * @brief Pop one received frame from M_CAN RX FIFO0 and decode into struct rt_can_msg.
  */
 static rt_ssize_t nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint32_t boxno)
@@ -1342,7 +1485,8 @@ static rt_ssize_t nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint
 
     if (CANFD_Transfer((CANFD_T *)psNuCANFD->m_module.base, eCANFD_MSG_RF0, &sRxMsg, 0) == RT_NULL)
     {
-        return -RT_ERROR;
+        /* rt_hw_can_isr() explicitly checks (ch == -1) to abort RX enqueue */
+        return -1;
     }
 
     pmsg = (struct rt_can_msg *)buf;
@@ -1360,6 +1504,10 @@ static rt_ssize_t nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint
             {
                 if (sRxMsg.FIDX < NU_CANFD_SID_FILTER_NUM)
                 {
+                    if ((sRxMsg.RTR != 0U) && ((psNuCANFD->sid_rmt_mask & (1UL << sRxMsg.FIDX)) == 0U))
+                    {
+                        return -1;
+                    }
                     hdr_idx = psNuCANFD->sid_hdr_map[sRxMsg.FIDX];
                 }
             }
@@ -1367,6 +1515,10 @@ static rt_ssize_t nu_canfd_recvmsg(struct rt_can_device *can, void *buf, rt_uint
             {
                 if (sRxMsg.FIDX < NU_CANFD_XID_FILTER_NUM)
                 {
+                    if ((sRxMsg.RTR != 0U) && ((psNuCANFD->xid_rmt_mask & (1UL << sRxMsg.FIDX)) == 0U))
+                    {
+                        return -1;
+                    }
                     hdr_idx = psNuCANFD->xid_hdr_map[sRxMsg.FIDX];
                 }
             }
