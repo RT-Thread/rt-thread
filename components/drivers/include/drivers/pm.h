@@ -11,6 +11,7 @@
  * 2020-11-23     zhangsz      update pm mode select
  * 2020-11-27     zhangsz      update pm 2.0
  * 2024-07-04     wdfk-prog    The device is registered and uninstalled by linked list
+ * 2026-12-19     flespark     add clock_time binder
  */
 
 #ifndef __PM_H__
@@ -19,6 +20,9 @@
 #include <stdint.h>
 #include <rtthread.h>
 #include <drivers/lptimer.h>
+#ifdef PM_USING_CLOCK_TIME
+#include <drivers/clock_time.h>
+#endif
 
 /* All modes used for rt_pm_request() and rt_pm_release() */
 enum
@@ -180,7 +184,12 @@ struct rt_pm
     /* if the mode has timer, the corresponding bit is 1*/
     rt_uint8_t timer_mask;
     rt_uint8_t flags;
-
+#ifdef PM_USING_CLOCK_TIME
+    /* NOTE: clock_source and clock_event allow refer to same clock_time_device */
+    struct rt_clock_time_device *clock_source;
+    struct rt_clock_time_device *clock_event;
+    rt_uint64_t clock_subtick_rem;
+#endif
     const struct rt_pm_ops *ops;
 };
 
@@ -203,6 +212,10 @@ rt_err_t rt_pm_run_enter(rt_uint8_t run_mode);
 
 void rt_pm_device_register(struct rt_device *device, const struct rt_device_pm_ops *ops);
 void rt_pm_device_unregister(struct rt_device *device);
+
+#ifdef PM_USING_CLOCK_TIME
+rt_err_t rt_pm_clock_time_register(struct rt_clock_time_device *dev);
+#endif /* PM_USING_CLOCK_TIME */
 
 void rt_pm_notify_set(void (*notify)(rt_uint8_t event, rt_uint8_t mode, void *data), void *data);
 void rt_pm_default_set(rt_uint8_t sleep_mode);
