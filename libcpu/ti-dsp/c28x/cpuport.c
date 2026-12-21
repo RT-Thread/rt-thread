@@ -114,6 +114,8 @@ rt_uint8_t *rt_hw_stack_init(void       *tentry,
 
     /* configure special registers*/
     stack_frame->exception_stack_frame.dp_st1  = 0x00000A08;
+    /* Compiler entry state: PM = 001, OVM = 0, PAGE0 = 0. */
+    stack_frame->exception_stack_frame.t_st0   = 0x00000080;
     stack_frame->xar4 = (rt_uint32_t)parameter;
     stack_frame->exception_stack_frame.return_address = (rt_uint32_t)tentry;
     stack_frame->rpc = (rt_uint32_t)texit;
