@@ -16,6 +16,10 @@
 #include <errno.h>
 #include <drivers/clock_time.h>
 #include <dfs_file.h>
+#ifdef RT_USING_LWP
+#include <lwp.h>
+#include <lwp_user_mm.h>
+#endif
 
 #define DBG_TAG "input.uapi"
 #define DBG_LVL DBG_INFO
@@ -91,6 +95,39 @@ static int input_uapi_fops_close(struct dfs_file *file)
     return 0;
 }
 
+static int input_uapi_copy_to_user(void *dst, const void *src, rt_size_t len)
+{
+    if (len == 0)
+    {
+        return 0;
+    }
+
+#ifdef RT_USING_LWP
+    if (lwp_self() != RT_NULL)
+    {
+        if (!dst || !lwp_user_accessable(dst, len))
+        {
+            return -EFAULT;
+        }
+
+        if (lwp_put_to_user(dst, (void *)src, len) != len)
+        {
+            return -EFAULT;
+        }
+
+        return 0;
+    }
+#endif
+
+    if (!dst)
+    {
+        return -EFAULT;
+    }
+
+    rt_memcpy(dst, src, len);
+    return 0;
+}
+
 static int input_uapi_fops_ioctl(struct dfs_file *file, int cmd, void *args)
 {
     unsigned int size;
@@ -103,13 +140,12 @@ static int input_uapi_fops_ioctl(struct dfs_file *file, int cmd, void *args)
     {
         int version = EV_VERSION;
 
-        rt_memcpy(args, &version, sizeof(int));
-        return 0;
+        return input_uapi_copy_to_user(args, &version, sizeof(version));
     }
 
     case EVIOCGID:
     {
-        static struct input_id virtual_id =
+        static const struct input_id virtual_id =
         {
             .bustype = 0x06,    /* BUS_VIRTUAL */
             .vendor = 0x5354,   /* "RT" */
@@ -117,8 +153,7 @@ static int input_uapi_fops_ioctl(struct dfs_file *file, int cmd, void *args)
             .version = RT_VER_NUM >> 16,
         };
 
-        rt_memcpy(args, &virtual_id, sizeof(virtual_id));
-        return 0;
+        return input_uapi_copy_to_user(args, &virtual_id, sizeof(virtual_id));
     }
 
     case EVIOCGRAB:
@@ -141,20 +176,67 @@ static int input_uapi_fops_ioctl(struct dfs_file *file, int cmd, void *args)
     switch (((cmd) & ~(_IOC_SIZEMASK << _IOC_SIZESHIFT)))
     {
     case EVIOCGNAME(0):
-        rt_strncpy(args, idev->parent.parent.name, rt_min_t(unsigned int, size, RT_NAME_MAX));
-        return 0;
+    {
+        char name[RT_NAME_MAX];
+        rt_size_t copy_len = rt_min_t(rt_size_t, size, sizeof(name));
+
+        rt_memset(name, 0, copy_len);
+        rt_strncpy(name, idev->parent.parent.name, copy_len);
+        return input_uapi_copy_to_user(args, name, copy_len);
+    }
 
     case EVIOCGPROP(0):
     {
-        rt_bitmap_t *bitmap = args;
+        static const rt_uint8_t zero_buf[64] = { 0 };
         const int input_prop_direct = 0x1;
+        rt_size_t offset = 0;
 
-        rt_memset(bitmap, 0, size);
+        if (size == 0)
+        {
+            return 0;
+        }
+
+#ifdef RT_USING_LWP
+        if (lwp_self() != RT_NULL)
+        {
+            if (!args || !lwp_user_accessable(args, size))
+            {
+                return -EFAULT;
+            }
+        }
+        else
+#endif
+        if (!args)
+        {
+            return -EFAULT;
+        }
 
         if (size >= sizeof(rt_bitmap_t))
         {
-            bitmap[RT_BIT_WORD(input_prop_direct)] |= RT_BIT_MASK(input_prop_direct);
+            rt_bitmap_t prop = 0;
+            int ret;
+
+            prop |= RT_BIT_MASK(input_prop_direct);
+            ret = input_uapi_copy_to_user(args, &prop, sizeof(prop));
+            if (ret != 0)
+            {
+                return ret;
+            }
+            offset = sizeof(prop);
         }
+
+        while (offset < size)
+        {
+            rt_size_t chunk = rt_min_t(rt_size_t, size - offset, sizeof(zero_buf));
+            int ret = input_uapi_copy_to_user((rt_uint8_t *)args + offset, zero_buf, chunk);
+
+            if (ret != 0)
+            {
+                return ret;
+            }
+            offset += chunk;
+        }
+
         return 0;
     }
     }
@@ -182,9 +264,7 @@ static int input_uapi_fops_ioctl(struct dfs_file *file, int cmd, void *args)
             }
 
             size = rt_min_t(rt_size_t, size, ((bit_len + 8) / 8));
-            rt_memcpy(args, bitmap, size);
-
-            return 0;
+            return input_uapi_copy_to_user(args, bitmap, size);
         }
 
         if ((_IOC_NR(cmd) & ~ABS_MAX) == _IOC_NR(EVIOCGABS(0)))
@@ -198,9 +278,8 @@ static int input_uapi_fops_ioctl(struct dfs_file *file, int cmd, void *args)
 
             max = _IOC_NR(cmd) & ABS_MAX;
 
-            rt_memcpy(args, &idev->absinfo[max], rt_min_t(rt_size_t, size, sizeof(struct input_absinfo)));
-
-            return 0;
+            return input_uapi_copy_to_user(args, &idev->absinfo[max],
+                                           rt_min_t(rt_size_t, size, sizeof(struct input_absinfo)));
         }
     }
 
