@@ -1683,7 +1683,7 @@ static void spi_set_clk(u32 spi_clk, u32 ahb_clk, unsigned long base_addr, u32 c
     /* CDR2 */
     if (cdr)
     {
-        div_clk = ahb_clk / (spi_clk * 2);
+        div_clk = (ahb_clk + spi_clk * 2 - 1) / (spi_clk * 2);
         div_clk = div_clk ? div_clk - 1 : 0;
         if (div_clk > SPI_CLK_CTL_CDR2)
         {

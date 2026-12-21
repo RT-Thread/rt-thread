@@ -26,6 +26,7 @@ struct hw_uart_device
     uart_port_t port;
     struct rt_serial_device *serial;
     const char *device_name;
+    volatile rt_bool_t rx_int;
 };
 
 /* the baud rates that are supported */
@@ -63,7 +64,7 @@ void hal_uart_handler_hook(uart_port_t port)
     {
         struct rt_serial_device *serial = _uart_device[i].serial;
 
-        if (_uart_device[i].port == port && serial->serial_rx != RT_NULL)
+        if (_uart_device[i].port == port && _uart_device[i].rx_int)
         {
             rt_hw_serial_isr(serial, RT_SERIAL_EVENT_RX_IND);
         }
@@ -107,11 +108,17 @@ static rt_err_t uart_configure(struct rt_serial_device *serial, struct serial_co
 
 static rt_err_t uart_control(struct rt_serial_device *serial, int cmd, void *arg)
 {
+    struct hw_uart_device *uart = (struct hw_uart_device *)serial->parent.user_data;
+
     switch (cmd)
     {
     /* the receive interrupt of the HAL stays on */
     case RT_DEVICE_CTRL_CLR_INT:
+        uart->rx_int = RT_FALSE;
+        break;
+
     case RT_DEVICE_CTRL_SET_INT:
+        uart->rx_int = RT_TRUE;
         break;
 
     default:

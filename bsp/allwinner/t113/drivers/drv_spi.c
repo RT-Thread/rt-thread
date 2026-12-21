@@ -172,7 +172,7 @@ static rt_ssize_t spi_xfer(struct rt_spi_device *device, struct rt_spi_message *
         done += len;
     }
 
-    if (message->cs_release && cs)
+    if ((message->cs_release || ret < 0) && cs)
     {
         hal_spi_cs(port, !cs_on);
     }
