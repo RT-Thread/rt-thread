@@ -56,7 +56,7 @@
 #define DBG_LVL DBG_INFO
 #include <rtdbg.h>
 
-#define SUSP_LIST_PRINT_NR 2
+#define SUSP_LIST_PRINT_NR 4
 
 #define GET_MESSAGEBYTE_ADDR(msg) ((struct rt_mq_message *)msg + 1)
 #if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
@@ -299,54 +299,52 @@ void rt_susp_list_print(rt_list_t *list)
     struct rt_list_node *node;
     struct rt_thread *thread;
     char names[SUSP_LIST_PRINT_NR][RT_NAME_MAX];
-    rt_size_t count, i;
-    rt_size_t printed = 0;
-    rt_bool_t first = RT_TRUE;
+    rt_size_t count = 0;
+    rt_size_t i;
+    rt_bool_t omitted = RT_FALSE;
 
-    for (;;)
+    if (list == RT_NULL)
     {
-        count = 0;
-        rt_sched_lock(&slvl);
+        return;
+    }
 
-        /* re-scan from list head, skipping already printed entries */
-        node = list->next;
-        for (i = 0; (i < printed) && (node != list); i++)
+    rt_sched_lock(&slvl);
+
+    node = list->next;
+    while (node != list)
+    {
+        if (count >= SUSP_LIST_PRINT_NR)
         {
-            node = node->next;
-        }
-
-        /* snapshot at most SUSP_LIST_PRINT_NR thread names under lock */
-        while ((node != list) && (count < SUSP_LIST_PRINT_NR))
-        {
-            thread = RT_THREAD_LIST_NODE_ENTRY(node);
-            rt_memcpy(names[count], thread->parent.name, RT_NAME_MAX);
-            count++;
-            node = node->next;
-        }
-
-        rt_sched_unlock(slvl);
-
-        if (count == 0)
-        {
+            omitted = RT_TRUE;
             break;
         }
 
-        for (i = 0; i < count; i++)
-        {
-            if (first == RT_FALSE)
-            {
-                rt_kprintf("/");
-            }
-            rt_kprintf("%.*s", RT_NAME_MAX, names[i]);
+        thread = RT_THREAD_LIST_NODE_ENTRY(node);
+        rt_memcpy(names[count], thread->parent.name, RT_NAME_MAX);
+        count++;
+        node = node->next;
+    }
 
-            first = RT_FALSE;
+    rt_sched_unlock(slvl);
+
+    for (i = 0; i < count; i++)
+    {
+        if (i > 0)
+        {
+            rt_kprintf("/");
         }
+        rt_kprintf("%.*s", RT_NAME_MAX, names[i]);
+    }
 
-        printed += count;
-
-        if (count < SUSP_LIST_PRINT_NR)
+    if (omitted)
+    {
+        if (count > 0)
         {
-            break;
+            rt_kprintf("/...");
+        }
+        else
+        {
+            rt_kprintf("...");
         }
     }
 #else
