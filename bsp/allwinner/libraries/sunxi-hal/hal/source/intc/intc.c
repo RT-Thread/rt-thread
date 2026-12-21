@@ -173,10 +173,10 @@ s32 intc_set_mask(u32 intno, u32 mask)
         pintc_regs->mask |= (mask << intno);
     } else if (intno > 31 && intno <= 63) {
         pintc_regs->mask1 &= ~(1 << (intno - 32));
-        pintc_regs->mask1 |= (mask << intno);
+        pintc_regs->mask1 |= (mask << (intno - 32));
     } else {
         pintc_regs->mask2 &= ~(1 << (intno - 64));
-        pintc_regs->mask2 |= (mask << intno);
+        pintc_regs->mask2 |= (mask << (intno - 64));
     }
 
     return OK;
@@ -189,13 +189,13 @@ s32 intc_set_group_config(u32 grp_irq_num, u32 mask)
         pintc_regs->group_config0 |= (mask << grp_irq_num);
     } else if (grp_irq_num > 31 && grp_irq_num <= 63) {
         pintc_regs->group_config1 &= ~(1 << (grp_irq_num - 32));
-        pintc_regs->group_config1 |= (mask << grp_irq_num);
+        pintc_regs->group_config1 |= (mask << (grp_irq_num - 32));
     } else if (grp_irq_num > 63 && grp_irq_num <= 95) {
         pintc_regs->group_config2 &= ~(1 << (grp_irq_num - 64));
-        pintc_regs->group_config2 |= (mask << grp_irq_num);
+        pintc_regs->group_config2 |= (mask << (grp_irq_num - 64));
     } else {
-        pintc_regs->group_config3 &= ~(1 << (grp_irq_num - 64));
-        pintc_regs->group_config3 |= (mask << grp_irq_num);
+        pintc_regs->group_config3 &= ~(1 << (grp_irq_num - 96));
+        pintc_regs->group_config3 |= (mask << (grp_irq_num - 96));
     }
 
     return OK;
