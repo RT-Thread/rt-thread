@@ -35,6 +35,7 @@ struct rtc_device_object
     rt_rtc_dev_t  rtc_dev;
 #ifdef RT_USING_ALARM
     struct rt_rtc_wkalarm   wkalarm;
+    struct rt_mutex alarm_lock;
     rt_bool_t wkalarm_invalid;
 #endif
 };
@@ -368,17 +369,26 @@ static rt_err_t stm32_rtc_set_secs(time_t *sec)
 static rt_err_t stm32_rtc_get_alarm(struct rt_rtc_wkalarm *alarm)
 {
 #ifdef RT_USING_ALARM
+    rt_err_t result;
+
     if (alarm == RT_NULL)
     {
         return -RT_EINVAL;
     }
+    result = rt_mutex_take(&rtc_device.alarm_lock, RT_WAITING_FOREVER);
+    if (result != RT_EOK)
+    {
+        return result;
+    }
     if (rtc_device.wkalarm_invalid)
     {
+        rt_mutex_release(&rtc_device.alarm_lock);
         return -RT_ERROR;
     }
     *alarm = rtc_device.wkalarm;
-    LOG_D("GET_ALARM %d:%d:%d",rtc_device.wkalarm.tm_hour,
-        rtc_device.wkalarm.tm_min,rtc_device.wkalarm.tm_sec);
+    rt_mutex_release(&rtc_device.alarm_lock);
+    LOG_D("GET_ALARM %d:%d:%d", alarm->tm_hour,
+          alarm->tm_min, alarm->tm_sec);
     return RT_EOK;
 #else
     return -RT_ERROR;
@@ -391,33 +401,37 @@ static rt_err_t stm32_rtc_set_alarm(struct rt_rtc_wkalarm *alarm)
     rt_err_t result;
 
     LOG_D("RT_DEVICE_CTRL_RTC_SET_ALARM");
-    if (alarm != RT_NULL)
-    {
-        result = rtc_alarm_time_set(alarm);
-        if (result != RT_EOK)
-        {
-            if (result != -RT_EBUSY)
-            {
-                rtc_device.wkalarm_invalid = RT_TRUE;
-            }
-            return result;
-        }
-        rtc_device.wkalarm_invalid = RT_FALSE;
-        rtc_device.wkalarm.enable = alarm->enable;
-        rtc_device.wkalarm.tm_hour = alarm->tm_hour;
-        rtc_device.wkalarm.tm_min = alarm->tm_min;
-        rtc_device.wkalarm.tm_sec = alarm->tm_sec;
-        /* must include the year, month, and day */
-        /* as the alarm in RT_ALARM_ONESHOT mode compares the current timestamp with the alarm timestamp */
-        rtc_device.wkalarm.tm_year = alarm->tm_year;
-        rtc_device.wkalarm.tm_mon = alarm->tm_mon;
-        rtc_device.wkalarm.tm_mday = alarm->tm_mday;
-    }
-    else
+    if (alarm == RT_NULL)
     {
         LOG_E("RT_DEVICE_CTRL_RTC_SET_ALARM error!!");
         return -RT_ERROR;
     }
+    result = rt_mutex_take(&rtc_device.alarm_lock, RT_WAITING_FOREVER);
+    if (result != RT_EOK)
+    {
+        return result;
+    }
+    result = rtc_alarm_time_set(alarm);
+    if (result != RT_EOK)
+    {
+        if (result != -RT_EBUSY)
+        {
+            rtc_device.wkalarm_invalid = RT_TRUE;
+        }
+        rt_mutex_release(&rtc_device.alarm_lock);
+        return result;
+    }
+    rtc_device.wkalarm.enable = alarm->enable;
+    rtc_device.wkalarm.tm_hour = alarm->tm_hour;
+    rtc_device.wkalarm.tm_min = alarm->tm_min;
+    rtc_device.wkalarm.tm_sec = alarm->tm_sec;
+    /* must include the year, month, and day */
+    /* as the alarm in RT_ALARM_ONESHOT mode compares the current timestamp with the alarm timestamp */
+    rtc_device.wkalarm.tm_year = alarm->tm_year;
+    rtc_device.wkalarm.tm_mon = alarm->tm_mon;
+    rtc_device.wkalarm.tm_mday = alarm->tm_mday;
+    rtc_device.wkalarm_invalid = RT_FALSE;
+    rt_mutex_release(&rtc_device.alarm_lock);
     LOG_D("SET_ALARM %d:%d:%d", alarm->tm_hour,
           alarm->tm_min, alarm->tm_sec);
     return RT_EOK;
@@ -475,7 +489,7 @@ rt_err_t rt_rtc_alarm_disable(void)
 
 static int rt_rtc_alarm_init(void)
 {
-    return RT_EOK;
+    return rt_mutex_init(&rtc_device.alarm_lock, "rtcalarm", RT_IPC_FLAG_PRIO);
 }
 
 static rt_err_t rtc_alarm_time_set(const struct rt_rtc_wkalarm *wkalarm)
@@ -522,6 +536,15 @@ static int rt_hw_rtc_init(void)
 {
     rt_err_t result;
 
+#ifdef RT_USING_ALARM
+    result = rt_rtc_alarm_init();
+    if (result != RT_EOK)
+    {
+        LOG_E("rtc alarm init err code: %d", result);
+        return result;
+    }
+#endif
+
     rtc_device.rtc_dev.ops = &stm32_rtc_ops;
     result = rt_hw_rtc_register(&rtc_device.rtc_dev, "rtc", RT_DEVICE_FLAG_RDWR, RT_NULL);
     if (result != RT_EOK)
@@ -530,10 +553,6 @@ static int rt_hw_rtc_init(void)
         return result;
     }
     LOG_D("rtc init success");
-
-#ifdef RT_USING_ALARM
-    rt_rtc_alarm_init();
-#endif
 
     return RT_EOK;
 }
