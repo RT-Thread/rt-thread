@@ -224,13 +224,13 @@ void handle_user(rt_ubase_t scause, rt_ubase_t stval, rt_ubase_t sepc,
             .fault_vaddr = (void *)stval,
         };
 
-        __asm__ volatile("csrrsi %0, sstatus, 2" : "=r"(saved_stat));
+        __asm__ volatile("csrrsi %0, sstatus, 2" : "=r"(saved_stat) : : "memory");
         if (lwp && rt_aspace_fault_try_fix(lwp->aspace, &msg))
         {
-            __asm__ volatile("csrw sstatus, %0" ::"r"(saved_stat));
+            __asm__ volatile("csrw sstatus, %0" ::"r"(saved_stat) : "memory");
             return;
         }
-        __asm__ volatile("csrw sstatus, %0" ::"r"(saved_stat));
+        __asm__ volatile("csrw sstatus, %0" ::"r"(saved_stat) : "memory");
     }
     LOG_E("[FATAL ERROR] Exception %ld:%s\n", id, get_exception_msg(id));
     LOG_E("scause:%p,stval:%p,sepc:%p\n", scause, stval, sepc);
