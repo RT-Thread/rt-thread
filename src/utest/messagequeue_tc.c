@@ -243,6 +243,27 @@ static struct rt_thread mq_delete_thread;
 static rt_align(RT_ALIGN_SIZE) rt_uint8_t mq_delete_stack[UTEST_THR_STACK_SIZE];
 static struct mq_delete_ctx mq_delete_ctx;
 static struct rt_semaphore mq_delete_done;
+static rt_bool_t mq_delete_pending;
+static int mq_delete_before;
+
+static rt_bool_t mq_delete_reclaim(void)
+{
+    if (!mq_delete_pending)
+    {
+        return RT_TRUE;
+    }
+    if (rt_sem_take(&mq_delete_done, rt_tick_from_millisecond(1000)) != RT_EOK)
+    {
+        return RT_FALSE;
+    }
+    mq_delete_pending = RT_FALSE;
+    uassert_int_equal(rt_object_get_type((rt_object_t)&mq_delete_thread),
+                      RT_Object_Class_Null);
+    uassert_int_equal(rt_mq_delete(mq_delete_ctx.mq), RT_EOK);
+    uassert_int_equal(rt_object_get_length(RT_Object_Class_MessageQueue), mq_delete_before);
+    rt_sem_detach(&mq_delete_done);
+    return RT_TRUE;
+}
 
 static void mq_delete_cleanup(struct rt_thread *tid)
 {
@@ -272,6 +293,12 @@ static void test_mq_deleted_waiter(void)
     int i;
     int before;
     int iteration;
+
+    if (!mq_delete_reclaim())
+    {
+        uassert_true(RT_FALSE);
+        return;
+    }
 
     for (iteration = 0; iteration < 2; iteration++)
     {
@@ -321,14 +348,26 @@ static void test_mq_deleted_waiter(void)
         uassert_true(suspended);
         if (!suspended)
         {
+            if (rt_thread_detach(&mq_delete_thread) == RT_EOK)
+            {
+                mq_delete_before = before;
+                mq_delete_pending = RT_TRUE;
+            }
+            else
+            {
+                rt_sem_detach(&mq_delete_done);
+                rt_mq_delete(mq_delete_ctx.mq);
+            }
             return;
         }
 
         uassert_int_equal(rt_thread_detach(&mq_delete_thread), RT_EOK);
         ret = rt_sem_take(&mq_delete_done, rt_tick_from_millisecond(1000));
-        uassert_int_equal(ret, RT_EOK);
         if (ret != RT_EOK)
         {
+            uassert_int_equal(ret, RT_EOK);
+            mq_delete_before = before;
+            mq_delete_pending = RT_TRUE;
             return;
         }
         uassert_int_equal(rt_mq_delete(mq_delete_ctx.mq), RT_EOK);
@@ -370,6 +409,7 @@ static rt_err_t utest_tc_cleanup(void)
 {
     /* wait for threads to finish */
     rt_thread_mdelay(100);
+    (void)mq_delete_reclaim();
     /* detach event object */
     rt_event_detach(&finish_e);
     return RT_EOK;

@@ -305,24 +305,24 @@ static void _ipc_thread_guard_end(struct _ipc_thread_guard *guard)
     }
 }
 
-#define _IPC_OBJECT_ENTER(ipc)                                 \
-    struct _ipc_thread_guard _ipc_guard;                       \
-    do                                                         \
-    {                                                          \
-        RT_ASSERT((ipc) != RT_NULL);                           \
-        if (!_ipc_object_get(&(ipc)->lifetime, &(ipc)->spinlock))\
-        {                                                      \
-            return -RT_EINVAL;                                 \
-        }                                                      \
-        _ipc_thread_guard_begin(&_ipc_guard, &(ipc)->parent,   \
-                                &(ipc)->lifetime);             \
+#define _IPC_OBJECT_ENTER(ipc)                                    \
+    struct _ipc_thread_guard _ipc_guard;                          \
+    do                                                            \
+    {                                                             \
+        RT_ASSERT((ipc) != RT_NULL);                              \
+        if (!_ipc_object_get(&(ipc)->lifetime, &(ipc)->spinlock)) \
+        {                                                         \
+            return -RT_EINVAL;                                    \
+        }                                                         \
+        _ipc_thread_guard_begin(&_ipc_guard, &(ipc)->parent,      \
+                                &(ipc)->lifetime);                \
     } while (0)
 
-#define _IPC_OBJECT_EXIT(ipc)                                  \
-    do                                                         \
-    {                                                          \
-        RT_UNUSED(ipc);                                        \
-        _ipc_thread_guard_end(&_ipc_guard);                    \
+#define _IPC_OBJECT_EXIT(ipc)               \
+    do                                      \
+    {                                       \
+        RT_UNUSED(ipc);                     \
+        _ipc_thread_guard_end(&_ipc_guard); \
     } while (0)
 #endif /* RT_USING_MAILBOX || RT_USING_MESSAGEQUEUE */
 
@@ -2811,7 +2811,6 @@ rt_err_t rt_mb_delete(rt_mailbox_t mb)
         return -RT_EINVAL;
     }
 
-
     mb->lifetime.deleting = RT_TRUE;
 
     /* resume all suspended thread */
@@ -4142,7 +4141,6 @@ static rt_err_t _rt_mq_urgent(rt_mq_t mq, const void *buffer, rt_size_t size)
         rt_spin_unlock_irqrestore(&(mq->spinlock), level);
         return -RT_ERROR;
     }
-
 
     /* link msg to the beginning of message queue */
     msg->next = (struct rt_mq_message *)mq->msg_queue_head;

@@ -1251,7 +1251,7 @@ struct rt_mempool
     struct rt_spinlock  spinlock;
 
     rt_atomic_t ref_count; /**< owner + in-flight alloc operations */
-    rt_bool_t deleting;  /**< delete requested, free when ref_count reaches 0 */
+    rt_bool_t deleting;    /**< delete requested, free when ref_count reaches 0 */
 #if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
     rt_atomic_t irq_users;
 #endif

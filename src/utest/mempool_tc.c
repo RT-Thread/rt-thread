@@ -242,6 +242,30 @@ static struct rt_thread mp_delete_thread;
 static rt_align(RT_ALIGN_SIZE) rt_uint8_t mp_delete_stack[UTEST_THR_STACK_SIZE];
 static struct mp_delete_ctx mp_delete_ctx;
 static struct rt_semaphore mp_delete_done;
+static rt_bool_t mp_delete_pending;
+static int mp_delete_before;
+static void *mp_delete_block;
+
+static rt_bool_t mp_delete_reclaim(void)
+{
+    if (!mp_delete_pending)
+    {
+        return RT_TRUE;
+    }
+    if (rt_sem_take(&mp_delete_done, rt_tick_from_millisecond(1000)) != RT_EOK)
+    {
+        return RT_FALSE;
+    }
+    mp_delete_pending = RT_FALSE;
+    uassert_int_equal(rt_object_get_type((rt_object_t)&mp_delete_thread),
+                      RT_Object_Class_Null);
+    rt_mp_free(mp_delete_block);
+    mp_delete_block = RT_NULL;
+    uassert_int_equal(rt_mp_delete(mp_delete_ctx.mp), RT_EOK);
+    uassert_int_equal(rt_object_get_length(RT_Object_Class_MemPool), mp_delete_before);
+    rt_sem_detach(&mp_delete_done);
+    return RT_TRUE;
+}
 
 static void mp_delete_cleanup(struct rt_thread *tid)
 {
@@ -265,6 +289,12 @@ static void test_mp_deleted_allocator(void)
     int i;
     int before;
 
+    if (!mp_delete_reclaim())
+    {
+        uassert_true(RT_FALSE);
+        return;
+    }
+
     before = rt_object_get_length(RT_Object_Class_MemPool);
     mp = rt_mp_create("mpdel", 1, MEMPOOL_BLOCK_SIZE);
     uassert_not_null(mp);
@@ -276,6 +306,7 @@ static void test_mp_deleted_allocator(void)
     uassert_not_null(block);
 
     mp_delete_ctx.mp = mp;
+    mp_delete_block = block;
     rt_sem_init(&mp_delete_done, "mpdone", 0, RT_IPC_FLAG_FIFO);
     ret = rt_thread_init(&mp_delete_thread, "mpdel", mp_delete_entry,
                          &mp_delete_ctx, mp_delete_stack,
@@ -285,6 +316,7 @@ static void test_mp_deleted_allocator(void)
     {
         rt_sem_detach(&mp_delete_done);
         rt_mp_free(block);
+        mp_delete_block = RT_NULL;
         rt_mp_delete(mp);
         return;
     }
@@ -308,17 +340,32 @@ static void test_mp_deleted_allocator(void)
     uassert_true(suspended);
     if (!suspended)
     {
+        if (rt_thread_detach(&mp_delete_thread) == RT_EOK)
+        {
+            mp_delete_before = before;
+            mp_delete_pending = RT_TRUE;
+        }
+        else
+        {
+            rt_sem_detach(&mp_delete_done);
+            rt_mp_free(block);
+            mp_delete_block = RT_NULL;
+            rt_mp_delete(mp);
+        }
         return;
     }
 
     uassert_int_equal(rt_thread_detach(&mp_delete_thread), RT_EOK);
     ret = rt_sem_take(&mp_delete_done, rt_tick_from_millisecond(1000));
-    uassert_int_equal(ret, RT_EOK);
     if (ret != RT_EOK)
     {
+        uassert_int_equal(ret, RT_EOK);
+        mp_delete_before = before;
+        mp_delete_pending = RT_TRUE;
         return;
     }
     rt_mp_free(block);
+    mp_delete_block = RT_NULL;
     uassert_int_equal(rt_mp_delete(mp), RT_EOK);
     uassert_int_equal(rt_object_get_length(RT_Object_Class_MemPool), before);
     rt_sem_detach(&mp_delete_done);
@@ -331,6 +378,7 @@ static rt_err_t utest_tc_init(void)
 
 static rt_err_t utest_tc_cleanup(void)
 {
+    (void)mp_delete_reclaim();
     /* Detach static mempool */
     rt_mp_detach(&mp_static);
 
