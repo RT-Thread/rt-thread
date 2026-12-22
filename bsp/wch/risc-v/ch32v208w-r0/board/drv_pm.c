@@ -475,9 +475,11 @@ void rt_pm_exit_critical(rt_uint32_t ctx, rt_uint8_t sleep_mode)
         pm_state.runtime.systick_suspended = 0;
         if (recovery_ticks)
         {
-            rt_interrupt_enter();
+            rt_enter_critical();
             rt_tick_increase_tick(recovery_ticks);
-            rt_interrupt_leave();
+            rt_hw_interrupt_enable(ctx);
+            rt_exit_critical();
+            return;
         }
     }
     rt_hw_interrupt_enable(ctx);
