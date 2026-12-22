@@ -390,9 +390,19 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
 {
     rt_tick_t timeout_tick = 0, delta_tick = 0;
     rt_base_t level = 0;
+    rt_base_t critical_level;
     uint8_t sleep_mode = PM_SLEEP_MODE_DEEP;
     rt_uint8_t suspend_mode;
 
+    /*
+     * Lock the scheduler outside rt_pm_enter_critical() so nested critical
+     * sections unwind in strict LIFO order (including SMP rt_cpus_lock/unlock
+     * under RT_DEBUGING_CRITICAL). Disabling IRQs alone does not stop
+     * rt_tick_increase_tick() from calling rt_schedule(), mutating
+     * current_thread, or switching threads before devices are resumed and
+     * IRQs are re-enabled.
+     */
+    critical_level = rt_enter_critical();
     level = rt_pm_enter_critical(pm->sleep_mode);
 
     /* judge sleep mode from module request */
@@ -411,7 +421,6 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
     if (_pm.sleep_mode == PM_SLEEP_MODE_NONE)
     {
         pm_sleep(pm, PM_SLEEP_MODE_NONE);
-        rt_pm_exit_critical(level, pm->sleep_mode);
     }
     else
     {
@@ -440,6 +449,7 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
             }
             pm->ops->sleep(pm, pm->sleep_mode); /* suspend failed */
             rt_pm_exit_critical(level, pm->sleep_mode);
+            rt_exit_critical_safe(critical_level);
             return;
         }
 #else
@@ -470,9 +480,7 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
             pm_lptimer_stop(pm);
             if (delta_tick)
             {
-                rt_interrupt_enter();
                 rt_tick_increase_tick(delta_tick);
-                rt_interrupt_leave();
             }
         }
 
@@ -481,9 +489,10 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
 
         if (_pm_notify.notify)
             _pm_notify.notify(RT_PM_EXIT_SLEEP, suspend_mode, _pm_notify.data);
-
-        rt_pm_exit_critical(level, pm->sleep_mode);
     }
+
+    rt_pm_exit_critical(level, pm->sleep_mode);
+    rt_exit_critical_safe(critical_level);
 }
 
 /**
