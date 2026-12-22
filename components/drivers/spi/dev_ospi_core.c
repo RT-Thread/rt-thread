@@ -10,9 +10,53 @@
 
 #include "drivers/dev_spi.h"
 
+#define DBG_TAG "ospi.core"
+#define DBG_LVL DBG_INFO
+#include <rtdbg.h>
+
 extern rt_err_t spi_bus_register(struct rt_spi_bus *bus,
                                  const char *name,
                                  const struct rt_spi_ops *ops);
+
+static rt_err_t ospi_lock(struct rt_spi_bus *bus)
+{
+    RT_ASSERT(bus);
+
+    rt_err_t ret = -RT_ERROR;
+    /* If the scheduler is started and in thread context */
+    if (rt_scheduler_is_available())
+    {
+        ret = rt_mutex_take(&(bus->lock), RT_WAITING_FOREVER);
+    }
+    else
+    {
+#ifdef RT_USING_SPI_ISR
+        bus->_isr_lvl = rt_spin_lock_irqsave(&bus->_spinlock);
+        ret = RT_EOK;
+#endif /* RT_USING_SPI_ISR */
+    }
+    return ret;
+}
+
+static rt_err_t ospi_unlock(struct rt_spi_bus *bus)
+{
+    RT_ASSERT(bus);
+
+    rt_err_t ret = -RT_ERROR;
+    /* If the scheduler is started and in thread context */
+    if (rt_scheduler_is_available())
+    {
+        ret = rt_mutex_release(&(bus->lock));
+    }
+    else
+    {
+#ifdef RT_USING_SPI_ISR
+        rt_spin_unlock_irqrestore(&bus->_spinlock, bus->_isr_lvl);
+        ret = RT_EOK;
+#endif /* RT_USING_SPI_ISR */
+    }
+    return ret;
+}
 
 rt_err_t rt_ospi_configure(struct rt_ospi_device *device, struct rt_ospi_configuration *cfg)
 {
@@ -21,28 +65,26 @@ rt_err_t rt_ospi_configure(struct rt_ospi_device *device, struct rt_ospi_configu
 
     RT_ASSERT(device != RT_NULL);
     RT_ASSERT(cfg != RT_NULL);
+    RT_ASSERT(device->parent.bus != RT_NULL);
+
+    result = ospi_lock(device->parent.bus);
+    if (result != RT_EOK)
+    {
+        return result;
+    }
 
     old_config = device->config;
 
     /* reset the CS pin */
     if (device->parent.cs_pin != PIN_NONE)
     {
-        result = rt_mutex_take(&(device->parent.bus->lock), RT_WAITING_FOREVER);
-        if (result == RT_EOK)
+        if (cfg->parent.mode & RT_SPI_CS_HIGH)
         {
-            if (cfg->parent.mode & RT_SPI_CS_HIGH)
-            {
-                rt_pin_write(device->parent.cs_pin, PIN_LOW);
-            }
-            else
-            {
-                rt_pin_write(device->parent.cs_pin, PIN_HIGH);
-            }
-            rt_mutex_release(&(device->parent.bus->lock));
+            rt_pin_write(device->parent.cs_pin, PIN_LOW);
         }
         else
         {
-            return result;
+            rt_pin_write(device->parent.cs_pin, PIN_HIGH);
         }
     }
 
@@ -59,11 +101,21 @@ rt_err_t rt_ospi_configure(struct rt_ospi_device *device, struct rt_ospi_configu
     device->config.medium_size = cfg->medium_size;
     device->config.dtr_mode = cfg->dtr_mode;
 
-    result = rt_spi_bus_configure(&device->parent);
-    if ((result != RT_EOK) && (result != -RT_EBUSY))
+    if (device->parent.bus->owner == &device->parent)
     {
-        device->config = old_config;
+        result = device->parent.bus->ops->configure(&device->parent, &device->parent.config);
+        if (result != RT_EOK)
+        {
+            LOG_E("SPI device %s configuration failed", device->parent.parent.parent.name);
+            device->config = old_config;
+        }
     }
+    else
+    {
+        result = -RT_EBUSY;
+    }
+
+    ospi_unlock(device->parent.bus);
 
     return result;
 }

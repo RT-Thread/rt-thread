@@ -149,6 +149,7 @@ static rt_err_t mx25lm51245g_enter_ospi_str_mode(struct rt_ospi_device *device)
     rt_err_t result;
     rt_ssize_t ret;
     struct rt_ospi_message message = { 0 };
+    struct rt_ospi_configuration cfg;
 
     /* 0x728D write configuration register2 */
     rt_uint8_t instruction = 0x72;
@@ -266,8 +267,9 @@ static rt_err_t mx25lm51245g_enter_ospi_str_mode(struct rt_ospi_device *device)
         rt_thread_mdelay(10);
     }
 
-    device->config.dtr_mode = 0;
-    result = rt_ospi_configure(device, &device->config);
+    cfg = device->config;
+    cfg.dtr_mode = 0;
+    result = rt_ospi_configure(device, &cfg);
     if (result != RT_EOK)
     {
         return result;
@@ -295,6 +297,7 @@ static rt_err_t mx25lm51245g_enter_ospi_dtr_mode(struct rt_ospi_device *device)
     rt_err_t result;
     rt_ssize_t ret;
     struct rt_ospi_message message = { 0 };
+    struct rt_ospi_configuration cfg;
     /* 0x728D write configuration register2 */
     rt_uint8_t instruction = 0x72;
     rt_uint16_t ospi_instruction = 0x728D;
@@ -405,8 +408,9 @@ static rt_err_t mx25lm51245g_enter_ospi_dtr_mode(struct rt_ospi_device *device)
         rt_thread_mdelay(10);
     }
 
-    device->config.dtr_mode = 1;
-    result = rt_ospi_configure(device, &device->config);
+    cfg = device->config;
+    cfg.dtr_mode = 1;
+    result = rt_ospi_configure(device, &cfg);
     if (result != RT_EOK)
     {
         return result;
