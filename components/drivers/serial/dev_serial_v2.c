@@ -262,6 +262,127 @@ static void _serial_tx_hw_put(struct rt_serial_device *serial,
     rt_spin_unlock_irqrestore(&serial->spinlock, level);
 }
 
+struct _serial_hw_guard
+{
+    rt_list_t list;
+    rt_thread_t thread;
+    struct rt_serial_device *serial;
+    struct rt_serial_tx_fifo *fifo;
+    rt_thread_cleanup_t prev_cleanup;
+    rt_bool_t registered;
+};
+
+static rt_list_t _serial_hw_guard_list = RT_LIST_OBJECT_INIT(_serial_hw_guard_list);
+static struct rt_spinlock _serial_hw_guard_lock = RT_SPINLOCK_INIT;
+
+static void _serial_hw_thread_cleanup(struct rt_thread *tid)
+{
+    rt_list_t *node;
+    rt_list_t *next;
+    struct rt_serial_device *serial = RT_NULL;
+    struct rt_serial_tx_fifo *fifo = RT_NULL;
+    rt_thread_cleanup_t prev_cleanup = RT_NULL;
+    rt_base_t level;
+
+    level = rt_spin_lock_irqsave(&_serial_hw_guard_lock);
+    rt_list_for_each_safe(node, next, &_serial_hw_guard_list)
+    {
+        struct _serial_hw_guard *guard = rt_list_entry(node, struct _serial_hw_guard, list);
+
+        if (guard->thread == tid && guard->registered)
+        {
+            guard->registered = RT_FALSE;
+            serial = guard->serial;
+            fifo = guard->fifo;
+            guard->serial = RT_NULL;
+            guard->fifo = RT_NULL;
+            prev_cleanup = guard->prev_cleanup;
+            rt_list_remove(&guard->list);
+            if (tid->cleanup == _serial_hw_thread_cleanup)
+            {
+                tid->cleanup = prev_cleanup;
+            }
+            break;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_serial_hw_guard_lock, level);
+
+    if (serial != RT_NULL)
+    {
+        _serial_tx_hw_put(serial, fifo);
+    }
+    if (prev_cleanup != RT_NULL)
+    {
+        prev_cleanup(tid);
+    }
+}
+
+static void _serial_hw_guard_begin(struct _serial_hw_guard *guard,
+                                   struct rt_serial_device *serial,
+                                   struct rt_serial_tx_fifo *fifo)
+{
+    rt_thread_t self = rt_thread_self();
+    rt_base_t level;
+
+    rt_list_init(&guard->list);
+    guard->thread = self;
+    guard->serial = serial;
+    guard->fifo = fifo;
+    guard->prev_cleanup = RT_NULL;
+    guard->registered = RT_FALSE;
+
+    if (self == RT_NULL || rt_interrupt_get_nest() != 0)
+    {
+        return;
+    }
+
+    level = rt_spin_lock_irqsave(&_serial_hw_guard_lock);
+    guard->prev_cleanup = self->cleanup;
+    rt_list_insert_after(&_serial_hw_guard_list, &guard->list);
+    self->cleanup = _serial_hw_thread_cleanup;
+    guard->registered = RT_TRUE;
+    rt_spin_unlock_irqrestore(&_serial_hw_guard_lock, level);
+}
+
+static void _serial_hw_guard_end(struct _serial_hw_guard *guard)
+{
+    rt_thread_t self = rt_thread_self();
+    struct rt_serial_device *serial = RT_NULL;
+    struct rt_serial_tx_fifo *fifo = RT_NULL;
+    rt_base_t level;
+
+    if (guard->registered)
+    {
+        level = rt_spin_lock_irqsave(&_serial_hw_guard_lock);
+        if (guard->registered)
+        {
+            guard->registered = RT_FALSE;
+            serial = guard->serial;
+            fifo = guard->fifo;
+            guard->serial = RT_NULL;
+            guard->fifo = RT_NULL;
+            rt_list_remove(&guard->list);
+            if (self != RT_NULL && self->cleanup == _serial_hw_thread_cleanup)
+            {
+                self->cleanup = guard->prev_cleanup;
+            }
+        }
+        rt_spin_unlock_irqrestore(&_serial_hw_guard_lock, level);
+    }
+    else
+    {
+        serial = guard->serial;
+        fifo = guard->fifo;
+        guard->serial = RT_NULL;
+        guard->fifo = RT_NULL;
+    }
+
+    if (serial != RT_NULL)
+    {
+        _serial_tx_hw_put(serial, fifo);
+    }
+}
+
 static rt_bool_t _serial_tx_detached(struct rt_serial_device *serial,
                                      struct rt_serial_tx_fifo *fifo)
 {
@@ -273,11 +394,12 @@ static rt_bool_t _serial_tx_detached(struct rt_serial_device *serial,
 }
 
 static rt_ssize_t _serial_fifo_transmit(struct rt_serial_device *serial,
-                                       struct rt_serial_tx_fifo *fifo,
-                                       rt_uint8_t *buffer,
-                                       rt_size_t size,
-                                       rt_uint32_t flag)
+                                        struct rt_serial_tx_fifo *fifo,
+                                        rt_uint8_t *buffer,
+                                        rt_size_t size,
+                                        rt_uint32_t flag)
 {
+    struct _serial_hw_guard guard;
     rt_ssize_t result;
     rt_base_t level;
 
@@ -285,6 +407,7 @@ static rt_ssize_t _serial_fifo_transmit(struct rt_serial_device *serial,
     {
         return 0;
     }
+    _serial_hw_guard_begin(&guard, serial, fifo);
 
     if (flag == RT_SERIAL_TX_BLOCKING)
     {
@@ -296,17 +419,16 @@ static rt_ssize_t _serial_fifo_transmit(struct rt_serial_device *serial,
         else
         {
             rt_spin_unlock_irqrestore(&serial->spinlock, level);
-            _serial_tx_hw_put(serial, fifo);
+            _serial_hw_guard_end(&guard);
             return 0;
         }
         rt_spin_unlock_irqrestore(&serial->spinlock, level);
     }
 
     result = serial->ops->transmit(serial, buffer, size, flag);
-    _serial_tx_hw_put(serial, fifo);
+    _serial_hw_guard_end(&guard);
     return result;
 }
-
 
 #ifdef RT_USING_POSIX_STDIO
 #include <stdlib.h>
@@ -675,7 +797,9 @@ static int serial_fops_poll(struct dfs_file *fd, struct rt_pollreq *req)
         {
             level = RT_SERIAL_FIFO_LOCK(&serial->spinlock);
             if (rt_ringbuffer_data_len(&rx_fifo->rb))
+            {
                 mask |= POLLIN;
+            }
             RT_SERIAL_FIFO_UNLOCK(&serial->spinlock, level);
             _serial_rx_fifo_put(rx_fifo);
         }
@@ -1217,6 +1341,7 @@ static rt_ssize_t _serial_fifo_tx_nonblocking(struct rt_device *dev,
 {
     struct rt_serial_device *serial;
     struct rt_serial_tx_fifo *tx_fifo;
+    struct _serial_fifo_guard guard;
     rt_uint8_t *put_ptr = RT_NULL;
     rt_base_t level;
     rt_size_t send_size;
@@ -1232,6 +1357,7 @@ static rt_ssize_t _serial_fifo_tx_nonblocking(struct rt_device *dev,
     {
         return 0;
     }
+    _serial_fifo_guard_begin(&guard, tx_fifo, RT_TRUE);
 
     /* When serial transmit in tx_non_blocking mode, if the activated mode is RT_FALSE,
          * start copying data into the ringbuffer */
@@ -1257,12 +1383,12 @@ static rt_ssize_t _serial_fifo_tx_nonblocking(struct rt_device *dev,
                                               RT_SERIAL_TX_NON_BLOCKING);
         if (transmit_size <= 0)
         {
-            _serial_tx_fifo_put(tx_fifo);
+            _serial_fifo_guard_end(&guard);
             return 0;
         }
         /* In tx_nonblocking mode, there is no need to call rt_completion_wait() APIs to wait
          * for the rt_current_thread to resume */
-        _serial_tx_fifo_put(tx_fifo);
+        _serial_fifo_guard_end(&guard);
         return send_size;
     }
 
@@ -1276,7 +1402,7 @@ static rt_ssize_t _serial_fifo_tx_nonblocking(struct rt_device *dev,
     send_size = rt_ringbuffer_put(&tx_fifo->rb, buffer, size);
     RT_SERIAL_FIFO_UNLOCK(&serial->spinlock, level);
 
-    _serial_tx_fifo_put(tx_fifo);
+    _serial_fifo_guard_end(&guard);
     return send_size;
 }
 
@@ -1576,14 +1702,15 @@ static rt_err_t rt_serial_tx_disable(struct rt_device *dev,
     RT_ASSERT(dev != RT_NULL);
     serial = (struct rt_serial_device *)dev;
 
-#ifndef RT_USING_DEVICE_OPS
-    dev->write = RT_NULL;
-#endif
-
     level = rt_spin_lock_irqsave(&serial->spinlock);
     tx_fifo = (struct rt_serial_tx_fifo *)serial->serial_tx;
     if (tx_fifo != RT_NULL)
     {
+        if (tx_fifo->closing)
+        {
+            rt_spin_unlock_irqrestore(&serial->spinlock, level);
+            return -RT_EBUSY;
+        }
         tx_fifo->closing = RT_TRUE;
         hw_busy = tx_fifo->hw_users != 0;
     }
@@ -1595,16 +1722,32 @@ static rt_err_t rt_serial_tx_disable(struct rt_device *dev,
     }
 
     /* Block new hardware users and wait for in-flight driver/ISR calls before
-     * disabling interrupts and detaching the fifo pointer.
+     * disabling interrupts and detaching the fifo pointer.  The wait is
+     * bounded so a stuck driver cannot hang close(); if it expires, abort the
+     * close without touching the fifo so the caller can retry safely.
      */
-    while (hw_busy)
+    if (hw_busy)
     {
-        rt_completion_wait(&tx_fifo->hw_idle, RT_WAITING_FOREVER);
+        rt_completion_wait(&tx_fifo->hw_idle, rt_tick_from_millisecond(100));
+
         level = rt_spin_lock_irqsave(&serial->spinlock);
         hw_busy = tx_fifo->hw_users != 0;
+        if (hw_busy)
+        {
+            tx_fifo->closing = RT_FALSE;
+        }
         rt_spin_unlock_irqrestore(&serial->spinlock, level);
+
+        if (hw_busy)
+        {
+            LOG_W("(%s) transmit still busy, close aborted", dev->parent.name);
+            return -RT_EBUSY;
+        }
     }
 
+#ifndef RT_USING_DEVICE_OPS
+    dev->write = RT_NULL;
+#endif
     dev->open_flag &= ~tx_oflag;
     /* The BSP must stop accessing the transmit buffer before returning. */
     serial->ops->control(serial, RT_DEVICE_CTRL_CLR_INT, (void *)(rt_ubase_t)tx_oflag);
@@ -1659,14 +1802,28 @@ static rt_err_t rt_serial_close(struct rt_device *dev)
 {
     struct rt_serial_device *serial;
     rt_base_t level;
+    rt_err_t result;
 
     RT_ASSERT(dev != RT_NULL);
     serial = (struct rt_serial_device *)dev;
 
+    /* Disable transmit first so a busy driver can abort close before RX state
+     * or callbacks are torn down. */
+    result = rt_serial_tx_disable(dev, dev->open_flag & (RT_SERIAL_TX_BLOCKING | RT_SERIAL_TX_NON_BLOCKING));
+    if (result != RT_EOK)
+    {
+        /* rt_device_close() dropped the last reference before calling us.
+         * Restore it so the device remains open and the close can be retried.
+         */
+        if ((dev->open_flag & RT_DEVICE_OFLAG_OPEN) && dev->ref_count == 0)
+        {
+            dev->ref_count++;
+        }
+        return result;
+    }
+
     /* Disable serial receive mode. */
     rt_serial_rx_disable(dev, dev->open_flag & (RT_SERIAL_RX_BLOCKING | RT_SERIAL_RX_NON_BLOCKING));
-    /* Disable serial tranmit mode. */
-    rt_serial_tx_disable(dev, dev->open_flag & (RT_SERIAL_TX_BLOCKING | RT_SERIAL_TX_NON_BLOCKING));
 
     /* Clear the callback function */
     level = rt_spin_lock_irqsave(&serial->spinlock);
