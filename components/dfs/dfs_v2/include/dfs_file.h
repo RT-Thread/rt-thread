@@ -89,9 +89,9 @@ struct dfs_file
 
     uint32_t flags;
     rt_atomic_t ref_count;
-    rt_atomic_t active_count;   /* in-flight read/write operations */
-    rt_bool_t close_pending;    /* run final close after in-flight I/O */
-    rt_bool_t release_pending;  /* last owner has released its reference */
+    rt_atomic_t active_count;  /* in-flight read/write operations */
+    rt_bool_t close_pending;   /* run final close after in-flight I/O */
+    rt_bool_t release_pending; /* last owner has released its reference */
 
     off_t fpos;
     struct rt_mutex pos_lock;
