@@ -62,7 +62,7 @@ rt_inline void rt_hw_tlb_invalidate_aspace(rt_aspace_t aspace)
 #elif defined(ARCH_RISCV_DISABLE_SFENCE_VMA_ASID) || !defined(ARCH_USING_ASID)
     rt_hw_tlb_invalidate_all_local();
 #else
-    if (riscv_asid_mask)
+    if (riscv_asid_mask && aspace != &rt_kernel_space)
     {
         rt_ubase_t asid_value = aspace->asid & riscv_asid_mask;
 
