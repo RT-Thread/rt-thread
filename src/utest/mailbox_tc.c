@@ -387,6 +387,109 @@ static void test_dynamic_mailbox_send_recv(void)
     uassert_true(1);
 }
 
+struct mb_delete_ctx
+{
+    rt_mailbox_t mb;
+    rt_sem_t done;
+    rt_bool_t send;
+};
+
+static struct rt_thread mb_delete_thread;
+static rt_align(RT_ALIGN_SIZE) rt_uint8_t mb_delete_stack[UTEST_THR_STACK_SIZE];
+static struct mb_delete_ctx mb_delete_ctx;
+static struct rt_semaphore mb_delete_done;
+
+static void mb_delete_cleanup(struct rt_thread *tid)
+{
+    RT_UNUSED(tid);
+    rt_sem_release(&mb_delete_done);
+}
+
+static void mb_delete_entry(void *parameter)
+{
+    struct mb_delete_ctx *ctx = parameter;
+
+    if (ctx->send)
+    {
+        rt_mb_send_wait(ctx->mb, 2, RT_WAITING_FOREVER);
+    }
+    else
+    {
+        rt_ubase_t value;
+        rt_mb_recv(ctx->mb, &value, RT_WAITING_FOREVER);
+    }
+}
+
+static void test_mailbox_deleted_waiter(void)
+{
+    rt_err_t ret;
+    rt_bool_t suspended;
+    int i;
+    int before;
+    int iteration;
+
+    for (iteration = 0; iteration < 2; iteration++)
+    {
+        before = rt_object_get_length(RT_Object_Class_MailBox);
+        mb_delete_ctx.mb = rt_mb_create("mbdel", 1, RT_IPC_FLAG_FIFO);
+        mb_delete_ctx.send = (iteration == 1);
+        uassert_not_null(mb_delete_ctx.mb);
+        if (mb_delete_ctx.mb == RT_NULL)
+        {
+            return;
+        }
+        if (mb_delete_ctx.send)
+        {
+            uassert_int_equal(rt_mb_send(mb_delete_ctx.mb, 1), RT_EOK);
+        }
+
+        rt_sem_init(&mb_delete_done, "mbdone", 0, RT_IPC_FLAG_FIFO);
+        ret = rt_thread_init(&mb_delete_thread, "mbdel", mb_delete_entry,
+                             &mb_delete_ctx, mb_delete_stack,
+                             sizeof(mb_delete_stack), 20, 5);
+        uassert_int_equal(ret, RT_EOK);
+        if (ret != RT_EOK)
+        {
+            rt_sem_detach(&mb_delete_done);
+            rt_mb_delete(mb_delete_ctx.mb);
+            return;
+        }
+        mb_delete_thread.cleanup = mb_delete_cleanup;
+        rt_thread_startup(&mb_delete_thread);
+
+        suspended = RT_FALSE;
+        for (i = 0; i < 100; i++)
+        {
+            if (RT_SCHED_CTX(&mb_delete_thread).stat & RT_THREAD_SUSPEND_MASK)
+            {
+                rt_thread_mdelay(1);
+                if (RT_SCHED_CTX(&mb_delete_thread).stat & RT_THREAD_SUSPEND_MASK)
+                {
+                    suspended = RT_TRUE;
+                    break;
+                }
+            }
+            rt_thread_mdelay(1);
+        }
+        uassert_true(suspended);
+        if (!suspended)
+        {
+            return;
+        }
+
+        uassert_int_equal(rt_thread_detach(&mb_delete_thread), RT_EOK);
+        ret = rt_sem_take(&mb_delete_done, rt_tick_from_millisecond(1000));
+        uassert_int_equal(ret, RT_EOK);
+        if (ret != RT_EOK)
+        {
+            return;
+        }
+        uassert_int_equal(rt_mb_delete(mb_delete_ctx.mb), RT_EOK);
+        uassert_int_equal(rt_object_get_length(RT_Object_Class_MailBox), before);
+        rt_sem_detach(&mb_delete_done);
+    }
+}
+
 static rt_err_t utest_tc_init(void)
 {
     /* This testcase may be run more than once in a single boot. The finish
@@ -416,5 +519,6 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_mailbox_delete);
     UTEST_UNIT_RUN(test_static_mailbox_send_recv);
     UTEST_UNIT_RUN(test_dynamic_mailbox_send_recv);
+    UTEST_UNIT_RUN(test_mailbox_deleted_waiter);
 }
 UTEST_TC_EXPORT(testcase, "core.ipc_mailbox", utest_tc_init, utest_tc_cleanup, 60);

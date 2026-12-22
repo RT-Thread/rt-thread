@@ -106,6 +106,117 @@ static void _mp_put(rt_mp_t mp)
 #endif
 }
 
+struct _mp_thread_guard
+{
+    rt_list_t list;
+    rt_thread_t thread;
+    rt_mp_t mp;
+    rt_thread_cleanup_t prev_cleanup;
+    rt_bool_t registered;
+};
+
+static rt_list_t _mp_thread_guard_list = RT_LIST_OBJECT_INIT(_mp_thread_guard_list);
+static struct rt_spinlock _mp_thread_guard_lock = RT_SPINLOCK_INIT;
+
+static void _mp_thread_cleanup(struct rt_thread *tid)
+{
+    rt_list_t *node;
+    rt_list_t *next;
+    rt_mp_t mp = RT_NULL;
+    rt_thread_cleanup_t prev_cleanup = RT_NULL;
+    rt_base_t level;
+
+    level = rt_spin_lock_irqsave(&_mp_thread_guard_lock);
+    rt_list_for_each_safe(node, next, &_mp_thread_guard_list)
+    {
+        struct _mp_thread_guard *guard = rt_list_entry(node, struct _mp_thread_guard, list);
+
+        if (guard->thread == tid && guard->registered)
+        {
+            guard->registered = RT_FALSE;
+            mp = guard->mp;
+            guard->mp = RT_NULL;
+            prev_cleanup = guard->prev_cleanup;
+            rt_list_remove(&guard->list);
+            if (tid->cleanup == _mp_thread_cleanup)
+            {
+                tid->cleanup = prev_cleanup;
+            }
+            break;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_mp_thread_guard_lock, level);
+
+    if (mp != RT_NULL)
+    {
+        _mp_put(mp);
+    }
+    if (prev_cleanup != RT_NULL)
+    {
+        prev_cleanup(tid);
+    }
+}
+
+static void _mp_thread_guard_begin(struct _mp_thread_guard *guard, rt_mp_t mp)
+{
+    rt_thread_t self = rt_thread_self();
+    rt_base_t level;
+
+    rt_list_init(&guard->list);
+    guard->thread = self;
+    guard->mp = mp;
+    guard->prev_cleanup = RT_NULL;
+    guard->registered = RT_FALSE;
+
+    if (self == RT_NULL || rt_interrupt_get_nest() != 0)
+    {
+        return;
+    }
+
+    level = rt_spin_lock_irqsave(&_mp_thread_guard_lock);
+    guard->prev_cleanup = self->cleanup;
+    rt_list_insert_after(&_mp_thread_guard_list, &guard->list);
+    self->cleanup = _mp_thread_cleanup;
+    guard->registered = RT_TRUE;
+    rt_spin_unlock_irqrestore(&_mp_thread_guard_lock, level);
+}
+
+static void _mp_thread_guard_end(struct _mp_thread_guard *guard)
+{
+    rt_thread_t self = rt_thread_self();
+    rt_mp_t mp = RT_NULL;
+    rt_base_t level;
+
+    if (!guard->registered)
+    {
+        if (guard->mp != RT_NULL)
+        {
+            _mp_put(guard->mp);
+            guard->mp = RT_NULL;
+        }
+        return;
+    }
+
+    level = rt_spin_lock_irqsave(&_mp_thread_guard_lock);
+    if (guard->registered)
+    {
+        guard->registered = RT_FALSE;
+        mp = guard->mp;
+        guard->mp = RT_NULL;
+        rt_list_remove(&guard->list);
+        if (self != RT_NULL && self->cleanup == _mp_thread_cleanup)
+        {
+            self->cleanup = guard->prev_cleanup;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_mp_thread_guard_lock, level);
+
+    if (mp != RT_NULL)
+    {
+        _mp_put(mp);
+    }
+}
+
 /**
  * @brief  This function will initialize a memory pool object, normally which is used
  *         for static object.
@@ -454,6 +565,7 @@ static void *_rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
 void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
 {
     void *block;
+    struct _mp_thread_guard guard;
 
     RT_ASSERT(mp != RT_NULL);
 
@@ -462,6 +574,7 @@ void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
         rt_set_errno(-RT_EINVAL);
         return RT_NULL;
     }
+    _mp_thread_guard_begin(&guard, mp);
 
     block = _rt_mp_alloc(mp, time);
 #if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
@@ -472,7 +585,7 @@ void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
         return block;
     }
 #endif
-    _mp_put(mp);
+    _mp_thread_guard_end(&guard);
 
     return block;
 }

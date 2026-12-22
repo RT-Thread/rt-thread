@@ -186,7 +186,127 @@ static void _ipc_object_drop_owner(struct rt_ipc_object *ipc, struct rt_ipc_life
 }
 #endif
 
+struct _ipc_thread_guard
+{
+    rt_list_t list;
+    rt_thread_t thread;
+    struct rt_ipc_object *ipc;
+    struct rt_ipc_lifetime *lifetime;
+    rt_thread_cleanup_t prev_cleanup;
+    rt_bool_t registered;
+};
+
+static rt_list_t _ipc_thread_guard_list = RT_LIST_OBJECT_INIT(_ipc_thread_guard_list);
+static struct rt_spinlock _ipc_thread_guard_lock = RT_SPINLOCK_INIT;
+
+static void _ipc_thread_cleanup(struct rt_thread *tid)
+{
+    rt_list_t *node;
+    rt_list_t *next;
+    struct rt_ipc_object *ipc = RT_NULL;
+    struct rt_ipc_lifetime *lifetime = RT_NULL;
+    rt_thread_cleanup_t prev_cleanup = RT_NULL;
+    rt_base_t level;
+
+    level = rt_spin_lock_irqsave(&_ipc_thread_guard_lock);
+    rt_list_for_each_safe(node, next, &_ipc_thread_guard_list)
+    {
+        struct _ipc_thread_guard *guard = rt_list_entry(node, struct _ipc_thread_guard, list);
+
+        if (guard->thread == tid && guard->registered)
+        {
+            guard->registered = RT_FALSE;
+            ipc = guard->ipc;
+            lifetime = guard->lifetime;
+            guard->ipc = RT_NULL;
+            prev_cleanup = guard->prev_cleanup;
+            rt_list_remove(&guard->list);
+            if (tid->cleanup == _ipc_thread_cleanup)
+            {
+                tid->cleanup = prev_cleanup;
+            }
+            break;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_ipc_thread_guard_lock, level);
+
+    if (ipc != RT_NULL)
+    {
+        _ipc_object_leave(ipc, lifetime);
+    }
+    if (prev_cleanup != RT_NULL)
+    {
+        prev_cleanup(tid);
+    }
+}
+
+static void _ipc_thread_guard_begin(struct _ipc_thread_guard *guard,
+                                    struct rt_ipc_object *ipc,
+                                    struct rt_ipc_lifetime *lifetime)
+{
+    rt_thread_t self = rt_thread_self();
+    rt_base_t level;
+
+    rt_list_init(&guard->list);
+    guard->thread = self;
+    guard->ipc = ipc;
+    guard->lifetime = lifetime;
+    guard->prev_cleanup = RT_NULL;
+    guard->registered = RT_FALSE;
+
+    if (self == RT_NULL || rt_interrupt_get_nest() != 0)
+    {
+        return;
+    }
+
+    level = rt_spin_lock_irqsave(&_ipc_thread_guard_lock);
+    guard->prev_cleanup = self->cleanup;
+    rt_list_insert_after(&_ipc_thread_guard_list, &guard->list);
+    self->cleanup = _ipc_thread_cleanup;
+    guard->registered = RT_TRUE;
+    rt_spin_unlock_irqrestore(&_ipc_thread_guard_lock, level);
+}
+
+static void _ipc_thread_guard_end(struct _ipc_thread_guard *guard)
+{
+    rt_thread_t self = rt_thread_self();
+    struct rt_ipc_object *ipc = RT_NULL;
+    struct rt_ipc_lifetime *lifetime = RT_NULL;
+    rt_base_t level;
+
+    if (!guard->registered)
+    {
+        if (guard->ipc != RT_NULL)
+        {
+            _ipc_object_leave(guard->ipc, guard->lifetime);
+            guard->ipc = RT_NULL;
+        }
+        return;
+    }
+
+    level = rt_spin_lock_irqsave(&_ipc_thread_guard_lock);
+    if (guard->registered)
+    {
+        guard->registered = RT_FALSE;
+        ipc = guard->ipc;
+        lifetime = guard->lifetime;
+        guard->ipc = RT_NULL;
+        rt_list_remove(&guard->list);
+        if (self != RT_NULL && self->cleanup == _ipc_thread_cleanup)
+        {
+            self->cleanup = guard->prev_cleanup;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_ipc_thread_guard_lock, level);
+
+    if (ipc != RT_NULL)
+    {
+        _ipc_object_leave(ipc, lifetime);
+    }
+}
+
 #define _IPC_OBJECT_ENTER(ipc)                                 \
+    struct _ipc_thread_guard _ipc_guard;                       \
     do                                                         \
     {                                                          \
         RT_ASSERT((ipc) != RT_NULL);                           \
@@ -194,9 +314,16 @@ static void _ipc_object_drop_owner(struct rt_ipc_object *ipc, struct rt_ipc_life
         {                                                      \
             return -RT_EINVAL;                                 \
         }                                                      \
+        _ipc_thread_guard_begin(&_ipc_guard, &(ipc)->parent,   \
+                                &(ipc)->lifetime);             \
     } while (0)
 
-#define _IPC_OBJECT_EXIT(ipc) _ipc_object_leave(&(ipc)->parent, &(ipc)->lifetime)
+#define _IPC_OBJECT_EXIT(ipc)                                  \
+    do                                                         \
+    {                                                          \
+        RT_UNUSED(ipc);                                        \
+        _ipc_thread_guard_end(&_ipc_guard);                    \
+    } while (0)
 #endif /* RT_USING_MAILBOX || RT_USING_MESSAGEQUEUE */
 
 /**
