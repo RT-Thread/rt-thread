@@ -48,13 +48,37 @@ rt_inline rt_size_t rt_bitmap_next_set_bit(rt_bitmap_t *bitmap, rt_size_t start,
 
 rt_inline rt_size_t rt_bitmap_next_clear_bit(rt_bitmap_t *bitmap, rt_size_t start, rt_size_t limit)
 {
+    rt_size_t word_size = RT_BITMAP_BITS_MIN;
+    rt_size_t word;
     rt_size_t bit;
 
-    for (bit = start; bit < limit && rt_bitmap_test_bit(bitmap, bit); ++bit)
+    if (start >= limit)
     {
+        return start;
     }
 
-    return bit;
+    for (word = start / word_size; word <= (limit - 1) / word_size; ++word)
+    {
+        if (bitmap[word] == ~(rt_bitmap_t)0UL)
+        {
+            continue;
+        }
+
+        bit = word * word_size;
+        if (bit < start)
+        {
+            bit = start;
+        }
+        for (; bit < limit && bit / word_size == word; ++bit)
+        {
+            if (!rt_bitmap_test_bit(bitmap, bit))
+            {
+                return bit;
+            }
+        }
+    }
+
+    return limit;
 }
 
 #define rt_bitmap_for_each_bit_from(state, bitmap, from, bit, limit)        \
