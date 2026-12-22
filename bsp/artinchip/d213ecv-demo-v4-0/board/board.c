@@ -27,10 +27,7 @@ void rt_hw_board_init(void)
     aic_soc_init();
     aic_interrupt_init();
     aic_clock_init();
-
-#ifdef BSP_USING_UART0
-    aic_pinmux_uart0();
-#endif
+    aic_pinmux_uart();
 
 #ifdef RT_USING_HEAP
     rt_system_heap_init(__heap_start, __heap_end);
@@ -39,7 +36,10 @@ void rt_hw_board_init(void)
     rt_hw_interrupt_init();
     rt_hw_tick_init();
 
-#ifdef BSP_USING_UART0
+#if defined(BSP_USING_UART0) || defined(BSP_USING_UART1) || \
+    defined(BSP_USING_UART2) || defined(BSP_USING_UART3) || \
+    defined(BSP_USING_UART4) || defined(BSP_USING_UART5) || \
+    defined(BSP_USING_UART6) || defined(BSP_USING_UART7)
     rt_hw_serial_init();
 #endif
 

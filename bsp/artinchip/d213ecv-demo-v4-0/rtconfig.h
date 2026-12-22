@@ -211,10 +211,6 @@
 
 /* end of RT-Thread Utestcases */
 #define AIC_SOC_D21X
-#define AIC_PLL_INT1_FREQ 1200000000
-#define AIC_PLL_FRA0_FREQ 600000000
-#define AIC_AHB0_FREQ 240000000
-#define AIC_APB1_FREQ 24000000
 #define SOC_D213
 
 /* Board options */

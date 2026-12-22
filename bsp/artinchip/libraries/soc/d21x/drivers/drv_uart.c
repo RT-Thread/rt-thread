@@ -26,18 +26,15 @@ struct aic_uart
     rt_align(RT_ALIGN_SIZE) rt_uint8_t rx_stack[512];
 };
 
-#define AIC_UART_RESOURCE_ENTRY(index) \
-    AIC_UART_RESOURCE(index)
-
 static const struct aic_device_resource uart_resources[8] = {
-    AIC_UART_RESOURCE_ENTRY(0),
-    AIC_UART_RESOURCE_ENTRY(1),
-    AIC_UART_RESOURCE_ENTRY(2),
-    AIC_UART_RESOURCE_ENTRY(3),
-    AIC_UART_RESOURCE_ENTRY(4),
-    AIC_UART_RESOURCE_ENTRY(5),
-    AIC_UART_RESOURCE_ENTRY(6),
-    AIC_UART_RESOURCE_ENTRY(7),
+    AIC_UART_RESOURCE(0),
+    AIC_UART_RESOURCE(1),
+    AIC_UART_RESOURCE(2),
+    AIC_UART_RESOURCE(3),
+    AIC_UART_RESOURCE(4),
+    AIC_UART_RESOURCE(5),
+    AIC_UART_RESOURCE(6),
+    AIC_UART_RESOURCE(7),
 };
 
 #define AIC_UART_INSTANCE(index) \

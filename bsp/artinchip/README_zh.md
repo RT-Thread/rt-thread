@@ -16,15 +16,15 @@ artinchip/
 │   ├── applications/          启动应用
 │   └── board/                 板级接线与初始化编排
 └── libraries/
-    ├── include/               UART 寄存器定义
+    ├── include/               UART 与 GPIO 寄存器定义
     └── soc/d21x/
-        ├── include/           SoC 地址与 MMIO 访问接口
-        ├── drivers/           D213 UART0 串口适配
+        ├── include/           SoC 地址、CMU 定义与 MMIO 访问接口
+        ├── drivers/           D213 UART 与 GPIO 驱动
         └── port/              CPU、时钟、PLIC 和定时器平台接口
 ```
 
 板级目录用于配置开发板接线和内存布局，`libraries/soc/d21x` 存放 D21x 共用的寄存器定义、驱动和平台初始化代码。
 
-BSP 使用 RT-Thread RISC-V common port 完成启动、上下文切换、FPU 状态保存、中断处理和系统定时，提供 UART0 及所需的时钟、复位和引脚配置。Bootloader 在启动 RT-Thread 前完成 DDR、PLL 和内存/Cache 属性初始化。
+BSP 使用 RT-Thread RISC-V common port 完成启动、上下文切换、FPU 状态保存、中断处理和系统定时，并使能已配置 UART 与 GPIO 实例的时钟、复位和引脚。Bootloader 在启动 RT-Thread 前完成 DDR、PLL 和内存/Cache 属性初始化。
 
 构建方法、配置、Bootloader 要求和 UART 使用方法见 [开发板说明](d213ecv-demo-v4-0/README_zh.md)。

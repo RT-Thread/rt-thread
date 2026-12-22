@@ -14,12 +14,16 @@
 
 #define AIC_GPIO_PIN_COUNT (AIC_GPIO_GROUP_COUNT * AIC_GPIO_PINS_PER_GROUP)
 
+/* The D21x pin controller has no open-drain control bit. Track open-drain
+ * pins and emulate them by driving low or releasing the pin as an input. */
+static rt_uint32_t aic_gpio_od[AIC_GPIO_GROUP_COUNT];
+
 static rt_bool_t aic_gpio_valid_pin(rt_base_t pin)
 {
     return pin >= 0 && pin < AIC_GPIO_PIN_COUNT;
 }
 
-static uintptr_t aic_gpio_pin_cfg(rt_base_t pin)
+static rt_ubase_t aic_gpio_pin_cfg(rt_base_t pin)
 {
     rt_uint32_t group = (rt_uint32_t)pin / AIC_GPIO_PINS_PER_GROUP;
     rt_uint32_t number = (rt_uint32_t)pin % AIC_GPIO_PINS_PER_GROUP;
@@ -28,11 +32,21 @@ static uintptr_t aic_gpio_pin_cfg(rt_base_t pin)
            AIC_GPIO_PIN_CFG_OFFSET + number * sizeof(rt_uint32_t);
 }
 
-static uintptr_t aic_gpio_group_reg(rt_base_t pin, rt_uint32_t offset)
+static rt_ubase_t aic_gpio_group_reg(rt_base_t pin, rt_uint32_t offset)
 {
     rt_uint32_t group = (rt_uint32_t)pin / AIC_GPIO_PINS_PER_GROUP;
 
     return AIC_GPIO_BASE + group * AIC_GPIO_GROUP_STRIDE + offset;
+}
+
+static void aic_gpio_set_direction(rt_base_t pin, rt_uint32_t direction)
+{
+    rt_uint32_t value;
+
+    value = aic_read32(aic_gpio_pin_cfg(pin));
+    value &= ~AIC_GPIO_PIN_DIR_MASK;
+    value |= direction << AIC_GPIO_PIN_DIR_SHIFT;
+    aic_write32(aic_gpio_pin_cfg(pin), value);
 }
 
 static void aic_gpio_mode(struct rt_device *device, rt_base_t pin,
@@ -41,6 +55,8 @@ static void aic_gpio_mode(struct rt_device *device, rt_base_t pin,
     rt_uint32_t value;
     rt_uint32_t pull;
     rt_uint32_t direction;
+    rt_uint32_t group;
+    rt_uint32_t bit;
     rt_base_t level;
 
     (void)device;
@@ -64,13 +80,19 @@ static void aic_gpio_mode(struct rt_device *device, rt_base_t pin,
         direction = AIC_GPIO_PIN_DIR_INPUT;
         break;
     case PIN_MODE_OUTPUT:
-    case PIN_MODE_OUTPUT_OD:
         pull = AIC_GPIO_PIN_PULL_NONE;
         direction = AIC_GPIO_PIN_DIR_OUTPUT;
+        break;
+    case PIN_MODE_OUTPUT_OD:
+        pull = AIC_GPIO_PIN_PULL_NONE;
+        direction = AIC_GPIO_PIN_DIR_INPUT;
         break;
     default:
         return;
     }
+
+    group = (rt_uint32_t)pin / AIC_GPIO_PINS_PER_GROUP;
+    bit = 1U << ((rt_uint32_t)pin % AIC_GPIO_PINS_PER_GROUP);
 
     level = rt_hw_interrupt_disable();
     value = aic_read32(aic_gpio_pin_cfg(pin));
@@ -81,13 +103,23 @@ static void aic_gpio_mode(struct rt_device *device, rt_base_t pin,
              (pull << AIC_GPIO_PIN_PULL_SHIFT) |
              (direction << AIC_GPIO_PIN_DIR_SHIFT);
     aic_write32(aic_gpio_pin_cfg(pin), value);
+    if (mode == PIN_MODE_OUTPUT_OD)
+    {
+        aic_gpio_od[group] |= bit;
+    }
+    else
+    {
+        aic_gpio_od[group] &= ~bit;
+    }
     rt_hw_interrupt_enable(level);
 }
 
 static void aic_gpio_write(struct rt_device *device, rt_base_t pin,
                            rt_uint8_t value)
 {
+    rt_uint32_t group;
     rt_uint32_t bit;
+    rt_base_t level;
 
     (void)device;
     if (!aic_gpio_valid_pin(pin))
@@ -95,10 +127,31 @@ static void aic_gpio_write(struct rt_device *device, rt_base_t pin,
         return;
     }
 
+    group = (rt_uint32_t)pin / AIC_GPIO_PINS_PER_GROUP;
     bit = 1U << ((rt_uint32_t)pin % AIC_GPIO_PINS_PER_GROUP);
-    aic_write32(aic_gpio_group_reg(pin,
-                                   value == PIN_LOW ? AIC_GPIO_OUT_CLR_OFFSET : AIC_GPIO_OUT_SET_OFFSET),
-                bit);
+
+    level = rt_hw_interrupt_disable();
+    if (aic_gpio_od[group] & bit)
+    {
+        if (value == PIN_LOW)
+        {
+            aic_write32(aic_gpio_group_reg(pin,
+                                           AIC_GPIO_OUT_CLR_OFFSET),
+                        bit);
+            aic_gpio_set_direction(pin, AIC_GPIO_PIN_DIR_OUTPUT);
+        }
+        else
+        {
+            aic_gpio_set_direction(pin, AIC_GPIO_PIN_DIR_INPUT);
+        }
+    }
+    else
+    {
+        aic_write32(aic_gpio_group_reg(pin,
+                                       value == PIN_LOW ? AIC_GPIO_OUT_CLR_OFFSET : AIC_GPIO_OUT_SET_OFFSET),
+                    bit);
+    }
+    rt_hw_interrupt_enable(level);
 }
 
 static rt_ssize_t aic_gpio_read(struct rt_device *device, rt_base_t pin)

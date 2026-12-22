@@ -1,19 +1,15 @@
+# RT-Thread building script for bridge
+
+import os
 from building import *
 
 cwd = GetCurrentDir()
+objs = []
+list = os.listdir(cwd)
 
-if GetDepend('AIC_SOC_D21X'):
-    hal_src = [
-        'soc/d21x/port/aic_clk.c',
-        'soc/d21x/port/aic_reset.c',
-    ]
-    hal_group = DefineGroup('ArtInChipHAL', hal_src,
-                            depend=['AIC_SOC_D21X'],
-                            CPPPATH=[cwd + '/include',
-                                     cwd + '/soc/d21x/include'])
-    soc_group = SConscript('soc/d21x/SConscript')
-    group = hal_group + soc_group
-else:
-    group = []
+for d in list:
+    path = os.path.join(cwd, d)
+    if os.path.isfile(os.path.join(path, 'SConscript')):
+        objs = objs + SConscript(os.path.join(d, 'SConscript'))
 
-Return('group')
+Return('objs')

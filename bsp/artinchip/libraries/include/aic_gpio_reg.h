@@ -1,7 +1,13 @@
 /*
+ * Copyright (c) 2022-2026, ArtInChip Technology Co., Ltd
  * Copyright (c) 2026, RT-Thread Development Team
  *
  * SPDX-License-Identifier: Apache-2.0
+ *
+ * ArtInChip GPIO register layout.
+ *
+ * Derived from the ArtInChip Luban-Lite HAL
+ * (bsp/artinchip/hal/gpio/aic_hal_gpio.c, Apache-2.0).
  */
 
 #ifndef __AIC_GPIO_REG_H__

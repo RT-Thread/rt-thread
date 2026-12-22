@@ -62,7 +62,7 @@ scons -j8
 | `BSP_UART_CLK_FREQ` | 48000000 | UART0 输入时钟，单位 Hz |
 | `BSP_CLINT_FREQ` | 4000000 | CLINT 时基，单位 Hz |
 
-时钟设置必须与 Bootloader 配置一致，这些选项不会改变硬件时钟分频器。UART0 驱动不支持 Serial-v2。
+时钟设置必须与 Bootloader 配置一致，这些选项不会重新配置 PLL 或总线时钟树。由于 Bootloader 未配置 UART1–UART7 的分频器，BSP 会将 UART0 已配置的分频值复制到这些实例。UART 驱动不支持 Serial-v2。
 
 UTest 默认关闭。如需使用，在 menuconfig 中启用 `RT_USING_UTESTCASES` 并选择所需测试用例，然后重新生成配置并构建。
 
