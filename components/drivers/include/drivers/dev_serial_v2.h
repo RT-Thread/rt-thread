@@ -323,6 +323,7 @@ struct rt_serial_rx_fifo
     rt_atomic_t rx_timeout;
 
     rt_atomic_t ref_count;
+    rt_bool_t closing;
 };
 
 /**
@@ -344,6 +345,7 @@ struct rt_serial_tx_fifo
     rt_atomic_t ref_count;
     rt_size_t hw_users;
     struct rt_completion hw_idle;
+    rt_bool_t closing;
 };
 
 /**

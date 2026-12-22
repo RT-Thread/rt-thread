@@ -36,9 +36,13 @@ static struct rt_serial_rx_fifo *_serial_rx_fifo_get(struct rt_serial_device *se
 
     level = rt_spin_lock_irqsave(&serial->spinlock);
     rx_fifo = (struct rt_serial_rx_fifo *)serial->serial_rx;
-    if (rx_fifo != RT_NULL)
+    if (rx_fifo != RT_NULL && !rx_fifo->closing)
     {
         rt_atomic_add(&rx_fifo->ref_count, 1);
+    }
+    else
+    {
+        rx_fifo = RT_NULL;
     }
     rt_spin_unlock_irqrestore(&serial->spinlock, level);
 
@@ -60,9 +64,13 @@ static struct rt_serial_tx_fifo *_serial_tx_fifo_get(struct rt_serial_device *se
 
     level = rt_spin_lock_irqsave(&serial->spinlock);
     tx_fifo = (struct rt_serial_tx_fifo *)serial->serial_tx;
-    if (tx_fifo != RT_NULL)
+    if (tx_fifo != RT_NULL && !tx_fifo->closing)
     {
         rt_atomic_add(&tx_fifo->ref_count, 1);
+    }
+    else
+    {
+        tx_fifo = RT_NULL;
     }
     rt_spin_unlock_irqrestore(&serial->spinlock, level);
 
@@ -77,6 +85,148 @@ static void _serial_tx_fifo_put(struct rt_serial_tx_fifo *tx_fifo)
     }
 }
 
+static void _serial_completion_cancel(struct rt_completion *completion,
+                                      rt_thread_t tid)
+{
+    rt_atomic_t expected;
+    rt_atomic_t mask = ~(rt_atomic_t)1;
+
+    if (completion == RT_NULL || tid == RT_NULL)
+    {
+        return;
+    }
+
+    expected = rt_atomic_load(&completion->susp_thread_n_flag);
+    if ((expected & mask) == ((rt_atomic_t)(rt_ubase_t)tid & mask))
+    {
+        rt_atomic_compare_exchange_strong(&completion->susp_thread_n_flag,
+                                          &expected, 0);
+    }
+}
+
+struct _serial_fifo_guard
+{
+    rt_list_t list;
+    rt_thread_t thread;
+    void *fifo;
+    rt_bool_t tx;
+    rt_thread_cleanup_t prev_cleanup;
+    rt_bool_t registered;
+};
+
+static rt_list_t _serial_fifo_guard_list = RT_LIST_OBJECT_INIT(_serial_fifo_guard_list);
+static struct rt_spinlock _serial_fifo_guard_lock = RT_SPINLOCK_INIT;
+
+static void _serial_fifo_guard_release(struct _serial_fifo_guard *guard)
+{
+    if (guard->fifo == RT_NULL)
+    {
+        return;
+    }
+
+    if (guard->tx)
+    {
+        struct rt_serial_tx_fifo *tx_fifo = guard->fifo;
+
+        _serial_completion_cancel(&tx_fifo->tx_cpt, guard->thread);
+        _serial_tx_fifo_put(tx_fifo);
+    }
+    else
+    {
+        struct rt_serial_rx_fifo *rx_fifo = guard->fifo;
+
+        _serial_completion_cancel(&rx_fifo->rx_cpt, guard->thread);
+        _serial_rx_fifo_put(rx_fifo);
+    }
+    guard->fifo = RT_NULL;
+}
+
+static void _serial_fifo_thread_cleanup(struct rt_thread *tid)
+{
+    rt_list_t *node;
+    rt_list_t *next;
+    struct _serial_fifo_guard *found = RT_NULL;
+    rt_thread_cleanup_t prev_cleanup = RT_NULL;
+    rt_base_t level;
+
+    level = rt_spin_lock_irqsave(&_serial_fifo_guard_lock);
+    rt_list_for_each_safe(node, next, &_serial_fifo_guard_list)
+    {
+        struct _serial_fifo_guard *guard = rt_list_entry(node, struct _serial_fifo_guard, list);
+
+        if (guard->thread == tid && guard->registered)
+        {
+            guard->registered = RT_FALSE;
+            found = guard;
+            prev_cleanup = guard->prev_cleanup;
+            rt_list_remove(&guard->list);
+            if (tid->cleanup == _serial_fifo_thread_cleanup)
+            {
+                tid->cleanup = prev_cleanup;
+            }
+            break;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_serial_fifo_guard_lock, level);
+
+    if (found != RT_NULL)
+    {
+        _serial_fifo_guard_release(found);
+    }
+    if (prev_cleanup != RT_NULL)
+    {
+        prev_cleanup(tid);
+    }
+}
+
+static void _serial_fifo_guard_begin(struct _serial_fifo_guard *guard,
+                                     void *fifo, rt_bool_t tx)
+{
+    rt_thread_t self = rt_thread_self();
+    rt_base_t level;
+
+    rt_list_init(&guard->list);
+    guard->thread = self;
+    guard->fifo = fifo;
+    guard->tx = tx;
+    guard->prev_cleanup = RT_NULL;
+    guard->registered = RT_FALSE;
+
+    if (self == RT_NULL || fifo == RT_NULL || rt_interrupt_get_nest() != 0)
+    {
+        return;
+    }
+
+    level = rt_spin_lock_irqsave(&_serial_fifo_guard_lock);
+    guard->prev_cleanup = self->cleanup;
+    rt_list_insert_after(&_serial_fifo_guard_list, &guard->list);
+    self->cleanup = _serial_fifo_thread_cleanup;
+    guard->registered = RT_TRUE;
+    rt_spin_unlock_irqrestore(&_serial_fifo_guard_lock, level);
+}
+
+static void _serial_fifo_guard_end(struct _serial_fifo_guard *guard)
+{
+    rt_thread_t self = rt_thread_self();
+    rt_base_t level;
+
+    if (guard->registered)
+    {
+        level = rt_spin_lock_irqsave(&_serial_fifo_guard_lock);
+        if (guard->registered)
+        {
+            guard->registered = RT_FALSE;
+            rt_list_remove(&guard->list);
+            if (self != RT_NULL && self->cleanup == _serial_fifo_thread_cleanup)
+            {
+                self->cleanup = guard->prev_cleanup;
+            }
+        }
+        rt_spin_unlock_irqrestore(&_serial_fifo_guard_lock, level);
+    }
+    _serial_fifo_guard_release(guard);
+}
+
 /* A transmit call may invoke the ISR synchronously. Count hardware users
  * under the lock, but call the driver with the lock released.
  */
@@ -86,7 +236,8 @@ static struct rt_serial_tx_fifo *_serial_tx_hw_get(struct rt_serial_device *seri
     rt_base_t level = rt_spin_lock_irqsave(&serial->spinlock);
     struct rt_serial_tx_fifo *fifo = serial->serial_tx;
 
-    if (fifo != RT_NULL && (expected == RT_NULL || fifo == expected))
+    if (fifo != RT_NULL && !fifo->closing &&
+        (expected == RT_NULL || fifo == expected))
     {
         fifo->hw_users++;
     }
@@ -103,7 +254,8 @@ static void _serial_tx_hw_put(struct rt_serial_device *serial,
 {
     rt_base_t level = rt_spin_lock_irqsave(&serial->spinlock);
 
-    if (--fifo->hw_users == 0 && serial->serial_tx != fifo)
+    if (--fifo->hw_users == 0 &&
+        (fifo->closing || serial->serial_tx != fifo))
     {
         rt_completion_done(&fifo->hw_idle);
     }
@@ -759,6 +911,7 @@ static rt_ssize_t _serial_fifo_rx(struct rt_device *dev,
 {
     struct rt_serial_device *serial;
     struct rt_serial_rx_fifo *rx_fifo;
+    struct _serial_fifo_guard guard;
     rt_base_t level;
     rt_size_t recv_size = 0;
 
@@ -772,6 +925,7 @@ static rt_ssize_t _serial_fifo_rx(struct rt_device *dev,
     {
         return 0;
     }
+    _serial_fifo_guard_begin(&guard, rx_fifo, RT_FALSE);
 
     if (dev->open_flag & RT_SERIAL_RX_BLOCKING)
     {
@@ -839,7 +993,7 @@ static rt_ssize_t _serial_fifo_rx(struct rt_device *dev,
     }
 
 __exit:
-    _serial_rx_fifo_put(rx_fifo);
+    _serial_fifo_guard_end(&guard);
     return recv_size;
 }
 
@@ -859,6 +1013,7 @@ static rt_ssize_t _serial_fifo_tx_blocking_nbuf(struct rt_device *dev,
 {
     struct rt_serial_device *serial;
     struct rt_serial_tx_fifo *tx_fifo;
+    struct _serial_fifo_guard guard;
     rt_ssize_t send_size;
     rt_err_t ret;
 
@@ -872,12 +1027,13 @@ static rt_ssize_t _serial_fifo_tx_blocking_nbuf(struct rt_device *dev,
     {
         return 0;
     }
+    _serial_fifo_guard_begin(&guard, tx_fifo, RT_TRUE);
 
     if (rt_thread_self() == RT_NULL || (serial->parent.open_flag & RT_DEVICE_FLAG_STREAM) || (dev == rt_console_get_device()))
     {
         /* using poll tx when the scheduler not startup or in stream mode */
         send_size = _serial_poll_tx(dev, pos, buffer, size);
-        _serial_tx_fifo_put(tx_fifo);
+        _serial_fifo_guard_end(&guard);
         return send_size;
     }
 
@@ -885,7 +1041,7 @@ static rt_ssize_t _serial_fifo_tx_blocking_nbuf(struct rt_device *dev,
      * if the activated mode is RT_TRUE, it will return directly */
     if (rt_atomic_flag_test_and_set(&tx_fifo->activated))
     {
-        _serial_tx_fifo_put(tx_fifo);
+        _serial_fifo_guard_end(&guard);
         return 0;
     }
 
@@ -896,7 +1052,7 @@ static rt_ssize_t _serial_fifo_tx_blocking_nbuf(struct rt_device *dev,
                                       RT_SERIAL_TX_BLOCKING);
     if (send_size <= 0)
     {
-        _serial_tx_fifo_put(tx_fifo);
+        _serial_fifo_guard_end(&guard);
         return 0;
     }
 
@@ -906,11 +1062,11 @@ static rt_ssize_t _serial_fifo_tx_blocking_nbuf(struct rt_device *dev,
 #ifdef RT_USING_POSIX_STDIO
         if (serial->is_posix_mode)
         {
-            _serial_tx_fifo_put(tx_fifo);
+            _serial_fifo_guard_end(&guard);
             return send_size;
         }
 #endif
-        _serial_tx_fifo_put(tx_fifo);
+        _serial_fifo_guard_end(&guard);
         return 0;
     }
 
@@ -919,11 +1075,11 @@ static rt_ssize_t _serial_fifo_tx_blocking_nbuf(struct rt_device *dev,
     if (ret != RT_EOK || _serial_tx_detached(serial, tx_fifo))
     {
         /* Cannot get the number of bytes sent under DMA, so returns 0 directly */
-        _serial_tx_fifo_put(tx_fifo);
+        _serial_fifo_guard_end(&guard);
         return 0;
     }
 
-    _serial_tx_fifo_put(tx_fifo);
+    _serial_fifo_guard_end(&guard);
     return send_size;
 }
 
@@ -943,6 +1099,7 @@ static rt_ssize_t _serial_fifo_tx_blocking_buf(struct rt_device *dev,
 {
     struct rt_serial_device *serial;
     struct rt_serial_tx_fifo *tx_fifo;
+    struct _serial_fifo_guard guard;
     rt_base_t level;
     rt_ssize_t poll_size;
 
@@ -956,12 +1113,13 @@ static rt_ssize_t _serial_fifo_tx_blocking_buf(struct rt_device *dev,
     {
         return 0;
     }
+    _serial_fifo_guard_begin(&guard, tx_fifo, RT_TRUE);
 
     if (rt_thread_self() == RT_NULL || (serial->parent.open_flag & RT_DEVICE_FLAG_STREAM) || (dev == rt_console_get_device()))
     {
         /* using poll tx when the scheduler not startup or in stream mode */
         poll_size = _serial_poll_tx(dev, pos, buffer, size);
-        _serial_tx_fifo_put(tx_fifo);
+        _serial_fifo_guard_end(&guard);
         return poll_size;
     }
 
@@ -969,7 +1127,7 @@ static rt_ssize_t _serial_fifo_tx_blocking_buf(struct rt_device *dev,
      * if the activated mode is RT_TRUE, it will return directly */
     if (rt_atomic_flag_test_and_set(&tx_fifo->activated))
     {
-        _serial_tx_fifo_put(tx_fifo);
+        _serial_fifo_guard_end(&guard);
         return 0;
     }
 
@@ -1001,7 +1159,7 @@ static rt_ssize_t _serial_fifo_tx_blocking_buf(struct rt_device *dev,
                                               RT_SERIAL_TX_BLOCKING);
         if (transmit_size <= 0)
         {
-            _serial_tx_fifo_put(tx_fifo);
+            _serial_fifo_guard_end(&guard);
             return send_size;
         }
 
@@ -1029,7 +1187,7 @@ static rt_ssize_t _serial_fifo_tx_blocking_buf(struct rt_device *dev,
                 level = RT_SERIAL_FIFO_LOCK(&serial->spinlock);
                 send_size += rb_size - rt_ringbuffer_data_len(&tx_fifo->rb);
                 RT_SERIAL_FIFO_UNLOCK(&serial->spinlock, level);
-                _serial_tx_fifo_put(tx_fifo);
+                _serial_fifo_guard_end(&guard);
                 return send_size;
             }
 
@@ -1039,7 +1197,7 @@ static rt_ssize_t _serial_fifo_tx_blocking_buf(struct rt_device *dev,
         send_size += tx_fifo->put_size;
     }
 
-    _serial_tx_fifo_put(tx_fifo);
+    _serial_fifo_guard_end(&guard);
     return send_size;
 }
 
@@ -1367,7 +1525,10 @@ static rt_err_t rt_serial_rx_disable(struct rt_device *dev,
 
     level = rt_spin_lock_irqsave(&serial->spinlock);
     rx_fifo = (struct rt_serial_rx_fifo *)serial->serial_rx;
-    serial->serial_rx = RT_NULL;
+    if (rx_fifo != RT_NULL)
+    {
+        rx_fifo->closing = RT_TRUE;
+    }
     rt_spin_unlock_irqrestore(&serial->spinlock, level);
 
     if (rx_fifo == RT_NULL)
@@ -1376,8 +1537,16 @@ static rt_err_t rt_serial_rx_disable(struct rt_device *dev,
     }
 
     dev->open_flag &= ~rx_oflag;
-    /* The BSP must stop accessing the receive buffer before returning. */
+    /* Stop hardware access while the fifo pointer is still valid. */
     serial->ops->control(serial, RT_DEVICE_CTRL_CLR_INT, (void *)(rt_ubase_t)rx_oflag);
+
+    level = rt_spin_lock_irqsave(&serial->spinlock);
+    if (serial->serial_rx == rx_fifo)
+    {
+        serial->serial_rx = RT_NULL;
+    }
+    rt_spin_unlock_irqrestore(&serial->spinlock, level);
+
     if (rx_oflag == RT_SERIAL_RX_BLOCKING)
     {
         rt_completion_done(&rx_fifo->rx_cpt);
@@ -1402,7 +1571,7 @@ static rt_err_t rt_serial_tx_disable(struct rt_device *dev,
     struct rt_serial_device *serial;
     struct rt_serial_tx_fifo *tx_fifo;
     rt_base_t level;
-    rt_bool_t hw_busy;
+    rt_bool_t hw_busy = RT_FALSE;
 
     RT_ASSERT(dev != RT_NULL);
     serial = (struct rt_serial_device *)dev;
@@ -1413,8 +1582,11 @@ static rt_err_t rt_serial_tx_disable(struct rt_device *dev,
 
     level = rt_spin_lock_irqsave(&serial->spinlock);
     tx_fifo = (struct rt_serial_tx_fifo *)serial->serial_tx;
-    serial->serial_tx = RT_NULL;
-    hw_busy = tx_fifo != RT_NULL && tx_fifo->hw_users != 0;
+    if (tx_fifo != RT_NULL)
+    {
+        tx_fifo->closing = RT_TRUE;
+        hw_busy = tx_fifo->hw_users != 0;
+    }
     rt_spin_unlock_irqrestore(&serial->spinlock, level);
 
     if (tx_fifo == RT_NULL)
@@ -1422,17 +1594,28 @@ static rt_err_t rt_serial_tx_disable(struct rt_device *dev,
         return RT_EOK;
     }
 
-    if (hw_busy)
+    /* Block new hardware users and wait for in-flight driver/ISR calls before
+     * disabling interrupts and detaching the fifo pointer.
+     */
+    while (hw_busy)
     {
         rt_completion_wait(&tx_fifo->hw_idle, RT_WAITING_FOREVER);
-        /* The last hardware user signals while holding this lock. */
         level = rt_spin_lock_irqsave(&serial->spinlock);
+        hw_busy = tx_fifo->hw_users != 0;
         rt_spin_unlock_irqrestore(&serial->spinlock, level);
     }
 
     dev->open_flag &= ~tx_oflag;
     /* The BSP must stop accessing the transmit buffer before returning. */
     serial->ops->control(serial, RT_DEVICE_CTRL_CLR_INT, (void *)(rt_ubase_t)tx_oflag);
+
+    level = rt_spin_lock_irqsave(&serial->spinlock);
+    if (serial->serial_tx == tx_fifo)
+    {
+        serial->serial_tx = RT_NULL;
+    }
+    rt_spin_unlock_irqrestore(&serial->spinlock, level);
+
     rt_completion_done(&tx_fifo->tx_cpt);
 
     /* Drop the device reference.  An in-flight write still holds a reference
@@ -1596,6 +1779,7 @@ static void _serial_rx_flush(struct rt_serial_device *serial)
 static void _serial_tx_flush(struct rt_serial_device *serial)
 {
     struct rt_serial_tx_fifo *tx_fifo;
+    struct _serial_fifo_guard guard;
     RT_ASSERT(serial != RT_NULL);
 
     if (serial->config.tx_bufsz != 0)
@@ -1605,12 +1789,13 @@ static void _serial_tx_flush(struct rt_serial_device *serial)
         {
             return;
         }
+        _serial_fifo_guard_begin(&guard, tx_fifo, RT_TRUE);
 
         if (rt_atomic_load(&tx_fifo->activated))
         {
             rt_completion_wait(&tx_fifo->tx_cpt, RT_WAITING_FOREVER);
         }
-        _serial_tx_fifo_put(tx_fifo);
+        _serial_fifo_guard_end(&guard);
     }
 }
 
