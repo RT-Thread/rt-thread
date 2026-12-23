@@ -1,0 +1,14 @@
+from building import *
+
+cwd = GetCurrentDir()
+src = []
+CPPPATH = [cwd, cwd + '/../bitmap']
+
+if GetDepend(['RT_UTEST_LIBADT_BITMAP']):
+    src += ['bitmap_tc.c']
+
+group = DefineGroup('utestcases', src,
+                    depend = ['RT_USING_UTESTCASES', 'RT_USING_ADT_BITMAP'],
+                    CPPPATH = CPPPATH)
+
+Return('group')

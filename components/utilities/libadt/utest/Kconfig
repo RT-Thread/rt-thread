@@ -1,0 +1,10 @@
+menu "Bitmap Test"
+
+    config RT_UTEST_LIBADT_BITMAP
+        bool "Bitmap Test"
+        depends on RT_USING_ADT_BITMAP
+        default n
+        help
+            Validate rt_bitmap bit operations and next set/clear bit search.
+
+endmenu
