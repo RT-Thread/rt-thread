@@ -31,6 +31,25 @@ static void TC_rt_sscanf_basic_int(void)
     uassert_int_equal(value, 12345);
 }
 
+static void TC_rt_sscanf_signed_hex(void)
+{
+    int value = 0;
+    int count = 0;
+    char next = 0;
+    int result;
+
+    result = rt_sscanf("-0x2a!", "%i%n%c", &value, &count, &next);
+    uassert_int_equal(result, 2);
+    uassert_int_equal(value, -42);
+    uassert_int_equal(count, 5);
+    uassert_int_equal(next, '!');
+
+    result = rt_sscanf("+0X1f", "%4i%c", &value, &next);
+    uassert_int_equal(result, 2);
+    uassert_int_equal(value, 1);
+    uassert_int_equal(next, 'f');
+}
+
 static void TC_rt_sscanf_basic_float(void)
 {
     const char str[] = "123.45";
@@ -224,6 +243,7 @@ static void utest_do_tc(void)
 {
     UTEST_UNIT_RUN(TC_rt_sscanf_char);
     UTEST_UNIT_RUN(TC_rt_sscanf_basic_int);
+    UTEST_UNIT_RUN(TC_rt_sscanf_signed_hex);
     UTEST_UNIT_RUN(TC_rt_sscanf_basic_float);
     UTEST_UNIT_RUN(TC_rt_sscanf_basic_string);
     UTEST_UNIT_RUN(TC_rt_sscanf_string_with_space);
