@@ -52,6 +52,7 @@ config RT_UTEST_SDIO_REGULATOR
     default n
     depends on RT_USING_SDIO
     depends on RT_USING_REGULATOR
+    depends on RT_USING_DM
     help
         Verify that the SDIO host turns the card supply on and off, with
         simulated rails. No SD card or regulator hardware is required.
