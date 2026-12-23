@@ -48,8 +48,8 @@ class File(object):
     def bin_data(self, base_addr=0x0):
         return bytes(self._data)
 
-    def dump(self, indent=0):
-        print('%s%s' % (' ' * indent, self._name))
+    def dump(self, indent=0, stream=sys.stdout):
+        stream.write('%s%s\n' % (' ' * indent, self._name))
 
 class Folder(object):
     bin_fmt = struct.Struct('IIII')
@@ -100,10 +100,10 @@ class Folder(object):
             if isinstance(c, Folder):
                 c.sort()
 
-    def dump(self, indent=0):
-        print('%s%s' % (' ' * indent, self._name))
+    def dump(self, indent=0, stream=sys.stdout):
+        stream.write('%s%s\n' % (' ' * indent, self._name))
         for c in self._children:
-            c.dump(indent + 1)
+            c.dump(indent + 1, stream)
 
     def c_data(self, prefix=''):
         '''get the C code represent of the folder.
@@ -241,7 +241,8 @@ if __name__ == '__main__':
     tree.sort()
 
     if args.dump:
-        tree.dump()
+        # Keep the image stream free of diagnostic text.
+        tree.dump(stream=sys.stdout if args.output else sys.stderr)
 
     if args.binary:
         data = get_bin_data(tree, int(args.addr, 16))
@@ -250,6 +251,6 @@ if __name__ == '__main__':
 
     output = args.output
     if not output:
-        output = sys.stdout
+        output = getattr(sys.stdout, 'buffer', sys.stdout)
 
     output.write(data)
