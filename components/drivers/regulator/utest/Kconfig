@@ -1,0 +1,11 @@
+menu "Regulator Test"
+
+config RT_UTEST_REGULATOR
+    bool "Regulator framework Test"
+    default n
+    depends on RT_USING_REGULATOR
+    help
+        Run the regulator framework test with simulated rails. No regulator
+        hardware is required.
+
+endmenu
