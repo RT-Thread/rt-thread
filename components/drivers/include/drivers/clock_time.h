@@ -21,9 +21,9 @@ extern "C" {
 
 #define RT_CLOCK_TIME_RESMUL (1000000ULL)
 
-#define RT_CLOCK_TIME_CAP_SOURCE     (1U << 0)
-#define RT_CLOCK_TIME_CAP_EVENT      (1U << 1)
-#define RT_CLOCK_TIME_CAP_CONTINUOUS (1U << 2)
+#define RT_CLOCK_TIME_CAP_SOURCE     (1U << 0) /**< Provides a monotonic counter (get_counter + get_freq). */
+#define RT_CLOCK_TIME_CAP_EVENT      (1U << 1) /**< Supports programmable timeout interrupts (set_timeout); does not imply low-power wake-up. */
+#define RT_CLOCK_TIME_CAP_CONTINUOUS (1U << 2) /**< Modifies SOURCE: free-running, not stopped or reset by set_timeout/cancel_timeout; not limited to RTC and does not imply deep-sleep survival. */
 
 struct rt_clock_time_device;
 
@@ -40,10 +40,10 @@ struct rt_clock_time_device
     struct rt_device parent;
     const struct rt_clock_time_ops *ops;
     rt_uint64_t res_scale;
-    rt_uint64_t max_delta;
-    rt_uint8_t caps;
-    rt_uint8_t sleep_alive_mask;
-    rt_uint8_t wakeup_mask;
+    rt_uint64_t max_delta;       /**< Max valid delta for a single set_timeout in counter units (0 means unlimited; narrow counters typically use half range). */
+    rt_uint8_t caps;             /**< Bitmask of RT_CLOCK_TIME_CAP_* capabilities. */
+    rt_uint8_t sleep_alive_mask; /**< Bitmask indexed by PM_SLEEP_MODE_* (1U << mode) for sleep modes where the counter keeps running. */
+    rt_uint8_t wakeup_mask;      /**< Bitmask indexed by PM_SLEEP_MODE_* (1U << mode) for sleep modes where the event interrupt can wake the CPU. */
 };
 
 /* General counter register wrap around helper */
