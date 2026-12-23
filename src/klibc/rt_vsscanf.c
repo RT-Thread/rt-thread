@@ -624,7 +624,8 @@ static int scanf_parse(char *ccltab, const char *inp, int *inr, char const *fmt0
 
                 case 'x':
                 case 'X':
-                    if (((flags & PFXOK) != 0) && (p == buf + 1))
+                    /* An optional sign precedes the leading zero of a hex prefix. */
+                    if (((flags & PFXOK) != 0) && ((flags & NZDIGITS) == 0))
                     {
                         base = 16; /* if %i */
                         flags &= ~PFXOK;
