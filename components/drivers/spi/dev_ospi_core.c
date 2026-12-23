@@ -18,46 +18,6 @@ extern rt_err_t spi_bus_register(struct rt_spi_bus *bus,
                                  const char *name,
                                  const struct rt_spi_ops *ops);
 
-static rt_err_t ospi_lock(struct rt_spi_bus *bus)
-{
-    RT_ASSERT(bus);
-
-    rt_err_t ret = -RT_ERROR;
-    /* If the scheduler is started and in thread context */
-    if (rt_scheduler_is_available())
-    {
-        ret = rt_mutex_take(&(bus->lock), RT_WAITING_FOREVER);
-    }
-    else
-    {
-#ifdef RT_USING_SPI_ISR
-        bus->_isr_lvl = rt_spin_lock_irqsave(&bus->_spinlock);
-        ret = RT_EOK;
-#endif /* RT_USING_SPI_ISR */
-    }
-    return ret;
-}
-
-static rt_err_t ospi_unlock(struct rt_spi_bus *bus)
-{
-    RT_ASSERT(bus);
-
-    rt_err_t ret = -RT_ERROR;
-    /* If the scheduler is started and in thread context */
-    if (rt_scheduler_is_available())
-    {
-        ret = rt_mutex_release(&(bus->lock));
-    }
-    else
-    {
-#ifdef RT_USING_SPI_ISR
-        rt_spin_unlock_irqrestore(&bus->_spinlock, bus->_isr_lvl);
-        ret = RT_EOK;
-#endif /* RT_USING_SPI_ISR */
-    }
-    return ret;
-}
-
 rt_err_t rt_ospi_configure(struct rt_ospi_device *device, struct rt_ospi_configuration *cfg)
 {
     struct rt_ospi_configuration old_config;
@@ -67,7 +27,13 @@ rt_err_t rt_ospi_configure(struct rt_ospi_device *device, struct rt_ospi_configu
     RT_ASSERT(cfg != RT_NULL);
     RT_ASSERT(device->parent.bus != RT_NULL);
 
-    result = ospi_lock(device->parent.bus);
+    /* Configuration requires thread context and can block on the bus lock. */
+    if (!rt_scheduler_is_available())
+    {
+        return -RT_EBUSY;
+    }
+
+    result = rt_mutex_take(&(device->parent.bus->lock), RT_WAITING_FOREVER);
     if (result != RT_EOK)
     {
         return result;
@@ -115,7 +81,7 @@ rt_err_t rt_ospi_configure(struct rt_ospi_device *device, struct rt_ospi_configu
         result = -RT_EBUSY;
     }
 
-    ospi_unlock(device->parent.bus);
+    rt_mutex_release(&(device->parent.bus->lock));
 
     return result;
 }
