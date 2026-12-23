@@ -121,6 +121,20 @@ def test_command_string_keeps_windows_backslashes():
     return True
 
 
+def test_joined_include_options():
+    args = ['gcc', '-isystemsys', '-iquotequoted dir', '-idirafterafter',
+            '-Ilocal', '/Iwin', '-isystem', 'separate',
+            '-isystem-after', 'last', '-c', 'file.c']
+    expected = ['sys', 'quoted dir', 'after', 'local', 'win', 'separate', 'last']
+    paths = _extract_include_paths(args)
+    if paths != expected:
+        print("FAILED: unexpected include paths:", paths)
+        return False
+
+    print("PASSED: joined and separate include options are handled")
+    return True
+
+
 def main():
     success = True
 
@@ -131,6 +145,9 @@ def main():
         success = False
 
     if not test_command_string_keeps_windows_backslashes():
+        success = False
+
+    if not test_joined_include_options():
         success = False
 
     if success:

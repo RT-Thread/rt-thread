@@ -170,27 +170,22 @@ def _extract_include_paths(args):
     include_paths = []
     index = 0
 
-    separated_options = {
-        '-I',
-        '-isystem',
-        '-iquote',
-        '-idirafter',
-        '/I',
-    }
+    include_options = ('-I', '-isystem', '-iquote', '-idirafter', '/I')
 
     while index < len(args):
         arg = args[index]
 
-        if arg in separated_options:
+        # Clang's -isystem-after takes a separate path, not a joined '-after'.
+        if arg in include_options or arg == '-isystem-after':
             if index + 1 < len(args):
                 include_paths.append(_strip_argument_quotes(args[index + 1]))
-                index += 2
-                continue
+            index += 2
+            continue
 
-        if arg.startswith('-I') and len(arg) > 2:
-            include_paths.append(_strip_argument_quotes(arg[2:]))
-        elif arg.startswith('/I') and len(arg) > 2:
-            include_paths.append(_strip_argument_quotes(arg[2:]))
+        for option in include_options:
+            if arg.startswith(option) and len(arg) > len(option):
+                include_paths.append(_strip_argument_quotes(arg[len(option):]))
+                break
 
         index += 1
 
