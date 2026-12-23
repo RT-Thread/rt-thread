@@ -22,28 +22,26 @@
 rt_inline void rt_hw_isb(void)
 {
 #if defined(__CC_ARM)
-    __asm
-    {
-        ISB
-    }
+    __schedule_barrier();
+    __isb(0xF);
+    __schedule_barrier();
 #elif defined(__clang__) || defined(__CLANG_ARM) || defined(__GNUC__)
     __asm volatile("isb 0xf" ::: "memory");
 #elif defined(__IAR_SYSTEMS_ICC__)
-    __asm("ISB");
+    __asm volatile("ISB SY" ::: "memory");
 #endif
 }
 
 rt_inline void rt_hw_dsb(void)
 {
 #if defined(__CC_ARM)
-    __asm
-    {
-        DSB
-    }
+    __schedule_barrier();
+    __dsb(0xF);
+    __schedule_barrier();
 #elif defined(__clang__) || defined(__CLANG_ARM) || defined(__GNUC__)
     __asm volatile("dsb 0xf" ::: "memory");
 #elif defined(__IAR_SYSTEMS_ICC__)
-    __asm("DSB");
+    __asm volatile("DSB SY" ::: "memory");
 #endif
 }
 
