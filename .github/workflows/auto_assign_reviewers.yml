@@ -10,6 +10,7 @@
 # 2025-05-10     kurisaW      Fixed file existence, cache, and comment time issues
 # 2025-05-11     kurisaW      Fixed missing unique files creation and cache logic
 # 2025-07-14     kurisaW      Merge same tag with different paths, remove Path display from CI comment
+# 2026-12-23     Codex        Safely serialize PR filenames without eval
 
 # Script Function Description: Assign PR reviews based on the MAINTAINERS list.
 
@@ -192,27 +193,16 @@ jobs:
           sort -u triggered_reviewers.txt > unique_reviewers.txt
           sort -u triggered_tags.txt > unique_tags.txt
 
-          # 4. 输出 tag_files_map.json，格式 { "tag1": ["file1","file2"], ... }
-          {
-            echo "{"
-            first_tag=1
-            for tag in "${!tag_changedfiles_map[@]}"; do
-              [[ $first_tag -eq 0 ]] && echo ","
-              echo -n "  \"${tag}\": ["
-              IFS=';' read -ra files <<< "${tag_changedfiles_map[$tag]}"
-              file_list=""
-              for f in "${files[@]}"; do
-                [[ -z "$f" ]] && continue
-                [[ -n "$file_list" ]] && file_list+=", "
-                file_list+="\"$f\""
-              done
-              echo -n "$file_list"
-              echo -n "]"
-              first_tag=0
-            done
-            echo ""
-            echo "}"
-          } > tag_files_map.json
+          # 4. Build valid JSON with jq so PR-controlled filenames are never
+          #    interpolated into JSON or shell source code.
+          jq -n '{}' > tag_files_map.json
+          for tag in "${!tag_changedfiles_map[@]}"; do
+            IFS=';' read -ra files <<< "${tag_changedfiles_map[$tag]}"
+            file_list_json=$(printf '%s\n' "${files[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')
+            jq --arg tag "$tag" --argjson files "$file_list_json" \
+              '. + {($tag): $files}' tag_files_map.json > tag_files_map.tmp
+            mv tag_files_map.tmp tag_files_map.json
+          done
 
           # 5. 保存聚合去重后的 reviewers 到 tag_reviewers_map.txt
           {
@@ -330,9 +320,11 @@ jobs:
           if [[ -f unique_tags_bak.txt ]]; then
             unique_tags_bak=$(cat unique_tags_bak.txt | xargs)
           fi
-          # 读取 tag->files 映射
+          # Decode JSON data without eval; base64 keeps filenames out of shell syntax.
           declare -A tag_files_map
-          eval "$(jq -r 'to_entries[] | "tag_files_map[\"\(.key)\"]=\"\(.value | join(";"))\"" ' tag_files_map.json)"
+          while IFS=$'\t' read -r tag files_b64; do
+            tag_files_map["$tag"]="$files_b64"
+          done < <(jq -r 'to_entries[] | [.key, (.value | tojson | @base64)] | @tsv' tag_files_map.json)
           # 读取 tag->reviewers（只读聚合去重后的结果）
           declare -A tag_reviewers_map
           while IFS='|' read -r tag reviewers; do
@@ -369,11 +361,11 @@ jobs:
               echo "<details>"
               echo "<summary><b>Changed Files</b> (Click to expand)</summary>"
               echo ""
-              IFS=';' read -ra files <<< "${tag_files_map[$tag]}"
-              for file in "${files[@]}"; do
-                [[ -z "$file" ]] && continue
+              while IFS= read -r file_b64; do
+                [[ -z "$file_b64" ]] && continue
+                file=$(printf '%s' "$file_b64" | base64 -d)
                 echo "- $file"
-              done
+              done < <(printf '%s' "${tag_files_map[$tag]}" | base64 -d | jq -r '.[] | @base64')
               echo ""
               echo "</details>"
               echo ""
