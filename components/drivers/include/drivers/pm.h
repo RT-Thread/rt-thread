@@ -189,6 +189,9 @@ struct rt_pm
     struct rt_clock_time_device *clock_source;
     struct rt_clock_time_device *clock_event;
     rt_uint64_t clock_subtick_rem;
+    rt_uint64_t clock_last_cnt;
+    rt_tick_t clock_last_tick;
+    rt_bool_t clock_last_valid;
 #endif
     const struct rt_pm_ops *ops;
 };

@@ -336,6 +336,9 @@ rt_err_t rt_pm_clock_time_register(struct rt_clock_time_device *dev)
     {
         _pm.clock_source = dev;
         _pm.clock_subtick_rem = 0;
+        _pm.clock_last_cnt = 0;
+        _pm.clock_last_tick = 0;
+        _pm.clock_last_valid = RT_FALSE;
         bound = RT_TRUE;
     }
     if ((dev->caps & RT_CLOCK_TIME_CAP_EVENT) &&
@@ -536,6 +539,9 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
 
     if (_pm.sleep_mode == PM_SLEEP_MODE_NONE)
     {
+#ifdef PM_USING_CLOCK_TIME
+        pm->clock_last_valid = RT_FALSE;
+#endif
         pm_sleep(pm, PM_SLEEP_MODE_NONE);
     }
     else
@@ -563,6 +569,9 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
             {
                 pm->sleep_mode = PM_SUSPEND_SLEEP_MODE;
             }
+#ifdef PM_USING_CLOCK_TIME
+            pm->clock_last_valid = RT_FALSE;
+#endif
             pm->ops->sleep(pm, pm->sleep_mode); /* suspend failed */
             rt_pm_exit_critical(level, pm->sleep_mode);
             rt_exit_critical_safe(critical_level);
@@ -585,12 +594,28 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
             /* Judge sleep_mode from threshold time */
             pm->sleep_mode = pm_get_sleep_threshold_mode(pm->sleep_mode, timeout_tick);
             use_clock_time = _pm_can_use_clock_time(pm, pm->sleep_mode);
+        }
 
-            if (use_clock_time)
+        if (use_clock_time)
+        {
+            /*
+             * Reuse the last wake-up counter if rt_tick has not moved since
+             * the previous tickless exit so sub-tick active windows are
+             * accumulated instead of lost when SysTick is reset on wake-up.
+             */
+            if (pm->clock_last_valid && rt_tick_get() == pm->clock_last_tick)
+            {
+                enter_cnt = pm->clock_last_cnt;
+            }
+            else
             {
                 enter_cnt = pm->clock_source->ops->get_counter(pm->clock_source);
-                event_armed = _pm_clock_time_arm_event(pm, timeout_tick);
             }
+            event_armed = _pm_clock_time_arm_event(pm, timeout_tick);
+        }
+        else
+        {
+            pm->clock_last_valid = RT_FALSE;
         }
 
         if (!use_clock_time || event_armed)
@@ -611,6 +636,9 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
             {
                 rt_tick_increase_tick(delta_tick);
             }
+            pm->clock_last_cnt = exit_cnt;
+            pm->clock_last_tick = rt_tick_get();
+            pm->clock_last_valid = RT_TRUE;
         }
 #else
         /* Tickless*/
