@@ -137,12 +137,12 @@ static int user_fault_fixable(unsigned long esr, struct rt_hw_exp_stack *regs)
         };
 
         lwp_user_setting_save(rt_thread_self());
-        __asm__ volatile("mrs %0, daif\nmsr daifclr, 0x3\nisb\n":"=r"(level)::"memory");
+        __asm__ volatile("mrs %0, daif\nmsr daifclr, 0x3\nisb\n" : "=r"(level)::"memory");
         if (rt_aspace_fault_try_fix(lwp->aspace, &msg))
         {
             ret = 1;
         }
-        __asm__ volatile("msr daif, %0\nisb\n"::"r"(level):"memory");
+        __asm__ volatile("msr daif, %0\nisb\n" ::"r"(level) : "memory");
     }
     return ret;
 }
