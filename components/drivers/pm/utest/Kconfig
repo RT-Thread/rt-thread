@@ -1,0 +1,32 @@
+menu "PM Test"
+    depends on RT_USING_PM
+
+config RT_UTEST_PM_CLOCK_TIME
+    bool "PM clock_time Tickless Consistency Test"
+    depends on PM_USING_CLOCK_TIME
+    default n
+    help
+        Validate continuous clock_time monotonicity, boottime conversion
+        consistency, and PM LightSleep tickless drift bounds across repeated
+        non-integral millisecond sleeps.
+
+if RT_UTEST_PM_CLOCK_TIME
+
+    config RT_PM_TC_DRIFT_LOOPS
+        int "Loop Count for Each Drift Test Duration"
+        range 10 10000
+        default 1000
+
+    config RT_PM_TC_DRIFT_MAX_MS
+        int "Maximum Allowed Drift in Milliseconds"
+        range 1 100
+        default 25
+        help
+            Default 25 ms allows 1 OS tick quantization plus occasional IDLE
+            downgrades caused by background threads (e.g. LED blink tasks on
+            boards whose SysTick runs on HFINT), while still catching
+            uncompensated active-window or sub-tick remainder drift.
+
+endif
+
+endmenu
