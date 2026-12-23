@@ -47,4 +47,13 @@ config RT_SDIO_UTEST_DEVICE_WAIT_MS
 
 endif
 
+config RT_UTEST_SDIO_REGULATOR
+    bool "SDIO Card Supply Test"
+    default n
+    depends on RT_USING_SDIO
+    depends on RT_USING_REGULATOR
+    help
+        Verify that the SDIO host turns the card supply on and off, with
+        simulated rails. No SD card or regulator hardware is required.
+
 endmenu
