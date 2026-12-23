@@ -20,7 +20,9 @@
 #include <lwp_user_mm.h>
 
 /* Maximum number of messages accepted from user space in one transfer */
-#define I2C_USER_MAX_MSGS     42
+#define I2C_USER_MAX_MSGS 42
+/* Maximum total payload bytes accepted from user space in one transfer */
+#define I2C_USER_MAX_BYTES (64 * 1024)
 #endif /* RT_USING_LWP && ARCH_MM_MMU */
 #endif /* RT_USING_POSIX_DEVIO && RT_USING_DFS_V2 */
 
@@ -149,7 +151,7 @@ static int i2c_user_control(rt_device_t dev, int cmd, void *args)
         struct rt_i2c_priv_data kpriv;
         struct rt_i2c_msg *kmsgs = RT_NULL;
         rt_uint8_t **ubufs = RT_NULL;
-        rt_size_t i, count, staged = 0;
+        rt_size_t i, count, total = 0, staged = 0;
         int result = (int)-RT_EFAULT;
 
         if (args == RT_NULL || !lwp_user_accessable(args, sizeof(priv)) ||
@@ -185,13 +187,33 @@ static int i2c_user_control(rt_device_t dev, int cmd, void *args)
             goto out;
         }
 
+        /* Validate all user buffers and bound the staged kernel memory first */
+        for (i = 0; i < count; i++)
+        {
+            struct rt_i2c_msg *msg = &kmsgs[i];
+            rt_size_t size = msg->len;
+
+            if (size > I2C_USER_MAX_BYTES - total)
+            {
+                result = (int)-RT_EINVAL;
+                goto out;
+            }
+            total += size;
+
+            ubufs[i] = msg->buf;
+            if (size > 0 && (ubufs[i] == RT_NULL || !lwp_user_accessable(ubufs[i], size)))
+            {
+                result = (int)-RT_EFAULT;
+                goto out;
+            }
+        }
+
         for (i = 0; i < count; i++)
         {
             struct rt_i2c_msg *msg = &kmsgs[i];
             rt_uint8_t *kbuf;
             rt_size_t size = msg->len;
 
-            ubufs[i] = msg->buf;
             kbuf = rt_malloc(size ? size : 1);
             if (kbuf == RT_NULL)
             {
@@ -205,16 +227,8 @@ static int i2c_user_control(rt_device_t dev, int cmd, void *args)
             if (size == 0)
             {
                 kbuf[0] = 0;
-                continue;
             }
-
-            if (ubufs[i] == RT_NULL || !lwp_user_accessable(ubufs[i], size))
-            {
-                result = (int)-RT_EFAULT;
-                goto out;
-            }
-
-            if (msg->flags & RT_I2C_RD)
+            else if (msg->flags & RT_I2C_RD)
             {
                 rt_memset(kbuf, 0, size);
             }
@@ -280,8 +294,7 @@ static int i2c_bus_fops_ioctl(struct dfs_file *fd, int cmd, void *args)
     return (int)rt_device_control(device, cmd, args);
 }
 
-static const struct dfs_file_ops i2c_bus_fops =
-{
+static const struct dfs_file_ops i2c_bus_fops = {
     .ioctl = i2c_bus_fops_ioctl,
 };
 #endif /* RT_USING_POSIX_DEVIO && RT_USING_DFS_V2 */

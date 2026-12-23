@@ -663,7 +663,23 @@ int fcntl(int fildes, int cmd, ...)
             ret = dfs_file_ioctl(file, cmd, arg);
             if (ret < 0)
             {
-                ret = dfs_file_fcntl(fildes, cmd, (unsigned long)arg);
+                /* Preserve device ioctl errors; only fcntl commands may
+                 * fall back to dfs_file_fcntl(). */
+                switch (cmd)
+                {
+                case F_DUPFD:
+                case F_GETFD:
+                case F_SETFD:
+                case F_GETFL:
+                case F_SETFL:
+#ifdef RT_USING_MUSLLIBC
+                case F_DUPFD_CLOEXEC:
+#endif
+                    ret = dfs_file_fcntl(fildes, cmd, (unsigned long)arg);
+                    break;
+                default:
+                    break;
+                }
             }
         }
     }
