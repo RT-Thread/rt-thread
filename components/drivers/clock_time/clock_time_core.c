@@ -6,6 +6,7 @@
  * Change Logs:
  * Date           Author       Notes
  * 2025-01-01     RT-Thread    Clock time core
+ * 2026-12-30     flespark     add event ownership, cancel_timeout, and overflow-safe conversions
  */
 
 #include <rthw.h>

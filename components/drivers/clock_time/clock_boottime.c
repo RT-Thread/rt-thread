@@ -6,6 +6,7 @@
  * Change Logs:
  * Date           Author       Notes
  * 2025-01-01     RT-Thread    Clock time boottime helpers
+ * 2026-12-30     flespark     use overflow-safe counter_to_ns conversion
  */
 
 #include <drivers/clock_time.h>
