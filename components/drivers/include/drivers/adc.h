@@ -69,13 +69,51 @@
 
 struct rt_adc_device;
 /**
- * @brief Configure the adc device
+ * @brief Operation table of an adc device
  */
 struct rt_adc_ops
 {
+    /**
+     * @brief Enable or disable one adc channel.
+     * @param device adc device
+     * @param channel channel number; a negative value selects an internal channel
+     *                such as @ref RT_ADC_INTERN_CH_TEMPER
+     * @param enabled RT_TRUE to enable the channel, RT_FALSE to disable it
+     * @return `RT_EOK` on success, or a negative error code on failure
+     * @note Optional for rt_adc_enable() / rt_adc_disable(): when it is RT_NULL
+     *       those return `-RT_ENOSYS`. rt_adc_voltage() however calls this
+     *       member directly, so a driver used through it must provide one.
+     */
     rt_err_t (*enabled)(struct rt_adc_device *device, rt_int8_t channel, rt_bool_t enabled);
+
+    /**
+     * @brief Read one sample from the given channel and convert it.
+     * @param device adc device
+     * @param channel channel number
+     * @param value  destination of the converted sample
+     * @return `RT_EOK` on success, or a negative error code on failure
+     * @note Mandatory. rt_hw_adc_register() rejects an operation table whose
+     *       convert member is RT_NULL.
+     */
     rt_err_t (*convert)(struct rt_adc_device *device, rt_int8_t channel, rt_uint32_t *value);
+
+    /**
+     * @brief Get the resolution of the adc device.
+     * @param device adc device
+     * @return resolution in bits
+     * @note Required by rt_adc_voltage(), which calls it directly without a
+     *       RT_NULL check. RT_ADC_CMD_GET_RESOLUTION and rt_adc_voltage() are
+     *       the only users.
+     */
     rt_uint8_t (*get_resolution)(struct rt_adc_device *device);
+
+    /**
+     * @brief Get the reference voltage of the adc device.
+     * @param device adc device
+     * @return reference voltage in millivolts
+     * @note Required by rt_adc_voltage(), which calls it directly without a
+     *       RT_NULL check. A return value of 0 also aborts the conversion.
+     */
     rt_int16_t (*get_vref) (struct rt_adc_device *device);
 };
 /**
