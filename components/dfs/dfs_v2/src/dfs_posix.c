@@ -663,7 +663,11 @@ int fcntl(int fildes, int cmd, ...)
             ret = dfs_file_ioctl(file, cmd, arg);
             if (ret < 0)
             {
-                ret = dfs_file_fcntl(fildes, cmd, (unsigned long)arg);
+                int fcntl_ret = dfs_file_fcntl(fildes, cmd, (unsigned long)arg);
+                if (fcntl_ret != -EPERM || ret == -ENOSYS)
+                {
+                    ret = fcntl_ret;
+                }
             }
         }
     }
