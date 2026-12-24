@@ -303,22 +303,22 @@ long list_thread(void)
                     ptr = (rt_uint8_t *)thread->stack_addr + thread->stack_size - 1;
                     while (*ptr == '#')ptr --;
 
-                    rt_kprintf(" 0x%08x 0x%08x    %02d%%   0x%08x %s %p",
-                               ((rt_ubase_t)thread->sp - (rt_ubase_t)thread->stack_addr),
-                               thread->stack_size,
-                               ((rt_ubase_t)ptr - (rt_ubase_t)thread->stack_addr) * 100 / thread->stack_size,
-                               thread->remaining_tick,
+                    rt_kprintf(" 0x%08lx 0x%08lx    %02ld%%   0x%08lx %s %p",
+                               (unsigned long)((rt_ubase_t)thread->sp - (rt_ubase_t)thread->stack_addr),
+                               (unsigned long)thread->stack_size,
+                               (long)(((rt_ubase_t)ptr - (rt_ubase_t)thread->stack_addr) * 100 / thread->stack_size),
+                               (unsigned long)thread->remaining_tick,
                                rt_strerror(thread->error),
                                thread);
 #else
                     ptr = (rt_uint8_t *)thread->stack_addr;
                     while (*ptr == '#') ptr ++;
-                    rt_kprintf(" 0x%08x 0x%08x    %3d%%   0x%08x %s %p",
-                               thread->stack_size + ((rt_ubase_t)thread->stack_addr - (rt_ubase_t)thread->sp),
-                               thread->stack_size,
-                               (thread->stack_size - ((rt_ubase_t) ptr - (rt_ubase_t) thread->stack_addr)) * 100
-                               / thread->stack_size,
-                               RT_SCHED_PRIV(thread).remaining_tick,
+                    rt_kprintf(" 0x%08lx 0x%08lx    %3ld%%   0x%08lx %s %p",
+                               (unsigned long)(thread->stack_size + ((rt_ubase_t)thread->stack_addr - (rt_ubase_t)thread->sp)),
+                               (unsigned long)thread->stack_size,
+                               (long)((thread->stack_size - ((rt_ubase_t) ptr - (rt_ubase_t) thread->stack_addr)) * 100
+                               / thread->stack_size),
+                               (unsigned long)RT_SCHED_PRIV(thread).remaining_tick,
                                rt_strerror(thread->error),
                                thread);
 #endif
@@ -448,18 +448,18 @@ long list_event(void)
                 e = (struct rt_event *)obj;
                 if (!rt_list_isempty(&e->parent.suspend_thread))
                 {
-                    rt_kprintf("%-*.*s  0x%08x %03d:",
+                    rt_kprintf("%-*.*s  0x%08lx %03d:",
                                maxlen, RT_NAME_MAX,
                                e->parent.parent.name,
-                               e->set,
+                               (unsigned long)e->set,
                                rt_list_len(&e->parent.suspend_thread));
                     rt_susp_list_print(&(e->parent.suspend_thread));
                     rt_kprintf("\n");
                 }
                 else
                 {
-                    rt_kprintf("%-*.*s  0x%08x 0\n",
-                               maxlen, RT_NAME_MAX, e->parent.parent.name, e->set);
+                    rt_kprintf("%-*.*s  0x%08lx 0\n",
+                               maxlen, RT_NAME_MAX, e->parent.parent.name, (unsigned long)e->set);
                 }
             }
         }
@@ -727,12 +727,12 @@ long list_memheap(void)
 
                 mh = (struct rt_memheap *)obj;
 
-                rt_kprintf("%-*.*s %-010d %-013d %-05d\n",
+                rt_kprintf("%-*.*s %-010ld %-013ld %-05ld\n",
                            maxlen, RT_NAME_MAX,
                            mh->parent.name,
-                           mh->pool_size,
-                           mh->max_used_size,
-                           mh->available_size);
+                           (long)mh->pool_size,
+                           (long)mh->max_used_size,
+                           (long)mh->available_size);
 
             }
         }
@@ -795,24 +795,24 @@ long list_mempool(void)
 
                 if (suspend_thread_count > 0)
                 {
-                    rt_kprintf("%-*.*s %04d  %04d  %04d %d:",
+                    rt_kprintf("%-*.*s %04ld  %04ld  %04ld %d:",
                                maxlen, RT_NAME_MAX,
                                mp->parent.name,
-                               mp->block_size,
-                               mp->block_total_count,
-                               mp->block_free_count,
+                               (long)mp->block_size,
+                               (long)mp->block_total_count,
+                               (long)mp->block_free_count,
                                suspend_thread_count);
                     rt_susp_list_print(&(mp->suspend_thread));
                     rt_kprintf("\n");
                 }
                 else
                 {
-                    rt_kprintf("%-*.*s %04d  %04d  %04d %d\n",
+                    rt_kprintf("%-*.*s %04ld  %04ld  %04ld %d\n",
                                maxlen, RT_NAME_MAX,
                                mp->parent.name,
-                               mp->block_size,
-                               mp->block_total_count,
-                               mp->block_free_count,
+                               (long)mp->block_size,
+                               (long)mp->block_total_count,
+                               (long)mp->block_free_count,
                                suspend_thread_count);
                 }
             }
@@ -864,11 +864,11 @@ long list_timer(void)
                 rt_spin_unlock_irqrestore(&info->spinlock, level);
 
                 timer = (struct rt_timer *)obj;
-                rt_kprintf("%-*.*s 0x%08x 0x%08x ",
+                rt_kprintf("%-*.*s 0x%08lx 0x%08lx ",
                            maxlen, RT_NAME_MAX,
                            timer->parent.name,
-                           timer->init_tick,
-                           timer->timeout_tick);
+                           (unsigned long)timer->init_tick,
+                           (unsigned long)timer->timeout_tick);
                 if (timer->parent.flag & RT_TIMER_FLAG_ACTIVATED)
                     rt_kprintf("activated   ");
                 else
@@ -883,7 +883,7 @@ long list_timer(void)
     }
     while (next != (rt_list_t *)RT_NULL);
 
-    rt_kprintf("current tick:0x%08x\n", rt_tick_get());
+    rt_kprintf("current tick:0x%08lx\n", (unsigned long)rt_tick_get());
 
     return 0;
 }
