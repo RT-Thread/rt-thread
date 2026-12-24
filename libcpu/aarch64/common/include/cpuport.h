@@ -34,10 +34,10 @@ typedef struct
     __asm__ volatile (RT_STRINGIFY(cmd) " "RT_STRINGIFY(__VA_ARGS__):::"memory")
 
 #define rt_hw_isb() rt_hw_barrier(isb)
-#define rt_hw_dmb() rt_hw_barrier(dmb, ish)
-#define rt_hw_wmb() rt_hw_barrier(dmb, ishst)
-#define rt_hw_rmb() rt_hw_barrier(dmb, ishld)
-#define rt_hw_dsb() rt_hw_barrier(dsb, ish)
+#define rt_hw_dmb() rt_hw_barrier(dmb, sy)
+#define rt_hw_wmb() rt_hw_barrier(dmb, st)
+#define rt_hw_rmb() rt_hw_barrier(dmb, ld)
+#define rt_hw_dsb() rt_hw_barrier(dsb, sy)
 
 #define rt_hw_wfi() rt_hw_barrier(wfi)
 #define rt_hw_wfe() rt_hw_barrier(wfe)
