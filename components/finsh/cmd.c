@@ -316,8 +316,7 @@ long list_thread(void)
                     rt_kprintf(" 0x%08lx 0x%08lx    %3ld%%   0x%08lx %s %p",
                                (unsigned long)(thread->stack_size + ((rt_ubase_t)thread->stack_addr - (rt_ubase_t)thread->sp)),
                                (unsigned long)thread->stack_size,
-                               (long)((thread->stack_size - ((rt_ubase_t) ptr - (rt_ubase_t) thread->stack_addr)) * 100
-                               / thread->stack_size),
+                               (long)((thread->stack_size - ((rt_ubase_t)ptr - (rt_ubase_t)thread->stack_addr)) * 100 / thread->stack_size),
                                (unsigned long)RT_SCHED_PRIV(thread).remaining_tick,
                                rt_strerror(thread->error),
                                thread);
@@ -733,7 +732,6 @@ long list_memheap(void)
                            (long)mh->pool_size,
                            (long)mh->max_used_size,
                            (long)mh->available_size);
-
             }
         }
     }
