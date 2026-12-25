@@ -12,7 +12,8 @@
 MCU:M487JIDAE(LQFP144)
 ********************/
 
-#include "M480.h"
+#include "NuMicro.h"
+#include "rtconfig.h"
 
 void nutool_pincfg_init_bpwm0(void)
 {
@@ -51,6 +52,9 @@ void nutool_pincfg_init_eadc0(void)
     SYS->GPB_MFPL &= ~(SYS_GPB_MFPL_PB2MFP_Msk);
     SYS->GPB_MFPL |= (SYS_GPB_MFPL_PB2MFP_EADC0_CH2);
 
+    /* Disable digital path on these EADC pins */
+    GPIO_DISABLE_DIGITAL_PATH(PB, BIT2 | BIT8 | BIT9 | BIT14);
+
     return;
 }
 
@@ -58,6 +62,9 @@ void nutool_pincfg_deinit_eadc0(void)
 {
     SYS->GPB_MFPH &= ~(SYS_GPB_MFPH_PB14MFP_Msk | SYS_GPB_MFPH_PB9MFP_Msk | SYS_GPB_MFPH_PB8MFP_Msk);
     SYS->GPB_MFPL &= ~(SYS_GPB_MFPL_PB2MFP_Msk);
+
+    /* Re-enable digital path on these EADC pins */
+    GPIO_ENABLE_DIGITAL_PATH(PB, BIT2 | BIT8 | BIT9 | BIT14);
 
     return;
 }
@@ -105,6 +112,9 @@ void nutool_pincfg_init_emac(void)
     SYS->GPC_MFPL |= (SYS_GPC_MFPL_PC7MFP_EMAC_RMII_RXD0 | SYS_GPC_MFPL_PC6MFP_EMAC_RMII_RXD1);
     SYS->GPE_MFPH &= ~(SYS_GPE_MFPH_PE12MFP_Msk | SYS_GPE_MFPH_PE11MFP_Msk | SYS_GPE_MFPH_PE10MFP_Msk | SYS_GPE_MFPH_PE9MFP_Msk | SYS_GPE_MFPH_PE8MFP_Msk);
     SYS->GPE_MFPH |= (SYS_GPE_MFPH_PE12MFP_EMAC_RMII_TXEN | SYS_GPE_MFPH_PE11MFP_EMAC_RMII_TXD1 | SYS_GPE_MFPH_PE10MFP_EMAC_RMII_TXD0 | SYS_GPE_MFPH_PE9MFP_EMAC_RMII_MDIO | SYS_GPE_MFPH_PE8MFP_EMAC_RMII_MDC);
+
+    /* Enable high slew rate on all RMII TX output pins */
+    GPIO_SetSlewCtl(PE, BIT10 | BIT11 | BIT12, GPIO_SLEWCTL_HIGH);
 
     return;
 }
@@ -450,15 +460,33 @@ void nutool_pincfg_init(void)
     //SYS->GPH_MFPH = 0x00002222;
     //SYS->GPH_MFPL = 0x00000444;
 
+#if defined(BSP_USING_BPWM0)
     nutool_pincfg_init_bpwm0();
+#endif
+#if defined(BSP_USING_CAN0)
     nutool_pincfg_init_can0();
+#endif
+#if defined(BSP_USING_EADC0)
     nutool_pincfg_init_eadc0();
+#endif
+#if defined(BSP_USING_EBI)
     nutool_pincfg_init_ebi();
+#endif
+#if defined(BSP_USING_EMAC)
     nutool_pincfg_init_emac();
+#endif
+#if defined(BSP_USING_HSUSBD) || defined(BSP_USING_HSUSBH) || defined(BSP_USING_HSOTG)
     nutool_pincfg_init_hsusb();
+#endif
+#if defined(BSP_USING_I2C1)
     nutool_pincfg_init_i2c1();
+#endif
+#if defined(BSP_USING_I2C2)
     nutool_pincfg_init_i2c2();
+#endif
+#if defined(BSP_USING_I2S0) || defined(BSP_USING_I2S)
     nutool_pincfg_init_i2s0();
+#endif
     nutool_pincfg_init_ice();
     nutool_pincfg_init_pa();
     nutool_pincfg_init_pb();
@@ -467,28 +495,60 @@ void nutool_pincfg_init(void)
     nutool_pincfg_init_pe();
     nutool_pincfg_init_pg();
     nutool_pincfg_init_ph();
+#if defined(BSP_USING_QSPI0)
     nutool_pincfg_init_qspi0();
+#endif
+#if defined(BSP_USING_SDH0)
     nutool_pincfg_init_sd0();
+#endif
+#if defined(BSP_USING_SPI3)
     nutool_pincfg_init_spi3();
+#endif
+#if defined(BSP_USING_UART0)
     nutool_pincfg_init_uart0();
+#endif
+#if defined(BSP_USING_UART1)
     nutool_pincfg_init_uart1();
+#endif
+#if defined(BSP_USING_UART5)
     nutool_pincfg_init_uart5();
+#endif
+#if defined(BSP_USING_USBD) || defined(BSP_USING_USBH) || defined(BSP_USING_OTG)
     nutool_pincfg_init_usb();
+#endif
 
     return;
 }
 
 void nutool_pincfg_deinit(void)
 {
+#if defined(BSP_USING_BPWM0)
     nutool_pincfg_deinit_bpwm0();
+#endif
+#if defined(BSP_USING_CAN0)
     nutool_pincfg_deinit_can0();
+#endif
+#if defined(BSP_USING_EADC0)
     nutool_pincfg_deinit_eadc0();
+#endif
+#if defined(BSP_USING_EBI)
     nutool_pincfg_deinit_ebi();
+#endif
+#if defined(BSP_USING_EMAC)
     nutool_pincfg_deinit_emac();
+#endif
+#if defined(BSP_USING_HSUSBD) || defined(BSP_USING_HSUSBH) || defined(BSP_USING_HSOTG)
     nutool_pincfg_deinit_hsusb();
+#endif
+#if defined(BSP_USING_I2C1)
     nutool_pincfg_deinit_i2c1();
+#endif
+#if defined(BSP_USING_I2C2)
     nutool_pincfg_deinit_i2c2();
+#endif
+#if defined(BSP_USING_I2S0) || defined(BSP_USING_I2S)
     nutool_pincfg_deinit_i2s0();
+#endif
     nutool_pincfg_deinit_ice();
     nutool_pincfg_deinit_pa();
     nutool_pincfg_deinit_pb();
@@ -497,13 +557,27 @@ void nutool_pincfg_deinit(void)
     nutool_pincfg_deinit_pe();
     nutool_pincfg_deinit_pg();
     nutool_pincfg_deinit_ph();
+#if defined(BSP_USING_QSPI0)
     nutool_pincfg_deinit_qspi0();
+#endif
+#if defined(BSP_USING_SDH0)
     nutool_pincfg_deinit_sd0();
+#endif
+#if defined(BSP_USING_SPI3)
     nutool_pincfg_deinit_spi3();
+#endif
+#if defined(BSP_USING_UART0)
     nutool_pincfg_deinit_uart0();
+#endif
+#if defined(BSP_USING_UART1)
     nutool_pincfg_deinit_uart1();
+#endif
+#if defined(BSP_USING_UART5)
     nutool_pincfg_deinit_uart5();
+#endif
+#if defined(BSP_USING_USBD) || defined(BSP_USING_USBH) || defined(BSP_USING_OTG)
     nutool_pincfg_deinit_usb();
+#endif
 
     return;
 }

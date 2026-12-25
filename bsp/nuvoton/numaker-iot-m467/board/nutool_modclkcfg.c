@@ -1,3 +1,9 @@
+/*
+ * @copyright (C) 2026 Nuvoton Technology Corp. All rights reserved.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #include "m460.h"
 #include "rtconfig.h"
 
@@ -122,14 +128,14 @@ void nutool_modclkcfg_deinit_crc(void)
 
 void nutool_modclkcfg_init_crpt(void)
 {
-    CLK_EnableModuleClock(CRPT_MODULE);
+    CLK_EnableModuleClock(CRYPTO_MODULE);
 
     return;
 }
 
 void nutool_modclkcfg_deinit_crpt(void)
 {
-    CLK_DisableModuleClock(CRPT_MODULE);
+    CLK_DisableModuleClock(CRYPTO_MODULE);
 
     return;
 }
@@ -1014,6 +1020,66 @@ void nutool_modclkcfg_deinit_uart5(void)
     return;
 }
 
+void nutool_modclkcfg_init_uart6(void)
+{
+    CLK_EnableModuleClock(UART6_MODULE);
+    CLK_SetModuleClock(UART6_MODULE, CLK_CLKSEL3_UART6SEL_HXT, CLK_CLKDIV4_UART6(1));
+
+    return;
+}
+
+void nutool_modclkcfg_deinit_uart6(void)
+{
+    CLK_DisableModuleClock(UART6_MODULE);
+
+    return;
+}
+
+void nutool_modclkcfg_init_uart7(void)
+{
+    CLK_EnableModuleClock(UART7_MODULE);
+    CLK_SetModuleClock(UART7_MODULE, CLK_CLKSEL3_UART7SEL_HXT, CLK_CLKDIV4_UART7(1));
+
+    return;
+}
+
+void nutool_modclkcfg_deinit_uart7(void)
+{
+    CLK_DisableModuleClock(UART7_MODULE);
+
+    return;
+}
+
+void nutool_modclkcfg_init_uart8(void)
+{
+    CLK_EnableModuleClock(UART8_MODULE);
+    CLK_SetModuleClock(UART8_MODULE, CLK_CLKSEL2_UART8SEL_HXT, CLK_CLKDIV5_UART8(1));
+
+    return;
+}
+
+void nutool_modclkcfg_deinit_uart8(void)
+{
+    CLK_DisableModuleClock(UART8_MODULE);
+
+    return;
+}
+
+void nutool_modclkcfg_init_uart9(void)
+{
+    CLK_EnableModuleClock(UART9_MODULE);
+    CLK_SetModuleClock(UART9_MODULE, CLK_CLKSEL2_UART9SEL_HXT, CLK_CLKDIV5_UART9(1));
+
+    return;
+}
+
+void nutool_modclkcfg_deinit_uart9(void)
+{
+    CLK_DisableModuleClock(UART9_MODULE);
+
+    return;
+}
+
 void nutool_modclkcfg_init_usbd(void)
 {
     CLK_EnableModuleClock(USBD_MODULE);
@@ -1060,15 +1126,15 @@ void nutool_modclkcfg_deinit_usci0(void)
 
 void nutool_modclkcfg_init_wdt(void)
 {
-    CLK_EnableModuleClock(WDT_MODULE);
-    CLK_SetModuleClock(WDT_MODULE, CLK_CLKSEL1_WDTSEL_LXT, MODULE_NoMsk);
+    CLK_EnableModuleClock(WDT0_MODULE);
+    CLK_SetModuleClock(WDT0_MODULE, CLK_CLKSEL1_WDT0SEL_LXT, MODULE_NoMsk);
 
     return;
 }
 
 void nutool_modclkcfg_deinit_wdt(void)
 {
-    CLK_DisableModuleClock(WDT_MODULE);
+    CLK_DisableModuleClock(WDT0_MODULE);
 
     return;
 }
@@ -1104,6 +1170,14 @@ void nutool_modclkcfg_deinit_hbi(void)
 
 void nutool_modclkcfg_init_base(void)
 {
+    /* Enable all GPIO clocks before configuring XT1 pins */
+    CLK->AHBCLK0 |= CLK_AHBCLK0_GPACKEN_Msk | CLK_AHBCLK0_GPBCKEN_Msk | CLK_AHBCLK0_GPCCKEN_Msk | CLK_AHBCLK0_GPDCKEN_Msk |
+                    CLK_AHBCLK0_GPECKEN_Msk | CLK_AHBCLK0_GPFCKEN_Msk | CLK_AHBCLK0_GPGCKEN_Msk | CLK_AHBCLK0_GPHCKEN_Msk;
+    CLK->AHBCLK1 |= CLK_AHBCLK1_GPICKEN_Msk | CLK_AHBCLK1_GPJCKEN_Msk;
+
+    /* Set XT1_OUT(PF.2) and XT1_IN(PF.3) to input mode before enabling HXT */
+    PF->MODE &= ~(GPIO_MODE_MODE2_Msk | GPIO_MODE_MODE3_Msk);
+
     /* Enable clock source */
     CLK_EnableXtalRC(CLK_PWRCTL_HIRCEN_Msk | CLK_PWRCTL_LXTEN_Msk | CLK_PWRCTL_HXTEN_Msk);
 
@@ -1116,15 +1190,13 @@ void nutool_modclkcfg_init_base(void)
     /* Set PCLK-related clock */
     CLK->PCLKDIV = (CLK_PCLKDIV_PCLK0DIV2 | CLK_PCLKDIV_PCLK1DIV2);
 
-    /* Enable all GPIO clock */
-    CLK->AHBCLK0 |= CLK_AHBCLK0_GPACKEN_Msk | CLK_AHBCLK0_GPBCKEN_Msk | CLK_AHBCLK0_GPCCKEN_Msk | CLK_AHBCLK0_GPDCKEN_Msk |
-                    CLK_AHBCLK0_GPECKEN_Msk | CLK_AHBCLK0_GPFCKEN_Msk | CLK_AHBCLK0_GPGCKEN_Msk | CLK_AHBCLK0_GPHCKEN_Msk;
-    CLK->AHBCLK1 |= CLK_AHBCLK1_GPICKEN_Msk | CLK_AHBCLK1_GPJCKEN_Msk;
-
-    /* Set XT1_OUT(PF.2) and XT1_IN(PF.3) to input mode */
-    PF->MODE &= ~(GPIO_MODE_MODE2_Msk | GPIO_MODE_MODE3_Msk);
-
     return;
+}
+
+void Reset_Handler_PreInit(void)
+{
+    /* Enable base clock */
+    nutool_modclkcfg_init_base();
 }
 
 void nutool_modclkcfg_init(void)
@@ -1150,7 +1222,7 @@ void nutool_modclkcfg_init(void)
     //SysTick->CTRL = (SysTick->CTRL & ~(0x00000005ul)) | 0x00000005ul;
 
     /* Enable base clock */
-    nutool_modclkcfg_init_base();
+    //nutool_modclkcfg_init_base();
 
     /* Enable module clock and set clock source */
 #if defined(BSP_USING_ACMP01)
@@ -1161,12 +1233,6 @@ void nutool_modclkcfg_init(void)
 #endif
 #if defined(BSP_USING_BPWM1)
     nutool_modclkcfg_init_bpwm1();
-#endif
-#if defined(BSP_USING_CAN0)
-    nutool_modclkcfg_init_can0();
-#endif
-#if defined(BSP_USING_CAN1)
-    nutool_modclkcfg_init_can1();
 #endif
 #if defined(BSP_USING_CRC)
     nutool_modclkcfg_init_crc();
@@ -1255,8 +1321,14 @@ void nutool_modclkcfg_init(void)
 #if defined(BSP_USING_EQEI0)
     nutool_modclkcfg_init_eqei0();
 #endif
-#if defined(BSP_USING_QEI1)
-    nutool_modclkcfg_init_qei1();
+#if defined(BSP_USING_EQEI1)
+    nutool_modclkcfg_init_eqei1();
+#endif
+#if defined(BSP_USING_EQEI2)
+    nutool_modclkcfg_init_eqei2();
+#endif
+#if defined(BSP_USING_EQEI3)
+    nutool_modclkcfg_init_eqei3();
 #endif
 #if defined(BSP_USING_QSPI0)
     nutool_modclkcfg_init_qspi0();
@@ -1347,6 +1419,19 @@ void nutool_modclkcfg_init(void)
 #if defined(BSP_USING_UART5)
     nutool_modclkcfg_init_uart5();
 #endif
+#if defined(BSP_USING_UART6)
+    nutool_modclkcfg_init_uart6();
+#endif
+#if defined(BSP_USING_UART7)
+    nutool_modclkcfg_init_uart7();
+#endif
+#if defined(BSP_USING_UART8)
+    nutool_modclkcfg_init_uart8();
+#endif
+#if defined(BSP_USING_UART9)
+    nutool_modclkcfg_init_uart9();
+#endif
+
 #if defined(BSP_USING_USBD) || defined(BSP_USING_USBH)
     nutool_modclkcfg_init_usbd();
 #endif
@@ -1355,9 +1440,6 @@ void nutool_modclkcfg_init(void)
 #endif
 #if defined(BSP_USING_USCI0)
     nutool_modclkcfg_init_usci0();
-#endif
-#if defined(BSP_USING_USCI1)
-    nutool_modclkcfg_init_usci1();
 #endif
 #if defined(BSP_USING_WDT)
     nutool_modclkcfg_init_wdt();
