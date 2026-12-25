@@ -58,7 +58,7 @@ Open `librariesHAL_Driversdrv_usart_v2.c' and add the following code:
 
 ![image-20220221183405828](figures_en/add_uart7.png) 
 
-4. Compile, debug download, enter list_device command to see that the uart9 device has been registered to the kernel, indicating that the device was added successfully, and then you can use the UART9 port to communicate.
+4. Compile, debug download, enter list device command to see that the uart9 device has been registered to the kernel, indicating that the device was added successfully, and then you can use the UART9 port to communicate.
 
 ![image-20220221185534932](figures_en/add_uart9.png) 
 
