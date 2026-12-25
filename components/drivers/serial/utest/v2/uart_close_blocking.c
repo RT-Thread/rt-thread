@@ -242,7 +242,7 @@ static void delete_cleanup(struct rt_thread *tid)
     }
 }
 
-static void test_delete_blocking(rt_bool_t tx)
+static void test_delete_blocking(rt_bool_t tx, rt_bool_t wake)
 {
     struct serial_close_test *test = &delete_test;
     struct serial_configure config = RT_SERIAL_CONFIG_DEFAULT;
@@ -329,6 +329,13 @@ static void test_delete_blocking(rt_bool_t tx)
     }
 
     uassert_int_equal(rt_thread_delete(worker), RT_EOK);
+    if (wake)
+    {
+        /* The device still owns the FIFO. Race a late completion with
+         * defunct cleanup cancelling the deleted waiter's registration.
+         */
+        rt_completion_done(io_completion);
+    }
     result = rt_sem_take(&test->deleted, timeout);
     uassert_int_equal(result, RT_EOK);
     if (result != RT_EOK)
@@ -569,6 +576,68 @@ static void test_close_inflight_timeout(void)
     inflight_teardown(test);
 }
 
+static rt_ssize_t synchronous_transmit(struct rt_serial_device *serial,
+                                       rt_uint8_t *buf, rt_size_t size,
+                                       rt_uint32_t flag)
+{
+    struct rt_serial_tx_fifo *fifo = serial->serial_tx;
+
+    RT_UNUSED(buf);
+    RT_UNUSED(flag);
+    uassert_not_null(fifo);
+    if (fifo != RT_NULL)
+    {
+        uassert_int_equal(fifo->hw_users, 1);
+        uassert_int_equal(rt_atomic_load(&fifo->ref_count), 2);
+    }
+    /* Exercise nested ISR admission while the hardware guard is active.
+     * transmit must be called without serial->spinlock held.
+     */
+    rt_hw_serial_isr(serial, RT_SERIAL_EVENT_TX_DONE);
+    return size;
+}
+
+static const struct rt_uart_ops synchronous_uart_ops = {
+    .control = test_control,
+    .transmit = synchronous_transmit,
+};
+
+static void test_synchronous_transmit_guard(void)
+{
+    static struct rt_serial_device serial;
+    struct serial_configure config = RT_SERIAL_CONFIG_DEFAULT;
+    struct rt_serial_tx_fifo *fifo;
+    rt_thread_cleanup_t cleanup = rt_thread_self()->cleanup;
+    rt_uint8_t byte = 0;
+    rt_err_t result;
+
+    rt_memset(&serial, 0, sizeof(serial));
+    serial.ops = &synchronous_uart_ops;
+    serial.config = config;
+    result = rt_hw_serial_register(&serial, "txsync", RT_DEVICE_FLAG_RDWR, RT_NULL);
+    uassert_int_equal(result, RT_EOK);
+    if (result != RT_EOK)
+    {
+        return;
+    }
+    result = rt_device_open(&serial.parent, RT_DEVICE_FLAG_TX_BLOCKING);
+    uassert_int_equal(result, RT_EOK);
+    if (result == RT_EOK)
+    {
+        uassert_int_equal(rt_device_write(&serial.parent, 0, &byte, 1), 1);
+        fifo = serial.serial_tx;
+        uassert_not_null(fifo);
+        if (fifo != RT_NULL)
+        {
+            uassert_int_equal(fifo->hw_users, 0);
+            uassert_int_equal(rt_atomic_load(&fifo->ref_count), 1);
+        }
+        uassert_true(rt_thread_self()->cleanup == cleanup);
+        uassert_int_equal(rt_device_close(&serial.parent), RT_EOK);
+    }
+    rt_device_unregister(&serial.parent);
+}
+
 static void test_close_rx(void)
 {
     test_close_blocking(RT_FALSE);
@@ -581,20 +650,33 @@ static void test_close_tx(void)
 
 static void test_delete_rx(void)
 {
-    test_delete_blocking(RT_FALSE);
+    test_delete_blocking(RT_FALSE, RT_FALSE);
 }
 
 static void test_delete_tx(void)
 {
-    test_delete_blocking(RT_TRUE);
+    test_delete_blocking(RT_TRUE, RT_FALSE);
+}
+
+static void test_delete_rx_wakeup(void)
+{
+    test_delete_blocking(RT_FALSE, RT_TRUE);
+}
+
+static void test_delete_tx_wakeup(void)
+{
+    test_delete_blocking(RT_TRUE, RT_TRUE);
 }
 
 static void testcase(void)
 {
+    UTEST_UNIT_RUN(test_synchronous_transmit_guard);
     UTEST_UNIT_RUN(test_close_rx);
     UTEST_UNIT_RUN(test_close_tx);
     UTEST_UNIT_RUN(test_delete_rx);
     UTEST_UNIT_RUN(test_delete_tx);
+    UTEST_UNIT_RUN(test_delete_rx_wakeup);
+    UTEST_UNIT_RUN(test_delete_tx_wakeup);
     UTEST_UNIT_RUN(test_close_inflight_transmit);
     UTEST_UNIT_RUN(test_delete_inflight_transmit);
     UTEST_UNIT_RUN(test_close_inflight_timeout);
