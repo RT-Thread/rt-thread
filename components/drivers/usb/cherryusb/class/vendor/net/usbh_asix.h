@@ -134,11 +134,16 @@
 
 #define AX_EMBD_PHY_ADDR    0x10
 
+#define USBH_ASIX_LINK_STATE_DOWN         0
+#define USBH_ASIX_LINK_STATE_UP           1
+#define USBH_ASIX_LINK_STATE_PENDING_UP   2
+#define USBH_ASIX_LINK_STATE_PENDING_DOWN 3
+
 struct usbh_asix {
     struct usbh_hubport *hport;
-    struct usb_endpoint_descriptor *bulkin;  /* Bulk IN endpoint */
-    struct usb_endpoint_descriptor *bulkout; /* Bulk OUT endpoint */
-    struct usb_endpoint_descriptor *intin;   /* INTR IN endpoint  */
+    struct usbh_endpoint *bulkin;  /* Bulk IN endpoint */
+    struct usbh_endpoint *bulkout; /* Bulk OUT endpoint */
+    struct usbh_endpoint *intin;   /* INTR IN endpoint  */
     struct usbh_urb bulkout_urb;
     struct usbh_urb bulkin_urb;
     struct usbh_urb intin_urb;
@@ -150,8 +155,12 @@ struct usbh_asix {
     uint8_t chipcode;
     uint16_t mac_capabilities;
 
-    bool connect_status;
     uint8_t mac[6];
+    uint8_t link_state;
+    uint32_t link_speed;
+    usb_osal_sem_t link_sem;
+    usb_osal_sem_t rx_sem;
+    usb_osal_thread_t thread;
 
     void *user_data;
 };
@@ -160,15 +169,13 @@ struct usbh_asix {
 extern "C" {
 #endif
 
-int usbh_asix_get_connect_status(struct usbh_asix *asix_class);
-
 void usbh_asix_run(struct usbh_asix *asix_class);
 void usbh_asix_stop(struct usbh_asix *asix_class);
 
 uint8_t *usbh_asix_get_eth_txbuf(void);
 int usbh_asix_eth_output(uint32_t buflen);
 void usbh_asix_eth_input(uint8_t *buf, uint32_t buflen);
-void usbh_asix_rx_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV);
+void usbh_asix_link_up(bool up);
 
 #ifdef __cplusplus
 }

@@ -15,7 +15,7 @@ static int cdc_acm_class_interface_request_handler(uint8_t busid, struct usb_set
                 "bRequest 0x%02x\r\n",
                 setup->bRequest);
 
-    struct cdc_line_coding line_coding;
+    struct cdc_line_coding line_coding = { 0 };
     bool dtr, rts;
     uint8_t intf_num = LO_BYTE(setup->wIndex);
 
@@ -39,7 +39,19 @@ static int cdc_acm_class_interface_request_handler(uint8_t busid, struct usb_set
             /*                                        4 - Space                            */
             /* 6      | bDataBits  |   1   | Number Data bits (5, 6, 7, 8 or 16).          */
             /*******************************************************************************/
-            memcpy(&line_coding, *data, 7);
+            if (*len != sizeof(struct cdc_line_coding)) {
+                return -1;
+            }
+            line_coding.dwDTERate = GET_LE32(*data);
+            line_coding.bCharFormat = (*data)[4];
+            line_coding.bParityType = (*data)[5];
+            line_coding.bDataBits = (*data)[6];
+
+            if (line_coding.bParityType >= ARRAY_SIZE(parity_name) ||
+                line_coding.bCharFormat >= ARRAY_SIZE(stop_name)) {
+                return -1;
+            }
+
             USB_LOG_DBG("Set intf:%d linecoding <%d %d %s %s>\r\n",
                         intf_num,
                         (unsigned int)line_coding.dwDTERate,
@@ -63,8 +75,17 @@ static int cdc_acm_class_interface_request_handler(uint8_t busid, struct usb_set
 
         case CDC_REQUEST_GET_LINE_CODING:
             usbd_cdc_acm_get_line_coding(busid, intf_num, &line_coding);
-            memcpy(*data, &line_coding, 7);
-            *len = 7;
+
+            if (line_coding.bParityType >= ARRAY_SIZE(parity_name) ||
+                line_coding.bCharFormat >= ARRAY_SIZE(stop_name)) {
+                return -1;
+            }
+
+            SET_LE32(*data, line_coding.dwDTERate);
+            (*data)[4] = line_coding.bCharFormat;
+            (*data)[5] = line_coding.bParityType;
+            (*data)[6] = line_coding.bDataBits;
+            *len = sizeof(struct cdc_line_coding);
             USB_LOG_DBG("Get intf:%d linecoding %d %d %d %d\r\n",
                         intf_num,
                         (unsigned int)line_coding.dwDTERate,

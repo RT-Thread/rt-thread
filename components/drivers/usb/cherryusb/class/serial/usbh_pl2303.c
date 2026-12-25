@@ -46,7 +46,7 @@ enum pl2303_type {
 struct usbh_pl2303 {
     enum pl2303_type chip_type;
     uint32_t quirks;
-    struct usb_endpoint_descriptor *intin;
+    struct usbh_endpoint *intin;
     struct usbh_urb intin_urb;
     struct usb_osal_timer *modem_timer;
     uint16_t modem_status;
@@ -205,47 +205,45 @@ static uint32_t pl2303_encode_baud_rate_divisor(unsigned char buf[4],
 
 static int pl2303_vendor_write(struct usbh_serial *serial, uint16_t wValue, uint16_t wIndex)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
     struct usbh_pl2303 *pl2303_class;
 
     if (!serial || !serial->hport || !serial->priv) {
         return -USB_ERR_INVAL;
     }
-    setup = serial->hport->setup;
     pl2303_class = (struct usbh_pl2303 *)serial->priv;
 
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = pl2303_class->chip_type == TYPE_HXN ? PL2303_VENDOR_WRITE_NREQUEST : PL2303_VENDOR_WRITE_REQUEST;
-    setup->wValue = wValue;
-    setup->wIndex = wIndex;
-    setup->wLength = 0;
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = pl2303_class->chip_type == TYPE_HXN ? PL2303_VENDOR_WRITE_NREQUEST : PL2303_VENDOR_WRITE_REQUEST;
+    setup.wValue = wValue;
+    setup.wIndex = wIndex;
+    setup.wLength = 0;
 
-    return usbh_control_transfer(serial->hport, setup, NULL);
+    return usbh_control_transfer(serial->hport, &setup, NULL);
 }
 
 static int pl2303_vendor_read(struct usbh_serial *serial, uint16_t wValue, uint8_t *data)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
     struct usbh_pl2303 *pl2303_class;
     int ret;
 
     if (!serial || !serial->hport || !serial->priv) {
         return -USB_ERR_INVAL;
     }
-    setup = serial->hport->setup;
     pl2303_class = (struct usbh_pl2303 *)serial->priv;
 
-    setup->bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = pl2303_class->chip_type == TYPE_HXN ? PL2303_VENDOR_READ_NREQUEST : PL2303_VENDOR_READ_REQUEST;
-    setup->wValue = wValue;
-    setup->wIndex = 0;
-    setup->wLength = 1;
+    setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = pl2303_class->chip_type == TYPE_HXN ? PL2303_VENDOR_READ_NREQUEST : PL2303_VENDOR_READ_REQUEST;
+    setup.wValue = wValue;
+    setup.wIndex = 0;
+    setup.wLength = 1;
 
-    ret = usbh_control_transfer(serial->hport, setup, serial->iobuffer);
-    if (ret < 0) {
-        return ret;
+    ret = usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
+    if (ret != setup.wLength) {
+        return ret < 0 ? ret : -USB_ERR_IO;
     }
-    memcpy(data, serial->iobuffer, 1);
+    *data = serial->iobuffer[0];
 
     return ret;
 }
@@ -265,22 +263,21 @@ static bool pl2303_supports_hx_status(struct usbh_serial *serial)
 
 static bool pl2303_is_hxd_clone(struct usbh_serial *serial)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
     int ret;
 
     if (!serial || !serial->hport) {
         return -USB_ERR_INVAL;
     }
-    setup = serial->hport->setup;
 
-    setup->bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = CDC_REQUEST_GET_LINE_CODING;
-    setup->wValue = 0;
-    setup->wIndex = 0;
-    setup->wLength = 7;
+    setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = CDC_REQUEST_GET_LINE_CODING;
+    setup.wValue = 0;
+    setup.wIndex = 0;
+    setup.wLength = 7;
 
-    ret = usbh_control_transfer(serial->hport, setup, serial->iobuffer);
-    if (ret < 0) {
+    ret = usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
+    if (ret < 7) {
         return false;
     }
     return true;
@@ -375,7 +372,7 @@ static int usbh_pl2303_get_chiptype(struct usbh_serial *serial)
 static int usbh_pl2303_attach(struct usbh_serial *serial)
 {
     struct usbh_pl2303 *pl2303_class;
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     uint8_t type;
     int ret;
 
@@ -393,11 +390,11 @@ static int usbh_pl2303_attach(struct usbh_serial *serial)
     serial->priv = pl2303_class;
 
     for (uint8_t i = 0; i < serial->hport->config.intf[serial->intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &serial->hport->config.intf[serial->intf].altsetting[0].ep[i].ep_desc;
+        ep = &serial->hport->config.intf[serial->intf].altsetting[0].ep[i];
 
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(pl2303_class->intin, ep_desc);
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(pl2303_class->intin, ep);
                 break;
             } else {
             }
@@ -501,7 +498,7 @@ static int usbh_pl2303_set_flow_ctrl(struct usbh_serial *serial, bool hardctrl)
 
 static int usbh_pl2303_set_line_coding(struct usbh_serial *serial, struct cdc_line_coding *line_coding)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
     struct usbh_pl2303 *pl2303_class;
     uint32_t baud;
     uint32_t baud_sup;
@@ -511,14 +508,13 @@ static int usbh_pl2303_set_line_coding(struct usbh_serial *serial, struct cdc_li
         return -USB_ERR_INVAL;
     }
 
-    setup = serial->hport->setup;
     pl2303_class = (struct usbh_pl2303 *)serial->priv;
 
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_INTERFACE;
-    setup->bRequest = CDC_REQUEST_SET_LINE_CODING;
-    setup->wValue = 0;
-    setup->wIndex = serial->intf;
-    setup->wLength = 7;
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_INTERFACE;
+    setup.bRequest = CDC_REQUEST_SET_LINE_CODING;
+    setup.wValue = 0;
+    setup.wIndex = serial->intf;
+    setup.wLength = 7;
 
     baud = line_coding->dwDTERate;
     if (pl2303_type_data[pl2303_class->chip_type].max_baud_rate) {
@@ -534,11 +530,11 @@ static int usbh_pl2303_set_line_coding(struct usbh_serial *serial, struct cdc_li
         baud_sup = pl2303_get_supported_baud_rate(baud);
 
     if (baud == baud_sup)
-        baud = pl2303_encode_baud_rate_direct(buf, baud);
+        pl2303_encode_baud_rate_direct(buf, baud);
     else if (pl2303_type_data[pl2303_class->chip_type].alt_divisors)
-        baud = pl2303_encode_baud_rate_divisor_alt(buf, baud);
+        pl2303_encode_baud_rate_divisor_alt(buf, baud);
     else
-        baud = pl2303_encode_baud_rate_divisor(buf, baud);
+        pl2303_encode_baud_rate_divisor(buf, baud);
 
     buf[4] = line_coding->bCharFormat;
     buf[5] = line_coding->bParityType;
@@ -546,28 +542,27 @@ static int usbh_pl2303_set_line_coding(struct usbh_serial *serial, struct cdc_li
 
     memcpy(serial->iobuffer, buf, sizeof(struct cdc_line_coding));
 
-    return usbh_control_transfer(serial->hport, setup, serial->iobuffer);
+    return usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
 }
 
 static int usbh_pl2303_get_line_coding(struct usbh_serial *serial, struct cdc_line_coding *line_coding)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
     int ret;
 
     if (!serial || !serial->hport) {
         return -USB_ERR_INVAL;
     }
-    setup = serial->hport->setup;
 
-    setup->bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_INTERFACE;
-    setup->bRequest = CDC_REQUEST_GET_LINE_CODING;
-    setup->wValue = 0;
-    setup->wIndex = serial->intf;
-    setup->wLength = 7;
+    setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_INTERFACE;
+    setup.bRequest = CDC_REQUEST_GET_LINE_CODING;
+    setup.wValue = 0;
+    setup.wIndex = serial->intf;
+    setup.wLength = 7;
 
-    ret = usbh_control_transfer(serial->hport, setup, serial->iobuffer);
-    if (ret < 0) {
-        return ret;
+    ret = usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
+    if (ret != setup.wLength) {
+        return ret < 0 ? ret : -USB_ERR_IO;
     }
     memcpy(line_coding, serial->iobuffer, sizeof(struct cdc_line_coding));
     return ret;
@@ -575,20 +570,19 @@ static int usbh_pl2303_get_line_coding(struct usbh_serial *serial, struct cdc_li
 
 static int usbh_pl2303_set_line_state(struct usbh_serial *serial, bool dtr, bool rts)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
 
     if (!serial || !serial->hport) {
         return -USB_ERR_INVAL;
     }
-    setup = serial->hport->setup;
 
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_INTERFACE;
-    setup->bRequest = CDC_REQUEST_SET_CONTROL_LINE_STATE;
-    setup->wValue = (dtr << 0) | (rts << 1);
-    setup->wIndex = serial->intf;
-    setup->wLength = 0;
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_INTERFACE;
+    setup.bRequest = CDC_REQUEST_SET_CONTROL_LINE_STATE;
+    setup.wValue = (dtr << 0) | (rts << 1);
+    setup.wIndex = serial->intf;
+    setup.wLength = 0;
 
-    return usbh_control_transfer(serial->hport, setup, NULL);
+    return usbh_control_transfer(serial->hport, &setup, NULL);
 }
 
 static int usbh_pl2303_get_modem_status(struct usbh_serial *serial)
@@ -630,7 +624,7 @@ static int __usbh_pl2303_get_modem_status(struct usbh_serial *serial)
     }
     pl2303_class = (struct usbh_pl2303 *)serial->priv;
 
-    usbh_int_urb_fill(&pl2303_class->intin_urb, serial->hport, pl2303_class->intin, &serial->iobuffer[USBH_SERIAL_INT_NOCACHE_OFFSET], pl2303_class->intin->wMaxPacketSize, 0xffffffff, NULL, NULL);
+    usbh_int_urb_fill(&pl2303_class->intin_urb, serial->hport, pl2303_class->intin, &serial->iobuffer[USBH_SERIAL_INT_NOCACHE_OFFSET], pl2303_class->intin->ep_desc.wMaxPacketSize, 0xffffffff, NULL, NULL);
     ret = usbh_submit_urb(&pl2303_class->intin_urb);
     if (ret < 0) {
         return ret;
@@ -689,12 +683,10 @@ static int usbh_pl2303_connect(struct usbh_hubport *hport, uint8_t intf)
 
 static int usbh_pl2303_disconnect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usbh_serial *serial = (struct usbh_serial *)hport->config.intf[intf].priv;
+    struct usbh_serial *serial = (struct usbh_serial *)usbh_get_intf_data(hport, intf);
 
-    if (serial) {
-        usbh_serial_remove(serial);
-    }
-
+    usbh_set_intf_data(hport, intf, NULL);
+    usbh_serial_remove(serial);
     return 0;
 }
 

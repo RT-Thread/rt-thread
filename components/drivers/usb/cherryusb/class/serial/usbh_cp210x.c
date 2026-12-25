@@ -70,6 +70,10 @@ static uint32_t cp210x_get_an205_rate(uint32_t baud)
             break;
     }
 
+    if (i == ARRAY_SIZE(cp210x_an205_table1)) {
+        return 0;
+    }
+
     return cp210x_an205_table1[i].rate;
 }
 
@@ -143,48 +147,50 @@ static void usbh_cp210x_init_max_speed(struct usbh_serial *serial)
 
 static int usbh_cp210x_control_out(struct usbh_serial *serial, uint8_t bRequest, uint16_t wValue, uint16_t wIndex, uint8_t *data, uint16_t size)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
 
     if (!serial || !serial->hport) {
         return -USB_ERR_INVAL;
     }
-    setup = serial->hport->setup;
 
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = bRequest;
-    setup->wValue = wValue;
-    setup->wIndex = wIndex;
-    setup->wLength = size;
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = bRequest;
+    setup.wValue = wValue;
+    setup.wIndex = wIndex;
+    setup.wLength = size;
 
     if (data && size) {
-        memcpy(serial->iobuffer, data, size);
-        return usbh_control_transfer(serial->hport, setup, serial->iobuffer);
+        if (data != serial->iobuffer) {
+            memcpy(serial->iobuffer, data, size);
+        }
+        return usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
     } else {
-        return usbh_control_transfer(serial->hport, setup, NULL);
+        return usbh_control_transfer(serial->hport, &setup, NULL);
     }
 }
 
 static int usbh_cp210x_control_in(struct usbh_serial *serial, uint8_t bRequest, uint16_t wValue, uint16_t wIndex, uint8_t *data, uint16_t size)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
     int ret;
 
     if (!serial || !serial->hport) {
         return -USB_ERR_INVAL;
     }
-    setup = serial->hport->setup;
 
-    setup->bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = bRequest;
-    setup->wValue = wValue;
-    setup->wIndex = wIndex;
-    setup->wLength = size;
+    setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = bRequest;
+    setup.wValue = wValue;
+    setup.wIndex = wIndex;
+    setup.wLength = size;
 
-    ret = usbh_control_transfer(serial->hport, setup, serial->iobuffer);
-    if (ret < 0) {
-        return ret;
+    ret = usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
+    if (ret != size) {
+        return ret < 0 ? ret : -USB_ERR_IO;
     }
-    memcpy(data, serial->iobuffer, size);
+    if (data != serial->iobuffer) {
+        memcpy(data, serial->iobuffer, size);
+    }
 
     return ret;
 }
@@ -255,20 +261,24 @@ static int usbh_cp210x_set_chars(struct usbh_serial *serial)
 
 static int usbh_cp210x_set_baudrate(struct usbh_serial *serial, uint32_t baudrate)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
     struct usbh_cp210x *cp210x_class;
 
     if (!serial || !serial->hport || !serial->priv) {
         return -USB_ERR_INVAL;
     }
-    setup = serial->hport->setup;
+
     cp210x_class = (struct usbh_cp210x *)serial->priv;
 
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_INTERFACE;
-    setup->bRequest = CP210X_SET_BAUDRATE;
-    setup->wValue = 0;
-    setup->wIndex = serial->intf;
-    setup->wLength = 4;
+    if (baudrate < cp210x_class->min_speed || baudrate > cp210x_class->max_speed) {
+        return -USB_ERR_INVAL;
+    }
+
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_INTERFACE;
+    setup.bRequest = CP210X_SET_BAUDRATE;
+    setup.wValue = 0;
+    setup.wIndex = serial->intf;
+    setup.wLength = 4;
 
     if (cp210x_class->use_actual_rate)
         baudrate = cp210x_get_actual_rate(baudrate);
@@ -276,28 +286,27 @@ static int usbh_cp210x_set_baudrate(struct usbh_serial *serial, uint32_t baudrat
         baudrate = cp210x_get_an205_rate(baudrate);
 
     memcpy(serial->iobuffer, (uint8_t *)&baudrate, 4);
-    return usbh_control_transfer(serial->hport, setup, serial->iobuffer);
+    return usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
 }
 
 static int usbh_cp210x_set_data_format(struct usbh_serial *serial, uint8_t databits, uint8_t parity, uint8_t stopbits)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
     uint16_t value;
 
     if (!serial || !serial->hport) {
         return -USB_ERR_INVAL;
     }
-    setup = serial->hport->setup;
 
     value = ((databits & 0x0F) << 8) | ((parity & 0x0f) << 4) | ((stopbits & 0x03) << 0);
 
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_INTERFACE;
-    setup->bRequest = CP210X_SET_LINE_CTL;
-    setup->wValue = value;
-    setup->wIndex = serial->intf;
-    setup->wLength = 0;
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_INTERFACE;
+    setup.bRequest = CP210X_SET_LINE_CTL;
+    setup.wValue = value;
+    setup.wIndex = serial->intf;
+    setup.wLength = 0;
 
-    return usbh_control_transfer(serial->hport, setup, NULL);
+    return usbh_control_transfer(serial->hport, &setup, NULL);
 }
 
 static int usbh_cp210x_attach(struct usbh_serial *serial)
@@ -328,25 +337,24 @@ errout:
 static void usbh_cp210x_detach(struct usbh_serial *serial)
 {
     if (serial && serial->priv) {
-        serial->priv = NULL;
         usb_osal_free(serial->priv);
+        serial->priv = NULL;
     }
 }
 
 int usbh_cp210x_set_flow_ctrl(struct usbh_serial *serial, bool enable)
 {
-    struct cp210x_flow_ctl flow_ctl = { 0 };
     uint32_t flow_repl;
     uint32_t ctl_hs;
     int ret;
 
-    ret = usbh_cp210x_control_in(serial, CP210X_GET_FLOW, 0, serial->intf, (uint8_t *)&flow_ctl, sizeof(struct cp210x_flow_ctl));
+    ret = usbh_cp210x_control_in(serial, CP210X_GET_FLOW, 0, serial->intf, serial->iobuffer, sizeof(struct cp210x_flow_ctl));
     if (ret < 0) {
         return ret;
     }
 
-    ctl_hs = flow_ctl.lControlHandshake;
-    flow_repl = flow_ctl.lFlowReplace;
+    ctl_hs = GET_LE32(&serial->iobuffer[0]);
+    flow_repl = GET_LE32(&serial->iobuffer[4]);
 
     ctl_hs &= ~CP210X_SERIAL_DSR_HANDSHAKE;
     ctl_hs &= ~CP210X_SERIAL_DCD_HANDSHAKE;
@@ -365,10 +373,10 @@ int usbh_cp210x_set_flow_ctrl(struct usbh_serial *serial, bool enable)
     } else {
         ctl_hs &= ~CP210X_SERIAL_CTS_HANDSHAKE;
     }
-    flow_ctl.lControlHandshake = ctl_hs;
-    flow_ctl.lFlowReplace = flow_repl;
+    SET_LE32(&serial->iobuffer[0], ctl_hs);
+    SET_LE32(&serial->iobuffer[4], flow_repl);
 
-    return usbh_cp210x_control_out(serial, CP210X_SET_FLOW, 0, serial->intf, (uint8_t *)&flow_ctl, sizeof(struct cp210x_flow_ctl));
+    return usbh_cp210x_control_out(serial, CP210X_SET_FLOW, 0, serial->intf, serial->iobuffer, sizeof(struct cp210x_flow_ctl));
 }
 
 int usbh_cp210x_set_line_coding(struct usbh_serial *serial, struct cdc_line_coding *line_coding)
@@ -384,7 +392,6 @@ int usbh_cp210x_set_line_coding(struct usbh_serial *serial, struct cdc_line_codi
 
 int usbh_cp210x_set_line_state(struct usbh_serial *serial, bool dtr, bool rts)
 {
-    struct cp210x_flow_ctl flow_ctl = { 0 };
     uint32_t flow_repl;
     uint32_t ctl_hs;
     uint16_t control = 0;
@@ -395,12 +402,12 @@ int usbh_cp210x_set_line_state(struct usbh_serial *serial, bool dtr, bool rts)
     }
 
     if (serial->rtscts) {
-        ret = usbh_cp210x_control_in(serial, CP210X_GET_FLOW, 0, serial->intf, (uint8_t *)&flow_ctl, sizeof(struct cp210x_flow_ctl));
+        ret = usbh_cp210x_control_in(serial, CP210X_GET_FLOW, 0, serial->intf, serial->iobuffer, sizeof(struct cp210x_flow_ctl));
         if (ret < 0) {
             return ret;
         }
-        ctl_hs = flow_ctl.lControlHandshake;
-        flow_repl = flow_ctl.lFlowReplace;
+        ctl_hs = GET_LE32(&serial->iobuffer[0]);
+        flow_repl = GET_LE32(&serial->iobuffer[4]);
 
         ctl_hs &= ~CP210X_SERIAL_DTR_MASK;
         if (dtr)
@@ -414,10 +421,10 @@ int usbh_cp210x_set_line_state(struct usbh_serial *serial, bool dtr, bool rts)
         else
             flow_repl |= CP210X_SERIAL_RTS_INACTIVE;
 
-        flow_ctl.lControlHandshake = ctl_hs;
-        flow_ctl.lFlowReplace = flow_repl;
+        SET_LE32(&serial->iobuffer[0], ctl_hs);
+        SET_LE32(&serial->iobuffer[4], flow_repl);
 
-        return usbh_cp210x_control_out(serial, CP210X_SET_FLOW, 0, serial->intf, (uint8_t *)&flow_ctl, sizeof(struct cp210x_flow_ctl));
+        return usbh_cp210x_control_out(serial, CP210X_SET_FLOW, 0, serial->intf, serial->iobuffer, sizeof(struct cp210x_flow_ctl));
     } else {
         if (dtr) {
             control |= CP210X_CONTROL_DTR;
@@ -478,11 +485,10 @@ static int usbh_cp210x_connect(struct usbh_hubport *hport, uint8_t intf)
 
 static int usbh_cp210x_disconnect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usbh_serial *serial = (struct usbh_serial *)hport->config.intf[intf].priv;
+    struct usbh_serial *serial = (struct usbh_serial *)usbh_get_intf_data(hport, intf);
 
-    if (serial) {
-        usbh_serial_remove(serial);
-    }
+    usbh_set_intf_data(hport, intf, NULL);
+    usbh_serial_remove(serial);
     return 0;
 }
 

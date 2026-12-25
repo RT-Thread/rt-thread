@@ -26,7 +26,7 @@ USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t g_bluetooth_rx_buf[USB_ALIGN_UP(C
 
 static int usbh_bluetooth_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     int ret = 0;
 #ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
     uint8_t mult;
@@ -48,23 +48,24 @@ static int usbh_bluetooth_connect(struct usbh_hubport *hport, uint8_t intf)
 #ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
     bluetooth_class->num_of_intf_altsettings = hport->config.intf[intf + 1].altsetting_num;
 #endif
-    hport->config.intf[intf].priv = bluetooth_class;
+    usbh_set_intf_data(hport, intf, bluetooth_class);
 
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
 #ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(bluetooth_class->intin, ep_desc);
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(bluetooth_class->intin, ep);
             } else {
-                return -USB_ERR_NOTSUPP;
+                ret = -USB_ERR_NOTSUPP;
+                goto errout;
             }
         } else {
 #endif
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(bluetooth_class->bulkin, ep_desc);
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(bluetooth_class->bulkin, ep);
             } else {
-                USBH_EP_INIT(bluetooth_class->bulkout, ep_desc);
+                USBH_EP_INIT(bluetooth_class->bulkout, ep);
             }
 #ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
         }
@@ -76,23 +77,23 @@ static int usbh_bluetooth_connect(struct usbh_hubport *hport, uint8_t intf)
     for (uint8_t i = 0; i < bluetooth_class->num_of_intf_altsettings; i++) {
         USB_LOG_INFO("Altsetting:%u\r\n", i);
         for (uint8_t j = 0; j < hport->config.intf[intf + 1].altsetting[i].intf_desc.bNumEndpoints; j++) {
-            ep_desc = &bluetooth_class->hport->config.intf[intf + 1].altsetting[i].ep[j].ep_desc;
+            ep = &bluetooth_class->hport->config.intf[intf + 1].altsetting[i].ep[j];
 
-            mult = USB_GET_MULT(ep_desc->wMaxPacketSize);
-            mps = USB_GET_MAXPACKETSIZE(ep_desc->wMaxPacketSize);
+            mult = USB_GET_MULT(ep->ep_desc.wMaxPacketSize);
+            mps = USB_GET_MAXPACKETSIZE(ep->ep_desc.wMaxPacketSize);
 
             USB_LOG_INFO("\tEp=%02x Attr=%02u Mps=%d Interval=%02u Mult=%02u\r\n",
-                         ep_desc->bEndpointAddress,
-                         ep_desc->bmAttributes,
+                         ep->ep_desc.bEndpointAddress,
+                         ep->ep_desc.bmAttributes,
                          mps,
-                         ep_desc->bInterval,
+                         ep->ep_desc.bInterval,
                          mult);
         }
     }
 
     ret = usbh_set_interface(hport, intf, 0);
     if (ret < 0) {
-        return ret;
+        goto errout;
     }
     USB_LOG_INFO("Bluetooth select altsetting 0\r\n");
 #endif
@@ -100,48 +101,53 @@ static int usbh_bluetooth_connect(struct usbh_hubport *hport, uint8_t intf)
     USB_LOG_INFO("Register Bluetooth Class:%s\r\n", hport->config.intf[intf].devname);
     usbh_bluetooth_run(bluetooth_class);
     return ret;
+#ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
+errout:
+    usbh_set_intf_data(hport, intf, NULL);
+    memset(bluetooth_class, 0, sizeof(struct usbh_bluetooth));
+    return ret;
+#endif
 }
 
 static int usbh_bluetooth_disconnect(struct usbh_hubport *hport, uint8_t intf)
 {
     int ret = 0;
 
-    struct usbh_bluetooth *bluetooth_class = (struct usbh_bluetooth *)hport->config.intf[intf].priv;
-
-    if (hport->config.config_desc.bNumInterfaces == (intf + 1)) {
+#ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
+    if (intf != 0) {
+        usbh_set_intf_data(hport, intf, NULL);
         return 0;
     }
-
-    if (bluetooth_class) {
-        if (bluetooth_class->bulkin) {
-            usbh_kill_urb(&bluetooth_class->bulkin_urb);
-        }
-
-        if (bluetooth_class->bulkout) {
-            usbh_kill_urb(&bluetooth_class->bulkout_urb);
-        }
-#ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
-        if (bluetooth_class->intin) {
-            usbh_kill_urb(&bluetooth_class->intin_urb);
-        }
-
-        // if (bluetooth_class->isoin) {
-        //     usbh_kill_urb(&bluetooth_class->isoin_urb);
-        // }
-
-        // if (bluetooth_class->isoin) {
-        //     usbh_kill_urb(&bluetooth_class->isoinin_urb);
-        // }
 #endif
-        if (hport->config.intf[intf].devname[0] != '\0') {
-            usb_osal_thread_schedule_other();
-            USB_LOG_INFO("Unregister Bluetooth Class:%s\r\n", hport->config.intf[intf].devname);
-            usbh_bluetooth_stop(bluetooth_class);
-        }
 
-        memset(bluetooth_class, 0, sizeof(struct usbh_bluetooth));
+    struct usbh_bluetooth *bluetooth_class = (struct usbh_bluetooth *)usbh_get_intf_data(hport, intf);
+
+    if (bluetooth_class->bulkin) {
+        usbh_kill_urb(&bluetooth_class->bulkin_urb);
     }
 
+    if (bluetooth_class->bulkout) {
+        usbh_kill_urb(&bluetooth_class->bulkout_urb);
+    }
+#ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
+    if (bluetooth_class->intin) {
+        usbh_kill_urb(&bluetooth_class->intin_urb);
+    }
+
+    // if (bluetooth_class->isoin) {
+    //     usbh_kill_urb(&bluetooth_class->isoin_urb);
+    // }
+
+    // if (bluetooth_class->isoin) {
+    //     usbh_kill_urb(&bluetooth_class->isoinin_urb);
+    // }
+#endif
+    usb_osal_thread_schedule_other();
+    USB_LOG_INFO("Unregister Bluetooth Class:%s\r\n", hport->config.intf[intf].devname);
+    usbh_bluetooth_stop(bluetooth_class);
+
+    usbh_set_intf_data(hport, intf, NULL);
+    memset(bluetooth_class, 0, sizeof(struct usbh_bluetooth));
     return ret;
 }
 
@@ -183,6 +189,10 @@ int usbh_bluetooth_hci_write(uint8_t hci_type, uint8_t *buffer, uint32_t buflen)
 {
     int ret;
 
+    if (!buffer || buflen > (sizeof(g_bluetooth_tx_buf) - 1U)) {
+        return -USB_ERR_INVAL;
+    }
+
     g_bluetooth_tx_buf[0] = hci_type;
     memcpy(&g_bluetooth_tx_buf[1], buffer, buflen);
     usbh_bluetooth_hci_dump(g_bluetooth_tx_buf, buflen + 1);
@@ -197,10 +207,15 @@ void usbh_bluetooth_hci_rx_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
     uint8_t retry = 0;
     uint16_t actual_len = 0;
 
-    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.bulkin->wMaxPacketSize);
+    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.bulkin->ep_desc.wMaxPacketSize);
 
     USB_LOG_INFO("Create hc rx thread\r\n");
     while (1) {
+        if ((actual_len + ep_mps) > sizeof(g_bluetooth_rx_buf)) {
+            USB_LOG_ERR("Bluetooth rx buffer overflow\r\n");
+            break;
+        }
+
         usbh_bulk_urb_fill(&g_bluetooth_class.bulkin_urb, g_bluetooth_class.hport, g_bluetooth_class.bulkin, &g_bluetooth_rx_buf[actual_len], ep_mps, USB_OSAL_WAITING_FOREVER, NULL, NULL);
         ret = usbh_submit_urb(&g_bluetooth_class.bulkin_urb);
         if (ret < 0) {
@@ -216,6 +231,7 @@ void usbh_bluetooth_hci_rx_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
             }
         }
         actual_len += g_bluetooth_class.bulkin_urb.actual_length;
+
         if (g_bluetooth_class.bulkin_urb.actual_length != ep_mps) {
             usbh_bluetooth_hci_dump(g_bluetooth_rx_buf, actual_len);
             usbh_bluetooth_hci_read_callback(g_bluetooth_rx_buf, actual_len);
@@ -235,20 +251,19 @@ delete :
 static int usbh_bluetooth_hci_cmd(uint8_t *buffer, uint32_t buflen)
 {
     struct usbh_bluetooth *bluetooth_class = &g_bluetooth_class;
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
 
     if (!bluetooth_class || !bluetooth_class->hport) {
         return -USB_ERR_INVAL;
     }
-    setup = bluetooth_class->hport->setup;
 
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = 0x00;
-    setup->wValue = 0;
-    setup->wIndex = bluetooth_class->intf;
-    setup->wLength = buflen;
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = 0x00;
+    setup.wValue = 0;
+    setup.wIndex = bluetooth_class->intf;
+    setup.wLength = buflen;
 
-    return usbh_control_transfer(bluetooth_class->hport, setup, buffer);
+    return usbh_control_transfer(bluetooth_class->hport, &setup, buffer);
 }
 
 int usbh_bluetooth_hci_write(uint8_t hci_type, uint8_t *buffer, uint32_t buflen)
@@ -256,11 +271,19 @@ int usbh_bluetooth_hci_write(uint8_t hci_type, uint8_t *buffer, uint32_t buflen)
     int ret;
 
     if (hci_type == USB_BLUETOOTH_HCI_CMD) {
+        if (!buffer || buflen > sizeof(g_bluetooth_cmd_buf) - 1U) {
+            return -USB_ERR_INVAL;
+        }
+
         g_bluetooth_cmd_buf[0] = USB_BLUETOOTH_HCI_CMD;
         memcpy(&g_bluetooth_cmd_buf[1], buffer, buflen);
         usbh_bluetooth_hci_dump(g_bluetooth_cmd_buf, buflen + 1);
         ret = usbh_bluetooth_hci_cmd(&g_bluetooth_cmd_buf[1], buflen);
     } else if (hci_type == USB_BLUETOOTH_HCI_ACL) {
+        if (!buffer || buflen > (sizeof(g_bluetooth_tx_buf) - 1U)) {
+            return -USB_ERR_INVAL;
+        }
+
         g_bluetooth_tx_buf[0] = USB_BLUETOOTH_HCI_ACL;
         memcpy(&g_bluetooth_tx_buf[1], buffer, buflen);
         usbh_bluetooth_hci_dump(g_bluetooth_tx_buf, buflen + 1);
@@ -280,11 +303,16 @@ void usbh_bluetooth_hci_evt_rx_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
     uint8_t retry = 0;
     uint16_t actual_len = 0;
 
-    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.intin->wMaxPacketSize);
-    interval = g_bluetooth_class.intin->bInterval;
+    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.intin->ep_desc.wMaxPacketSize);
+    interval = g_bluetooth_class.intin->ep_desc.bInterval;
 
     USB_LOG_INFO("Create hc event rx thread\r\n");
     while (1) {
+        if ((actual_len + ep_mps + 1) > sizeof(g_bluetooth_evt_buf)) {
+            USB_LOG_ERR("Bluetooth rx buffer overflow\r\n");
+            break;
+        }
+
         usbh_int_urb_fill(&g_bluetooth_class.intin_urb, g_bluetooth_class.hport, g_bluetooth_class.intin, &g_bluetooth_evt_buf[1 + actual_len], ep_mps, USB_OSAL_WAITING_FOREVER, NULL, NULL);
         ret = usbh_submit_urb(&g_bluetooth_class.intin_urb);
         if (ret < 0) {
@@ -304,6 +332,7 @@ void usbh_bluetooth_hci_evt_rx_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
             }
         }
         actual_len += g_bluetooth_class.intin_urb.actual_length;
+
         if (g_bluetooth_class.intin_urb.actual_length != ep_mps) {
             g_bluetooth_evt_buf[0] = USB_BLUETOOTH_HCI_EVT;
             usbh_bluetooth_hci_dump(g_bluetooth_evt_buf, actual_len + 1);
@@ -328,10 +357,15 @@ void usbh_bluetooth_hci_acl_rx_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
     uint8_t retry = 0;
     uint16_t actual_len = 0;
 
-    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.bulkin->wMaxPacketSize);
+    ep_mps = USB_GET_MAXPACKETSIZE(g_bluetooth_class.bulkin->ep_desc.wMaxPacketSize);
 
     USB_LOG_INFO("Create hc acl rx thread\r\n");
     while (1) {
+        if ((actual_len + ep_mps + 1) > sizeof(g_bluetooth_rx_buf)) {
+            USB_LOG_ERR("Bluetooth rx buffer overflow\r\n");
+            break;
+        }
+
         usbh_bulk_urb_fill(&g_bluetooth_class.bulkin_urb, g_bluetooth_class.hport, g_bluetooth_class.bulkin, &g_bluetooth_rx_buf[1 + actual_len], ep_mps, USB_OSAL_WAITING_FOREVER, NULL, NULL);
         ret = usbh_submit_urb(&g_bluetooth_class.bulkin_urb);
         if (ret < 0) {
@@ -347,6 +381,7 @@ void usbh_bluetooth_hci_acl_rx_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
             }
         }
         actual_len += g_bluetooth_class.bulkin_urb.actual_length;
+
         if (g_bluetooth_class.bulkin_urb.actual_length != ep_mps) {
             g_bluetooth_rx_buf[0] = USB_BLUETOOTH_HCI_ACL;
             usbh_bluetooth_hci_dump(g_bluetooth_rx_buf, actual_len + 1);

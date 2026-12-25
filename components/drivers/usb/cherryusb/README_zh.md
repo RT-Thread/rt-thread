@@ -30,6 +30,8 @@ CherryUSB 是一个小而美的、可移植性高的、用于嵌入式系统（�
 - 等价于使用 uart tx dma/uart rx dma
 - 收发长度没有限制，用户不需要关心 USB 分包过程（分包过程在 porting 中处理）
 
+除此之外，支持非常丰富的 Class 驱动和第三方组件适配，方便用户快速使用 USB 功能。
+
 ### 易于发挥 USB 性能
 
 考虑到 USB 性能问题，尽量达到 USB 硬件理论带宽，因此，设计的数据收发类接口具备以下优点：
@@ -40,7 +42,11 @@ CherryUSB 是一个小而美的、可移植性高的、用于嵌入式系统（�
 - 长度无限制，方便对接硬件 DMA 并且发挥 DMA 的优势
 - 分包过程在中断中执行
 
-性能展示：https://cherryusb.cherry-embedded.org/show/
+性能展示：https://cherryusb.readthedocs.io/zh-cn/latest/show/index.html
+
+### 稳定性和可维护性
+
+核心代码，class，port 实现大部分由我一个人完成，不会有多个作者实现不同的功能（因为每个人对 USB 的理解是不一样的，写出来的代码风格和行为可能是不一样的），而一个人完成，保证了代码的稳定性，模板化和可维护性。
 
 ## 目录结构
 
@@ -62,10 +68,10 @@ CherryUSB Device 协议栈对标准设备请求、CLASS 请求、VENDOR 请求�
 
 CherryUSB Device 协议栈当前实现以下功能：
 
-- 支持 USB2.0 全速和高速设备（USB3.0 超高速 TODO）
+- 支持 full speed，high speed 和 super speed 设备
 - 支持端点中断注册功能，porting 给用户自己处理中断里的数据
 - 支持复合设备
-- 支持 Communication Device Class (CDC_ACM, CDC_ECM)
+- 支持 Communication Device Class (CDC_ACM, CDC_ECM, CDC_NCM)
 - 支持 Human Interface Device (HID)
 - 支持 Mass Storage Class (MSC)
 - 支持 USB VIDEO CLASS (UVC1.0、UVC1.5)
@@ -77,10 +83,11 @@ CherryUSB Device 协议栈当前实现以下功能：
 - 支持 Test and Measurement Class (TMC)
 - 支持 WINUSB1.0、WINUSB2.0、WEBUSB、BOS
 - 支持 Vendor display ([xfz1986_usb_graphic_driver](https://github.com/chuanjinpang/win10_idd_xfz1986_usb_graphic_driver_display))
+- 支持 linux gs usb class
 - 支持 Vendor 类 class
 - 支持 UF2
-- 支持 Android Debug Bridge (Only support shell)
-- 支持相同 USB IP 的多从机
+- 支持 Android Debug Bridge (support shell and sync)
+- 支持多从机 USBIP（IP 可以不一样）
 
 CherryUSB Device 协议栈资源占用说明（GCC 10.2 with -O2）：
 
@@ -97,6 +104,8 @@ CherryUSB Device 协议栈资源占用说明（GCC 10.2 with -O2）：
 |usbd_mtp.c     |  ~9000          | 2048(default)+128         | sizeof(struct mtp_object) * n| 0 |
 |usbd_dfu.c     |  ~800           | 0                         | 1                           | 0 |
 
+![usbdevice_usage](docs/assets/usbdevice_usage.png)
+
 ## Host 协议栈简介
 
 CherryUSB Host 协议栈对挂载在 root hub、外部 hub 上的设备规范了一套标准的枚举实现，对不同的 Class 类也规范了一套标准接口，用来指示在枚举后和断开连接后该 Class 驱动需要做的事情。同时，规范了一套标准的 hcd porting 接口，用于适配不同的 USB IP，达到面向 IP 编程。最后，协议栈使用 OS 管理，并提供了 osal 用来适配不同的 os。
@@ -108,19 +117,24 @@ CherryUSB Host 协议栈当前实现以下功能：
 - 支持阻塞式传输和异步传输
 - 支持复合设备
 - 支持多级 HUB，最高可拓展到 7 级(目前测试 1拖 10 没有问题，仅支持 dwc2/ehci/xhci/rp2040)
+- 支持多种端点 bInterval（全速低速 1 ~ 255，高速 1 ~ 10）
 - 支持 Communication Device Class (CDC_ACM, CDC_ECM, CDC_NCM)
 - 支持 Human Interface Device (HID)
 - 支持 Mass Storage Class (MSC)
 - 支持 USB Video CLASS (UVC1.0、UVC1.5)
-- 支持 USB Audio CLASS (UAC1.0)
+- 支持 USB Audio CLASS (UAC1.0、UAC2.0)
 - 支持 Remote NDIS (RNDIS)
 - 支持 Device Firmware Upgrade CLASS (DFU)
+- 支持 Media Transfer Protocol (MTP)
 - 支持 USB Bluetooth (支持 nimble and zephyr bluetooth 协议栈，支持 **CLASS: 0xE0** 或者厂家自定义类，类似于 cdc acm 功能)
 - 支持 Vendor Serial 类(CH34X、CP210X、PL2303、FTDI、GSM)
 - 支持 Vendor network 类(RTL8152、AX88772)
 - 支持 USB modeswitch
 - 支持 Android Open Accessory
-- 支持相同 USB IP 的多主机
+- 支持 libusb API
+- 支持作为 USBIP Client(通过 VHCI), 支持作为 USBIP Server
+- 支持 USB WIFI 驱动 for rtw88/rtw89/mt76 with softmac stack, aic8800/bl616 with fullmac stack
+- 支持多主机 USBIP（IP 可以不一样）
 
 同时，CherryUSB Host 协议栈还提供了 lsusb 的功能，借助 shell 插件可以查看所有挂载设备的信息，包括外部 hub 上的设备的信息。
 
@@ -133,7 +147,7 @@ CherryUSB Host 协议栈资源占用说明（GCC 10.2 with -O2，关闭 log）�
 |usbh_msc.c     |  ~1500          | 128 * x            | 4  + sizeof(struct usbh_msc) * x          | 0          |
 |usbh_hid.c     |  ~2000          | 64 * x           | 4  + sizeof(struct usbh_hid) * x            | 0          |
 |usbh_video.c   |  ~2500          | 128 * x           | 4  + sizeof(struct usbh_video) * x         | 0          |
-|usbh_audio.c   |  ~3000          | 128 * x           | 4  + sizeof(struct usbh_audio) * x         | 0          |
+|usbh_audio.c   |  ~4000          | 128 * x           | 4  + sizeof(struct usbh_audio) * x         | 0          |
 |usbh_rndis.c   |  ~3000          | 512 + 2 * 2048(default)| sizeof(struct usbh_rndis) * 1         | 0          |
 |usbh_cdc_ecm.c |  ~1500          | 2 * 1514 + 16           | sizeof(struct usbh_cdc_ecm) * 1      | 0          |
 |usbh_cdc_ncm.c |  ~2000          | 2 * 2048(default) + 16 + 32   | sizeof(struct usbh_cdc_ncm) * 1| 0          |
@@ -147,6 +161,8 @@ CherryUSB Host 协议栈资源占用说明（GCC 10.2 with -O2，关闭 log）�
 |usbh_cp2102.c  |  ~2200          | 0            | 0        | 0          |
 |usbh_pl2303.c  |  ~2500          | 0            | 0        | 0          |
 |usbh_gsm.c     |  ~300           | 0            | 0        | 0          |
+
+![usbhost_usage](docs/assets/usbhost_usage.png)
 
 其中，`sizeof(struct usbh_hub)` 和 `sizeof(struct usbh_hubport)` 受以下宏影响：
 
@@ -172,19 +188,18 @@ x 受以下宏影响：
 
 仅列举标准 USB IP 和商业性 USB IP
 
-|   IP             |  device    | host     | Support status |
-|:----------------:|:----------:|:--------:|:--------------:|
-|  OHCI(intel)     |  none      | OHCI     |  √   |
-|  EHCI(intel)     |  none      | EHCI     |  √   |
-|  XHCI(intel)     |  none      | XHCI     |  √   |
-|  UHCI(intel)     |  none      | UHCI     |  ×   |
-|  DWC2(synopsys)  |  DWC2      | DWC2     |  √   |
-|  MUSB(mentor)    |  MUSB      | MUSB     |  √   |
-|  FOTG210(faraday)|  FOTG210   | EHCI     |  √   |
-|  CHIPIDEA(synopsys)| CHIPIDEA | EHCI     |  √   |
-|  CDNS2(cadence)  |  CDNS2     | CDNS2    |  √   |
-|  CDNS3(cadence)  |  CDNS3     | XHCI     |  ×   |
-|  DWC3(synopsys)  |  DWC3      | XHCI     |  ×   |
+| 控制器 | 支持情况 |
+| --- | --- |
+| OHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>硬件不支持外接 hub <br>支持 Cache 处理 |
+| EHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>支持使用 OHCI 作为伴随控制器<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持 Cache 处理 |
+| xHCI（Intel） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速、高速和超高速设备<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持 Cache 处理 |
+| DWC2（Synopsys） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>支持通过 Hub 连接低速、全速和高速设备<br>设备端支持 Slave、Buffer DMA 和 Descriptor DMA 模式<br>主机端支持 Buffer DMA 和 Descriptor DMA 模式<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持设备端远程唤醒<br>支持 Cache 处理 |
+| MUSB（Mentor） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>由于硬件管道数量较少，不支持 Hub<br>支持设备端远程唤醒<br>支持 FIFO 和 DMA 模式 |
+| FOTG210（Faraday） | 支持控制、批量、中断和等时传输<br>设备端支持 VDMA 模式<br>支持设备端远程唤醒<br>主机端使用 EHCI <br>支持 Cache 处理|
+| CHIPIDEA（Synopsys） | 支持控制、批量、中断和等时传输<br>支持设备端远程唤醒<br>主机端使用 EHCI <br>支持 Cache 处理|
+| CDNS2（Cadence） | 支持控制、批量、中断和等时传输<br>支持更广的端点 `bInterval` 取值范围<br>硬件不支持外接 hub<br>支持向同一端点提交多个异步 URB（仅限等时传输）<br>支持设备端远程唤醒<br>支持 Cache 处理 |
+| CDNS3（Cadence） | 支持控制、批量、中断和等时传输<br>主机端使用 xHCI<br>支持 Cache 处理 |
+| DWC3（Synopsys） | Device in todo(因为没有硬件支持裸机开发) <br>主机端使用 xHCI |
 
 ## Resources
 
@@ -218,6 +233,6 @@ x 受以下宏影响：
 
 ## 支持企业
 
-感谢以下企业支持（顺序不分先后）：
+感谢以下企业的支持和使用。
 
-<img src="docs/assets/bouffalolab.jpg"  width="100" height="80"/> <img src="docs/assets/hpmicro.jpg"  width="100" height="80" /> <img src="docs/assets/eastsoft.jpg"  width="100" height="80" /> <img src="docs/assets/rtthread.jpg"  width="100" height="80" /> <img src="docs/assets/sophgo.jpg"  width="100" height="80" /> <img src="docs/assets/phytium.jpg"  width="100" height="80" /> <img src="docs/assets/thead.jpg"  width="100" height="80" /> <img src="docs/assets/nuvoton.jpg"  width="100" height="80" /> <img src="docs/assets/artinchip.jpg"  width="100" height="80" /> <img src="docs/assets/bekencorp.jpg"  width="100" height="80" /> <img src="docs/assets/nxp.png"  width="100" height="80" /> <img src="docs/assets/espressif.png"  width="100" height="80" /> <img src="docs/assets/canaan.jpg"  width="100" height="80" /> <img src="docs/assets/actions.jpg"  width="100" height="80" /> <img src="docs/assets/sifli.jpg"  width="100" height="80" /> <img src="docs/assets/nationstech.jpg"  width="100" height="80" />
+<img src="docs/assets/bouffalolab.jpg"  width="100" height="80"/> <img src="docs/assets/hpmicro.jpg"  width="100" height="80" /> <img src="docs/assets/eastsoft.jpg"  width="100" height="80" /> <img src="docs/assets/rtthread.jpg"  width="100" height="80" /> <img src="docs/assets/sophgo.jpg"  width="100" height="80" /> <img src="docs/assets/phytium.jpg"  width="100" height="80" /> <img src="docs/assets/thead.jpg"  width="100" height="80" /> <img src="docs/assets/nuvoton.jpg"  width="100" height="80" /> <img src="docs/assets/artinchip.jpg"  width="100" height="80" /> <img src="docs/assets/bekencorp.jpg"  width="100" height="80" /> <img src="docs/assets/nxp.png"  width="100" height="80" /> <img src="docs/assets/espressif.png"  width="100" height="80" /> <img src="docs/assets/canaan.jpg"  width="100" height="80" /> <img src="docs/assets/actions.jpg"  width="100" height="80" /> <img src="docs/assets/sifli.jpg"  width="100" height="80" /> <img src="docs/assets/nationstech.jpg"  width="100" height="80" /> <img src="docs/assets/wch.jpg"  width="100" height="80" /> <img src="docs/assets/allwinnertech.jpg"  width="100" height="80" /> <img src="docs/assets/listenai.jpg"  width="100" height="80" />
