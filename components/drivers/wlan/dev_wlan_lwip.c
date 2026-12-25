@@ -209,7 +209,10 @@ static void netif_set_connected(void *parameter)
             char netif_name[RT_NAME_MAX];
             rt_memset(netif_name, 0, sizeof(netif_name));
             rt_memcpy(netif_name, lwip_prot->eth.netif->name, sizeof(lwip_prot->eth.netif->name));
-            dhcpd_stop(netif_name);
+            if (dhcpd_stop(netif_name) != ERR_OK)
+            {
+                LOG_E("F:%s L:%d dhcpd stop failed", __FUNCTION__, __LINE__);
+            }
         }
 #endif
     }
@@ -528,6 +531,26 @@ static struct rt_wlan_prot *rt_wlan_lwip_protocol_register(struct rt_wlan_prot *
     return &lwip_prot->prot;
 }
 
+#if !defined(RT_USING_LWIP141) && defined(LWIP_USING_DHCPD)
+static rt_err_t rt_wlan_lwip_protocol_unregister_prepare(struct rt_wlan_prot *prot,
+                                                         struct rt_wlan_device *wlan)
+{
+    struct lwip_prot_des *lwip_prot = (struct lwip_prot_des *)prot;
+    char netif_name[RT_NAME_MAX];
+
+    RT_UNUSED(wlan);
+    rt_memset(netif_name, 0, sizeof(netif_name));
+    rt_memcpy(netif_name, lwip_prot->eth.netif->name, sizeof(lwip_prot->eth.netif->name));
+    if (dhcpd_stop(netif_name) != ERR_OK)
+    {
+        LOG_E("F:%s L:%d dhcpd stop failed, netif kept", __FUNCTION__, __LINE__);
+        return -RT_ERROR;
+    }
+
+    return RT_EOK;
+}
+#endif
+
 static void rt_wlan_lwip_protocol_unregister(struct rt_wlan_prot *prot, struct rt_wlan_device *wlan)
 {
     struct lwip_prot_des *lwip_prot = (struct lwip_prot_des *)prot;
@@ -540,14 +563,6 @@ static void rt_wlan_lwip_protocol_unregister(struct rt_wlan_prot *prot, struct r
         return;
     }
 
-#ifdef LWIP_USING_DHCPD
-    {
-        char netif_name[RT_NAME_MAX];
-        rt_memset(netif_name, 0, sizeof(netif_name));
-        rt_memcpy(netif_name, lwip_prot->eth.netif->name, sizeof(lwip_prot->eth.netif->name));
-        dhcpd_stop(netif_name);
-    }
-#endif
     eth_device_deinit(&lwip_prot->eth);
     rt_device_close((rt_device_t)wlan);
     rt_timer_detach(&lwip_prot->timer);
@@ -556,11 +571,13 @@ static void rt_wlan_lwip_protocol_unregister(struct rt_wlan_prot *prot, struct r
 #endif
 }
 
-static struct rt_wlan_prot_ops ops =
-{
-    rt_wlan_lwip_protocol_recv,
-    rt_wlan_lwip_protocol_register,
-    rt_wlan_lwip_protocol_unregister
+static struct rt_wlan_prot_ops ops = {
+    .prot_recv = rt_wlan_lwip_protocol_recv,
+    .dev_reg_callback = rt_wlan_lwip_protocol_register,
+    .dev_unreg_callback = rt_wlan_lwip_protocol_unregister,
+#if !defined(RT_USING_LWIP141) && defined(LWIP_USING_DHCPD)
+    .dev_unreg_prepare = rt_wlan_lwip_protocol_unregister_prepare,
+#endif
 };
 
 int rt_wlan_lwip_init(void)
