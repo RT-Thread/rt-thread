@@ -158,7 +158,7 @@ static void _serial_fifo_thread_cleanup(struct rt_thread *tid)
 }
 
 static void *_serial_fifo_guard_begin(struct _serial_fifo_guard *guard,
-                                     struct rt_serial_device *serial, rt_bool_t tx)
+                                      struct rt_serial_device *serial, rt_bool_t tx)
 {
     rt_thread_t self = rt_thread_self();
     rt_base_t level;
@@ -327,8 +327,8 @@ static void _serial_hw_thread_cleanup(struct rt_thread *tid)
 }
 
 static rt_bool_t _serial_hw_guard_begin(struct _serial_hw_guard *guard,
-                                   struct rt_serial_device *serial,
-                                   struct rt_serial_tx_fifo *fifo)
+                                        struct rt_serial_device *serial,
+                                        struct rt_serial_tx_fifo *fifo)
 {
     rt_thread_t self = rt_thread_self();
     rt_base_t level;
