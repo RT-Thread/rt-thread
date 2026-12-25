@@ -5,8 +5,8 @@
 
 struct usbh_xxx {
     struct usbh_hubport *hport;
-    struct usb_endpoint_descriptor *xxxin;
-    struct usb_endpoint_descriptor *xxxout;
+    struct usbh_endpoint *xxxin;
+    struct usbh_endpoint *xxxout;
     struct usbh_urb xxxin_urb;
     struct usbh_urb xxxout_urb;
 

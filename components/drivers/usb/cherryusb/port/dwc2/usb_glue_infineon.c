@@ -17,12 +17,12 @@
 #endif
 
 #else
-#define CONFIG_USB_DWC2_DMA_ENABLE
+#define CONFIG_USB_DWC2_DEV_DMA_ENABLE
 #endif
 
 const struct dwc2_user_params param_common = {
     .phy_type = DWC2_PHY_TYPE_PARAM_UTMI,
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,

@@ -23,7 +23,7 @@
 const struct dwc2_user_params param_fs_core =
 {
     .phy_type = DWC2_PHY_TYPE_PARAM_FS,
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
@@ -84,7 +84,7 @@ const struct dwc2_user_params param_hs_core =
 #else
     .phy_type = DWC2_PHY_TYPE_PARAM_FS,
 #endif
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,

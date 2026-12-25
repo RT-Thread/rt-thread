@@ -1,0 +1,9 @@
+---
+Checks: >
+  -clang-analyzer-security.insecureAPI.*,
+  -clang-analyzer-core.FixedAddressDereference
+
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(^|/)(core|class|common|osal|port|platform)/.*'
+FormatStyle: none
+...

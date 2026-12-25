@@ -8,10 +8,10 @@
 
 struct usbh_xbox {
     struct usbh_hubport *hport;
-    struct usb_endpoint_descriptor *intin;  /* INTR IN endpoint */
-    struct usb_endpoint_descriptor *intout; /* INTR OUT endpoint */
-    struct usbh_urb intin_urb;              /* INTR IN urb */
-    struct usbh_urb intout_urb;             /* INTR OUT urb */
+    struct usbh_endpoint *intin;  /* INTR IN endpoint */
+    struct usbh_endpoint *intout; /* INTR OUT endpoint */
+    struct usbh_urb intin_urb;
+    struct usbh_urb intout_urb;
 
     uint8_t intf; /* interface number */
     uint8_t minor;

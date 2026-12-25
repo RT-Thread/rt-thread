@@ -1,6 +1,6 @@
 # Note
 
-Please note that host must support dma mode.
+Please note that host must support buffer dma mode. Desc dma mode is in commercial charge.
 
 ## Support Chip List
 
@@ -36,7 +36,7 @@ Please note that host must support dma mode.
 
 ### Espressif
 
-- ESP32S2、ESP32S3、ESP32P4
+- ESP32S2、ESP32S3、ESP32P4、ESP32S31、ESP32H4
 
 ### Sophgo
 

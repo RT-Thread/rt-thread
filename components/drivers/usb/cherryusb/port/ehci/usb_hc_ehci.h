@@ -44,10 +44,10 @@
 #endif
 
 struct ehci_qtd_hw {
-    struct ehci_qtd hw;
-#if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE) && (CONFIG_USB_ALIGN_SIZE == 64)
-    uint8_t pad[32];
-#endif
+    union {
+        struct ehci_qtd hw;
+        uint8_t pad[USB_ALIGN_UP(sizeof(struct ehci_qtd), CONFIG_USB_EHCI_ALIGN_SIZE)];
+    };
     bool inuse;
     struct usbh_urb *urb;
     uintptr_t bufaddr;
@@ -55,19 +55,22 @@ struct ehci_qtd_hw {
 } __attribute__((aligned(CONFIG_USB_EHCI_ALIGN_SIZE)));
 
 struct ehci_qh_hw {
-    struct ehci_qh hw;
-#if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE)
-    uint16_t pad[16];
-#endif
+    union {
+        struct ehci_qh hw;
+        uint8_t pad[USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE)];
+    };
     bool inuse;
+    bool is_timeout;
     uint32_t first_qtd;
     struct usbh_urb *urb;
     usb_osal_sem_t waitsem;
-    uint8_t remove_in_iaad;
 } __attribute__((aligned(CONFIG_USB_EHCI_ALIGN_SIZE)));
 
 struct ehci_itd_hw {
-    struct ehci_itd hw;
+    union {
+        struct ehci_itd hw;
+        uint8_t pad[USB_ALIGN_UP(sizeof(struct ehci_itd), CONFIG_USB_EHCI_ALIGN_SIZE)];
+    };
     struct usbh_urb *urb;
     uint16_t start_frame;
     uint8_t mf_unmask;
@@ -82,6 +85,8 @@ struct ehci_iso_hw {
 };
 
 struct ehci_hcd {
+    usb_osal_sem_t iaad_sem;
+    usb_osal_mutex_t iaad_mutex;
     bool ehci_iso_used[CONFIG_USB_EHCI_ISO_NUM];
     bool ppc;      /* Port Power Control */
     bool has_tt;   /* if use tt instead of Companion Controller */

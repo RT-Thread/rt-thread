@@ -79,7 +79,7 @@ const struct dwc2_user_params param_pb14_pb15 = {
 #else
     .phy_type = DWC2_PHY_TYPE_PARAM_FS,
 #endif
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
@@ -160,7 +160,7 @@ const struct dwc2_user_params param_pb14_pb15 = {
 #else
     .phy_type = DWC2_PHY_TYPE_PARAM_FS,
 #endif
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
@@ -244,7 +244,7 @@ const struct dwc2_user_params param_pb14_pb15 = {
 #else
     .phy_type = DWC2_PHY_TYPE_PARAM_FS,
 #endif
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
@@ -292,7 +292,7 @@ const struct dwc2_user_params param_pb14_pb15 = {
 
 const struct dwc2_user_params param_pa11_pa12 = {
     .phy_type = DWC2_PHY_TYPE_PARAM_FS, // DWC2_PHY_TYPE_PARAM_UTMI
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
@@ -334,7 +334,7 @@ const struct dwc2_user_params param_pb14_pb15 = {
 #else
     .phy_type = DWC2_PHY_TYPE_PARAM_FS,
 #endif
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
@@ -406,12 +406,16 @@ const struct dwc2_user_params param_pa11_pa12 = {
 
 const struct dwc2_user_params param_pb14_pb15 = {
     .phy_type = DWC2_PHY_TYPE_PARAM_UTMI,
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
 #endif
+#if defined(CONFIG_USB_DWC2_DEV_DESC_DMA_ENABLE)
+    .device_dma_desc_enable = true,
+#else
     .device_dma_desc_enable = false,
+#endif
     .device_rx_fifo_size = (952 - 16 - 256 - 128 - 128 - 128 - 128),
     .device_tx_fifo_size = {
         [0] = 16,  // 64 byte
@@ -509,7 +513,7 @@ const struct dwc2_user_params param_pa11_pa12 = {
     defined(STM32U5F7xx) || defined(STM32U5G7xx) || defined(STM32U5F9xx) || defined(STM32U5G9xx)
 const struct dwc2_user_params param_pb14_pb15 = {
     .phy_type = DWC2_PHY_TYPE_PARAM_UTMI,
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,

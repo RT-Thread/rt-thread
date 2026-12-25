@@ -44,7 +44,7 @@ static void usbhs_common_init(void)
     RCC_EnableAHBPeriphClk(RCC_AHB_PERIPHEN_USBHS, ENABLE);
 
     /* TX analog tuning for 8-bit UTMI PHY (N32H47x_48x USBHSCTRL2 layout). */
-    RCC->USBHSCTRL2 = (RCC->USBHSCTRL2 & (~(0xF << 4))) | (0x5 << 4);   /* TX vref TUNE [7:4]        */
+    RCC->USBHSCTRL2 = (RCC->USBHSCTRL2 & (~(0xF << 4)))  | (0x5 << 4);  /* TX vref TUNE [7:4]        */
     RCC->USBHSCTRL2 = (RCC->USBHSCTRL2 & (~(0x3 << 12))) | (0x3 << 12); /* TX Rise TUNE [13:12]      */
     RCC->USBHSCTRL2 = (RCC->USBHSCTRL2 & (~(0x3 << 14))) | (0x3 << 14); /* TX Res TUNE  [15:14]      */
     RCC->USBHSCTRL2 = (RCC->USBHSCTRL2 & (~(0x3 << 16))) | (0x3 << 16); /* TX preempamp TUNE [17:16] */
@@ -60,9 +60,7 @@ static void usbhs_common_init(void)
 
 /* Override in the board layer to configure USB DM/DP alternate-function pins.
  * In host mode, also drive any VBUS power-switch GPIO here (e.g. board/ports/usb_gpio.c). */
-__weak void n32h47x_48x_usbhs_gpio_init(void)
-{
-}
+__weak void n32h47x_48x_usbhs_gpio_init(void) { }
 
 void usb_dc_low_level_init(uint8_t busid)
 {
@@ -186,9 +184,9 @@ static const struct dwc2_user_params param_n32h47x_48x = {
      * CherryUSB only sets GUSBCFG.PHYIF16 when this field == 16. */
     .phy_utmi_width = 8,
 
-/* Slave mode vs DMA mode; controlled by CONFIG_USB_DWC2_DMA_ENABLE.
+    /* Slave mode vs DMA mode; controlled by CONFIG_USB_DWC2_DEV_DMA_ENABLE.
      * DMA mode frees the CPU from FIFO polling but requires aligned buffers. */
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
@@ -226,16 +224,16 @@ static const struct dwc2_user_params param_n32h47x_48x = {
      *             sum of all TX entries must stay <= (1024 - device_rx_fifo_size).
      * Per-FIFO hardware limit: INEPTXFDEP max = 768 words. */
     .device_tx_fifo_size = {
-        [0] = 64,  /* EP0:  256 bytes, control */
-        [1] = 256, /* EP1: 1024 bytes, HS bulk/iso primary */
-        [2] = 64,  /* EP2:  256 bytes */
-        [3] = 64,  /* EP3:  256 bytes */
-        [4] = 64,  /* EP4:  256 bytes */
-        [5] = 0,   /* EP5..EP8: unallocated, use CUSTOM_FIFO to enable */
-        [6] = 0,
-        [7] = 0,
-        [8] = 0,
-        [9] = 0, /* [9]..[15]: invalid for N32H47x_48x (only EP0..EP8 exist) */
+        [0]  = 64,   /* EP0:  256 bytes, control */
+        [1]  = 256,  /* EP1: 1024 bytes, HS bulk/iso primary */
+        [2]  = 64,   /* EP2:  256 bytes */
+        [3]  = 64,   /* EP3:  256 bytes */
+        [4]  = 64,   /* EP4:  256 bytes */
+        [5]  = 0,    /* EP5..EP8: unallocated, use CUSTOM_FIFO to enable */
+        [6]  = 0,
+        [7]  = 0,
+        [8]  = 0,
+        [9]  = 0,    /* [9]..[15]: invalid for N32H47x_48x (only EP0..EP8 exist) */
         [10] = 0,
         [11] = 0,
         [12] = 0,
@@ -280,7 +278,7 @@ static const struct dwc2_user_params param_n32h47x_48x = {
 
     /* Set to true to bypass VBUS hardware sensing on boards that do not route
      * USB VBUS to a GPIO sense pin.  false = rely on hardware VBUS detection. */
-    .b_session_valid_override = true,
+    .b_session_valid_override = false,
 
     /* Total FIFO RAM depth, in 32-bit words.
      * CherryUSB asserts at init: device_rx + sum(device_tx) <= total_fifo_size.
@@ -344,7 +342,7 @@ static void usbhs_common_init(void)
     RCC_EnableAHBPeriphClk(RCC_AHB_PERIPHEN_USBHS, ENABLE);
 
     /* TX analog tuning for 8-bit UTMI PHY (N32H49x USBHSCTRL layout). */
-    RCC->USBHSCTRL2 = (RCC->USBHSCTRL2 & (~(0xF << 4))) | (0xB << 4);   /* HDCVTRIM[7:4]              */
+    RCC->USBHSCTRL2 = (RCC->USBHSCTRL2 & (~(0xF << 4)))  | (0xB << 4);  /* HDCVTRIM[7:4]              */
     RCC->USBHSCTRL1 = (RCC->USBHSCTRL1 & (~(0x7 << 12))) | (0x5 << 12); /* USBHSCTRL1[14:12]          */
     RCC->USBHSCTRL2 = (RCC->USBHSCTRL2 & (~(0x3 << 12))) | (0x0 << 14); /* RFTRIM[13:12] = 0 (clear)  */
     RCC->USBHSCTRL2 = (RCC->USBHSCTRL2 & (~(0x3 << 16))) | (0x1 << 16); /* USBHSCTRL2[17:16]          */
@@ -360,9 +358,7 @@ static void usbhs_common_init(void)
 
 /* Override in the board layer to configure USB DM/DP alternate-function pins.
  * In host mode, also drive any VBUS power-switch GPIO here (e.g. board/ports/usb_gpio.c). */
-__weak void n32h49x_usbhs_gpio_init(void)
-{
-}
+__weak void n32h49x_usbhs_gpio_init(void) { }
 
 void usb_dc_low_level_init(uint8_t busid)
 {
@@ -481,7 +477,7 @@ static const struct dwc2_user_params param_n32h49x = {
      * USB_CoreInit() in usbhs_core.c explicitly clears PHYIF. */
     .phy_utmi_width = 8,
 
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
@@ -494,16 +490,16 @@ static const struct dwc2_user_params param_n32h49x = {
     .device_rx_fifo_size = 512,
 
     .device_tx_fifo_size = {
-        [0] = 64,  /* EP0:  256 bytes, control */
-        [1] = 256, /* EP1: 1024 bytes, HS bulk/iso primary */
-        [2] = 64,  /* EP2:  256 bytes */
-        [3] = 64,  /* EP3:  256 bytes */
-        [4] = 64,  /* EP4:  256 bytes */
-        [5] = 0,   /* EP5..EP8: unallocated, use CUSTOM_FIFO to enable */
-        [6] = 0,
-        [7] = 0,
-        [8] = 0,
-        [9] = 0, /* [9]..[15]: invalid for N32H49x (only EP0..EP8 exist) */
+        [0]  = 64,   /* EP0:  256 bytes, control */
+        [1]  = 256,  /* EP1: 1024 bytes, HS bulk/iso primary */
+        [2]  = 64,   /* EP2:  256 bytes */
+        [3]  = 64,   /* EP3:  256 bytes */
+        [4]  = 64,   /* EP4:  256 bytes */
+        [5]  = 0,    /* EP5..EP8: unallocated, use CUSTOM_FIFO to enable */
+        [6]  = 0,
+        [7]  = 0,
+        [8]  = 0,
+        [9]  = 0,    /* [9]..[15]: invalid for N32H49x (only EP0..EP8 exist) */
         [10] = 0,
         [11] = 0,
         [12] = 0,
@@ -531,7 +527,7 @@ static const struct dwc2_user_params param_n32h49x = {
 
     /* Set to true to bypass VBUS hardware sensing on boards that do not route
      * USB VBUS to a GPIO sense pin.  false = rely on hardware VBUS detection. */
-    .b_session_valid_override = true,
+    .b_session_valid_override = false,
 
     /* 4 KB dedicated FIFO RAM = 1024 x 32-bit words. */
     .total_fifo_size = 1024,
@@ -586,16 +582,15 @@ void dwc2_get_user_params(uint32_t reg_base, struct dwc2_user_params *params)
 #include "n32h7xx.h"
 #include "usb_dwc2_param.h"
 
-#define N32H7XX_USBHS1_BASE 0x40100000U
-#define N32H7XX_USBHS2_BASE 0x40060000U
-#define N32H7XX_USBHS1_WRAP 0x40140000U
-#define N32H7XX_USBHS2_WRAP 0x400A0000U
+#define N32H7XX_USBHS1_BASE  0x40100000U
+#define N32H7XX_USBHS2_BASE  0x40060000U
+#define N32H7XX_USBHS1_WRAP  0x40140000U
+#define N32H7XX_USBHS2_WRAP  0x400A0000U
 
 typedef void (*usb_dwc2_irq_fn)(uint8_t busid);
 
 /* Per-controller IRQ dispatch: index 0 = USBHS1, index 1 = USBHS2. */
-static struct
-{
+static struct {
     usb_dwc2_irq_fn fn;
     uint8_t busid;
 } g_n32h7xx_irq[2];
@@ -643,7 +638,7 @@ static void n32h7xx_wrapper_init(uint32_t wrap_base, bool is_device, bool is_usb
     wrpcfg = wrap->WRPCFG;
     wrpcfg &= ~USBHS_WRPCFG_PHYCLKSEL;
 
-#if (HSE_VALUE == 10000000U)
+#if   (HSE_VALUE == 10000000U)
     wrpcfg |= USBHS_WRPCFG_PHYCLKSEL_10M;
 #elif (HSE_VALUE == 12000000U)
     wrpcfg |= USBHS_WRPCFG_PHYCLKSEL_12M;
@@ -673,7 +668,7 @@ static void n32h7xx_wrapper_init(uint32_t wrap_base, bool is_device, bool is_usb
 
     wrap->WRPCFG = wrpcfg;
 
-    wrpctrl = wrap->WRPCTRL;
+    wrpctrl  = wrap->WRPCTRL;
     wrpctrl |= USBHS_WRPCTRL_PINDETEN;
     wrap->WRPCTRL = wrpctrl;
 
@@ -692,12 +687,8 @@ static void n32h7xx_wrapper_init(uint32_t wrap_base, bool is_device, bool is_usb
  * the DM/DP pins (and optionally SOF/ID) for your specific board.
  * In host mode, also drive any VBUS power-switch GPIO here.
  * ----------------------------------------------------------------------- */
-__weak void n32h7xx_usbhs1_gpio_init(void)
-{
-}
-__weak void n32h7xx_usbhs2_gpio_init(void)
-{
-}
+__weak void n32h7xx_usbhs1_gpio_init(void) { }
+__weak void n32h7xx_usbhs2_gpio_init(void) { }
 
 /* -----------------------------------------------------------------------
  * NVIC + init
@@ -706,10 +697,10 @@ static void n32h7xx_usbhs1_irq_enable(void)
 {
     NVIC_InitType nvic;
 
-    nvic.NVIC_IRQChannel = USB1_HS_IRQn;
+    nvic.NVIC_IRQChannel                   = USB1_HS_IRQn;
     nvic.NVIC_IRQChannelPreemptionPriority = 1;
-    nvic.NVIC_IRQChannelSubPriority = 3;
-    nvic.NVIC_IRQChannelCmd = ENABLE;
+    nvic.NVIC_IRQChannelSubPriority        = 3;
+    nvic.NVIC_IRQChannelCmd                = ENABLE;
     NVIC_Init(&nvic);
 }
 
@@ -717,10 +708,10 @@ static void n32h7xx_usbhs2_irq_enable(void)
 {
     NVIC_InitType nvic;
 
-    nvic.NVIC_IRQChannel = USB2_HS_IRQn;
+    nvic.NVIC_IRQChannel                   = USB2_HS_IRQn;
     nvic.NVIC_IRQChannelPreemptionPriority = 1;
-    nvic.NVIC_IRQChannelSubPriority = 3;
-    nvic.NVIC_IRQChannelCmd = ENABLE;
+    nvic.NVIC_IRQChannelSubPriority        = 3;
+    nvic.NVIC_IRQChannelCmd                = ENABLE;
     NVIC_Init(&nvic);
 }
 
@@ -749,7 +740,7 @@ static void n32h7xx_usbhs1_hw_init(uint8_t busid, usb_dwc2_irq_fn irq_fn)
      * registers are inaccessible and the PHY will not start. */
     PWR_MoudlePowerEnable(HSC1_USB1_PWRCTRL, ENABLE);
 
-    g_n32h7xx_irq[0].fn = irq_fn;
+    g_n32h7xx_irq[0].fn    = irq_fn;
     g_n32h7xx_irq[0].busid = busid;
     n32h7xx_usbhs1_irq_enable();
 }
@@ -770,7 +761,7 @@ static void n32h7xx_usbhs2_hw_init(uint8_t busid, usb_dwc2_irq_fn irq_fn)
     /* Power up the USBHS2 hardware module. */
     PWR_MoudlePowerEnable(HSC2_USB2_PWRCTRL, ENABLE);
 
-    g_n32h7xx_irq[1].fn = irq_fn;
+    g_n32h7xx_irq[1].fn    = irq_fn;
     g_n32h7xx_irq[1].busid = busid;
     n32h7xx_usbhs2_irq_enable();
 }
@@ -796,13 +787,13 @@ void usb_dc_low_level_deinit(uint8_t busid)
     NVIC_InitType nvic;
 
     if (g_usbdev_bus[busid].reg_base == N32H7XX_USBHS1_BASE) {
-        nvic.NVIC_IRQChannel = USB1_HS_IRQn;
+        nvic.NVIC_IRQChannel    = USB1_HS_IRQn;
         nvic.NVIC_IRQChannelCmd = DISABLE;
         NVIC_Init(&nvic);
         RCC_EnableAHB2PeriphReset1(RCC_AHB2_PERIPHRST_USB1POR);
         RCC_EnableAHB2PeriphClk1(RCC_AHB2_PERIPHEN_M7_USB1, DISABLE);
     } else {
-        nvic.NVIC_IRQChannel = USB2_HS_IRQn;
+        nvic.NVIC_IRQChannel    = USB2_HS_IRQn;
         nvic.NVIC_IRQChannelCmd = DISABLE;
         NVIC_Init(&nvic);
         RCC_EnableAHB1PeriphReset1(RCC_AHB1_PERIPHRST_USB2POR);
@@ -829,13 +820,13 @@ void usb_hc_low_level_deinit(struct usbh_bus *bus)
     NVIC_InitType nvic;
 
     if (bus->hcd.reg_base == N32H7XX_USBHS1_BASE) {
-        nvic.NVIC_IRQChannel = USB1_HS_IRQn;
+        nvic.NVIC_IRQChannel    = USB1_HS_IRQn;
         nvic.NVIC_IRQChannelCmd = DISABLE;
         NVIC_Init(&nvic);
         RCC_EnableAHB2PeriphReset1(RCC_AHB2_PERIPHRST_USB1POR);
         RCC_EnableAHB2PeriphClk1(RCC_AHB2_PERIPHEN_M7_USB1, DISABLE);
     } else {
-        nvic.NVIC_IRQChannel = USB2_HS_IRQn;
+        nvic.NVIC_IRQChannel    = USB2_HS_IRQn;
         nvic.NVIC_IRQChannelCmd = DISABLE;
         NVIC_Init(&nvic);
         RCC_EnableAHB1PeriphReset1(RCC_AHB1_PERIPHRST_USB2POR);
@@ -902,7 +893,7 @@ static const struct dwc2_user_params param_n32h7xx = {
      * GCFG.PHYIF: 0 = 8-bit bus, 1 = 16-bit bus. */
     .phy_utmi_width = 16,
 
-#ifdef CONFIG_USB_DWC2_DMA_ENABLE
+#ifdef CONFIG_USB_DWC2_DEV_DMA_ENABLE
     .device_dma_enable = true,
 #else
     .device_dma_enable = false,
@@ -921,16 +912,16 @@ static const struct dwc2_user_params param_n32h7xx = {
      * 512 TX + 512 RX = 1024 words total.
      * Per-FIFO hardware limit: INEPTXFDEP max = 768 words. */
     .device_tx_fifo_size = {
-        [0] = 64,  /* EP0:  256 bytes, control; matches TX0_FIFO_HS_SIZE = 64 */
-        [1] = 256, /* EP1: 1024 bytes, HS bulk/iso; matches TX1_FIFO_HS_SIZE = 256 */
-        [2] = 64,  /* EP2:  256 bytes */
-        [3] = 64,  /* EP3:  256 bytes */
-        [4] = 64,  /* EP4:  256 bytes */
-        [5] = 0,   /* EP5..EP8: unallocated; use CONFIG_USB_DWC2_CUSTOM_FIFO to enable */
-        [6] = 0,
-        [7] = 0,
-        [8] = 0,
-        [9] = 0,
+        [0]  = 64,   /* EP0:  256 bytes, control; matches TX0_FIFO_HS_SIZE = 64 */
+        [1]  = 256,  /* EP1: 1024 bytes, HS bulk/iso; matches TX1_FIFO_HS_SIZE = 256 */
+        [2]  = 64,   /* EP2:  256 bytes */
+        [3]  = 64,   /* EP3:  256 bytes */
+        [4]  = 64,   /* EP4:  256 bytes */
+        [5]  = 0,    /* EP5..EP8: unallocated; use CONFIG_USB_DWC2_CUSTOM_FIFO to enable */
+        [6]  = 0,
+        [7]  = 0,
+        [8]  = 0,
+        [9]  = 0,
         [10] = 0,
         [11] = 0,
         [12] = 0,
@@ -959,7 +950,7 @@ static const struct dwc2_user_params param_n32h7xx = {
 
     /* Set to true to bypass VBUS hardware sensing on boards that do not route
      * USB VBUS to a GPIO sense pin.  false = rely on hardware VBUS detection. */
-    .b_session_valid_override = true,
+    .b_session_valid_override = false,
 
     /* 4 KB dedicated FIFO RAM = 1024 x 32-bit words; GRXFSIZ.RXFDEP max = 1024. */
     .total_fifo_size = 1024,
@@ -983,9 +974,8 @@ void dwc2_get_user_params(uint32_t reg_base, struct dwc2_user_params *params)
 
 #endif /* N32H73x || N32H76x || N32H78x */
 
-/* USB DMA buffers reside in AXI SRAM (D-Cache enabled).
- * The DWC2 AHB DMA master cannot reach DTCM/TCM, so buffers are placed in
- * normal cached SRAM.  Cache coherency is maintained via CMSIS SCB helpers:
+/* USB DMA buffers reside in AXI SRAM (D-Cache enabled on N32H7xx Cortex-M7).
+ * Cache coherency is maintained via CMSIS SCB helpers:
  *   clean      -- flush CPU write-buffer to SRAM before DMA TX
  *   invalidate -- discard stale cache lines after DMA RX
  *   flush      -- clean + invalidate (bi-directional transfers) */

@@ -13,14 +13,13 @@
 #include "inc/hw_ints.h"
 #include "inc/hw_gpio.h"
 #include "inc/hw_sysctl.h"
-#include "inc/hw_usb.h"
 #include "driverlib/sysctl.h"
 #include "driverlib/gpio.h"
 #include "driverlib/interrupt.h"
 #include "driverlib/pin_map.h"
 #include "driverlib/rom.h"
 
-#define TM4C_MUSB_RAM_SIZE 4096
+#define MUSB_REGS ((struct musb_regs *)(uintptr_t)USB0_BASE)
 
 // clang-format off
 static struct musb_fifo_cfg musb_device_table[] = {
@@ -80,17 +79,12 @@ uint8_t usbh_get_musb_fifo_cfg(struct musb_fifo_cfg **cfg)
     return sizeof(musb_host_table) / sizeof(musb_host_table[0]);
 }
 
-uint32_t usb_get_musb_ram_size(void)
-{
-    return TM4C_MUSB_RAM_SIZE;
-}
-
 void usbd_musb_delay_ms(uint8_t ms)
 {
     /* implement later */
 }
 
-void usb_dc_low_level_init(void)
+void usb_dc_low_level_init(uint8_t busid)
 {
     SysCtlPeripheralEnable(SYSCTL_PERIPH_USB0);
     SysCtlPeripheralEnable(SYSCTL_PERIPH_GPIOD);
@@ -110,7 +104,7 @@ void usb_dc_low_level_init(void)
     GPIOPinTypeUSBAnalog(GPIO_PORTD_BASE, GPIO_PIN_4 | GPIO_PIN_5);
     GPIOPinTypeUSBAnalog(GPIO_PORTB_BASE, GPIO_PIN_0 | GPIO_PIN_1);
 
-    HWREGB(USB0_BASE + USB_O_GPCS) = USB_GPCS_DEVMOD;
+    MUSB_REGS->gpcs = MUSB_GPCS_DEVMOD;
     SysCtlUSBPLLEnable();
 
     g_usb_irq_handler = USBD_IRQHandler;
@@ -119,7 +113,7 @@ void usb_dc_low_level_init(void)
     IntEnable(INT_USB0);
 }
 
-void usb_dc_low_level_deinit(void)
+void usb_dc_low_level_deinit(uint8_t busid)
 {
     IntDisable(INT_USB0);
     g_usb_irq_handler = NULL;
@@ -146,7 +140,7 @@ void usb_hc_low_level_init(struct usbh_bus *bus)
     GPIOPinTypeUSBAnalog(GPIO_PORTD_BASE, GPIO_PIN_4 | GPIO_PIN_5);
     GPIOPinTypeUSBAnalog(GPIO_PORTB_BASE, GPIO_PIN_0 | GPIO_PIN_1);
 
-    HWREGB(USB0_BASE + USB_O_GPCS) &= ~(USB_GPCS_DEVMOD);
+    MUSB_REGS->gpcs &= ~(MUSB_GPCS_DEVMOD);
     SysCtlUSBPLLEnable();
 
     g_usb_irq_handler = USBH_IRQHandler;

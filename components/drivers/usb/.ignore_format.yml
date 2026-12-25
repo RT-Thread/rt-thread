@@ -1,0 +1,12 @@
+# Exclude the files that are kept in sync with the upstream CherryUSB sources
+# (the all-in-one tree / cherryusb) from the changed-file checks, as already done
+# for clang-format in .clang-format-ignore.
+#
+# tools/ci/cpp_check.py runs cppcheck with a minimal configuration (only
+# '-I include -I thread/components/finsh'), so it cannot resolve the cherryusb
+# macros used in these files (e.g. ATTR_PLACE_AT) and it reports the linker
+# script symbol arithmetic in c_startup() as 'subtractPointers'; both are
+# false positives for code that is not ours to restructure.
+
+dir_path:
+- cherryusb

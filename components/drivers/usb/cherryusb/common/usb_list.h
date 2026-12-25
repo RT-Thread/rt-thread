@@ -48,6 +48,10 @@ static inline void usb_slist_add_tail(usb_slist_t *l, usb_slist_t *n)
 {
     usb_slist_t *tmp = l;
 
+    if(tmp == NULL) {
+        return;
+    }
+
     while (tmp->next) {
         tmp = tmp->next;
     }
@@ -204,9 +208,9 @@ static inline int usb_slist_isempty(usb_slist_t *l)
 #define usb_slist_for_each(pos, head) \
     for (pos = (head)->next; pos != NULL; pos = pos->next)
 
-#define usb_slist_for_each_safe(pos, next, head)    \
-    for (pos = (head)->next, next = pos->next; pos; \
-         pos = next, next = pos->next)
+#define usb_slist_for_each_safe(pos, n, head)                         \
+    for (pos = (head)->next, n = pos ? pos->next : NULL; pos;         \
+         pos = n, n = pos ? pos->next : NULL)
 
 /**
  * usb_slist_for_each_entry  -   iterate over single list of given type

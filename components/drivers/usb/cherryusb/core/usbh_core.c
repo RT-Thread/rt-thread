@@ -4,6 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #include "usbh_core.h"
+#include "usb_desc_check.h"
+#ifdef CONFIG_USBHOST_LIBUSB
+#include "libusb.h"
+#endif
 
 #undef USB_DBG_TAG
 #define USB_DBG_TAG "usbh_core"
@@ -27,6 +31,7 @@ struct usbh_bus g_usbhost_bus[CONFIG_USBHOST_MAX_BUS];
 #define DESC_bLength         0 /** Length offset */
 #define DESC_bDescriptorType 1 /** Descriptor type offset */
 
+#define USB_DEV_ADDR_MIN         2
 #define USB_DEV_ADDR_MAX         0x7f
 #define USB_DEV_ADDR_MARK_OFFSET 5
 #define USB_DEV_ADDR_MARK_MASK   0x1f
@@ -40,20 +45,34 @@ static void dummy_event_handler(uint8_t busid, uint8_t hub_index, uint8_t hub_po
     (void)event;
 }
 
+#ifdef CONFIG_USBHOST_LIBUSB
+static usbh_event_handler_t g_usbh_event_handler[CONFIG_USBHOST_MAX_BUS];
+
+static void usbh_libusb_event_dispatch(uint8_t busid, uint8_t hub_index, uint8_t hub_port, uint8_t intf, uint8_t event)
+{
+    if (event == USBH_EVENT_DEVICE_CONFIGURED || event == USBH_EVENT_DEVICE_DISCONNECTED) {
+        usbh_libusb_event_handler(busid, hub_index, hub_port, intf, event);
+    }
+    g_usbh_event_handler[busid](busid, hub_index, hub_port, intf, event);
+}
+#endif
+
 static int usbh_allocate_devaddr(struct usbh_devaddr_map *devgen)
 {
     uint8_t lastaddr = devgen->last;
-    uint8_t devaddr = lastaddr;
+    uint8_t devaddr;
     int index;
     int bitno;
 
+    if (lastaddr < USB_DEV_ADDR_MIN || lastaddr > USB_DEV_ADDR_MAX) {
+        lastaddr = USB_DEV_ADDR_MAX;
+    }
+    devaddr = lastaddr;
+
     for (;;) {
         devaddr++;
-        if (devaddr > 0x7f) {
-            devaddr = 2;
-        }
-        if (devaddr == lastaddr) {
-            return -USB_ERR_NOMEM;
+        if (devaddr > USB_DEV_ADDR_MAX) {
+            devaddr = USB_DEV_ADDR_MIN;
         }
 
         index = devaddr >> 5;
@@ -63,6 +82,10 @@ static int usbh_allocate_devaddr(struct usbh_devaddr_map *devgen)
             devgen->last = devaddr;
             return (int)devaddr;
         }
+
+        if (devaddr == lastaddr) {
+            return -USB_ERR_NOMEM;
+        }
     }
 }
 
@@ -71,7 +94,7 @@ static int __usbh_free_devaddr(struct usbh_devaddr_map *devgen, uint8_t devaddr)
     int index;
     int bitno;
 
-    if ((devaddr > 0) && (devaddr < USB_DEV_ADDR_MAX)) {
+    if ((devaddr > 0) && (devaddr <= USB_DEV_ADDR_MAX)) {
         index = devaddr >> USB_DEV_ADDR_MARK_OFFSET;
         bitno = devaddr & USB_DEV_ADDR_MARK_MASK;
 
@@ -132,6 +155,10 @@ static const struct usbh_class_driver *usbh_find_class_driver(uint8_t class, uin
 
 static int parse_device_descriptor(struct usbh_hubport *hport, struct usb_device_descriptor *desc, uint16_t length)
 {
+    if (length < 8) {
+        return -USB_ERR_INVAL;
+    }
+
     if (desc->bLength != USB_SIZEOF_DEVICE_DESC) {
         USB_LOG_ERR("invalid device bLength 0x%02x\r\n", desc->bLength);
         return -USB_ERR_INVAL;
@@ -139,6 +166,16 @@ static int parse_device_descriptor(struct usbh_hubport *hport, struct usb_device
         USB_LOG_ERR("unexpected device descriptor 0x%02x\r\n", desc->bDescriptorType);
         return -USB_ERR_INVAL;
     } else {
+        if ((hport->speed >= USB_SPEED_SUPER && desc->bMaxPacketSize0 != 9) ||
+            (hport->speed == USB_SPEED_HIGH && desc->bMaxPacketSize0 != 64) ||
+            (hport->speed == USB_SPEED_LOW && desc->bMaxPacketSize0 != 8) ||
+            (hport->speed == USB_SPEED_FULL &&
+             desc->bMaxPacketSize0 != 8 && desc->bMaxPacketSize0 != 16 &&
+             desc->bMaxPacketSize0 != 32 && desc->bMaxPacketSize0 != 64)) {
+            USB_LOG_ERR("invalid bMaxPacketSize0 %d\r\n", desc->bMaxPacketSize0);
+            return -USB_ERR_INVAL;
+        }
+
         if (length <= 8) {
             return 0;
         }
@@ -181,13 +218,19 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
 {
     struct usb_interface_descriptor *intf_desc;
     struct usb_endpoint_descriptor *ep_desc;
-    uint8_t cur_alt_setting = 0xff;
-    uint8_t cur_iface = 0xff;
-    uint8_t cur_ep = 0xff;
-    uint8_t cur_ep_num = 0xff;
+    struct usbh_interface_altsetting *alt = NULL;
+    struct usbh_endpoint *ep = NULL;
+    uint8_t cur_alt_setting;
+    uint8_t cur_iface;
+    uint8_t cur_ep = 0;
     uint32_t desc_len = 0;
+    uint32_t err_offset;
     uint8_t *p;
+    int ret;
 
+    if (length < USB_SIZEOF_CONFIG_DESC) {
+        return -USB_ERR_INVAL;
+    }
     if (desc->bLength != USB_SIZEOF_CONFIG_DESC) {
         USB_LOG_ERR("invalid config bLength 0x%02x\r\n", desc->bLength);
         return -USB_ERR_INVAL;
@@ -195,8 +238,21 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
         USB_LOG_ERR("unexpected config descriptor 0x%02x\r\n", desc->bDescriptorType);
         return -USB_ERR_INVAL;
     } else {
+        if (desc->bNumInterfaces > CONFIG_USBHOST_MAX_INTERFACES) {
+            USB_LOG_ERR("Interface num %d overflow\r\n", desc->bNumInterfaces);
+            return -USB_ERR_NOMEM;
+        }
+
         if (length <= USB_SIZEOF_CONFIG_DESC) {
             return 0;
+        }
+
+        ret = usb_desc_check_config_desc(hport->speed, (const uint8_t *)desc,
+                                         length, &err_offset);
+        if (ret < 0) {
+            USB_LOG_ERR("Invalid config descriptor at offset %u, error %d\r\n",
+                        (unsigned int)err_offset, ret);
+            return -USB_ERR_INVAL;
         }
 #if 0
         USB_LOG_DBG("Config Descriptor:\r\n");
@@ -215,7 +271,6 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
         hport->config.config_desc.bNumInterfaces = desc->bNumInterfaces;
         hport->config.config_desc.bConfigurationValue = desc->bConfigurationValue;
         hport->config.config_desc.iConfiguration = desc->iConfiguration;
-        hport->config.config_desc.iConfiguration = desc->iConfiguration;
         hport->config.config_desc.bmAttributes = desc->bmAttributes;
         hport->config.config_desc.bMaxPower = desc->bMaxPower;
 
@@ -225,22 +280,17 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
 
         memset(hport->config.intf, 0, sizeof(struct usbh_interface) * CONFIG_USBHOST_MAX_INTERFACES);
 
-        while (p[DESC_bLength] && (desc_len <= length)) {
+        /* Descriptor structure is validated above; retain host array limits. */
+        while (desc_len < length) {
             switch (p[DESC_bDescriptorType]) {
                 case USB_DESCRIPTOR_TYPE_INTERFACE:
                     intf_desc = (struct usb_interface_descriptor *)p;
                     cur_iface = intf_desc->bInterfaceNumber;
                     cur_alt_setting = intf_desc->bAlternateSetting;
-                    cur_ep_num = intf_desc->bNumEndpoints;
                     cur_ep = 0;
+                    ep = NULL;
 
                     if (cur_iface >= CONFIG_USBHOST_MAX_INTERFACES) {
-                        USB_LOG_ERR("Interface num %d overflow\r\n", cur_iface);
-                        return -USB_ERR_NOMEM;
-                    }
-
-                    if (cur_ep_num >= CONFIG_USBHOST_MAX_ENDPOINTS) {
-                        USB_LOG_ERR("Endpoint num %d overflow\r\n", cur_ep_num);
                         return -USB_ERR_NOMEM;
                     }
 
@@ -249,6 +299,10 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
                         return -USB_ERR_NOMEM;
                     }
 
+                    if (intf_desc->bNumEndpoints > CONFIG_USBHOST_MAX_ENDPOINTS) {
+                        USB_LOG_ERR("Endpoint num %d overflow\r\n", intf_desc->bNumEndpoints);
+                        return -USB_ERR_NOMEM;
+                    }
 #if 0
                     USB_LOG_DBG("Interface Descriptor:\r\n");
                     USB_LOG_DBG("bLength: 0x%02x            \r\n", intf_desc->bLength);
@@ -261,13 +315,25 @@ static int parse_config_descriptor(struct usbh_hubport *hport, struct usb_config
                     USB_LOG_DBG("bInterfaceProtocol: 0x%02x \r\n", intf_desc->bInterfaceProtocol);
                     USB_LOG_DBG("iInterface: 0x%02x         \r\n", intf_desc->iInterface);
 #endif
-                    memcpy(&hport->config.intf[cur_iface].altsetting[cur_alt_setting].intf_desc, intf_desc, 9);
-                    hport->config.intf[cur_iface].altsetting_num = cur_alt_setting + 1;
+
+                    alt = &hport->config.intf[cur_iface].altsetting[cur_alt_setting];
+                    memcpy(&alt->intf_desc, intf_desc, USB_SIZEOF_INTERFACE_DESC);
+                    hport->config.intf[cur_iface].altsetting_num++;
                     break;
                 case USB_DESCRIPTOR_TYPE_ENDPOINT:
                     ep_desc = (struct usb_endpoint_descriptor *)p;
-                    memcpy(&hport->config.intf[cur_iface].altsetting[cur_alt_setting].ep[cur_ep].ep_desc, ep_desc, 7);
-                    cur_ep++;
+
+                    if (!alt || cur_ep >= CONFIG_USBHOST_MAX_ENDPOINTS) {
+                        return -USB_ERR_INVAL;
+                    }
+                    ep = &alt->ep[cur_ep++];
+                    memcpy(&ep->ep_desc, ep_desc, USB_SIZEOF_ENDPOINT_DESC);
+                    break;
+                case USB_DESCRIPTOR_TYPE_SUPERSPEED_ENDPOINT_COMPANION:
+                    if (!ep) {
+                        return -USB_ERR_INVAL;
+                    }
+                    memcpy(&ep->ss_ep_comp, p, USB_SIZEOF_ENDPOINT_COMPANION_DESC);
                     break;
 
                 default:
@@ -313,7 +379,7 @@ static int usbh_get_default_mps(int speed)
 int usbh_enumerate(struct usbh_hubport *hport)
 {
     struct usb_interface_descriptor *intf_desc;
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
     struct usb_device_descriptor *dev_desc;
     struct usb_endpoint_descriptor *ep;
     int dev_addr;
@@ -323,8 +389,7 @@ int usbh_enumerate(struct usbh_hubport *hport)
     int ret;
 
     hport->setup = (struct usb_setup_packet *)&g_setup_buffer[hport->bus->busid][hport->parent->index - 1][hport->port - 1];
-    setup = hport->setup;
-    ep = &hport->ep0;
+    ep = &hport->ep0.ep_desc;
 
     /* Config EP0 mps from speed */
     ep->bEndpointAddress = 0x00;
@@ -337,16 +402,25 @@ int usbh_enumerate(struct usbh_hubport *hport)
     /* Configure EP0 with zero address */
     hport->dev_addr = 0;
 
-    /* Read the first 8 bytes of the device descriptor */
-    setup->bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = USB_REQUEST_GET_DESCRIPTOR;
-    setup->wValue = (uint16_t)((USB_DESCRIPTOR_TYPE_DEVICE << 8) | 0);
-    setup->wIndex = 0;
-    setup->wLength = 8;
-
-    ret = usbh_control_transfer(hport, setup, ep0_request_buffer[hport->bus->busid]);
+    ret = usbh_xhci_alloc_device(hport->bus, hport);
     if (ret < 0) {
-        USB_LOG_ERR("Failed to get device descriptor,errorcode:%d\r\n", ret);
+        USB_LOG_ERR("Failed to allocate xHCI device, errorcode:%d\r\n", ret);
+        goto errout;
+    }
+
+    /* Read the first 8 bytes of the device descriptor */
+    setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = USB_REQUEST_GET_DESCRIPTOR;
+    setup.wValue = (uint16_t)((USB_DESCRIPTOR_TYPE_DEVICE << 8) | 0);
+    setup.wIndex = 0;
+    setup.wLength = 8;
+
+    ret = usbh_control_transfer(hport, &setup, ep0_request_buffer[hport->bus->busid]);
+    if (ret < 8) {
+        USB_LOG_ERR("Failed to get device descriptor, errorcode:%d\r\n", ret);
+        if (ret >= 0) {
+            ret = -USB_ERR_IO;
+        }
         goto errout;
     }
 
@@ -359,7 +433,7 @@ int usbh_enumerate(struct usbh_hubport *hport)
     /* Extract the correct max packetsize from the device descriptor */
     dev_desc = (struct usb_device_descriptor *)ep0_request_buffer[hport->bus->busid];
     if (dev_desc->bcdUSB >= USB_3_0) {
-        ep_mps = 1 << dev_desc->bMaxPacketSize0;
+        ep_mps = 1U << dev_desc->bMaxPacketSize0;
     } else {
         ep_mps = dev_desc->bMaxPacketSize0;
     }
@@ -371,47 +445,64 @@ int usbh_enumerate(struct usbh_hubport *hport)
     /* Reconfigure EP0 with the correct maximum packet size */
     ep->wMaxPacketSize = ep_mps;
 
-    /* Assign a function address to the device connected to this port */
-    dev_addr = usbh_allocate_devaddr(&hport->bus->devgen);
-    if (dev_addr < 0) {
-        USB_LOG_ERR("Failed to allocate devaddr,errorcode:%d\r\n", ret);
-        goto errout;
+    if (hport->slot_id) {
+        ret = usbh_xhci_address_device(hport->bus, hport);
+        if (ret < 0) {
+            USB_LOG_ERR("Failed to address xHCI device, errorcode:%d\r\n", ret);
+            goto errout;
+        }
+    } else {
+        /* Assign a function address to the device connected to this port */
+        dev_addr = usbh_allocate_devaddr(&hport->bus->devgen);
+        if (dev_addr < 0) {
+            ret = dev_addr;
+            USB_LOG_ERR("Failed to allocate devaddr, errorcode:%d\r\n", ret);
+            goto errout;
+        }
+
+        /* Set the USB device address */
+        setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+        setup.bRequest = USB_REQUEST_SET_ADDRESS;
+        setup.wValue = dev_addr;
+        setup.wIndex = 0;
+        setup.wLength = 0;
+
+        ret = usbh_control_transfer(hport, &setup, NULL);
+        if (ret < 0) {
+            USB_LOG_ERR("Failed to set devaddr, errorcode:%d\r\n", ret);
+            __usbh_free_devaddr(&hport->bus->devgen, (uint8_t)dev_addr);
+            goto errout;
+        }
+
+        hport->dev_addr = dev_addr;
     }
 
-    /* Set the USB device address */
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = USB_REQUEST_SET_ADDRESS;
-    setup->wValue = dev_addr;
-    setup->wIndex = 0;
-    setup->wLength = 0;
-
-    ret = usbh_control_transfer(hport, setup, NULL);
-    if (ret < 0) {
-        USB_LOG_ERR("Failed to set devaddr,errorcode:%d\r\n", ret);
-        goto errout;
-    }
-
-    /* Wait device set address completely */
+    /* Wait for the device to complete the address change. */
     usb_osal_msleep(10);
 
-    /*Reconfigure EP0 with the correct address */
-    hport->dev_addr = dev_addr;
-
     /* Read the full device descriptor */
-    setup->bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = USB_REQUEST_GET_DESCRIPTOR;
-    setup->wValue = (uint16_t)((USB_DESCRIPTOR_TYPE_DEVICE << 8) | 0);
-    setup->wIndex = 0;
-    setup->wLength = USB_SIZEOF_DEVICE_DESC;
+    setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = USB_REQUEST_GET_DESCRIPTOR;
+    setup.wValue = (uint16_t)((USB_DESCRIPTOR_TYPE_DEVICE << 8) | 0);
+    setup.wIndex = 0;
+    setup.wLength = USB_SIZEOF_DEVICE_DESC;
 
-    ret = usbh_control_transfer(hport, setup, ep0_request_buffer[hport->bus->busid]);
-    if (ret < 0) {
-        USB_LOG_ERR("Failed to get full device descriptor,errorcode:%d\r\n", ret);
+    ret = usbh_control_transfer(hport, &setup, ep0_request_buffer[hport->bus->busid]);
+    if (ret < USB_SIZEOF_DEVICE_DESC) {
+        USB_LOG_ERR("Failed to get full device descriptor, errorcode:%d\r\n", ret);
+        if (ret >= 0) {
+            ret = -USB_ERR_IO;
+        }
         goto errout;
     }
 
-    parse_device_descriptor(hport, (struct usb_device_descriptor *)ep0_request_buffer[hport->bus->busid], USB_SIZEOF_DEVICE_DESC);
-    USB_LOG_INFO("New device found,idVendor:%04x,idProduct:%04x,bcdDevice:%04x\r\n",
+    ret = parse_device_descriptor(hport, (struct usb_device_descriptor *)ep0_request_buffer[hport->bus->busid], USB_SIZEOF_DEVICE_DESC);
+    if (ret < 0) {
+        USB_LOG_ERR("Parse full device descriptor fail\r\n");
+        goto errout;
+    }
+
+    USB_LOG_INFO("New device found,idVendor:%04x, idProduct:%04x, bcdDevice:%04x\r\n",
                  ((struct usb_device_descriptor *)ep0_request_buffer[hport->bus->busid])->idVendor,
                  ((struct usb_device_descriptor *)ep0_request_buffer[hport->bus->busid])->idProduct,
                  ((struct usb_device_descriptor *)ep0_request_buffer[hport->bus->busid])->bcdDevice);
@@ -419,18 +510,22 @@ int usbh_enumerate(struct usbh_hubport *hport)
     USB_LOG_INFO("The device has %d bNumConfigurations\r\n", ((struct usb_device_descriptor *)ep0_request_buffer[hport->bus->busid])->bNumConfigurations);
 
     config_index = usbh_get_hport_active_config_index(hport);
+    hport->config_index = config_index;
     USB_LOG_DBG("The device selects config %d\r\n", config_index);
 
     /* Read the first 9 bytes of the config descriptor */
-    setup->bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = USB_REQUEST_GET_DESCRIPTOR;
-    setup->wValue = (uint16_t)((USB_DESCRIPTOR_TYPE_CONFIGURATION << 8) | config_index);
-    setup->wIndex = 0;
-    setup->wLength = USB_SIZEOF_CONFIG_DESC;
+    setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = USB_REQUEST_GET_DESCRIPTOR;
+    setup.wValue = (uint16_t)((USB_DESCRIPTOR_TYPE_CONFIGURATION << 8) | config_index);
+    setup.wIndex = 0;
+    setup.wLength = USB_SIZEOF_CONFIG_DESC;
 
-    ret = usbh_control_transfer(hport, setup, ep0_request_buffer[hport->bus->busid]);
-    if (ret < 0) {
-        USB_LOG_ERR("Failed to get config descriptor,errorcode:%d\r\n", ret);
+    ret = usbh_control_transfer(hport, &setup, ep0_request_buffer[hport->bus->busid]);
+    if (ret < USB_SIZEOF_CONFIG_DESC) {
+        USB_LOG_ERR("Failed to get config descriptor, errorcode:%d\r\n", ret);
+        if (ret >= 0) {
+            ret = -USB_ERR_IO;
+        }
         goto errout;
     }
 
@@ -443,24 +538,28 @@ int usbh_enumerate(struct usbh_hubport *hport)
     /* Read the full size of the configuration data */
     uint16_t wTotalLength = ((struct usb_configuration_descriptor *)ep0_request_buffer[hport->bus->busid])->wTotalLength;
 
-    if (wTotalLength > CONFIG_USBHOST_REQUEST_BUFFER_LEN) {
+    if (wTotalLength >= CONFIG_USBHOST_REQUEST_BUFFER_LEN) {
         ret = -USB_ERR_NOMEM;
-        USB_LOG_ERR("wTotalLength %d is overflow, default is %d\r\n", wTotalLength, (unsigned int)CONFIG_USBHOST_REQUEST_BUFFER_LEN);
+        USB_LOG_ERR("wTotalLength %u is overflow, default is %u\r\n", (unsigned int)wTotalLength, (unsigned int)CONFIG_USBHOST_REQUEST_BUFFER_LEN);
         goto errout;
     }
 
-    setup->bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = USB_REQUEST_GET_DESCRIPTOR;
-    setup->wValue = (uint16_t)((USB_DESCRIPTOR_TYPE_CONFIGURATION << 8) | config_index);
-    setup->wIndex = 0;
-    setup->wLength = wTotalLength;
+    setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = USB_REQUEST_GET_DESCRIPTOR;
+    setup.wValue = (uint16_t)((USB_DESCRIPTOR_TYPE_CONFIGURATION << 8) | config_index);
+    setup.wIndex = 0;
+    setup.wLength = wTotalLength;
 
-    ret = usbh_control_transfer(hport, setup, ep0_request_buffer[hport->bus->busid]);
-    if (ret < 0) {
-        USB_LOG_ERR("Failed to get full config descriptor,errorcode:%d\r\n", ret);
+    ret = usbh_control_transfer(hport, &setup, ep0_request_buffer[hport->bus->busid]);
+    if (ret < wTotalLength) {
+        USB_LOG_ERR("Failed to get full config descriptor, errorcode:%d\r\n", ret);
+        if (ret >= 0) {
+            ret = -USB_ERR_IO;
+        }
         goto errout;
     }
 
+    ep0_request_buffer[hport->bus->busid][wTotalLength] = '\0';
     ret = parse_config_descriptor(hport, (struct usb_configuration_descriptor *)ep0_request_buffer[hport->bus->busid], wTotalLength);
     if (ret < 0) {
         USB_LOG_ERR("Parse config descriptor fail\r\n");
@@ -485,9 +584,9 @@ int usbh_enumerate(struct usbh_hubport *hport)
     if (hport->device_desc.iManufacturer > 0) {
         /* Get Manufacturer string */
         memset(string_buffer, 0, 128);
-        ret = usbh_get_string_desc(hport, USB_STRING_MFC_INDEX, string_buffer, 128);
+        ret = usbh_get_string_desc(hport, USB_STRING_MFC_INDEX, string_buffer, sizeof(string_buffer) - 1);
         if (ret < 0) {
-            USB_LOG_ERR("Failed to get Manufacturer string,errorcode:%d\r\n", ret);
+            USB_LOG_ERR("Failed to get Manufacturer string, errorcode:%d\r\n", ret);
             goto errout;
         }
 
@@ -499,9 +598,9 @@ int usbh_enumerate(struct usbh_hubport *hport)
     if (hport->device_desc.iProduct > 0) {
         /* Get Product string */
         memset(string_buffer, 0, 128);
-        ret = usbh_get_string_desc(hport, USB_STRING_PRODUCT_INDEX, string_buffer, 128);
+        ret = usbh_get_string_desc(hport, USB_STRING_PRODUCT_INDEX, string_buffer, sizeof(string_buffer) - 1);
         if (ret < 0) {
-            USB_LOG_ERR("Failed to get Product string,errorcode:%d\r\n", ret);
+            USB_LOG_ERR("Failed to get Product string, errorcode:%d\r\n", ret);
             goto errout;
         }
 
@@ -513,9 +612,9 @@ int usbh_enumerate(struct usbh_hubport *hport)
     if (hport->device_desc.iSerialNumber > 0) {
         /* Get SerialNumber string */
         memset(string_buffer, 0, 128);
-        ret = usbh_get_string_desc(hport, USB_STRING_SERIAL_INDEX, string_buffer, 128);
+        ret = usbh_get_string_desc(hport, USB_STRING_SERIAL_INDEX, string_buffer, sizeof(string_buffer) - 1);
         if (ret < 0) {
-            USB_LOG_ERR("Failed to get SerialNumber string,errorcode:%d\r\n", ret);
+            USB_LOG_ERR("Failed to get SerialNumber string, errorcode:%d\r\n", ret);
             goto errout;
         }
 
@@ -525,34 +624,35 @@ int usbh_enumerate(struct usbh_hubport *hport)
     }
 #endif
     /* Select device configuration 1 */
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = USB_REQUEST_SET_CONFIGURATION;
-    setup->wValue = config_value;
-    setup->wIndex = 0;
-    setup->wLength = 0;
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = USB_REQUEST_SET_CONFIGURATION;
+    setup.wValue = config_value;
+    setup.wIndex = 0;
+    setup.wLength = 0;
 
-    ret = usbh_control_transfer(hport, setup, NULL);
+    ret = usbh_control_transfer(hport, &setup, NULL);
     if (ret < 0) {
-        USB_LOG_ERR("Failed to set configuration,errorcode:%d\r\n", ret);
+        USB_LOG_ERR("Failed to set configuration, errorcode:%d\r\n", ret);
         goto errout;
     }
 
 #ifdef CONFIG_USBHOST_MSOS_ENABLE
-    setup->bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = CONFIG_USBHOST_MSOS_VENDOR_CODE;
-    setup->wValue = 0;
-    setup->wIndex = 0x0004;
-    setup->wLength = 16;
+    setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = CONFIG_USBHOST_MSOS_VENDOR_CODE;
+    setup.wValue = 0;
+    setup.wIndex = 0x0004;
+    setup.wLength = 16;
 
-    ret = usbh_control_transfer(hport, setup, ep0_request_buffer[hport->bus->busid]);
+    ret = usbh_control_transfer(hport, &setup, ep0_request_buffer[hport->bus->busid]);
     if (ret < 0 && (ret != -USB_ERR_STALL)) {
-        USB_LOG_ERR("Failed to get msosv1 compat id,errorcode:%d\r\n", ret);
+        USB_LOG_ERR("Failed to get msosv1 compat id, errorcode:%d\r\n", ret);
         goto errout;
     }
 #endif
     USB_LOG_INFO("Enumeration success, start loading class driver\r\n");
     hport->bus->event_handler(hport->bus->busid, hport->parent->index, hport->port, USB_INTERFACE_ANY, USBH_EVENT_DEVICE_CONFIGURED);
-    /*search supported class driver*/
+
+    /*Search supported class driver*/
     for (uint8_t i = 0; i < hport->config.config_desc.bNumInterfaces; i++) {
         intf_desc = &hport->config.intf[i].altsetting[0].intf_desc;
 
@@ -579,10 +679,18 @@ int usbh_enumerate(struct usbh_hubport *hport)
         ret = CLASS_CONNECT(hport, i);
         if (ret >= 0) {
             hport->bus->event_handler(hport->bus->busid, hport->parent->index, hport->port, i, USBH_EVENT_INTERFACE_START);
+        } else {
+            hport->config.intf[i].class_driver = NULL;
         }
     }
 
+    goto done;
+
 errout:
+    if (hport->slot_id) {
+        usbh_xhci_free_device(hport->bus, hport);
+    }
+done:
     if (hport->raw_config_desc) {
         usb_osal_free(hport->raw_config_desc);
         hport->raw_config_desc = NULL;
@@ -592,31 +700,50 @@ errout:
 
 void usbh_hubport_release(struct usbh_hubport *hport)
 {
+    size_t flags;
+
+    flags = usb_osal_enter_critical_section();
     if (hport->connected) {
         hport->connected = false;
+        usb_osal_leave_critical_section(flags);
+
         usbh_kill_urb(&hport->ep0_urb);
-        usbh_free_devaddr(hport);
+
         for (uint8_t i = 0; i < hport->config.config_desc.bNumInterfaces; i++) {
-            if (hport->config.intf[i].class_driver && hport->config.intf[i].class_driver->disconnect) {
+            if (usbh_get_intf_data(hport, i) && hport->config.intf[i].class_driver && hport->config.intf[i].class_driver->disconnect) {
                 CLASS_DISCONNECT(hport, i);
+                hport->bus->event_handler(hport->bus->busid, hport->parent->index, hport->port, i, USBH_EVENT_INTERFACE_STOP);
             }
-            hport->bus->event_handler(hport->bus->busid, hport->parent->index, hport->port, i, USBH_EVENT_INTERFACE_STOP);
+        }
+
+        if (hport->slot_id) {
+            usbh_xhci_free_device(hport->bus, hport);
+        } else {
+            usbh_free_devaddr(hport);
         }
         hport->config.config_desc.bNumInterfaces = 0;
-        usb_osal_mutex_take(hport->mutex);
         usb_osal_mutex_delete(hport->mutex);
         USB_LOG_INFO("Device on Bus %u, Hub %u, Port %u disconnected\r\n", hport->bus->busid, hport->parent->index, hport->port);
         hport->bus->event_handler(hport->bus->busid, hport->parent->index, hport->port, USB_INTERFACE_ANY, USBH_EVENT_DEVICE_DISCONNECTED);
+    } else {
+        usb_osal_leave_critical_section(flags);
     }
 }
 
 static void usbh_bus_init(struct usbh_bus *bus, uint8_t busid, uintptr_t reg_base)
 {
+#if defined(CONFIG_USBHOST_MULT_HC)
+    const struct usbh_hc_driver *hc_driver = bus->hc_driver;
+    USB_ASSERT(hc_driver != NULL);
+#endif
+
     memset(bus, 0, sizeof(struct usbh_bus));
     bus->busid = busid;
     bus->hcd.hcd_id = busid;
     bus->hcd.reg_base = reg_base;
-
+#if defined(CONFIG_USBHOST_MULT_HC)
+    bus->hc_driver = hc_driver;
+#endif
     /* devaddr 1 is for roothub */
     bus->devgen.last = 0x7f;
 
@@ -626,18 +753,33 @@ static void usbh_bus_init(struct usbh_bus *bus, uint8_t busid, uintptr_t reg_bas
 int usbh_initialize(uint8_t busid, uintptr_t reg_base, usbh_event_handler_t event_handler)
 {
     struct usbh_bus *bus;
+    int ret;
 
-    USB_ASSERT_MSG(busid < CONFIG_USBHOST_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USBHOST_MAX_BUS);
+
+#ifdef CONFIG_USBHOST_LIBUSB
+    if (usb_slist_isempty(&g_bus_head)) {
+        ret = libusb_init(NULL);
+        if (ret < 0) {
+            return ret == LIBUSB_ERROR_BUSY ? -USB_ERR_BUSY : -USB_ERR_NOMEM;
+        }
+    }
+#endif
 
     bus = &g_usbhost_bus[busid];
 
     usbh_bus_init(bus, busid, reg_base);
 
+#ifdef CONFIG_USBHOST_LIBUSB
+    g_usbh_event_handler[busid] = event_handler && event_handler != usbh_libusb_event_handler ? event_handler : dummy_event_handler;
+    bus->event_handler = usbh_libusb_event_dispatch;
+#else
     if (event_handler) {
         bus->event_handler = event_handler;
     } else {
         bus->event_handler = dummy_event_handler;
     }
+#endif
 
 #ifdef __ARMCC_VERSION /* ARM C Compiler */
     extern const int usbh_class_info$$Base;
@@ -653,23 +795,79 @@ int usbh_initialize(uint8_t busid, uintptr_t reg_base, usbh_event_handler_t even
     usbh_class_info_table_begin = (struct usbh_class_info *)__section_begin(".usbh_class_info");
     usbh_class_info_table_end = (struct usbh_class_info *)__section_end(".usbh_class_info");
 #endif
-    usbh_hub_initialize(bus);
-    return 0;
+    ret = usbh_hub_initialize(bus);
+    if (ret < 0) {
+        usb_slist_remove(&g_bus_head, &bus->list);
+#ifdef CONFIG_USBHOST_LIBUSB
+        if (usb_slist_isempty(&g_bus_head)) {
+            libusb_exit(NULL);
+        }
+#endif
+    }
+    return ret;
 }
 
 int usbh_deinitialize(uint8_t busid)
 {
     struct usbh_bus *bus;
+    int ret;
 
-    USB_ASSERT_MSG(busid < CONFIG_USBHOST_MAX_BUS, "bus overflow\r\n");
+    USB_ASSERT(busid < CONFIG_USBHOST_MAX_BUS);
 
     bus = &g_usbhost_bus[busid];
+#if defined(CONFIG_USBHOST_MULT_HC)
+    USB_ASSERT(bus->hc_driver != NULL);
+#endif
 
-    usbh_hub_deinitialize(bus);
+    ret = usbh_hub_deinitialize(bus);
+    if (ret < 0) {
+        return ret;
+    }
 
     usb_slist_remove(&g_bus_head, &bus->list);
 
+#ifdef CONFIG_USBHOST_LIBUSB
+    if (usb_slist_isempty(&g_bus_head)) {
+        libusb_exit(NULL);
+    }
+#endif
+
     return 0;
+}
+
+static void usbh_reset_data_toggle(struct usbh_hubport *hport, const struct usb_setup_packet *setup)
+{
+    uint8_t first_intf = 0;
+    uint8_t intf_count = hport->config.config_desc.bNumInterfaces;
+    bool clear_halt = false;
+
+    if (setup->bmRequestType == (USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_ENDPOINT) &&
+        setup->bRequest == USB_REQUEST_CLEAR_FEATURE && setup->wValue == USB_FEATURE_ENDPOINT_HALT) {
+        clear_halt = true;
+    } else if (setup->bmRequestType == (USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_INTERFACE) &&
+               setup->bRequest == USB_REQUEST_SET_INTERFACE && setup->wIndex < intf_count) {
+        first_intf = (uint8_t)setup->wIndex;
+        intf_count = first_intf + 1;
+    } else if (setup->bmRequestType != (USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE) ||
+               setup->bRequest != USB_REQUEST_SET_CONFIGURATION) {
+        return;
+    }
+
+    for (uint8_t i = first_intf; i < intf_count; i++) {
+        struct usbh_interface *intf = &hport->config.intf[i];
+
+        for (uint8_t j = 0; j < CONFIG_USBHOST_MAX_INTF_ALTSETTINGS; j++) {
+            struct usbh_interface_altsetting *altsetting = &intf->altsetting[j];
+
+            for (uint8_t k = 0; k < altsetting->intf_desc.bNumEndpoints; k++) {
+                struct usbh_endpoint *ep = &altsetting->ep[k];
+
+                if (!clear_halt || ep->ep_desc.bEndpointAddress == setup->wIndex) {
+                    ep->data_toggle = 0;
+                }
+            }
+        }
+    }
 }
 
 int usbh_control_transfer(struct usbh_hubport *hport, struct usb_setup_packet *setup, uint8_t *buffer)
@@ -678,28 +876,35 @@ int usbh_control_transfer(struct usbh_hubport *hport, struct usb_setup_packet *s
     volatile uint8_t retry = 3;
     int ret;
 
-    if (!hport || !setup) {
+    if (!hport || !hport->setup || !setup) {
         return -USB_ERR_INVAL;
     }
+
+    urb = &hport->ep0_urb;
 
     if (!hport->connected) {
         return -USB_ERR_NODEV;
     }
 
-    urb = &hport->ep0_urb;
-
     usb_osal_mutex_take(hport->mutex);
 
-    usbh_print_setup(setup);
-
 resubmit:
-    usbh_control_urb_fill(urb, hport, setup, buffer, setup->wLength, CONFIG_USBHOST_CONTROL_TRANSFER_TIMEOUT, NULL, NULL);
+    *hport->setup = *setup;
+    usbh_print_setup(hport->setup);
+
+    usbh_control_urb_fill(urb, hport, hport->setup, buffer, hport->setup->wLength, CONFIG_USBHOST_CONTROL_TRANSFER_TIMEOUT, NULL, NULL);
     ret = usbh_submit_urb(urb);
     if (ret == 0) {
         ret = urb->actual_length;
+        if (ret < (int)sizeof(struct usb_setup_packet)) {
+            ret = -USB_ERR_IO;
+        } else {
+            ret -= (int)sizeof(struct usb_setup_packet);
+            usbh_reset_data_toggle(hport, hport->setup);
+        }
     }
 
-    if (ret < 0 && (ret != -USB_ERR_TIMEOUT)) {
+    if (ret < 0 && (ret != -USB_ERR_TIMEOUT) && hport->connected) {
         retry--;
         if (retry > 0) {
             USB_LOG_WRN("Control transfer failed, errorcode %d, retrying...\r\n", ret);
@@ -713,54 +918,103 @@ resubmit:
 
 int usbh_get_string_desc(struct usbh_hubport *hport, uint8_t index, uint8_t *output, uint16_t output_len)
 {
-    struct usb_setup_packet *setup = hport->setup;
+    struct usb_setup_packet setup;
     int ret;
     uint8_t *src;
-    uint8_t *dst;
     uint16_t len;
-    uint16_t i = 2;
-    uint16_t j = 0;
 
     /* Get Manufacturer string */
-    setup->bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = USB_REQUEST_GET_DESCRIPTOR;
-    setup->wValue = (uint16_t)((USB_DESCRIPTOR_TYPE_STRING << 8) | index);
-    setup->wIndex = 0x0409;
-    setup->wLength = 255;
+    setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = USB_REQUEST_GET_DESCRIPTOR;
+    setup.wValue = (uint16_t)((USB_DESCRIPTOR_TYPE_STRING << 8) | index);
+    setup.wIndex = 0x0409;
+    setup.wLength = MIN(255, CONFIG_USBHOST_REQUEST_BUFFER_LEN);
 
-    ret = usbh_control_transfer(hport, setup, ep0_request_buffer[hport->bus->busid]);
+    ret = usbh_control_transfer(hport, &setup, ep0_request_buffer[hport->bus->busid]);
     if (ret < 0) {
         return ret;
     }
 
     src = ep0_request_buffer[hport->bus->busid];
-    dst = output;
-    len = src[0];
+    if (ret < 2 || src[1] != USB_DESCRIPTOR_TYPE_STRING || src[0] != ret || (src[0] & 1)) {
+        return -USB_ERR_IO;
+    }
 
-    if (((len - 2) / 2) > output_len) {
+    len = (src[0] - 2) / 2;
+    if (len > output_len) {
         return -USB_ERR_NOMEM;
     }
 
-    while (i < len) {
-        dst[j] = src[i];
-        i += 2;
-        j++;
+    memset(output, 0, output_len);
+    for (uint16_t i = 0; i < len; i++) {
+        output[i] = src[2 + 2 * i];
     }
-
     return 0;
 }
 
 int usbh_set_interface(struct usbh_hubport *hport, uint8_t intf, uint8_t altsetting)
 {
-    struct usb_setup_packet *setup = hport->setup;
+    struct usb_setup_packet setup;
 
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_INTERFACE;
-    setup->bRequest = USB_REQUEST_SET_INTERFACE;
-    setup->wValue = altsetting;
-    setup->wIndex = intf;
-    setup->wLength = 0;
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_INTERFACE;
+    setup.bRequest = USB_REQUEST_SET_INTERFACE;
+    setup.wValue = altsetting;
+    setup.wIndex = intf;
+    setup.wLength = 0;
 
-    return usbh_control_transfer(hport, setup, NULL);
+    return usbh_control_transfer(hport, &setup, NULL);
+}
+
+int usbh_endpoint_set_halt(struct usbh_hubport *hport, uint8_t ep_addr)
+{
+    struct usb_setup_packet setup;
+
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_ENDPOINT;
+    setup.bRequest = USB_REQUEST_SET_FEATURE;
+    setup.wValue = USB_FEATURE_ENDPOINT_HALT;
+    setup.wIndex = ep_addr;
+    setup.wLength = 0;
+
+    return usbh_control_transfer(hport, &setup, NULL);
+}
+
+int usbh_endpoint_clear_halt(struct usbh_hubport *hport, uint8_t ep_addr)
+{
+    struct usb_setup_packet setup;
+
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_ENDPOINT;
+    setup.bRequest = USB_REQUEST_CLEAR_FEATURE;
+    setup.wValue = USB_FEATURE_ENDPOINT_HALT;
+    setup.wIndex = ep_addr;
+    setup.wLength = 0;
+
+    return usbh_control_transfer(hport, &setup, NULL);
+}
+
+int usbh_device_set_feature(struct usbh_hubport *hport, uint16_t feature)
+{
+    struct usb_setup_packet setup;
+
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = USB_REQUEST_SET_FEATURE;
+    setup.wValue = feature;
+    setup.wIndex = 0;
+    setup.wLength = 0;
+
+    return usbh_control_transfer(hport, &setup, NULL);
+}
+
+int usbh_device_clear_feature(struct usbh_hubport *hport, uint16_t feature)
+{
+    struct usb_setup_packet setup;
+
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_STANDARD | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = USB_REQUEST_CLEAR_FEATURE;
+    setup.wValue = feature;
+    setup.wIndex = 0;
+    setup.wLength = 0;
+
+    return usbh_control_transfer(hport, &setup, NULL);
 }
 
 static void *usbh_list_all_interface_name(struct usbh_hub *hub, const char *devname)
@@ -774,11 +1028,11 @@ static void *usbh_list_all_interface_name(struct usbh_hub *hub, const char *devn
         if (hport->connected) {
             for (uint8_t itf = 0; itf < hport->config.config_desc.bNumInterfaces; itf++) {
                 if (hport->config.intf[itf].class_driver && hport->config.intf[itf].class_driver->driver_name) {
-                    if ((strncmp(hport->config.intf[itf].devname, devname, CONFIG_USBHOST_DEV_NAMELEN) == 0) && hport->config.intf[itf].priv)
-                        return hport->config.intf[itf].priv;
+                    if ((strncmp(hport->config.intf[itf].devname, devname, CONFIG_USBHOST_DEV_NAMELEN) == 0) && usbh_get_intf_data(hport, itf))
+                        return usbh_get_intf_data(hport, itf);
 
                     if (strcmp(hport->config.intf[itf].class_driver->driver_name, "hub") == 0) {
-                        hub_next = hport->config.intf[itf].priv;
+                        hub_next = usbh_get_intf_data(hport, itf);
 
                         if (hub_next && hub_next->connected) {
                             priv = usbh_list_all_interface_name(hub_next, devname);
@@ -800,6 +1054,9 @@ static struct usbh_hubport *usbh_list_all_hubport(struct usbh_hub *hub, uint8_t 
     struct usbh_hub *hub_next;
 
     if (hub->index == hub_index) {
+        if (hub_port == 0 || hub_port > hub->nports) {
+            return NULL;
+        }
         hport = &hub->child[hub_port - 1];
         if (hport->connected) {
             return hport;
@@ -813,12 +1070,12 @@ static struct usbh_hubport *usbh_list_all_hubport(struct usbh_hub *hub, uint8_t 
                 for (uint8_t itf = 0; itf < hport->config.config_desc.bNumInterfaces; itf++) {
                     if (hport->config.intf[itf].class_driver && hport->config.intf[itf].class_driver->driver_name) {
                         if (strcmp(hport->config.intf[itf].class_driver->driver_name, "hub") == 0) {
-                            hub_next = hport->config.intf[itf].priv;
+                            hub_next = usbh_get_intf_data(hport, itf);
 
                             if (hub_next && hub_next->connected) {
-                                hport = usbh_list_all_hubport(hub_next, hub_index, hub_port);
-                                if (hport) {
-                                    return hport;
+                                struct usbh_hubport *hport_next = usbh_list_all_hubport(hub_next, hub_index, hub_port);
+                                if (hport_next) {
+                                    return hport_next;
                                 }
                             }
                         }
@@ -860,6 +1117,8 @@ struct usbh_hubport *usbh_find_hubport(uint8_t busid, uint8_t hub_index, uint8_t
     struct usbh_bus *bus;
     struct usbh_hubport *hport;
     size_t flags;
+
+    USB_ASSERT(busid < CONFIG_USBHOST_MAX_BUS);
 
     flags = usb_osal_enter_critical_section();
 
@@ -995,10 +1254,9 @@ static void usbh_list_device(struct usbh_hub *hub, bool astree, bool verbose, in
     for (uint8_t port = 0; port < hub->nports; port++) {
         hport = &hub->child[port];
         if (hport->connected) {
-            ret = 0;
             if (hport->device_desc.iManufacturer) {
                 memset(imbuf, 0, sizeof(imbuf));
-                ret = usbh_get_string_desc(hport, hport->device_desc.iManufacturer, imbuf, sizeof(imbuf));
+                ret = usbh_get_string_desc(hport, hport->device_desc.iManufacturer, imbuf, sizeof(imbuf) - 1);
                 if (ret == 0) {
                     imvalid = true;
                 }
@@ -1006,7 +1264,7 @@ static void usbh_list_device(struct usbh_hub *hub, bool astree, bool verbose, in
 
             if (hport->device_desc.iProduct) {
                 memset(ipbuf, 0, sizeof(ipbuf));
-                ret = usbh_get_string_desc(hport, hport->device_desc.iProduct, ipbuf, sizeof(ipbuf));
+                ret = usbh_get_string_desc(hport, hport->device_desc.iProduct, ipbuf, sizeof(ipbuf) - 1);
                 if (ret == 0) {
                     ipvalid = true;
                 }
@@ -1050,7 +1308,7 @@ static void usbh_list_device(struct usbh_hub *hub, bool astree, bool verbose, in
                     }
 
                     if (!strcmp(hport->config.intf[intf].class_driver->driver_name, "hub")) {
-                        hub_next = hport->config.intf[intf].priv;
+                        hub_next = usbh_get_intf_data(hport, intf);
 
                         if (hub_next && hub_next->connected) {
                             usbh_list_device(hub_next, astree, verbose, dev_addr, vid, pid);
@@ -1216,3 +1474,125 @@ __WEAK uint8_t usbh_get_hport_active_config_index(struct usbh_hubport *hport)
 
     return 0; // Default to configuration index 0
 }
+
+#if !defined(CONFIG_USBHOST_MULT_HC)
+__WEAK int usbh_xhci_alloc_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    ARG_UNUSED(bus);
+    ARG_UNUSED(hport);
+
+    return 0;
+}
+
+__WEAK int usbh_xhci_free_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    ARG_UNUSED(bus);
+    ARG_UNUSED(hport);
+
+    return -USB_ERR_NOTSUPP;
+}
+
+__WEAK int usbh_xhci_address_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    ARG_UNUSED(bus);
+    ARG_UNUSED(hport);
+
+    return -USB_ERR_NOTSUPP;
+}
+
+#else
+void usbh_register_hc_driver(uint8_t busid, const struct usbh_hc_driver *driver)
+{
+    USB_ASSERT(busid < CONFIG_USBHOST_MAX_BUS);
+    USB_ASSERT(driver != NULL);
+
+    g_usbhost_bus[busid].hc_driver = driver;
+}
+
+int usb_hc_init(struct usbh_bus *bus)
+{
+    if (bus && bus->hc_driver && bus->hc_driver->init) {
+        return bus->hc_driver->init(bus);
+    } else {
+        return -USB_ERR_INVAL;
+    }
+}
+
+int usb_hc_deinit(struct usbh_bus *bus)
+{
+    if (bus && bus->hc_driver && bus->hc_driver->deinit) {
+        return bus->hc_driver->deinit(bus);
+    } else {
+        return -USB_ERR_INVAL;
+    }
+}
+
+uint16_t usbh_get_frame_number(struct usbh_bus *bus)
+{
+    if (bus && bus->hc_driver && bus->hc_driver->get_frame_number) {
+        return bus->hc_driver->get_frame_number(bus);
+    } else {
+        return 0;
+    }
+}
+
+int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, uint8_t *buf)
+{
+    if (bus && bus->hc_driver && bus->hc_driver->roothub_control) {
+        return bus->hc_driver->roothub_control(bus, setup, buf);
+    } else {
+        return -USB_ERR_INVAL;
+    }
+}
+
+int usbh_submit_urb(struct usbh_urb *urb)
+{
+    if (urb && urb->hport && urb->hport->bus && urb->hport->bus->hc_driver && urb->hport->bus->hc_driver->submit_urb) {
+        return urb->hport->bus->hc_driver->submit_urb(urb);
+    } else {
+        return -USB_ERR_INVAL;
+    }
+}
+
+int usbh_kill_urb(struct usbh_urb *urb)
+{
+    if (urb && urb->hport && urb->hport->bus && urb->hport->bus->hc_driver && urb->hport->bus->hc_driver->kill_urb) {
+        return urb->hport->bus->hc_driver->kill_urb(urb);
+    } else {
+        return -USB_ERR_INVAL;
+    }
+}
+
+int usbh_xhci_alloc_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    if (bus && bus->hc_driver && bus->hc_driver->alloc_device) {
+        return bus->hc_driver->alloc_device(bus, hport);
+    }
+    return 0;
+}
+
+int usbh_xhci_free_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    if (bus && bus->hc_driver && bus->hc_driver->free_device) {
+        return bus->hc_driver->free_device(bus, hport);
+    }
+    return -USB_ERR_NOTSUPP;
+}
+
+int usbh_xhci_address_device(struct usbh_bus *bus, struct usbh_hubport *hport)
+{
+    if (bus && bus->hc_driver && bus->hc_driver->address_device) {
+        return bus->hc_driver->address_device(bus, hport);
+    }
+    return -USB_ERR_NOTSUPP;
+}
+
+void USBH_IRQHandler(uint8_t busid)
+{
+    USB_ASSERT(busid < CONFIG_USBHOST_MAX_BUS);
+
+    if (g_usbhost_bus[busid].hc_driver && g_usbhost_bus[busid].hc_driver->irq_handler) {
+        g_usbhost_bus[busid].hc_driver->irq_handler(busid);
+    }
+}
+#endif

@@ -8,11 +8,33 @@
 #include "usb_hc_ohci.h"
 #endif
 
+#if defined(CONFIG_USBHOST_MULT_HC)
+#define usb_hc_init           usbh_ehci_hc_init
+#define usb_hc_deinit         usbh_ehci_hc_deinit
+#define usbh_get_frame_number usbh_ehci_get_frame_number
+#define usbh_roothub_control  usbh_ehci_roothub_control
+#define usbh_submit_urb       usbh_ehci_submit_urb
+#define usbh_kill_urb         usbh_ehci_kill_urb
+#define USBH_IRQHandler       usbh_ehci_irq_handler
+
+int usbh_ehci_kill_urb(struct usbh_urb *urb);
+#endif
+
 #define EHCI_TUNE_CERR    3 /* 0-3 qtd retries; 0 == don't stop */
 #define EHCI_TUNE_RL_HS   4 /* nak throttle; see 4.9 */
 #define EHCI_TUNE_RL_TT   0
 #define EHCI_TUNE_MULT_HS 1 /* 1-3 transactions/uframe; 4.10.3 */
 #define EHCI_TUNE_MULT_TT 1
+
+#define EHCI_QTD_MAX_XFER_SIZE 0x4000
+
+#if CONFIG_USB_EHCI_FRAME_LIST_SIZE == 1024
+#define EHCI_PERIODIC_QH_NUM 11
+#elif CONFIG_USB_EHCI_FRAME_LIST_SIZE == 512
+#define EHCI_PERIODIC_QH_NUM 10
+#else
+#define EHCI_PERIODIC_QH_NUM 9
+#endif
 
 struct ehci_hcd g_ehci_hcd[CONFIG_USBHOST_MAX_BUS];
 
@@ -22,7 +44,7 @@ USB_NOCACHE_RAM_SECTION struct ehci_qtd_hw ehci_qtd_pool[CONFIG_USBHOST_MAX_BUS]
 /* The head of the asynchronous queue */
 USB_NOCACHE_RAM_SECTION struct ehci_qh_hw g_async_qh_head[CONFIG_USBHOST_MAX_BUS];
 /* The head of the periodic queue */
-USB_NOCACHE_RAM_SECTION struct ehci_qh_hw g_periodic_qh_head[CONFIG_USBHOST_MAX_BUS];
+USB_NOCACHE_RAM_SECTION struct ehci_qh_hw g_periodic_qh_head[CONFIG_USBHOST_MAX_BUS][EHCI_PERIODIC_QH_NUM];
 
 /* The frame list */
 USB_NOCACHE_RAM_SECTION uint32_t g_framelist[CONFIG_USBHOST_MAX_BUS][USB_ALIGN_UP(CONFIG_USB_EHCI_FRAME_LIST_SIZE, 1024)] __attribute__((aligned(4096)));
@@ -54,16 +76,51 @@ static struct ehci_qtd_hw *ehci_qtd_alloc(struct usbh_bus *bus)
     return NULL;
 }
 
-static void ehci_qtd_free(struct usbh_bus *bus, struct ehci_qtd_hw *qtd)
+static void ehci_qtd_free(struct ehci_qtd_hw *qtd)
 {
     size_t flags;
-
-    (void)bus;
 
     flags = usb_osal_enter_critical_section();
     qtd->inuse = false;
     qtd->urb = NULL;
     usb_osal_leave_critical_section(flags);
+}
+
+static void ehci_qtd_free_list(struct ehci_qtd_hw *qtd)
+{
+    struct ehci_qtd_hw *next;
+
+    while (qtd) {
+        next = EHCI_ADDR2QTD(qtd->hw.next_qtd);
+        ehci_qtd_free(qtd);
+        qtd = next;
+    }
+}
+
+static struct ehci_qtd_hw *ehci_qtd_alloc_list(struct usbh_bus *bus, uint32_t count)
+{
+    struct ehci_qtd_hw *first_qtd = NULL;
+    struct ehci_qtd_hw *last_qtd = NULL;
+    struct ehci_qtd_hw *qtd;
+
+    if (count > CONFIG_USB_EHCI_QTD_NUM) {
+        return NULL;
+    }
+
+    for (uint32_t i = 0; i < count; i++) {
+        qtd = ehci_qtd_alloc(bus);
+        if (!qtd) {
+            ehci_qtd_free_list(first_qtd);
+            return NULL;
+        }
+        if (last_qtd) {
+            last_qtd->hw.next_qtd = EHCI_PTR2ADDR(qtd);
+        } else {
+            first_qtd = qtd;
+        }
+        last_qtd = qtd;
+    }
+    return first_qtd;
 }
 
 static struct ehci_qh_hw *ehci_qh_alloc(struct usbh_bus *bus)
@@ -84,7 +141,6 @@ static struct ehci_qh_hw *ehci_qh_alloc(struct usbh_bus *bus)
             qh->hw.overlay.alt_next_qtd = QTD_LIST_END;
             qh->urb = NULL;
             qh->first_qtd = QTD_LIST_END;
-            qh->remove_in_iaad = 0;
 
             return qh;
         }
@@ -93,25 +149,31 @@ static struct ehci_qh_hw *ehci_qh_alloc(struct usbh_bus *bus)
     return NULL;
 }
 
-static void ehci_qh_free(struct usbh_bus *bus, struct ehci_qh_hw *qh)
+static void ehci_qh_free_qtds(struct ehci_qh_hw *qh)
 {
-    struct ehci_qtd_hw *qtd;
+    qh->hw.curr_qtd = 0;
+    qh->hw.overlay.next_qtd = QTD_LIST_END;
+    qh->hw.overlay.alt_next_qtd = QTD_LIST_END;
+    qh->hw.overlay.token = QTD_TOKEN_STATUS_HALTED;
+#if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE)
+    usb_dcache_clean((uintptr_t)&qh->hw, USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE));
+#endif
+    ehci_qtd_free_list(EHCI_ADDR2QTD(qh->first_qtd));
+
+    qh->first_qtd = QTD_LIST_END;
+}
+
+static void ehci_qh_free(struct ehci_qh_hw *qh)
+{
     size_t flags;
 
     flags = usb_osal_enter_critical_section();
+    ehci_qh_free_qtds(qh);
     if (qh->urb) {
         qh->urb->hcpriv = NULL;
         qh->urb = NULL;
     }
-    qtd = EHCI_ADDR2QTD(qh->first_qtd);
-
-    while (qtd) {
-        ehci_qtd_free(bus, qtd);
-        qtd = EHCI_ADDR2QTD(qtd->hw.next_qtd);
-    }
-
     qh->inuse = false;
-    qh->first_qtd = QTD_LIST_END;
     usb_osal_leave_critical_section(flags);
 }
 
@@ -126,7 +188,7 @@ static inline void usb_ehci_qh_qtd_flush(struct ehci_qh_hw *qh)
         usb_dcache_clean((uintptr_t)&qtd->hw, CONFIG_USB_EHCI_ALIGN_SIZE);
         qtd = EHCI_ADDR2QTD(qtd->hw.next_qtd);
     }
-    usb_dcache_clean((uintptr_t)&qh->hw, CONFIG_USB_EHCI_ALIGN_SIZE);
+    usb_dcache_clean((uintptr_t)&qh->hw, USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE));
 }
 #else
 #define usb_ehci_qh_qtd_flush(qh)
@@ -137,15 +199,9 @@ static inline void ehci_qh_add_head(struct ehci_qh_hw *head, struct ehci_qh_hw *
     n->hw.hlp = head->hw.hlp;
     usb_ehci_qh_qtd_flush(n);
 
-    if (n->urb->setup) {
-        usb_dcache_clean((uintptr_t)n->urb->setup, USB_ALIGN_UP(8, CONFIG_USB_ALIGN_SIZE));
-    }
-
-    usb_dcache_flush((uintptr_t)n->urb->transfer_buffer, USB_ALIGN_UP(n->urb->transfer_buffer_length, CONFIG_USB_ALIGN_SIZE));
-
     head->hw.hlp = QH_HLP_QH(n);
 #if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE)
-    usb_dcache_clean((uintptr_t)&head->hw, CONFIG_USB_EHCI_ALIGN_SIZE);
+    usb_dcache_clean((uintptr_t)&head->hw, USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE));
 #endif
 }
 
@@ -158,33 +214,48 @@ static inline void ehci_qh_remove(struct ehci_qh_hw *head, struct ehci_qh_hw *n)
     }
 
     if (tmp) {
+#if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE)
+        usb_dcache_invalidate((uintptr_t)&n->hw, USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE));
+        usb_dcache_invalidate((uintptr_t)&tmp->hw, USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE));
+#endif
         tmp->hw.hlp = n->hw.hlp;
 #if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE)
-        usb_dcache_clean((uintptr_t)&tmp->hw, CONFIG_USB_EHCI_ALIGN_SIZE);
+        usb_dcache_clean((uintptr_t)&tmp->hw, USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE));
 #endif
     }
 }
 
 static int ehci_caculate_smask(int binterval)
 {
-    int order, interval;
-
-    interval = 1;
-    while (binterval > 1) {
-        interval *= 2;
-        binterval--;
-    }
-
-    if (interval < 2) /* interval 1 */
+    if (binterval <= 1) {
         return 0xFF;
-    if (interval < 4) /* interval 2 */
-        return 0x55;
-    if (interval < 8) /* interval 4 */
-        return 0x22;
-    for (order = 0; (interval > 1); order++) {
-        interval >>= 1;
     }
-    return (0x1 << (order % 8));
+    if (binterval == 2) {
+        return 0x55;
+    }
+    if (binterval == 3) {
+        return 0x22;
+    }
+    return 0x01;
+}
+
+static struct ehci_qh_hw *ehci_periodic_qh_head(struct usbh_bus *bus, struct usbh_urb *urb)
+{
+    unsigned int order = 0;
+    unsigned int interval = urb->ep->ep_desc.bInterval;
+
+    if (urb->hport->speed == USB_SPEED_HIGH) {
+        order = interval > 4 ? interval - 4 : 0;
+    } else {
+        while (interval > 1) {
+            interval >>= 1;
+            order++;
+        }
+    }
+    if (order >= EHCI_PERIODIC_QH_NUM) {
+        order = EHCI_PERIODIC_QH_NUM - 1;
+    }
+    return &g_periodic_qh_head[bus->hcd.hcd_id][order];
 }
 
 static void ehci_qh_fill(struct ehci_qh_hw *qh,
@@ -288,9 +359,7 @@ static void ehci_qtd_bpl_fill(struct ehci_qtd_hw *qtd, uint32_t bufaddr, size_t 
     qtd->hw.bpl[0] = bufaddr;
     rest = 0x1000 - (bufaddr & 0xfff);
 
-    if (buflen < rest) {
-        rest = buflen;
-    } else {
+    if (buflen > rest) {
         bufaddr += 0x1000;
         bufaddr &= ~0x0fff;
 
@@ -329,29 +398,28 @@ static void ehci_qtd_fill(struct ehci_qtd_hw *qtd, uint32_t bufaddr, size_t bufl
     qtd->length = buflen;
 }
 
-static struct ehci_qh_hw *ehci_control_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, struct usb_setup_packet *setup, uint8_t *buffer, uint32_t buflen)
+static void ehci_qtd_bind_urb(struct ehci_qtd_hw *qtd, struct usbh_urb *urb)
 {
-    struct ehci_qh_hw *qh = NULL;
-    struct ehci_qtd_hw *qtd_setup = NULL;
-    struct ehci_qtd_hw *qtd_data = NULL;
-    struct ehci_qtd_hw *qtd_status = NULL;
+    while (qtd) {
+        qtd->urb = urb;
+        qtd = EHCI_ADDR2QTD(qtd->hw.next_qtd);
+    }
+}
+
+static void ehci_control_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, struct usb_setup_packet *setup, uint8_t *buffer, uint32_t buflen)
+{
+    struct ehci_qh_hw *qh = (struct ehci_qh_hw *)urb->hcpriv;
+    struct ehci_qtd_hw *qtd_setup = EHCI_ADDR2QTD(qh->first_qtd);
+    struct ehci_qtd_hw *qtd_data = EHCI_ADDR2QTD(qtd_setup->hw.next_qtd);
+    struct ehci_qtd_hw *qtd_status = setup->wLength ? EHCI_ADDR2QTD(qtd_data->hw.next_qtd) : qtd_data;
     uint32_t token;
     size_t flags;
 
-    qh = ehci_qh_alloc(bus);
-    if (qh == NULL) {
-        return NULL;
-    }
-
-    qtd_setup = ehci_qtd_alloc(bus);
-    qtd_status = ehci_qtd_alloc(bus);
-    USB_ASSERT_MSG(qtd_setup && qtd_status, "ctrl qtd alloc failed");
-
     ehci_qh_fill(qh,
                  urb->hport->dev_addr,
-                 urb->ep->bEndpointAddress,
-                 USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes),
-                 USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize),
+                 urb->ep->ep_desc.bEndpointAddress,
+                 USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes),
+                 USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize),
                  0,
                  0,
                  urb->hport->speed,
@@ -365,13 +433,9 @@ static struct ehci_qh_hw *ehci_control_urb_init(struct usbh_bus *bus, struct usb
             ((uint32_t)8 << QTD_TOKEN_NBYTES_SHIFT);
 
     ehci_qtd_fill(qtd_setup, (uintptr_t)setup, 8, token);
-    qtd_setup->urb = urb;
 
     /* fill data qtd */
     if (setup->wLength > 0) {
-        qtd_data = ehci_qtd_alloc(bus);
-        USB_ASSERT_MSG(qtd_data, "ctrl qtd alloc failed");
-
         if ((setup->bmRequestType & 0x80) == 0x80) {
             token = QTD_TOKEN_PID_IN;
         } else {
@@ -384,11 +448,6 @@ static struct ehci_qh_hw *ehci_control_urb_init(struct usbh_bus *bus, struct usb
                  ((uint32_t)buflen << QTD_TOKEN_NBYTES_SHIFT);
 
         ehci_qtd_fill(qtd_data, (uintptr_t)buffer, buflen, token);
-        qtd_data->urb = urb;
-        qtd_setup->hw.next_qtd = EHCI_PTR2ADDR(qtd_data);
-        qtd_data->hw.next_qtd = EHCI_PTR2ADDR(qtd_status);
-    } else {
-        qtd_setup->hw.next_qtd = EHCI_PTR2ADDR(qtd_status);
     }
 
     /* fill status qtd */
@@ -404,68 +463,57 @@ static struct ehci_qh_hw *ehci_control_urb_init(struct usbh_bus *bus, struct usb
              ((uint32_t)0 << QTD_TOKEN_NBYTES_SHIFT);
 
     ehci_qtd_fill(qtd_status, 0, 0, token);
-    qtd_status->urb = urb;
-    qtd_status->hw.next_qtd = QTD_LIST_END;
-
-    /* update qh first qtd */
-    qh->hw.curr_qtd = EHCI_PTR2ADDR(qtd_setup);
-    qh->hw.overlay.next_qtd = EHCI_PTR2ADDR(qtd_setup);
-
-    /* record qh first qtd */
-    qh->first_qtd = EHCI_PTR2ADDR(qtd_setup);
 
     flags = usb_osal_enter_critical_section();
 
-    qh->urb = urb;
-    urb->hcpriv = qh;
-    /* add qh into async list */
-    ehci_qh_add_head(&g_async_qh_head[bus->hcd.hcd_id], qh);
+    /* update qh first qtd */
+    ehci_qtd_bind_urb(qtd_setup, urb);
+    qh->hw.curr_qtd = qh->first_qtd;
+    qh->hw.overlay.next_qtd = qh->first_qtd;
+    qh->hw.overlay.token = 0;
+
+    if (!qh->urb) {
+        qh->urb = urb;
+        ehci_qh_add_head(&g_async_qh_head[bus->hcd.hcd_id], qh);
+    } else {
+        usb_ehci_qh_qtd_flush(qh);
+    }
 
     EHCI_HCOR->usbcmd |= EHCI_USBCMD_ASEN;
 
     usb_osal_leave_critical_section(flags);
-    return qh;
 }
 
-static struct ehci_qh_hw *ehci_bulk_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, uint8_t *buffer, uint32_t buflen)
+static void ehci_bulk_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, uint8_t *buffer, uint32_t buflen)
 {
-    struct ehci_qh_hw *qh = NULL;
-    struct ehci_qtd_hw *qtd = NULL;
-    struct ehci_qtd_hw *first_qtd = NULL;
-    struct ehci_qtd_hw *prev_qtd = NULL;
+    struct ehci_qh_hw *qh = (struct ehci_qh_hw *)urb->hcpriv;
+    struct ehci_qtd_hw *first_qtd = EHCI_ADDR2QTD(qh->first_qtd);
+    struct ehci_qtd_hw *qtd;
     uint32_t xfer_len = 0;
     uint32_t token;
     size_t flags;
 
-    qh = ehci_qh_alloc(bus);
-    if (qh == NULL) {
-        return NULL;
-    }
-
     ehci_qh_fill(qh,
                  urb->hport->dev_addr,
-                 urb->ep->bEndpointAddress,
-                 USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes),
-                 USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize),
+                 urb->ep->ep_desc.bEndpointAddress,
+                 USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes),
+                 USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize),
                  0,
                  0,
                  urb->hport->speed,
                  urb->hport->parent->hub_addr,
                  urb->hport->port);
 
-    while (1) {
-        qtd = ehci_qtd_alloc(bus);
-        USB_ASSERT_MSG(qtd, "bulk qtd alloc failed");
-
-        if (buflen > 0x4000) {
-            xfer_len = 0x4000;
-            buflen -= 0x4000;
+    for (qtd = first_qtd; qtd; qtd = EHCI_ADDR2QTD(qtd->hw.next_qtd)) {
+        if (buflen > EHCI_QTD_MAX_XFER_SIZE) {
+            xfer_len = EHCI_QTD_MAX_XFER_SIZE;
+            buflen -= EHCI_QTD_MAX_XFER_SIZE;
         } else {
             xfer_len = buflen;
             buflen = 0;
         }
 
-        if (urb->ep->bEndpointAddress & 0x80) {
+        if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
             token = QTD_TOKEN_PID_IN;
         } else {
             token = QTD_TOKEN_PID_OUT;
@@ -480,88 +528,59 @@ static struct ehci_qh_hw *ehci_bulk_urb_init(struct usbh_bus *bus, struct usbh_u
         }
 
         ehci_qtd_fill(qtd, (uintptr_t)buffer, xfer_len, token);
-        qtd->urb = urb;
-        qtd->hw.next_qtd = QTD_LIST_END;
         buffer += xfer_len;
-
-        if (prev_qtd) {
-            prev_qtd->hw.next_qtd = EHCI_PTR2ADDR(qtd);
-        } else {
-            first_qtd = qtd;
-        }
-        prev_qtd = qtd;
-
-        if (buflen == 0) {
-            break;
-        }
     }
-
-    /* update qh first qtd */
-    qh->hw.curr_qtd = EHCI_PTR2ADDR(first_qtd);
-    qh->hw.overlay.next_qtd = EHCI_PTR2ADDR(first_qtd);
-
-    /* update data toggle */
-    if (urb->data_toggle) {
-        qh->hw.overlay.token = QTD_TOKEN_TOGGLE;
-    } else {
-        qh->hw.overlay.token = 0;
-    }
-
-    /* record qh first qtd */
-    qh->first_qtd = EHCI_PTR2ADDR(first_qtd);
 
     flags = usb_osal_enter_critical_section();
 
-    qh->urb = urb;
-    urb->hcpriv = qh;
-    /* add qh into async list */
-    ehci_qh_add_head(&g_async_qh_head[bus->hcd.hcd_id], qh);
+    /* update qh first qtd */
+    ehci_qtd_bind_urb(first_qtd, urb);
+    qh->hw.curr_qtd = qh->first_qtd;
+    qh->hw.overlay.next_qtd = qh->first_qtd;
+    qh->hw.overlay.token = urb->ep->data_toggle ? QTD_TOKEN_TOGGLE : 0;
+
+    if (!qh->urb) {
+        qh->urb = urb;
+        ehci_qh_add_head(&g_async_qh_head[bus->hcd.hcd_id], qh);
+    } else {
+        usb_ehci_qh_qtd_flush(qh);
+    }
 
     EHCI_HCOR->usbcmd |= EHCI_USBCMD_ASEN;
 
     usb_osal_leave_critical_section(flags);
-    return qh;
 }
 
-static struct ehci_qh_hw *ehci_intr_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, uint8_t *buffer, uint32_t buflen)
+static void ehci_intr_urb_init(struct usbh_bus *bus, struct usbh_urb *urb, uint8_t *buffer, uint32_t buflen)
 {
-    struct ehci_qh_hw *qh = NULL;
-    struct ehci_qtd_hw *qtd = NULL;
-    struct ehci_qtd_hw *first_qtd = NULL;
-    struct ehci_qtd_hw *prev_qtd = NULL;
+    struct ehci_qh_hw *qh = (struct ehci_qh_hw *)urb->hcpriv;
+    struct ehci_qtd_hw *first_qtd = EHCI_ADDR2QTD(qh->first_qtd);
+    struct ehci_qtd_hw *qtd;
     uint32_t xfer_len = 0;
     uint32_t token;
     size_t flags;
 
-    qh = ehci_qh_alloc(bus);
-    if (qh == NULL) {
-        return NULL;
-    }
-
     ehci_qh_fill(qh,
                  urb->hport->dev_addr,
-                 urb->ep->bEndpointAddress,
-                 USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes),
-                 USB_GET_MAXPACKETSIZE(urb->ep->wMaxPacketSize),
-                 USB_GET_MULT(urb->ep->wMaxPacketSize) + 1,
-                 urb->ep->bInterval,
+                 urb->ep->ep_desc.bEndpointAddress,
+                 USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes),
+                 USB_GET_MAXPACKETSIZE(urb->ep->ep_desc.wMaxPacketSize),
+                 USB_GET_MULT(urb->ep->ep_desc.wMaxPacketSize) + 1,
+                 urb->ep->ep_desc.bInterval,
                  urb->hport->speed,
                  urb->hport->parent->hub_addr,
                  urb->hport->port);
 
-    while (1) {
-        qtd = ehci_qtd_alloc(bus);
-        USB_ASSERT_MSG(qtd, "intr qtd alloc failed");
-
-        if (buflen > 0x4000) {
-            xfer_len = 0x4000;
-            buflen -= 0x4000;
+    for (qtd = first_qtd; qtd; qtd = EHCI_ADDR2QTD(qtd->hw.next_qtd)) {
+        if (buflen > EHCI_QTD_MAX_XFER_SIZE) {
+            xfer_len = EHCI_QTD_MAX_XFER_SIZE;
+            buflen -= EHCI_QTD_MAX_XFER_SIZE;
         } else {
             xfer_len = buflen;
             buflen = 0;
         }
 
-        if (urb->ep->bEndpointAddress & 0x80) {
+        if (urb->ep->ep_desc.bEndpointAddress & 0x80) {
             token = QTD_TOKEN_PID_IN;
         } else {
             token = QTD_TOKEN_PID_OUT;
@@ -576,61 +595,57 @@ static struct ehci_qh_hw *ehci_intr_urb_init(struct usbh_bus *bus, struct usbh_u
         }
 
         ehci_qtd_fill(qtd, (uintptr_t)buffer, xfer_len, token);
-        qtd->urb = urb;
-        qtd->hw.next_qtd = QTD_LIST_END;
         buffer += xfer_len;
-
-        if (prev_qtd) {
-            prev_qtd->hw.next_qtd = EHCI_PTR2ADDR(qtd);
-        } else {
-            first_qtd = qtd;
-        }
-        prev_qtd = qtd;
-
-        if (buflen == 0) {
-            break;
-        }
     }
-
-    /* update qh first qtd */
-    qh->hw.curr_qtd = EHCI_PTR2ADDR(first_qtd);
-    qh->hw.overlay.next_qtd = EHCI_PTR2ADDR(first_qtd);
-
-    /* update data toggle */
-    if (urb->data_toggle) {
-        qh->hw.overlay.token = QTD_TOKEN_TOGGLE;
-    } else {
-        qh->hw.overlay.token = 0;
-    }
-
-    /* record qh first qtd */
-    qh->first_qtd = EHCI_PTR2ADDR(first_qtd);
 
     flags = usb_osal_enter_critical_section();
 
-    qh->urb = urb;
-    urb->hcpriv = qh;
-    /* add qh into periodic list */
-    ehci_qh_add_head(&g_periodic_qh_head[bus->hcd.hcd_id], qh);
+    /* update qh first qtd */
+    ehci_qtd_bind_urb(first_qtd, urb);
+    qh->hw.curr_qtd = qh->first_qtd;
+    qh->hw.overlay.next_qtd = qh->first_qtd;
+    qh->hw.overlay.token = urb->ep->data_toggle ? QTD_TOKEN_TOGGLE : 0;
+
+    if (!qh->urb) {
+        qh->urb = urb;
+        ehci_qh_add_head(ehci_periodic_qh_head(bus, urb), qh);
+    } else {
+        usb_ehci_qh_qtd_flush(qh);
+    }
 
     EHCI_HCOR->usbcmd |= EHCI_USBCMD_PSEN;
 
     usb_osal_leave_critical_section(flags);
-    return qh;
 }
 
-static void ehci_urb_waitup(struct usbh_bus *bus, struct usbh_urb *urb)
+static void ehci_urb_waitup(struct usbh_urb *urb)
 {
-    struct ehci_qh_hw *qh;
+    struct ehci_qh_hw *qh = (struct ehci_qh_hw *)urb->hcpriv;
 
-    qh = (struct ehci_qh_hw *)urb->hcpriv;
+#ifdef CONFIG_USB_DCACHE_ENABLE
+    if (urb->transfer_buffer &&
+        ((urb->setup && urb->setup->bmRequestType & 0x80) ||
+         (!urb->setup && urb->ep->ep_desc.bEndpointAddress & 0x80)) &&
+        urb->errorcode == 0) {
+        switch (USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes)) {
+            case USB_ENDPOINT_TYPE_CONTROL:
+                usb_dcache_invalidate((uintptr_t)urb->transfer_buffer, USB_ALIGN_UP(urb->actual_length - 8, CONFIG_USB_ALIGN_SIZE));
+                break;
+            case USB_ENDPOINT_TYPE_BULK:
+            case USB_ENDPOINT_TYPE_INTERRUPT:
+                usb_dcache_invalidate((uintptr_t)urb->transfer_buffer, USB_ALIGN_UP(urb->actual_length, CONFIG_USB_ALIGN_SIZE));
+                break;
 
-    qh->remove_in_iaad = 0;
+            default:
+                break;
+        }
+    }
+#endif
 
     if (urb->timeout) {
+        urb->timeout = 0;
         usb_osal_sem_give(qh->waitsem);
-    } else {
-        ehci_qh_free(bus, qh);
+        return;
     }
 
     if (urb->complete) {
@@ -642,13 +657,9 @@ static void ehci_urb_waitup(struct usbh_bus *bus, struct usbh_urb *urb)
     }
 }
 
-static void ehci_qh_scan_qtds(struct usbh_bus *bus, struct ehci_qh_hw *qhead, struct ehci_qh_hw *qh)
+static void ehci_qh_scan_qtds(struct ehci_qh_hw *qh)
 {
     struct ehci_qtd_hw *qtd;
-
-    (void)bus;
-
-    ehci_qh_remove(qhead, qh);
 
     qtd = EHCI_ADDR2QTD(qh->first_qtd);
 
@@ -659,15 +670,20 @@ static void ehci_qh_scan_qtds(struct usbh_bus *bus, struct ehci_qh_hw *qhead, st
     }
 }
 
-static void ehci_check_qh(struct usbh_bus *bus, struct ehci_qh_hw *qhead, struct ehci_qh_hw *qh)
+static void ehci_check_qh(struct ehci_qh_hw *qh)
 {
     struct usbh_urb *urb;
     struct ehci_qtd_hw *qtd;
     uint32_t token;
 
     qtd = EHCI_ADDR2QTD(qh->first_qtd);
+    if (!qtd) {
+        return;
+    }
 
-    if (qtd == NULL) {
+    /* The initializer binds the qTDs when arming the QH. */
+    urb = qtd->urb;
+    if (!urb || urb->errorcode != -USB_ERR_BUSY) {
         return;
     }
 
@@ -677,52 +693,36 @@ static void ehci_check_qh(struct usbh_bus *bus, struct ehci_qh_hw *qhead, struct
 #endif
         token = qtd->hw.token;
 
-        if (token & QTD_TOKEN_STATUS_ERRORS) {
-            break;
-        } else if (token & QTD_TOKEN_STATUS_ACTIVE) {
+        if (token & QTD_TOKEN_STATUS_ACTIVE) {
             return;
         }
 
         qtd = EHCI_ADDR2QTD(qtd->hw.next_qtd);
     }
 
-    urb = qh->urb;
+#if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE)
+    usb_dcache_invalidate((uintptr_t)&qh->hw, USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE));
+#endif
+    urb->ep->data_toggle = (qh->hw.overlay.token & QTD_TOKEN_TOGGLE) != 0;
 
     if ((token & QTD_TOKEN_STATUS_ERRORS) == 0) {
-        if (token & QTD_TOKEN_TOGGLE) {
-            urb->data_toggle = true;
-        } else {
-            urb->data_toggle = false;
-        }
         urb->errorcode = 0;
     } else {
         if (token & QTD_TOKEN_STATUS_BABBLE) {
             urb->errorcode = -USB_ERR_BABBLE;
-            urb->data_toggle = 0;
-        } else if (token & QTD_TOKEN_STATUS_HALTED) {
-            urb->errorcode = -USB_ERR_STALL;
-            urb->data_toggle = 0;
+            urb->ep->data_toggle = 0;
         } else if (token & (QTD_TOKEN_STATUS_DBERR | QTD_TOKEN_STATUS_XACTERR)) {
             urb->errorcode = -USB_ERR_IO;
+        } else if (token & QTD_TOKEN_STATUS_HALTED) {
+            urb->errorcode = -USB_ERR_STALL;
+            urb->ep->data_toggle = 0;
         }
     }
 
-    ehci_qh_scan_qtds(bus, qhead, qh);
+    ehci_qh_scan_qtds(qh);
 
-    if (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
-        ehci_urb_waitup(bus, urb);
-    } else {
-        qh->remove_in_iaad = 1;
-
-        EHCI_HCOR->usbcmd |= EHCI_USBCMD_IAAD;
-    }
-}
-
-static void ehci_kill_qh(struct usbh_bus *bus, struct ehci_qh_hw *qhead, struct ehci_qh_hw *qh)
-{
-    (void)bus;
-
-    ehci_qh_remove(qhead, qh);
+    ehci_qh_free_qtds(qh);
+    ehci_urb_waitup(urb);
 }
 
 static int usbh_reset_port(struct usbh_bus *bus, const uint8_t port)
@@ -755,17 +755,35 @@ static int usbh_reset_port(struct usbh_bus *bus, const uint8_t port)
     return 0;
 }
 
-__WEAK void usb_hc_low_level_init(struct usbh_bus *bus)
+static void ehci_periodic_list_init(struct usbh_bus *bus)
 {
-    (void)bus;
+    struct ehci_qh_hw *head = g_periodic_qh_head[bus->hcd.hcd_id];
+
+    memset(head, 0, sizeof(g_periodic_qh_head[bus->hcd.hcd_id]));
+    for (uint32_t i = 0; i < EHCI_PERIODIC_QH_NUM; i++) {
+        head[i].hw.hlp = i ? QH_HLP_QH(&head[i - 1]) : QH_HLP_END;
+        head[i].hw.overlay.next_qtd = QTD_LIST_END;
+        head[i].hw.overlay.alt_next_qtd = QTD_LIST_END;
+        head[i].hw.overlay.token = QTD_TOKEN_STATUS_HALTED;
+        head[i].first_qtd = QTD_LIST_END;
+
+        /* Longer periods share the shorter-period suffix. */
+        for (uint32_t j = (1U << i) - 1; j < CONFIG_USB_EHCI_FRAME_LIST_SIZE; j += 1U << i) {
+            g_framelist[bus->hcd.hcd_id][j] = QH_HLP_QH(&head[i]);
+        }
+#if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE)
+        usb_dcache_clean((uintptr_t)&head[i].hw, USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE));
+#endif
+    }
+#if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE)
+    usb_dcache_clean((uintptr_t)g_framelist[bus->hcd.hcd_id], sizeof(uint32_t) * CONFIG_USB_EHCI_FRAME_LIST_SIZE);
+#endif
 }
+
+extern void usb_hc_low_level_init(struct usbh_bus *bus);
+extern void usb_hc_low_level_deinit(struct usbh_bus *bus);
 
 __WEAK void usb_hc_low_level2_init(struct usbh_bus *bus)
-{
-    (void)bus;
-}
-
-__WEAK void usb_hc_low_level_deinit(struct usbh_bus *bus)
 {
     (void)bus;
 }
@@ -800,9 +818,15 @@ int usb_hc_init(struct usbh_bus *bus)
         }
     }
 
+    g_ehci_hcd[bus->hcd.hcd_id].iaad_sem = usb_osal_sem_create(0);
+    USB_ASSERT(g_ehci_hcd[bus->hcd.hcd_id].iaad_sem != NULL);
+    g_ehci_hcd[bus->hcd.hcd_id].iaad_mutex = usb_osal_mutex_create();
+    USB_ASSERT(g_ehci_hcd[bus->hcd.hcd_id].iaad_mutex != NULL);
+
     for (uint8_t index = 0; index < CONFIG_USB_EHCI_QH_NUM; index++) {
         qh = &ehci_qh_pool[bus->hcd.hcd_id][index];
         qh->waitsem = usb_osal_sem_create(0);
+        USB_ASSERT(qh->waitsem != NULL);
     }
 
     memset(&g_async_qh_head[bus->hcd.hcd_id], 0, sizeof(struct ehci_qh_hw));
@@ -813,24 +837,10 @@ int usb_hc_init(struct usbh_bus *bus)
     g_async_qh_head[bus->hcd.hcd_id].hw.overlay.token = QTD_TOKEN_STATUS_HALTED;
     g_async_qh_head[bus->hcd.hcd_id].first_qtd = QTD_LIST_END;
 
-    memset(g_framelist[bus->hcd.hcd_id], 0, sizeof(uint32_t) * CONFIG_USB_EHCI_FRAME_LIST_SIZE);
-
-    memset(&g_periodic_qh_head[bus->hcd.hcd_id], 0, sizeof(struct ehci_qh_hw));
-    g_periodic_qh_head[bus->hcd.hcd_id].hw.hlp = QH_HLP_END;
-    g_periodic_qh_head[bus->hcd.hcd_id].hw.epchar = QH_EPCAPS_SSMASK(1);
-    g_periodic_qh_head[bus->hcd.hcd_id].hw.overlay.next_qtd = QTD_LIST_END;
-    g_periodic_qh_head[bus->hcd.hcd_id].hw.overlay.alt_next_qtd = QTD_LIST_END;
-    g_periodic_qh_head[bus->hcd.hcd_id].hw.overlay.token = QTD_TOKEN_STATUS_HALTED;
-    g_periodic_qh_head[bus->hcd.hcd_id].first_qtd = QTD_LIST_END;
-
-    for (uint32_t i = 0; i < CONFIG_USB_EHCI_FRAME_LIST_SIZE; i++) {
-        g_framelist[bus->hcd.hcd_id][i] = QH_HLP_QH(&g_periodic_qh_head[bus->hcd.hcd_id]);
-    }
+    ehci_periodic_list_init(bus);
 
 #if defined(CONFIG_USB_EHCI_DESC_DCACHE_ENABLE)
-    usb_dcache_clean((uintptr_t)&g_async_qh_head[bus->hcd.hcd_id].hw, CONFIG_USB_EHCI_ALIGN_SIZE);
-    usb_dcache_clean((uintptr_t)&g_periodic_qh_head[bus->hcd.hcd_id].hw, CONFIG_USB_EHCI_ALIGN_SIZE);
-    usb_dcache_clean((uintptr_t)g_framelist[bus->hcd.hcd_id], sizeof(uint32_t) * CONFIG_USB_EHCI_FRAME_LIST_SIZE);
+    usb_dcache_clean((uintptr_t)&g_async_qh_head[bus->hcd.hcd_id].hw, USB_ALIGN_UP(sizeof(struct ehci_qh), CONFIG_USB_EHCI_ALIGN_SIZE));
 #endif
 
     usb_hc_low_level_init(bus);
@@ -980,6 +990,8 @@ int usb_hc_deinit(struct usbh_bus *bus)
         qh = &ehci_qh_pool[bus->hcd.hcd_id][index];
         usb_osal_sem_delete(qh->waitsem);
     }
+    usb_osal_sem_delete(g_ehci_hcd[bus->hcd.hcd_id].iaad_sem);
+    usb_osal_mutex_delete(g_ehci_hcd[bus->hcd.hcd_id].iaad_mutex);
 
 #ifdef CONFIG_USB_EHCI_WITH_OHCI
     ohci_deinit(bus);
@@ -1010,23 +1022,7 @@ int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, u
 
     port = setup->wIndex;
 
-    temp = EHCI_HCOR->portsc[port - 1];
-
-#ifdef CONFIG_USB_EHCI_WITH_OHCI
-    if (temp & EHCI_PORTSC_OWNER) {
-        return ohci_roothub_control(bus, setup, buf);
-    }
-
-    if ((temp & EHCI_PORTSC_LSTATUS_MASK) == EHCI_PORTSC_LSTATUS_KSTATE) {
-        EHCI_HCOR->portsc[port - 1] |= EHCI_PORTSC_OWNER;
-
-        while (!(EHCI_HCOR->portsc[port - 1] & EHCI_PORTSC_OWNER)) {
-        }
-        USB_LOG_INFO("Switch port %u to OHCI\r\n", port);
-        return ohci_roothub_control(bus, setup, buf);
-    }
-#endif
-    if (setup->bmRequestType & USB_REQUEST_RECIPIENT_DEVICE) {
+    if ((setup->bmRequestType & USB_REQUEST_RECIPIENT_MASK) == USB_REQUEST_RECIPIENT_DEVICE) {
         switch (setup->bRequest) {
             case HUB_REQUEST_CLEAR_FEATURE:
                 switch (setup->wValue) {
@@ -1056,13 +1052,28 @@ int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, u
             default:
                 break;
         }
-    } else if (setup->bmRequestType & USB_REQUEST_RECIPIENT_OTHER) {
+    } else if ((setup->bmRequestType & USB_REQUEST_RECIPIENT_MASK) == USB_REQUEST_RECIPIENT_OTHER) {
+        if (!port || port > nports) {
+            return -USB_ERR_INVAL;
+        }
+#ifdef CONFIG_USB_EHCI_WITH_OHCI
+        temp = EHCI_HCOR->portsc[port - 1];
+
+        if (temp & EHCI_PORTSC_OWNER) {
+            return ohci_roothub_control(bus, setup, buf);
+        }
+
+        if ((temp & EHCI_PORTSC_LSTATUS_MASK) == EHCI_PORTSC_LSTATUS_KSTATE) {
+            EHCI_HCOR->portsc[port - 1] |= EHCI_PORTSC_OWNER;
+
+            while (!(EHCI_HCOR->portsc[port - 1] & EHCI_PORTSC_OWNER)) {
+            }
+            USB_LOG_INFO("Switch port %u to OHCI\r\n", port);
+            return ohci_roothub_control(bus, setup, buf);
+        }
+#endif
         switch (setup->bRequest) {
             case HUB_REQUEST_CLEAR_FEATURE:
-                if (!port || port > nports) {
-                    return -USB_ERR_INVAL;
-                }
-
                 switch (setup->wValue) {
                     case HUB_PORT_FEATURE_ENABLE:
                         EHCI_HCOR->portsc[port - 1] &= ~EHCI_PORTSC_PE;
@@ -1104,10 +1115,6 @@ int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, u
                 }
                 break;
             case HUB_REQUEST_SET_FEATURE:
-                if (!port || port > nports) {
-                    return -USB_ERR_INVAL;
-                }
-
                 switch (setup->wValue) {
                     case HUB_PORT_FEATURE_SUSPEND:
                         temp = EHCI_HCOR->usbcmd;
@@ -1146,9 +1153,6 @@ int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, u
                 }
                 break;
             case HUB_REQUEST_GET_STATUS:
-                if (!port || port > nports) {
-                    return -USB_ERR_INVAL;
-                }
                 temp = EHCI_HCOR->portsc[port - 1];
 
                 status = 0;
@@ -1197,12 +1201,16 @@ int usbh_roothub_control(struct usbh_bus *bus, struct usb_setup_packet *setup, u
 
 int usbh_submit_urb(struct usbh_urb *urb)
 {
-    struct ehci_qh_hw *qh = NULL;
+    struct ehci_qh_hw *qh;
+    struct ehci_qtd_hw *first_qtd;
     size_t flags;
     int ret = 0;
     struct usbh_hub *hub;
     struct usbh_hubport *hport;
     struct usbh_bus *bus;
+    uint32_t timeout;
+    uint32_t qtd_count;
+    uint8_t ep_type;
 
     if (!urb || !urb->hport || !urb->ep || !urb->hport->bus) {
         return -USB_ERR_INVAL;
@@ -1229,64 +1237,103 @@ int usbh_submit_urb(struct usbh_urb *urb)
     }
 #endif
 
+    ep_type = USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes);
+
+    flags = usb_osal_enter_critical_section();
     if (!urb->hport->connected || !(EHCI_HCOR->portsc[hport->port - 1] & EHCI_PORTSC_CCS)) {
+        usb_osal_leave_critical_section(flags);
         return -USB_ERR_NOTCONN;
     }
 
-    if (urb->errorcode == -USB_ERR_BUSY) {
+    if (urb->errorcode == -USB_ERR_BUSY ||
+        (ep_type == USB_ENDPOINT_TYPE_ISOCHRONOUS && urb->hcpriv)) {
+        usb_osal_leave_critical_section(flags);
         return -USB_ERR_BUSY;
     }
 
-    flags = usb_osal_enter_critical_section();
+    qh = (struct ehci_qh_hw *)urb->hcpriv;
+    if (ep_type != USB_ENDPOINT_TYPE_ISOCHRONOUS) {
+        if (!qh) {
+            qh = ehci_qh_alloc(bus);
+            if (!qh) {
+                urb->errorcode = -USB_ERR_NOMEM;
+                usb_osal_leave_critical_section(flags);
+                return -USB_ERR_NOMEM;
+            }
+        }
 
-    urb->hcpriv = NULL;
+        if (ep_type == USB_ENDPOINT_TYPE_CONTROL) {
+            qtd_count = urb->setup->wLength ? 3 : 2;
+        } else {
+            qtd_count = urb->transfer_buffer_length ? (urb->transfer_buffer_length - 1) / EHCI_QTD_MAX_XFER_SIZE + 1 : 1;
+        }
+        first_qtd = ehci_qtd_alloc_list(bus, qtd_count);
+        if (!first_qtd) {
+            if (!urb->hcpriv) {
+                ehci_qh_free(qh);
+            }
+            urb->errorcode = -USB_ERR_NOMEM;
+            usb_osal_leave_critical_section(flags);
+            return -USB_ERR_NOMEM;
+        }
+        qh->first_qtd = EHCI_PTR2ADDR(first_qtd);
+        qh->is_timeout = false;
+
+        urb->hcpriv = qh;
+    }
+
     urb->errorcode = -USB_ERR_BUSY;
     urb->actual_length = 0;
 
+    timeout = urb->timeout;
+
     usb_osal_leave_critical_section(flags);
 
-    switch (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes)) {
+    if (urb->setup) {
+        usb_dcache_clean((uintptr_t)urb->setup, USB_ALIGN_UP(sizeof(struct usb_setup_packet), CONFIG_USB_ALIGN_SIZE));
+    }
+
+    if (urb->transfer_buffer) {
+        if ((urb->setup && urb->setup->bmRequestType & 0x80) ||
+            (!urb->setup && urb->ep->ep_desc.bEndpointAddress & 0x80)) {
+            usb_dcache_invalidate((uintptr_t)urb->transfer_buffer, USB_ALIGN_UP(urb->transfer_buffer_length, CONFIG_USB_ALIGN_SIZE));
+        } else {
+            usb_dcache_clean((uintptr_t)urb->transfer_buffer, USB_ALIGN_UP(urb->transfer_buffer_length, CONFIG_USB_ALIGN_SIZE));
+        }
+    }
+
+    switch (ep_type) {
         case USB_ENDPOINT_TYPE_CONTROL:
-            qh = ehci_control_urb_init(bus, urb, urb->setup, urb->transfer_buffer, urb->transfer_buffer_length);
-            if (qh == NULL) {
-                return -USB_ERR_NOMEM;
-            }
+            ehci_control_urb_init(bus, urb, urb->setup, urb->transfer_buffer, urb->transfer_buffer_length);
             break;
         case USB_ENDPOINT_TYPE_BULK:
-            qh = ehci_bulk_urb_init(bus, urb, urb->transfer_buffer, urb->transfer_buffer_length);
-            if (qh == NULL) {
-                return -USB_ERR_NOMEM;
-            }
+            ehci_bulk_urb_init(bus, urb, urb->transfer_buffer, urb->transfer_buffer_length);
             break;
         case USB_ENDPOINT_TYPE_INTERRUPT:
-            qh = ehci_intr_urb_init(bus, urb, urb->transfer_buffer, urb->transfer_buffer_length);
-            if (qh == NULL) {
-                return -USB_ERR_NOMEM;
-            }
+            ehci_intr_urb_init(bus, urb, urb->transfer_buffer, urb->transfer_buffer_length);
             break;
         case USB_ENDPOINT_TYPE_ISOCHRONOUS:
 #ifdef CONFIG_USB_EHCI_ISO
-            ret = ehci_iso_urb_init(bus, urb);
+            return ehci_iso_urb_init(bus, urb);
+#else
+            USB_ASSERT_MSG(0, "Do not support iso transfer");
 #endif
             break;
         default:
+            ret = -USB_ERR_NOTSUPP;
             break;
     }
 
-    if (urb->timeout > 0) {
-        /* wait until timeout or sem give */
-        ret = usb_osal_sem_take(qh->waitsem, urb->timeout);
+    if (timeout > 0) {
+        ret = usb_osal_sem_take(qh->waitsem, timeout);
         if (ret < 0) {
             goto errout_timeout;
         }
-        urb->timeout = 0;
         ret = urb->errorcode;
-        /* we can free qh when waitsem is done */
-        ehci_qh_free(bus, qh);
     }
     return ret;
 errout_timeout:
-    urb->timeout = 0;
+    qh->is_timeout = true;
     usbh_kill_urb(urb);
     return ret;
 }
@@ -1296,9 +1343,12 @@ int usbh_kill_urb(struct usbh_urb *urb)
     struct ehci_qh_hw *qh;
     struct usbh_bus *bus;
     size_t flags;
-    bool remove_in_iaad = false;
+    uint8_t ep_type;
+    bool need_iaad_lock;
+    bool need_waitup = false;
+    int ret = 0;
 
-    if (!urb || !urb->hport || !urb->hcpriv || !urb->hport->bus) {
+    if (!urb || !urb->hport || !urb->ep || !urb->hport->bus) {
         return -USB_ERR_INVAL;
     }
 
@@ -1310,70 +1360,73 @@ int usbh_kill_urb(struct usbh_urb *urb)
     }
 #endif
 
+    ep_type = USB_GET_ENDPOINT_TYPE(urb->ep->ep_desc.bmAttributes);
+    need_iaad_lock = ep_type != USB_ENDPOINT_TYPE_ISOCHRONOUS;
+    if (need_iaad_lock) {
+        ret = usb_osal_mutex_take(g_ehci_hcd[bus->hcd.hcd_id].iaad_mutex);
+        if (ret < 0) {
+            return ret;
+        }
+    }
+
     flags = usb_osal_enter_critical_section();
+    if (!urb->hcpriv) {
+        ret = -USB_ERR_INVAL;
+        goto out;
+    }
 
     EHCI_HCOR->usbcmd &= ~(EHCI_USBCMD_PSEN | EHCI_USBCMD_ASEN);
-
-    if ((USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes) == USB_ENDPOINT_TYPE_CONTROL) || (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes) == USB_ENDPOINT_TYPE_BULK)) {
-        qh = EHCI_ADDR2QH(g_async_qh_head[bus->hcd.hcd_id].hw.hlp);
-        while ((qh != &g_async_qh_head[bus->hcd.hcd_id]) && qh) {
-            if (qh->urb == urb) {
-                remove_in_iaad = true;
-                ehci_kill_qh(bus, &g_async_qh_head[bus->hcd.hcd_id], qh);
-            }
-            qh = EHCI_ADDR2QH(qh->hw.hlp);
-        }
-    } else if (USB_GET_ENDPOINT_TYPE(urb->ep->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
-        qh = EHCI_ADDR2QH(g_periodic_qh_head[bus->hcd.hcd_id].hw.hlp);
-        while (qh) {
-            if (qh->urb == urb) {
-                ehci_kill_qh(bus, &g_periodic_qh_head[bus->hcd.hcd_id], qh);
-            }
-            qh = EHCI_ADDR2QH(qh->hw.hlp);
-        }
-    } else {
+    if (ep_type == USB_ENDPOINT_TYPE_ISOCHRONOUS) {
 #ifdef CONFIG_USB_EHCI_ISO
         ehci_kill_iso_urb(bus, urb);
-        EHCI_HCOR->usbcmd |= (EHCI_USBCMD_PSEN | EHCI_USBCMD_ASEN);
-        usb_osal_leave_critical_section(flags);
-        return 0;
+#else
+        ret = -USB_ERR_NOTSUPP;
 #endif
+        EHCI_HCOR->usbcmd |= EHCI_USBCMD_PSEN | EHCI_USBCMD_ASEN;
+        goto out;
     }
-
-    EHCI_HCOR->usbcmd |= (EHCI_USBCMD_PSEN | EHCI_USBCMD_ASEN);
 
     qh = (struct ehci_qh_hw *)urb->hcpriv;
-    qh->remove_in_iaad = 0;
-    urb->errorcode = -USB_ERR_SHUTDOWN;
-
-    if (urb->timeout) {
-        usb_osal_sem_give(qh->waitsem);
+    if (ep_type == USB_ENDPOINT_TYPE_CONTROL || ep_type == USB_ENDPOINT_TYPE_BULK) {
+        ehci_qh_remove(&g_async_qh_head[bus->hcd.hcd_id], qh);
     } else {
-        ehci_qh_free(bus, qh);
+        ehci_qh_remove(ehci_periodic_qh_head(bus, urb), qh);
     }
 
-    if (remove_in_iaad) {
-        volatile uint32_t timeout = 0;
-        EHCI_HCOR->usbsts = EHCI_USBSTS_IAA;
+    /* URB is not completed yet */
+    if (urb->errorcode == -USB_ERR_BUSY) {
+        urb->errorcode = -USB_ERR_SHUTDOWN;
+        need_waitup = true;
+    }
+    EHCI_HCOR->usbcmd |= EHCI_USBCMD_PSEN | EHCI_USBCMD_ASEN;
+
+    if (need_iaad_lock) {
+        usb_osal_sem_reset(g_ehci_hcd[bus->hcd.hcd_id].iaad_sem);
         EHCI_HCOR->usbcmd |= EHCI_USBCMD_IAAD;
-        while (!(EHCI_HCOR->usbsts & EHCI_USBSTS_IAA)) {
-            timeout++;
-            if (timeout > 200000) {
-                USB_LOG_ERR("iaad timeout\r\n");
-                usb_osal_leave_critical_section(flags);
-                return -USB_ERR_TIMEOUT;
-            }
+        usb_osal_leave_critical_section(flags);
+
+        ret = usb_osal_sem_take(g_ehci_hcd[bus->hcd.hcd_id].iaad_sem, USB_OSAL_WAITING_FOREVER);
+        flags = usb_osal_enter_critical_section();
+        if (ret < 0) {
+            goto out;
         }
-        EHCI_HCOR->usbsts = EHCI_USBSTS_IAA;
     }
 
-    if (urb->complete) {
-        urb->complete(urb->arg, urb->errorcode);
+    /* URB is timed out */
+    if (qh->is_timeout) {
+        urb->timeout = 0;
+        usb_osal_sem_reset(qh->waitsem);
+    } else if (need_waitup) {
+        ehci_urb_waitup(urb);
     }
+    ehci_qh_free(qh);
 
+out:
     usb_osal_leave_critical_section(flags);
-
-    return 0;
+    if (need_iaad_lock) {
+        usb_osal_mutex_give(g_ehci_hcd[bus->hcd.hcd_id].iaad_mutex);
+    }
+    return ret;
 }
 
 static void ehci_scan_async_list(struct usbh_bus *bus)
@@ -1383,7 +1436,7 @@ static void ehci_scan_async_list(struct usbh_bus *bus)
     qh = EHCI_ADDR2QH(g_async_qh_head[bus->hcd.hcd_id].hw.hlp);
     while ((qh != &g_async_qh_head[bus->hcd.hcd_id]) && qh) {
         if (qh->urb) {
-            ehci_check_qh(bus, &g_async_qh_head[bus->hcd.hcd_id], qh);
+            ehci_check_qh(qh);
         }
         qh = EHCI_ADDR2QH(qh->hw.hlp);
     }
@@ -1391,12 +1444,12 @@ static void ehci_scan_async_list(struct usbh_bus *bus)
 
 static void ehci_scan_periodic_list(struct usbh_bus *bus)
 {
-    struct ehci_qh_hw *qh;
+    struct ehci_qh_hw *qh = &g_periodic_qh_head[bus->hcd.hcd_id][EHCI_PERIODIC_QH_NUM - 1];
 
-    qh = EHCI_ADDR2QH(g_periodic_qh_head[bus->hcd.hcd_id].hw.hlp);
+    /* The longest-period chain contains every periodic QH once. */
     while (qh) {
         if (qh->urb) {
-            ehci_check_qh(bus, &g_periodic_qh_head[bus->hcd.hcd_id], qh);
+            ehci_check_qh(qh);
         }
         qh = EHCI_ADDR2QH(qh->hw.hlp);
     }
@@ -1448,14 +1501,23 @@ void USBH_IRQHandler(uint8_t busid)
     }
 
     if (usbsts & EHCI_USBSTS_IAA) {
-        for (uint8_t index = 0; index < CONFIG_USB_EHCI_QH_NUM; index++) {
-            struct ehci_qh_hw *qh = &ehci_qh_pool[bus->hcd.hcd_id][index];
-            if (qh->remove_in_iaad) {
-                ehci_urb_waitup(bus, qh->urb);
-            }
-        }
+        usb_osal_sem_give(g_ehci_hcd[bus->hcd.hcd_id].iaad_sem);
     }
 
     if (usbsts & EHCI_USBSTS_FATAL) {
     }
 }
+
+#if defined(CONFIG_USBHOST_MULT_HC)
+struct usbh_hc_driver ehci_hc_driver = {
+    .driver_name = "ehci_hcd",
+    .driver_desc = "EHCI Host Controller",
+    .init = usb_hc_init,
+    .deinit = usb_hc_deinit,
+    .get_frame_number = usbh_get_frame_number,
+    .roothub_control = usbh_roothub_control,
+    .submit_urb = usbh_submit_urb,
+    .kill_urb = usbh_kill_urb,
+    .irq_handler = USBH_IRQHandler,
+};
+#endif
