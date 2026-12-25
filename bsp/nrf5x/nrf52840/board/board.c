@@ -34,11 +34,36 @@ void SysTick_Handler(void)
 
 static void clk_event_handler(nrfx_clock_evt_type_t event){}
 
+#ifdef BSP_USING_HFXO
+#define HFXO_START_TIMEOUT_US 5000U
+
+static void hfxo_start(void)
+{
+    nrfx_systick_state_t start;
+
+    /* Use SysTick without interrupts until the system tick is configured. */
+    nrfx_systick_init();
+    nrfx_systick_get(&start);
+    nrfx_clock_hfclk_start();
+    while (!nrfx_clock_hfclk_is_running())
+    {
+        if (nrfx_systick_test(&start, HFXO_START_TIMEOUT_US))
+        {
+            nrfx_clock_hfclk_stop();
+            break;
+        }
+    }
+}
+#endif
+
 void SysTick_Configuration(void)
 {
     nrfx_clock_init(clk_event_handler);
     nrfx_clock_enable();
     nrfx_clock_lfclk_start();
+#ifdef BSP_USING_HFXO
+    hfxo_start();
+#endif
     /* Set interrupt priority */
     NVIC_SetPriority(SysTick_IRQn, 0xf);
 

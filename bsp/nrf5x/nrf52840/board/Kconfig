@@ -24,6 +24,15 @@ choice BSP_BOARD_SEL
 endchoice
 
 menu "Onboard Peripheral Drivers"
+    config BSP_USING_HFXO
+        bool "Use the external 32 MHz crystal for HFCLK"
+        default n
+        help
+            Enable this on boards with a 32 MHz crystal, such as the PCA10056,
+            to improve SysTick accuracy. Keeping the crystal running increases
+            power consumption. If startup times out, the internal oscillator
+            remains in use.
+
     config BSP_USING_JLINK_TO_USART
         bool "Enable JLINK TO USART (uart0|RX_PIN:8|TX_PIN:6)"
         default y
