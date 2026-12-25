@@ -158,7 +158,8 @@ rt_inline struct rt_pic_irq *rt_pic_find_irq(struct rt_pic *pic, int irq_index)
     /* This is a quickly interface */
     RT_ASSERT(pic != RT_NULL);
     RT_ASSERT(pic->pirqs != RT_NULL);
-    RT_ASSERT(irq_index < pic->irq_nr);
+    RT_ASSERT(irq_index >= 0);
+    RT_ASSERT((rt_size_t)irq_index < pic->irq_nr);
 
     return &pic->pirqs[irq_index];
 }
