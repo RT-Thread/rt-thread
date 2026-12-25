@@ -149,9 +149,16 @@ static void alarm_wakeup(struct rt_alarm *alarm, struct tm *now)
         break;
         case RT_ALARM_MINUTE:
         {
-            alarm->wktime.tm_hour = now->tm_hour;
-            if (alarm->wktime.tm_sec == now->tm_sec)
+            /*
+             * This alarm fires each hour at wktime.tm_min:wktime.tm_sec, so both
+             * fields take part in the comparison. Matching on tm_sec alone fires
+             * the alarm on every second that happens to have the same value, for
+             * example when another alarm update runs during that second.
+             */
+            if ((alarm->wktime.tm_min == now->tm_min) &&
+                    (alarm->wktime.tm_sec == now->tm_sec))
             {
+                alarm->wktime.tm_hour = now->tm_hour;
                 alarm->wktime.tm_min = now->tm_min + 1;
                 if (alarm->wktime.tm_min > 59)
                 {

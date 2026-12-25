@@ -37,4 +37,27 @@ if RT_UTEST_RTC_ALARM
 
 endif
 
+config RT_UTEST_RTC_ALARM_MINUTE
+    bool "RTC Per-Minute Alarm Dispatch Test"
+    depends on RT_USING_ALARM
+    depends on RT_USING_HEAP
+    default n
+    help
+        Validate that a RT_ALARM_MINUTE alarm only fires at its own
+        minute:second instead of on every second sharing the same tm_sec value.
+        The test moves the RTC time and restores it afterwards, so no
+        application may use the alarm service while the test runs.
+
+if RT_UTEST_RTC_ALARM_MINUTE
+
+    config RT_RTC_TC_MINUTE_WAIT_SEC
+        int "Wait for the per-minute alarm in Seconds"
+        range 3 180
+        default 10
+        help
+            How long to wait for the per-minute alarm to fire once its minute
+            is reached.
+
+endif
+
 endmenu
