@@ -32,6 +32,20 @@ peripheral.SPI_VIRT_LOOPBACK:
       - CONFIG_RT_UTEST_SPI_LOOPBACK_BUS_NAME="spi_virt"
       - CONFIG_RT_UTEST_SPI_VIRT_BUS=y
       - CONFIG_RT_UTEST_SPI_VIRT_BUS_NAME="spi_virt"
+peripheral.CAN_VIRT_LOOPBACK:
+    kconfig:
+      - CONFIG_RT_USING_UTEST=y
+      - CONFIG_RT_USING_UTESTCASES=y
+      - CONFIG_RT_USING_CAN=y
+      - CONFIG_RT_CAN_USING_CANFD=y
+      - CONFIG_RT_UTEST_CAN=y
+      - CONFIG_RT_CAN_TC_USING_SELF_LOOPBACK=y
+      - CONFIG_RT_CAN_TC_DEVICE_NAME="can_virt"
+      - CONFIG_RT_CAN_TC_USING_CANFD=y
+      - CONFIG_RT_CAN_TC_USING_NONBLOCKING_SEND_TEST=y
+      - CONFIG_RT_UTEST_CAN_VIRT_DEV=y
+      - CONFIG_RT_UTEST_CAN_VIRT_DEV_NAME="can_virt"
+
       
 # ------ online-packages CI ------
 online-packages.tools.coremark:
