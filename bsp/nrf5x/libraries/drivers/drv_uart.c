@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2006-2025, RT-Thread Development Team
+ * Copyright (c) 2006-2026, RT-Thread Development Team
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -7,7 +7,7 @@
  * Date           Author       Notes
  * 2020-04-28     xckhmf       Modify for <nrfx>
  * 2021-06-26     supperthomas fix rt_hw_uart_init
- *
+ * 2026-12-25     flespark     fix TX/RX deadlock and INT_RX/config concurrency
  */
 #include <rtdevice.h>
 #include <nrfx_uart.h>
@@ -21,6 +21,13 @@
  */
 #define UART_TX_POLL_LIMIT 2000U
 
+typedef enum
+{
+    UART_RX_IDLE = 0,
+    UART_RX_ACTIVE,
+    UART_RX_STOPPING
+} drv_uart_rx_state_t;
+
 typedef struct
 {
     struct rt_serial_device *serial;
@@ -28,6 +35,8 @@ typedef struct
     uint8_t rx_byte;
     uint16_t rx_length;
     rt_bool_t enabled;
+    rt_bool_t rx_int_enabled;
+    drv_uart_rx_state_t rx_state;
     const uint8_t * volatile tx_data;
     uint32_t rx_pin;
     uint32_t tx_pin;
@@ -51,18 +60,64 @@ drv_uart_cfg_t m_uart0_cfg = {
     #error <nrfx_uart> not support UART1. Use UART0 instead.
 #endif  /* BSP_USING_UART1 */
 
+/* Clear stale RX events and hardware FIFO bytes before starting RX. */
+static void _uart_rx_flush_events(drv_uart_cfg_t *instance)
+{
+    rt_uint32_t i;
+
+    for (i = 0; i < 8U && nrf_uart_event_check(instance->uart.p_reg, NRF_UART_EVENT_RXDRDY); i++)
+    {
+        nrf_uart_event_clear(instance->uart.p_reg, NRF_UART_EVENT_RXDRDY);
+        (void)nrf_uart_rxd_get(instance->uart.p_reg);
+    }
+    nrf_uart_event_clear(instance->uart.p_reg, NRF_UART_EVENT_RXDRDY);
+    nrf_uart_event_clear(instance->uart.p_reg, NRF_UART_EVENT_ERROR);
+    (void)nrf_uart_errorsrc_get_and_clear(instance->uart.p_reg);
+}
+
+static rt_err_t _uart_rx_start_locked(drv_uart_cfg_t *instance, rt_bool_t flush)
+{
+    if (flush)
+    {
+        _uart_rx_flush_events(instance);
+    }
+
+    if (nrfx_uart_rx(&instance->uart, &instance->rx_byte, 1) != NRFX_SUCCESS)
+    {
+        return -RT_ERROR;
+    }
+
+    instance->rx_state = UART_RX_ACTIVE;
+    return RT_EOK;
+}
+
 #ifdef BSP_USING_UART0
 static void uart0_event_hander(nrfx_uart_event_t const *p_event,void *p_context)
 {
     if (p_event->type == NRFX_UART_EVT_RX_DONE || p_event->type == NRFX_UART_EVT_ERROR)
     {
-        /* nrfx stops RX on completion and on overrun. Rearm before the
-         * indication, which may itself write to the console.
-         */
-        nrfx_uart_rx(&m_uart0_cfg.uart, &m_uart0_cfg.rx_byte, 1);
-        if (p_event->type == NRFX_UART_EVT_RX_DONE && p_event->data.rxtx.bytes == 1)
+        rt_base_t level = rt_hw_interrupt_disable();
+        rt_bool_t rx_int_enabled = m_uart0_cfg.rx_int_enabled;
+        rt_bool_t stopping = (m_uart0_cfg.rx_state == UART_RX_STOPPING);
+        rt_bool_t indicate = RT_FALSE;
+
+        m_uart0_cfg.rx_state = UART_RX_IDLE;
+        if (rx_int_enabled && m_uart0_cfg.enabled)
         {
-            m_uart0_cfg.rx_length = 1;
+            /* nrfx stops RX on completion, overrun, and RXTO. Rearm before the
+             * indication, which may itself write to the console.
+             */
+            _uart_rx_start_locked(&m_uart0_cfg, stopping);
+            if (!stopping && p_event->type == NRFX_UART_EVT_RX_DONE && p_event->data.rxtx.bytes == 1)
+            {
+                m_uart0_cfg.rx_length = 1;
+                indicate = RT_TRUE;
+            }
+        }
+        rt_hw_interrupt_enable(level);
+
+        if (indicate)
+        {
             rt_hw_serial_isr(m_uart0_cfg.serial, RT_SERIAL_EVENT_RX_IND);
         }
     }
@@ -74,21 +129,59 @@ static void uart0_event_hander(nrfx_uart_event_t const *p_event,void *p_context)
 }
 #endif  /* BSP_USING_UART0 */
 
-/* Serialize teardown and reconfiguration with submission of a byte. */
-static rt_err_t _uart_apply_config(drv_uart_cfg_t *instance, const nrfx_uart_config_t *config)
+static void _uart_fill_config(const drv_uart_cfg_t *instance,
+                              const struct serial_configure *cfg,
+                              nrfx_uart_config_t *config)
 {
-    rt_base_t level = rt_hw_interrupt_disable();
+    nrfx_uart_config_t defaults = NRFX_UART_DEFAULT_CONFIG(NRF_UART_PSEL_DISCONNECTED,
+                                                           NRF_UART_PSEL_DISCONNECTED);
+
+    *config = defaults;
+
+    switch (cfg->baud_rate)
+    {
+    case 115200:
+        config->baudrate = NRF_UART_BAUDRATE_115200;
+        break;
+
+    case 9600:
+        config->baudrate = NRF_UART_BAUDRATE_9600;
+        break;
+
+    default:
+        config->baudrate = NRF_UART_BAUDRATE_115200;
+        break;
+    }
+
+    if (cfg->parity == PARITY_NONE)
+    {
+        config->hal_cfg.parity = NRF_UART_PARITY_EXCLUDED;
+    }
+    else
+    {
+        config->hal_cfg.parity = NRF_UART_PARITY_INCLUDED;
+    }
+
+    config->hal_cfg.hwfc = NRF_UART_HWFC_DISABLED;
+    config->pselrxd = instance->rx_pin;
+    config->pseltxd = instance->tx_pin;
+}
+
+/* Serialize teardown and reconfiguration with submission of a byte. */
+static rt_err_t _uart_apply_config_locked(drv_uart_cfg_t *instance, const nrfx_uart_config_t *config)
+{
     rt_err_t result = RT_EOK;
 
     if (instance->tx_data != RT_NULL)
     {
-        rt_hw_interrupt_enable(level);
         return -RT_EBUSY;
     }
 
     if (instance->enabled)
     {
         instance->enabled = RT_FALSE;
+        instance->rx_state = UART_RX_IDLE;
+        instance->rx_length = 0;
         nrfx_uart_uninit(&instance->uart);
     }
 
@@ -98,24 +191,29 @@ static rt_err_t _uart_apply_config(drv_uart_cfg_t *instance, const nrfx_uart_con
         {
             result = -RT_ERROR;
         }
-        else if (nrfx_uart_rx(&instance->uart, &instance->rx_byte, 1) != NRFX_SUCCESS)
-        {
-            nrfx_uart_uninit(&instance->uart);
-            result = -RT_ERROR;
-        }
         else
         {
-            instance->enabled = RT_TRUE;
+            _uart_rx_flush_events(instance);
+            if (instance->rx_int_enabled && _uart_rx_start_locked(instance, RT_FALSE) != RT_EOK)
+            {
+                nrfx_uart_uninit(&instance->uart);
+                result = -RT_ERROR;
+            }
+            else
+            {
+                instance->enabled = RT_TRUE;
+            }
         }
     }
-    rt_hw_interrupt_enable(level);
     return result;
 }
 
 static rt_err_t _uart_cfg(struct rt_serial_device *serial, struct serial_configure *cfg)
 {
-    nrfx_uart_config_t config = NRFX_UART_DEFAULT_CONFIG(BSP_UART0_TX_PIN,BSP_UART0_RX_PIN);
+    nrfx_uart_config_t config;
     drv_uart_cfg_t *instance = RT_NULL;
+    rt_base_t level;
+    rt_err_t result;
 
     RT_ASSERT(serial != RT_NULL);
     RT_ASSERT(cfg != RT_NULL);
@@ -124,37 +222,13 @@ static rt_err_t _uart_cfg(struct rt_serial_device *serial, struct serial_configu
     {
         return -RT_ERROR;
     }
-    instance = (drv_uart_cfg_t*)serial->parent.user_data;
+    instance = (drv_uart_cfg_t *)serial->parent.user_data;
 
-    switch (cfg->baud_rate)
-    {
-    case 115200:
-        config.baudrate = NRF_UART_BAUDRATE_115200;
-        break;
-
-    case 9600:
-        config.baudrate = NRF_UART_BAUDRATE_9600;
-        break;
-
-    default:
-        config.baudrate = NRF_UART_BAUDRATE_115200;
-        break;
-    }
-
-    if (cfg->parity == PARITY_NONE)
-    {
-        config.hal_cfg.parity = NRF_UART_PARITY_EXCLUDED;
-    }
-    else
-    {
-        config.hal_cfg.parity = NRF_UART_PARITY_INCLUDED;
-    }
-
-    config.hal_cfg.hwfc = NRF_UART_HWFC_DISABLED;
-    config.pselrxd = instance->rx_pin;
-    config.pseltxd = instance->tx_pin;
-
-    return _uart_apply_config(instance, &config);
+    level = rt_hw_interrupt_disable();
+    _uart_fill_config(instance, cfg, &config);
+    result = _uart_apply_config_locked(instance, &config);
+    rt_hw_interrupt_enable(level);
+    return result;
 }
 
 static rt_err_t _uart_ctrl(struct rt_serial_device *serial, int cmd, void *arg)
@@ -172,30 +246,64 @@ static rt_err_t _uart_ctrl(struct rt_serial_device *serial, int cmd, void *arg)
     {
         /* disable interrupt */
     case RT_DEVICE_CTRL_CLR_INT:
+        if ((rt_ubase_t)arg & RT_DEVICE_FLAG_INT_RX)
+        {
+            rt_base_t level = rt_hw_interrupt_disable();
+
+            instance->rx_int_enabled = RT_FALSE;
+            instance->rx_length = 0;
+            if (instance->enabled && instance->rx_state == UART_RX_ACTIVE)
+            {
+                instance->rx_state = UART_RX_STOPPING;
+                nrfx_uart_rx_abort(&instance->uart);
+            }
+            rt_hw_interrupt_enable(level);
+        }
         break;
 
         /* enable interrupt */
     case RT_DEVICE_CTRL_SET_INT:
+        if ((rt_ubase_t)arg & RT_DEVICE_FLAG_INT_RX)
+        {
+            rt_base_t level = rt_hw_interrupt_disable();
+            rt_err_t result = RT_EOK;
+
+            if (instance->enabled && instance->rx_state == UART_RX_IDLE)
+            {
+                result = _uart_rx_start_locked(instance, RT_TRUE);
+            }
+            if (result == RT_EOK)
+            {
+                instance->rx_int_enabled = RT_TRUE;
+            }
+            rt_hw_interrupt_enable(level);
+            return result;
+        }
         break;
 
     case RT_DEVICE_CTRL_CUSTOM:
     {
-        struct serial_configure config = serial->config;
+        rt_base_t level = rt_hw_interrupt_disable();
+        struct serial_configure cfg = serial->config;
+        nrfx_uart_config_t config;
         rt_err_t result;
 
-        if ((rt_uint32_t)arg == UART_CONFIG_BAUD_RATE_9600)
+        if ((rt_ubase_t)arg == UART_CONFIG_BAUD_RATE_9600)
         {
-            config.baud_rate = 9600;
+            cfg.baud_rate = 9600;
         }
-        else if ((rt_uint32_t)arg == UART_CONFIG_BAUD_RATE_115200)
+        else if ((rt_ubase_t)arg == UART_CONFIG_BAUD_RATE_115200)
         {
-            config.baud_rate = 115200;
+            cfg.baud_rate = 115200;
         }
-        result = _uart_cfg(serial, &config);
+
+        _uart_fill_config(instance, &cfg, &config);
+        result = _uart_apply_config_locked(instance, &config);
         if (result == RT_EOK)
         {
-            serial->config.baud_rate = config.baud_rate;
+            serial->config.baud_rate = cfg.baud_rate;
         }
+        rt_hw_interrupt_enable(level);
         return result;
     }
 
@@ -204,7 +312,12 @@ static rt_err_t _uart_ctrl(struct rt_serial_device *serial, int cmd, void *arg)
         return _uart_cfg(serial, &serial->config);
 
     case RT_DEVICE_POWERSAVE:
-        return _uart_apply_config(instance, RT_NULL);
+    {
+        rt_base_t level = rt_hw_interrupt_disable();
+        rt_err_t result = _uart_apply_config_locked(instance, RT_NULL);
+        rt_hw_interrupt_enable(level);
+        return result;
+    }
 
     default:
         return -RT_ERROR;
@@ -327,15 +440,11 @@ rt_weak int uart_getc_hook(rt_uint8_t *ch)
 static int _uart_getc(struct rt_serial_device *serial)
 {
     int ch = -1;
-    drv_uart_cfg_t *instance = NULL;
+    drv_uart_cfg_t *instance;
     RT_ASSERT(serial != RT_NULL);
 
-    if (serial->parent.user_data != RT_NULL)
-    {
-        instance = (drv_uart_cfg_t*)serial->parent.user_data;
-    }
-
-    if(instance->rx_length)
+    instance = (drv_uart_cfg_t *)serial->parent.user_data;
+    if (instance != RT_NULL && instance->rx_length)
     {
         ch = instance->rx_byte;
         instance->rx_length--;
