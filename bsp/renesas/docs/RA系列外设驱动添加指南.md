@@ -58,6 +58,6 @@ Kconfig 的配置添加完成，还需要在配置文件和驱动文件中添加
 
 ![image-20220221183405828](figures/add_uart7.png) 
 
-4. 编译、debug 下载，输入 list_device 命令可以看到 uart9 设备已经注册到内核，说明设备添加成功，接下来就可以使用 UART9 端口进行通信了。
+4. 编译、debug 下载，输入 list device 命令可以看到 uart9 设备已经注册到内核，说明设备添加成功，接下来就可以使用 UART9 端口进行通信了。
 
 ![image-20220221185534932](figures/add_uart9.png) 

@@ -77,7 +77,7 @@ After the compilation is successful, click the debug button to download and ente
 ![image-20220218175442360](figures_en/mdk_build1.png) 
 
 ### 3.8 Check Execution Result
-After the program runs, enter the command `list_device` to see the bus device named spi1, and the SPI1 bus is ready to use.
+After the program runs, enter the command `list device` to see the bus device named spi1, and the SPI1 bus is ready to use.
 
 ![image-20220218175926965](figures_en/run_spi1.png) 
 
