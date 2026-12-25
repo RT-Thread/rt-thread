@@ -221,9 +221,9 @@ static void _ipc_thread_cleanup(struct rt_thread *tid)
  * The object lock orders admission and cleanup publication against delete.
  */
 static rt_bool_t _ipc_thread_guard_begin(struct _ipc_thread_guard *guard,
-                                    struct rt_ipc_object *ipc,
-                                    struct rt_ipc_lifetime *lifetime,
-                                    struct rt_spinlock *lock)
+                                         struct rt_ipc_object *ipc,
+                                         struct rt_ipc_lifetime *lifetime,
+                                         struct rt_spinlock *lock)
 {
     rt_thread_t self = rt_thread_self();
     rt_base_t level;
@@ -316,16 +316,16 @@ static void _ipc_thread_guard_end(struct _ipc_thread_guard *guard)
 #endif
 }
 
-#define _IPC_OBJECT_ENTER(ipc)                                    \
-    struct _ipc_thread_guard _ipc_guard;                          \
-    do                                                            \
-    {                                                             \
-        RT_ASSERT((ipc) != RT_NULL);                              \
-        if (!_ipc_thread_guard_begin(&_ipc_guard, &(ipc)->parent,  \
+#define _IPC_OBJECT_ENTER(ipc)                                            \
+    struct _ipc_thread_guard _ipc_guard;                                  \
+    do                                                                    \
+    {                                                                     \
+        RT_ASSERT((ipc) != RT_NULL);                                      \
+        if (!_ipc_thread_guard_begin(&_ipc_guard, &(ipc)->parent,         \
                                      &(ipc)->lifetime, &(ipc)->spinlock)) \
-        {                                                         \
-            return -RT_EINVAL;                                    \
-        }                                                         \
+        {                                                                 \
+            return -RT_EINVAL;                                            \
+        }                                                                 \
     } while (0)
 
 #define _IPC_OBJECT_EXIT(ipc)               \
