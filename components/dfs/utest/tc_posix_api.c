@@ -538,7 +538,7 @@ static void test_posix_mqueue_fd_type(void)
 {
     int regular_fd = open(TEST_FILE, O_RDONLY);
     struct mq_attr attr;
-    struct timespec timeout = {0, 0};
+    struct timespec timeout = { 0, 0 };
     char byte = 0;
 
     uassert_true(regular_fd >= 0);
