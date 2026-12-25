@@ -94,6 +94,11 @@
 
 Hello RT-Thread!
 msh >
+```
+
+在当前版本的 FinSH 中，输入 `list` 查看支持的对象类型，例如输入 `list thread` 查看线程。
+
+```bash
 msh >help
 RT-Thread shell commands:
 reboot           - Reboot System
@@ -103,15 +108,7 @@ free             - Show the memory usage in the system.
 hello            - say hello world
 clear            - clear the terminal screen
 version          - show RT - Thread version information
-list_thread      - list thread
-list_sem         - list semaphore in system
-list_event       - list event in system
-list_mutex       - list mutex in system
-list_mailbox     - list mail box in system
-list_msgqueue    - list message queue in system
-list_timer       - list timer in system
-list_device      - list device in system
-list             - list all commands in system
+list             - list objects
 
 msh > 
 ```

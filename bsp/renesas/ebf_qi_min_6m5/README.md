@@ -84,24 +84,12 @@
 
 Hello RT-Thread!
 msh >
-msh >
-msh >
-msh >ls
-ls: command not found.
-msh >lis
-list_thread
-list_sem
-list_event
-list_mutex
-list_mailbox
-list_msgqueue
-list_timer
-list_device
-list
-msh >listd
-msh >list_d
-list_device
-msh >
+```
+
+在当前版本的 FinSH 中，输入 `list` 查看支持的对象类型，输入 `list device` 查看已注册的设备。
+
+```
+msh >list device
 ```
 
 **应用入口函数**
