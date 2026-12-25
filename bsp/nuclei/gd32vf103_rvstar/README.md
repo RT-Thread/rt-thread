@@ -146,7 +146,7 @@ tshell    20  running 0x000000f8 0x00000800    21%   0x00000008 000
 sys_work  23  suspend 0x00000098 0x00000800    07%   0x0000000a 000
 tidle0    31  ready   0x000000b8 0x0000018c    46%   0x00000013 000
 timer      4  suspend 0x00000098 0x00000200    29%   0x00000009 000
-msh >list_device
+msh >list device
 device           type         ref count
 -------- -------------------- ----------
 pin      Miscellaneous Device 0
