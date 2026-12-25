@@ -112,7 +112,6 @@ static rt_err_t _uart_cfg(struct rt_serial_device *serial, struct serial_configu
 
     nrfx_uart_init(&(instance->uart), &config, instance->event_handler);
     nrfx_uart_rx(&(instance->uart),&(instance->rx_byte),1);
-    nrf_uart_int_disable(instance->uart.p_reg, NRF_UART_INT_MASK_TXDRDY);
     return RT_EOK;
 }
 
@@ -175,24 +174,37 @@ rt_weak int uart_putc_hook(rt_uint8_t *ch)
 
 static int _uart_putc(struct rt_serial_device *serial, char c)
 {
-    drv_uart_cfg_t *instance = NULL;
-    int rtn = 1;
+    drv_uart_cfg_t *instance;
+
     RT_ASSERT(serial != RT_NULL);
-
-    if (serial->parent.user_data != RT_NULL)
+    instance = (drv_uart_cfg_t *)serial->parent.user_data;
+    if (instance == RT_NULL ||
+        nrfx_uart_tx(&instance->uart, (const uint8_t *)&c, 1) != NRFX_SUCCESS)
     {
-        instance = (drv_uart_cfg_t*)serial->parent.user_data;
+        return -1;
     }
 
-    nrf_uart_event_clear(instance->uart.p_reg, NRF_UART_EVENT_TXDRDY);
-    nrf_uart_task_trigger(instance->uart.p_reg, NRF_UART_TASK_STARTTX);
-    nrf_uart_txd_set(instance->uart.p_reg, (uint8_t)c);
     uart_putc_hook((rt_uint8_t *)&c);
-    while (!nrf_uart_event_check(instance->uart.p_reg, NRF_UART_EVENT_TXDRDY))
+
+    /* The shared RX/TX IRQ can consume TXDRDY and complete the transfer. */
+    while (nrfx_uart_tx_in_progress(&instance->uart))
     {
-        /* wait for TXD send */
+        if (nrf_uart_event_check(instance->uart.p_reg, NRF_UART_EVENT_TXDRDY))
+        {
+            /* Console output can run with interrupts masked. Recheck TXDRDY
+             * atomically before releasing the completed byte on behalf of
+             * the IRQ. Never mask interrupts while waiting for the byte.
+             */
+            rt_base_t level = rt_hw_interrupt_disable();
+            if (nrf_uart_event_check(instance->uart.p_reg, NRF_UART_EVENT_TXDRDY))
+            {
+                nrf_uart_event_clear(instance->uart.p_reg, NRF_UART_EVENT_TXDRDY);
+                nrfx_uart_tx_abort(&instance->uart);
+            }
+            rt_hw_interrupt_enable(level);
+        }
     }
-    return rtn;
+    return 1;
 }
 
 rt_weak int uart_getc_hook(rt_uint8_t *ch)
