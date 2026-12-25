@@ -70,7 +70,7 @@
 
 ### 8）查看运行结果
 
-程序运行后，输入命令 `list_device` 可以看到名为 I2C 的块设备，MMA8562通信选择的是 I2C 通信,此时 `MMA8562` 已经可以使用了。
+程序运行后，输入命令 `list device` 可以看到名为 I2C 的块设备，MMA8562通信选择的是 I2C 通信,此时 `MMA8562` 已经可以使用了。
 
 ![查看运行结果](figures/i2c_device1.png)
 
@@ -82,7 +82,7 @@
 
 ![1543481275711](figures/on_chip_config.png)
 
-配置完成后重新生成工程，编译下载，在 FinSH 控制台输入 `list_device` 命令，可以看到 PWM 已经启用。
+配置完成后重新生成工程，编译下载，在 FinSH 控制台输入 `list device` 命令，可以看到 PWM 已经启用。
 
 ![i2c_device](figures/uart_device.png)
 

@@ -57,7 +57,7 @@
 
 ### 6. 编译下载
 
-检查完工程后，编译下载到开发板，程序会自动开始运行。输入 `list_device` 命令，可以看到 I2C2 总线已经注册到内核，说明驱动已经添加成功。
+检查完工程后，编译下载到开发板，程序会自动开始运行。输入 `list device` 命令，可以看到 I2C2 总线已经注册到内核，说明驱动已经添加成功。
 
 ![1543543446786](figures/run_i2c2.png)
 
@@ -102,7 +102,7 @@
 
  ![timer 编译](figures/gpt_config2.png)
 
- 3. 查看结果，输入 `list_device` 命令，可以看到 gpt1 设备已经注册到内核，说明驱动已经添加成功。
+ 3. 查看结果，输入 `list device` 命令，可以看到 gpt1 设备已经注册到内核，说明驱动已经添加成功。
 
  ![timer 编译](figures/gpt_config3.png)
 
@@ -120,7 +120,7 @@
 
  ![pwm 编译](figures/pwm_config3.png)
 
-4. 查看结果，输入 `list_device` 命令，可以看到 pwm 设备已经注册到内核，说明驱动已经添加成功。
+4. 查看结果，输入 `list device` 命令，可以看到 pwm 设备已经注册到内核，说明驱动已经添加成功。
 
  ![pwm 编译](figures/pwm_device.png)
 
@@ -138,6 +138,6 @@
 
  ![adc 编译](figures/adc_config3.png)
 
-4. 查看结果，输入 `list_device` 命令，可以看到 adc1 设备已经注册到内核，说明驱动已经添加成功。
+4. 查看结果，输入 `list device` 命令，可以看到 adc1 设备已经注册到内核，说明驱动已经添加成功。
 
  ![adc 编译](figures/adc_config4.png)
