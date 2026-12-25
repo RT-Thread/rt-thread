@@ -32,10 +32,17 @@ static struct mqueue_file *mq_file_from_fd(mqd_t id)
 #ifdef RT_USING_DFS_MQUEUE
     struct dfs_file *file = fd_get(id);
 
-    if (file == RT_NULL || !dfs_mqueue_is_mqueue(file) || file->vnode->data == RT_NULL)
+    if (file == RT_NULL || file->vnode == RT_NULL)
     {
         return RT_NULL;
     }
+
+#ifdef RT_USING_DFS_V1
+    if (!dfs_mqueue_is_mqueue(file) || file->vnode->data == RT_NULL)
+    {
+        return RT_NULL;
+    }
+#endif /* RT_USING_DFS_V1 */
 
     return (struct mqueue_file *)file->vnode->data;
 #else
