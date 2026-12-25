@@ -17,7 +17,6 @@
 #include "rttypes.h"
 #include "sdkconfig.h"
 
-
 #include "hal/spi_hal.h" /*bsp/ESP32_C3/packages/ESP-IDF-latest/components/hal/include/hal/spi_types.h*/
 #include "driver/gpio.h" /*bsp/ESP32_C3/packages/ESP-IDF-latest/components/driver/include/driver/gpio.h*/
 #include "driver/spi_master.h"
@@ -36,7 +35,14 @@
 static struct rt_spi_bus spi_bus2;
 
 static spi_device_handle_t spi;
-static spi_bus_config_t buscfg;
+static spi_bus_config_t buscfg = {
+    .miso_io_num = SPI2_IOMUX_PIN_NUM_MISO,
+    .mosi_io_num = SPI2_IOMUX_PIN_NUM_MOSI,
+    .sclk_io_num = SPI2_IOMUX_PIN_NUM_CLK,
+    .quadwp_io_num = -1,
+    .quadhd_io_num = -1,
+    .max_transfer_sz = 4092
+};
 
 /*
  * Width of one data unit of the transaction, in bits. spi_transaction_t counts
@@ -98,127 +104,101 @@ static rt_err_t spi_configure(struct rt_spi_device *device,
         return -RT_EINVAL;
     }
 
-    /* Validate the word width before touching the hardware. An unsupported
-     * width must not leave an initialized SPI bus behind: a caller that asks
-     * for 16 bits and then retries with 8 would otherwise hit
-     * spi_bus_initialize()'s "bus already initialized" abort. */
     if (configuration->data_width != 8)
     {
-        LOG_E("data width %u is not supported\n", (rt_uint32_t)configuration->data_width);
+        device->bus->owner = RT_NULL;
         return -RT_ENOSYS;
     }
-    /* One RT-Thread byte is 8 bits of transaction: this is what length and
-     * rxlength are counted in. */
-    spi_bits_per_word = 8;
 
-    static spi_bus_config_t buscfg = {
-        .miso_io_num = SPI2_IOMUX_PIN_NUM_MISO,              /*MISO*/
-        .mosi_io_num = SPI2_IOMUX_PIN_NUM_MOSI,              /*MOSI*/
-        .sclk_io_num = SPI2_IOMUX_PIN_NUM_CLK,               /*CLK*/
-        .quadwp_io_num = -1,                      /*不使用*/
-        .quadhd_io_num = -1,                      /*不使用*/
-        .max_transfer_sz = 4092                    /*最大传送数据长度*/
-    };
+    static rt_bool_t bus_initialized;
 
-    esp_err_t err;
-
+    if (!bus_initialized)
+    {
 #ifdef SOC_ESP32_C6
-    /* SPI_DMA_DISABLED: this transfer does not go through GDMA, even though GDMA
-       is in the image -- BSP_USING_SPI makes idf_port/SConscript compile this
-       BSP's own src/gdma.c, because spi_common.c's SOC_GDMA_SUPPORTED section
-       calls it. The received bytes are instead read out by spi_ll_read_buffer()
-       (hal/esp32c6/include/hal/spi_ll.h:425), which memcpys the low byte of each
-       32-bit data_buf word to the start of the buffer -- its length is
-       (len + 7) / 8, which is 1 for an 8-bit word -- and that is what fills the
-       staging array above. */
-    err = spi_bus_initialize(SPI2_HOST, &buscfg, SPI_DMA_DISABLED);
+        const spi_dma_chan_t dma = SPI_DMA_DISABLED;
 #else
-    err = spi_bus_initialize(SPI2_HOST, &buscfg, SPI_DMA_CH_AUTO);
-#endif /* SOC_ESP32_C6 */
-    ESP_ERROR_CHECK(err);
+        const spi_dma_chan_t dma = SPI_DMA_CH_AUTO;
+#endif
+        if (spi_bus_initialize(SPI2_HOST, &buscfg, dma) != ESP_OK)
+        {
+            return -RT_EIO;
+        }
+        bus_initialized = RT_TRUE;
+    }
 
-    static spi_device_interface_config_t devcfg;
+    spi_device_interface_config_t devcfg = { 0 };
 
-    LOG_W("configuration->max_hz = %d \n", configuration->max_hz);
     if (configuration->max_hz >= SPI_MASTER_FREQ_80M)
     {
-        devcfg.clock_speed_hz = SPI_MASTER_FREQ_80M;    /*/< 80MHz*/
+        devcfg.clock_speed_hz = SPI_MASTER_FREQ_80M; /*/< 80MHz*/
     }
     else if (configuration->max_hz >= SPI_MASTER_FREQ_40M)
     {
-        devcfg.clock_speed_hz = SPI_MASTER_FREQ_40M;    /*/< 40MHz*/
+        devcfg.clock_speed_hz = SPI_MASTER_FREQ_40M; /*/< 40MHz*/
     }
     else if (configuration->max_hz >= SPI_MASTER_FREQ_26M)
     {
-        devcfg.clock_speed_hz = SPI_MASTER_FREQ_26M;    /*/< 26.67MHz*/
+        devcfg.clock_speed_hz = SPI_MASTER_FREQ_26M; /*/< 26.67MHz*/
     }
     else if (configuration->max_hz >= SPI_MASTER_FREQ_20M)
     {
-        devcfg.clock_speed_hz = SPI_MASTER_FREQ_20M;    /*/< 20MHz*/
+        devcfg.clock_speed_hz = SPI_MASTER_FREQ_20M; /*/< 20MHz*/
     }
     else if (configuration->max_hz >= SPI_MASTER_FREQ_16M)
     {
-        devcfg.clock_speed_hz = SPI_MASTER_FREQ_16M;    /*/< 16MHz*/
+        devcfg.clock_speed_hz = SPI_MASTER_FREQ_16M; /*/< 16MHz*/
     }
     else if (configuration->max_hz >= SPI_MASTER_FREQ_13M)
     {
-        devcfg.clock_speed_hz = SPI_MASTER_FREQ_13M;    /*/< 13.33MHz*/
+        devcfg.clock_speed_hz = SPI_MASTER_FREQ_13M; /*/< 13.33MHz*/
     }
     else if (configuration->max_hz >= SPI_MASTER_FREQ_11M)
     {
-        devcfg.clock_speed_hz = SPI_MASTER_FREQ_11M;    /*/< 11.43MHz*/
+        devcfg.clock_speed_hz = SPI_MASTER_FREQ_11M; /*/< 11.43MHz*/
     }
     else if (configuration->max_hz >= SPI_MASTER_FREQ_10M)
     {
-        devcfg.clock_speed_hz = SPI_MASTER_FREQ_10M;    /*/< 10MHz*/
+        devcfg.clock_speed_hz = SPI_MASTER_FREQ_10M; /*/< 10MHz*/
     }
     else if (configuration->max_hz >= SPI_MASTER_FREQ_9M)
     {
-        devcfg.clock_speed_hz = SPI_MASTER_FREQ_9M;    /*/< 8.89MHz*/
+        devcfg.clock_speed_hz = SPI_MASTER_FREQ_9M; /*/< 8.89MHz*/
+    }
+    else if (configuration->max_hz > 0 && configuration->max_hz < SPI_MASTER_FREQ_8M)
+    {
+        devcfg.clock_speed_hz = configuration->max_hz;
     }
     else
     {
         devcfg.clock_speed_hz = SPI_MASTER_FREQ_8M;
     }
 
-    switch (configuration->mode)
+    devcfg.mode = configuration->mode & (RT_SPI_CPOL | RT_SPI_CPHA);
+    devcfg.flags = (configuration->mode & RT_SPI_MSB) ? 0 : SPI_DEVICE_BIT_LSBFIRST;
+    if (configuration->mode & RT_SPI_CS_HIGH)
     {
-    case RT_SPI_MODE_0: /*!< CPOL = 0, CPHA = 0 */
-        devcfg.mode = 0;
-        break;
-    case RT_SPI_MODE_1: /*!< CPOL = 0, CPHA = 1 */
-        devcfg.mode = 1;
-        break;
-    case RT_SPI_MODE_2: /*!< CPOL = 1, CPHA = 0 */
-        devcfg.mode = 2;
-        break;
-    case RT_SPI_MODE_3: /*!< CPOL = 1, CPHA = 1 */
-        devcfg.mode = 3;
-        break;
-    default:
-        devcfg.mode = 0;
-        break;
+        devcfg.flags |= SPI_DEVICE_POSITIVE_CS;
     }
-
-    /* todo: support changing cs_pin,queue_size or specifing spi_device_interface_config_t and
-    * spi_transaction_t by resever data.Meanwhile finish the initialization of interrupt
-    * callback function and dma.
-    */
-
-    devcfg.spics_io_num = SPI2_IOMUX_PIN_NUM_CS;
+    devcfg.spics_io_num = (configuration->mode & RT_SPI_NO_CS) ? -1 : SPI2_IOMUX_PIN_NUM_CS;
     devcfg.queue_size = 7;
 
-    err = spi_bus_add_device(SPI2_HOST, &devcfg, &spi);
-    ESP_ERROR_CHECK(err);
-
-    /* Although there is only one spi bus object, it will be a template for other bsps of ESP32 series */
-    for (int i = 0; i < sizeof(spi_bus_obj) / sizeof(spi_bus_obj[0]); i++)
+    /* The RT-Thread bus lock serializes configuration and polling transfers. */
+    if (spi != RT_NULL)
     {
-        spi_bus_obj[i].bus_name = "spi2";
-        spi_bus_obj[i].spi_bus = &spi_bus2;
-        spi_bus_obj[i].esp32_spi_bus_cfg = &buscfg;
+        if (spi_bus_remove_device(spi) != ESP_OK)
+        {
+            device->bus->owner = RT_NULL;
+            return -RT_EIO;
+        }
+        spi = RT_NULL;
     }
-
+    spi_device_handle_t handle;
+    if (spi_bus_add_device(SPI2_HOST, &devcfg, &handle) != ESP_OK)
+    {
+        device->bus->owner = RT_NULL;
+        return -RT_EIO;
+    }
+    spi = handle;
     return RT_EOK;
 };
 
