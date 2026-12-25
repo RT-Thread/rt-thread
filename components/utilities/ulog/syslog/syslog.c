@@ -121,11 +121,16 @@ void syslog(int priority, const char *format, ...)
 
 /**
  * close the syslog
+ *
+ * Only the syslog handle state is cleared here. ulog keeps running:
+ * ulog_deinit() would deinit every registered backend and destroy the async
+ * output thread and buffers, so every later LOG_* call would silently drop its
+ * output, and a later openlog() could not bring the backends back - it calls
+ * ulog_init(), which only reinitialises the list head, it does not re-register
+ * the backends that platform init did.
  */
 void closelog(void)
 {
-    ulog_deinit();
-
     is_open = RT_FALSE;
 }
 
