@@ -11,9 +11,15 @@
  */
 #include <rtdevice.h>
 #include <nrfx_uart.h>
+#include <soc/nrfx_coredep.h>
 #include "drv_uart.h"
 
 #ifdef BSP_USING_UART
+
+/* One 9600-baud frame takes at most 1.15 ms. Allow for clock skew and
+ * keep the wait finite even when the system tick is masked.
+ */
+#define UART_TX_POLL_LIMIT 2000U
 
 typedef struct
 {
@@ -21,6 +27,8 @@ typedef struct
     nrfx_uart_t uart;
     uint8_t rx_byte;
     uint16_t rx_length;
+    rt_bool_t enabled;
+    const uint8_t * volatile tx_data;
     uint32_t rx_pin;
     uint32_t tx_pin;
     nrfx_uart_event_handler_t event_handler;
@@ -46,26 +54,63 @@ drv_uart_cfg_t m_uart0_cfg = {
 #ifdef BSP_USING_UART0
 static void uart0_event_hander(nrfx_uart_event_t const *p_event,void *p_context)
 {
-    if (p_event->type == NRFX_UART_EVT_RX_DONE)
+    if (p_event->type == NRFX_UART_EVT_RX_DONE || p_event->type == NRFX_UART_EVT_ERROR)
     {
-        if(p_event->data.rxtx.bytes == 1)
+        /* nrfx stops RX on completion and on overrun. Rearm before the
+         * indication, which may itself write to the console.
+         */
+        nrfx_uart_rx(&m_uart0_cfg.uart, &m_uart0_cfg.rx_byte, 1);
+        if (p_event->type == NRFX_UART_EVT_RX_DONE && p_event->data.rxtx.bytes == 1)
         {
-            m_uart0_cfg.rx_length = p_event->data.rxtx.bytes;
-
-            /* rx_byte equal p_data  */
-            /* m_uart0_cfg.rx_byte = *(p_event->data.rxtx.p_data); */
-
+            m_uart0_cfg.rx_length = 1;
             rt_hw_serial_isr(m_uart0_cfg.serial, RT_SERIAL_EVENT_RX_IND);
         }
-        nrfx_uart_rx(&(m_uart0_cfg.uart),&m_uart0_cfg.rx_byte,1);
     }
-
-    if (p_event->type == NRFX_UART_EVT_TX_DONE)
+    else if (p_event->type == NRFX_UART_EVT_TX_DONE)
     {
-        /* @TODO:[RT_DEVICE_FLAG_INT_TX]*/
+        nrf_uart_task_trigger(m_uart0_cfg.uart.p_reg, NRF_UART_TASK_STOPTX);
+        m_uart0_cfg.tx_data = RT_NULL;
     }
 }
 #endif  /* BSP_USING_UART0 */
+
+/* Serialize teardown and reconfiguration with submission of a byte. */
+static rt_err_t _uart_apply_config(drv_uart_cfg_t *instance, const nrfx_uart_config_t *config)
+{
+    rt_base_t level = rt_hw_interrupt_disable();
+    rt_err_t result = RT_EOK;
+
+    if (instance->tx_data != RT_NULL)
+    {
+        rt_hw_interrupt_enable(level);
+        return -RT_EBUSY;
+    }
+
+    if (instance->enabled)
+    {
+        instance->enabled = RT_FALSE;
+        nrfx_uart_uninit(&instance->uart);
+    }
+
+    if (config != RT_NULL)
+    {
+        if (nrfx_uart_init(&instance->uart, config, instance->event_handler) != NRFX_SUCCESS)
+        {
+            result = -RT_ERROR;
+        }
+        else if (nrfx_uart_rx(&instance->uart, &instance->rx_byte, 1) != NRFX_SUCCESS)
+        {
+            nrfx_uart_uninit(&instance->uart);
+            result = -RT_ERROR;
+        }
+        else
+        {
+            instance->enabled = RT_TRUE;
+        }
+    }
+    rt_hw_interrupt_enable(level);
+    return result;
+}
 
 static rt_err_t _uart_cfg(struct rt_serial_device *serial, struct serial_configure *cfg)
 {
@@ -80,7 +125,6 @@ static rt_err_t _uart_cfg(struct rt_serial_device *serial, struct serial_configu
         return -RT_ERROR;
     }
     instance = (drv_uart_cfg_t*)serial->parent.user_data;
-    nrfx_uart_uninit(&(instance->uart));
 
     switch (cfg->baud_rate)
     {
@@ -110,9 +154,7 @@ static rt_err_t _uart_cfg(struct rt_serial_device *serial, struct serial_configu
     config.pselrxd = instance->rx_pin;
     config.pseltxd = instance->tx_pin;
 
-    nrfx_uart_init(&(instance->uart), &config, instance->event_handler);
-    nrfx_uart_rx(&(instance->uart),&(instance->rx_byte),1);
-    return RT_EOK;
+    return _uart_apply_config(instance, &config);
 }
 
 static rt_err_t _uart_ctrl(struct rt_serial_device *serial, int cmd, void *arg)
@@ -137,28 +179,32 @@ static rt_err_t _uart_ctrl(struct rt_serial_device *serial, int cmd, void *arg)
         break;
 
     case RT_DEVICE_CTRL_CUSTOM:
-        if ((rt_uint32_t)(arg) == UART_CONFIG_BAUD_RATE_9600)
+    {
+        struct serial_configure config = serial->config;
+        rt_err_t result;
+
+        if ((rt_uint32_t)arg == UART_CONFIG_BAUD_RATE_9600)
         {
-            instance->serial->config.baud_rate = 9600;
+            config.baud_rate = 9600;
         }
-        else if ((rt_uint32_t)(arg) == UART_CONFIG_BAUD_RATE_115200)
+        else if ((rt_uint32_t)arg == UART_CONFIG_BAUD_RATE_115200)
         {
-            instance->serial->config.baud_rate = 115200;
+            config.baud_rate = 115200;
         }
-        _uart_cfg(instance->serial, &(instance->serial->config));
-        break;
+        result = _uart_cfg(serial, &config);
+        if (result == RT_EOK)
+        {
+            serial->config.baud_rate = config.baud_rate;
+        }
+        return result;
+    }
 
     case RT_DEVICE_CTRL_PIN:
-        _uart_cfg(instance->serial, &(instance->serial->config));
-        break;
+    case RT_DEVICE_WAKEUP:
+        return _uart_cfg(serial, &serial->config);
 
     case RT_DEVICE_POWERSAVE:
-        nrfx_uart_uninit(&(instance->uart));
-        break;
-
-    case RT_DEVICE_WAKEUP:
-        _uart_cfg(instance->serial, &(instance->serial->config));
-        break;
+        return _uart_apply_config(instance, RT_NULL);
 
     default:
         return -RT_ERROR;
@@ -172,39 +218,105 @@ rt_weak int uart_putc_hook(rt_uint8_t *ch)
     return -1;
 }
 
+/* Called with interrupts masked. Recheck the event before releasing a
+ * completed byte through nrfx, which calls TX_DONE synchronously.
+ */
+static rt_bool_t _uart_tx_complete(drv_uart_cfg_t *instance)
+{
+    if (!nrf_uart_event_check(instance->uart.p_reg, NRF_UART_EVENT_TXDRDY))
+    {
+        return RT_FALSE;
+    }
+    nrf_uart_event_clear(instance->uart.p_reg, NRF_UART_EVENT_TXDRDY);
+    nrfx_uart_tx_abort(&instance->uart);
+    return RT_TRUE;
+}
+
+/* A nested writer or a masked console cannot rely on the UART IRQ. */
+static void _uart_tx_poll(drv_uart_cfg_t *instance)
+{
+    rt_base_t level;
+
+    if (!nrf_uart_event_check(instance->uart.p_reg, NRF_UART_EVENT_TXDRDY))
+    {
+        nrfx_coredep_delay_us(1);
+        return;
+    }
+
+    level = rt_hw_interrupt_disable();
+    if (instance->tx_data != RT_NULL)
+    {
+        _uart_tx_complete(instance);
+    }
+    rt_hw_interrupt_enable(level);
+}
+
 static int _uart_putc(struct rt_serial_device *serial, char c)
 {
     drv_uart_cfg_t *instance;
+    const uint8_t *data = (const uint8_t *)&c;
+    rt_uint32_t retries;
+    rt_base_t level;
+    int result = 1;
 
     RT_ASSERT(serial != RT_NULL);
     instance = (drv_uart_cfg_t *)serial->parent.user_data;
-    if (instance == RT_NULL ||
-        nrfx_uart_tx(&instance->uart, (const uint8_t *)&c, 1) != NRFX_SUCCESS)
+    if (instance == RT_NULL)
+    {
+        return -1;
+    }
+
+    /* Wait outside the critical section so RX can still run. */
+    for (retries = UART_TX_POLL_LIMIT; retries; retries--)
+    {
+        if (instance->tx_data != RT_NULL)
+        {
+            _uart_tx_poll(instance);
+            continue;
+        }
+
+        level = rt_hw_interrupt_disable();
+        if (instance->tx_data == RT_NULL)
+        {
+            if (!instance->enabled || nrfx_uart_tx(&instance->uart, data, 1) != NRFX_SUCCESS)
+            {
+                rt_hw_interrupt_enable(level);
+                return -1;
+            }
+            instance->tx_data = data;
+            rt_hw_interrupt_enable(level);
+            break;
+        }
+        rt_hw_interrupt_enable(level);
+    }
+    if (!retries)
     {
         return -1;
     }
 
     uart_putc_hook((rt_uint8_t *)&c);
 
-    /* The shared RX/TX IRQ can consume TXDRDY and complete the transfer. */
-    while (nrfx_uart_tx_in_progress(&instance->uart))
+    /* The buffer address identifies this byte across preemption. Never
+     * time out a later writer's transfer when this writer resumes.
+     */
+    for (retries = UART_TX_POLL_LIMIT; retries; retries--)
     {
-        if (nrf_uart_event_check(instance->uart.p_reg, NRF_UART_EVENT_TXDRDY))
+        if (instance->tx_data != data)
         {
-            /* Console output can run with interrupts masked. Recheck TXDRDY
-             * atomically before releasing the completed byte on behalf of
-             * the IRQ. Never mask interrupts while waiting for the byte.
-             */
-            rt_base_t level = rt_hw_interrupt_disable();
-            if (nrf_uart_event_check(instance->uart.p_reg, NRF_UART_EVENT_TXDRDY))
-            {
-                nrf_uart_event_clear(instance->uart.p_reg, NRF_UART_EVENT_TXDRDY);
-                nrfx_uart_tx_abort(&instance->uart);
-            }
-            rt_hw_interrupt_enable(level);
+            return 1;
         }
+        _uart_tx_poll(instance);
     }
-    return 1;
+
+    level = rt_hw_interrupt_disable();
+    /* TXDRDY may have arrived during the last delay. */
+    if (instance->tx_data == data && !_uart_tx_complete(instance))
+    {
+        nrfx_uart_tx_abort(&instance->uart);
+        result = -1;
+    }
+    rt_hw_interrupt_enable(level);
+    return result;
 }
 
 rt_weak int uart_getc_hook(rt_uint8_t *ch)
