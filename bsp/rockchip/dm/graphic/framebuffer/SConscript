@@ -26,6 +26,9 @@ if GetDepend(['RT_GRAPHIC_CONNECTOR_DSI2']):
 if GetDepend(['RT_GRAPHIC_CONNECTOR_HDMI']):
     src += ['hdmi-rockchip.c']
 
+if GetDepend(['RT_GRAPHIC_CONNECTOR_HDMI_QP']):
+    src += ['hdmi-rk3588.c']
+
 if GetDepend(['RT_GRAPHIC_PANEL_SIMPLE']):
     src += ['panel-simple.c']
 

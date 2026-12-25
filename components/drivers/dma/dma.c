@@ -241,7 +241,7 @@ rt_err_t rt_dma_chan_pause(struct rt_dma_chan *chan)
  * @param[in] chan  DMA channel to stop
  *
  * @return RT_EOK on success, -RT_EINVAL if chan is NULL,
- *         or the last preparation error code
+ *         or the controller stop error code
  */
 rt_err_t rt_dma_chan_stop(struct rt_dma_chan *chan)
 {
@@ -251,13 +251,6 @@ rt_err_t rt_dma_chan_stop(struct rt_dma_chan *chan)
     if (!chan)
     {
         return -RT_EINVAL;
-    }
-
-    if (chan->prep_err)
-    {
-        LOG_D("%s: Not prepare done", rt_dm_dev_get_name(chan->slave));
-
-        return chan->prep_err;
     }
 
     ctrl = chan->ctrl;
