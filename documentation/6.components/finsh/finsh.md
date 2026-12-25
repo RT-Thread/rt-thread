@@ -54,14 +54,7 @@ The following are all currently supported commands that display RT-Thread kernel
 ```c
 RT-Thread shell commands:
 version         - show RT-Thread version information
-list_thread     - list thread
-list_sem        - list semaphore in system
-list_event      - list event in system
-list_mutex      - list mutex in system
-list_mailbox    - list mail box in system
-list_msgqueue   - list message queue in system
-list_timer      - list timer in system
-list_device     - list device in system
+list            - list objects
 exit            - return to RT-Thread shell mode.
 help            - RT-Thread shell help.
 ps              - List threads in the system.
@@ -69,21 +62,21 @@ time            - Execute command with time.
 free            - Show the memory usage in the system.
 ```
 
-Here lists the field information returned after entering the common commands, so that the developer can understand the content of the returned information.
+Run `list` without arguments to see the object types supported by the current configuration. For example, `list thread` displays thread information.
 
 ## Display Thread Status
 
-Use the `ps` or `list_thread` command to list all thread information in the system, including thread priority, state, maximum stack usage, and more.
+Use the `ps` or `list thread` command to list all thread information in the system, including thread priority, state, maximum stack usage, and more.
 
 ```c
-msh />list_thread
+msh />list thread
 thread   pri  status      sp     stack size max used left tick  error
 -------- ---  ------- ---------- ----------  ------  ---------- ---
 tshell    20  ready   0x00000118 0x00001000    29%   0x00000009 000
 tidle     31  ready   0x0000005c 0x00000200    28%   0x00000005 000
 timer      4  suspend 0x00000078 0x00000400    11%   0x00000009 000
 ```
-list_thread Return field description:
+`list thread` return field description:
 
 |**Field**  |**Description**                  |
 |------------|----------------------------|
@@ -98,17 +91,17 @@ list_thread Return field description:
 
 ## Display Semaphore Status
 
-Use the `list_sem` command to display all semaphore information in the system, including the name of the semaphore, the value of the semaphore, and the number of threads waiting for this semaphore.
+Use the `list sem` command to display all semaphore information in the system, including the name of the semaphore, the value of the semaphore, and the number of threads waiting for this semaphore.
 
 ```c
-msh />list_sem
+msh />list sem
 semaphore v   suspend thread
 -------- --- --------------
 shrx     000 0
 e0       000 0
 ```
 
-list_sem  Return field description:
+`list sem` return field description:
 
 |**Field**      | **Description**                                  |
 |----------------|--------------------------|
@@ -118,15 +111,15 @@ list_sem  Return field description:
 
 ## Display Event Status
 
-Use the `list_event` command to display all event information in the system, including the event name, the value of the event, and the number of threads waiting for this event.
+Use the `list event` command to display all event information in the system, including the event name, the value of the event, and the number of threads waiting for this event.
 
 ```c
-msh />list_event
+msh />list event
 event      set    suspend thread
 -----  ---------- --------------
 ```
 
-list_event Return field description:
+`list event` return field description:
 
 | Field          | **Description**                                              |
 |----------------|----------------------------------|
@@ -136,17 +129,17 @@ list_event Return field description:
 
 ## Display Mutex Status
 
-Use the `list_mutex` command to display all mutex information in the system, including the mutex name, the owner of the mutex, and the number of nestings the owner holds on the mutex.
+Use the `list mutex` command to display all mutex information in the system, including the mutex name, the owner of the mutex, and the number of nestings the owner holds on the mutex.
 
 ```c
-msh />list_mutex
+msh />list mutex
 mutex    owner    hold suspend thread
 -------- -------- ---- --------------
 fat0     (NULL)   0000 0
 sal_lock (NULL)   0000 0
 ```
 
-list_mutex Return field description:
+`list mutex` return field description:
 
 | **Field**      | **Description**                                        |
 |----------------|------------------------------------|
@@ -157,17 +150,17 @@ list_mutex Return field description:
 
 ## Display Mailbox Status
 
-Use the `list_mailbox` command to display all mailbox information in the system, including the mailbox name, the number of messages in the mailbox, and the maximum number of messages the mailbox can hold.
+Use the `list mailbox` command to display all mailbox information in the system, including the mailbox name, the number of messages in the mailbox, and the maximum number of messages the mailbox can hold.
 
 ```c
-msh />list_mailbox
+msh />list mailbox
 mailbox  entry size suspend thread
 -------- ----  ---- --------------
 etxmb    0000  0008 1:etx
 erxmb    0000  0008 1:erx
 ```
 
-list_mailbox Return field description:
+`list mailbox` return field description:
 
 | Field          | **Description**                                   |
 |----------------|----------------------------|
@@ -178,15 +171,15 @@ list_mailbox Return field description:
 
 ## Display Message Queue Status
 
-Use the `list_msgqueue` command to display all message queue information in the system, including the name of the message queue, the number of messages it contains, and the number of threads waiting for this message queue.
+Use the `list msgqueue` command to display all message queue information in the system, including the name of the message queue, the number of messages it contains, and the number of threads waiting for this message queue.
 
 ```c
-msh />list_msgqueue
+msh />list msgqueue
 msgqueue entry suspend thread
 -------- ----  --------------
 ```
 
-list_msgqueue Return field description:
+`list msgqueue` return field description:
 
 | Field          | **Description**                                              |
 |----------------|----------------------------|
@@ -196,16 +189,16 @@ list_msgqueue Return field description:
 
 ## Display Memory Pool Status
 
-Use the `list_mempool` command to display all the memory pool information in the system, including the name of the memory pool, the size of the memory pool, and the maximum memory size used.
+Use the `list mempool` command to display all the memory pool information in the system, including the name of the memory pool, the size of the memory pool, and the maximum memory size used.
 
 ```c
-msh />list_mempool
+msh />list mempool
 mempool block total free suspend thread
 ------- ----  ----  ---- --------------
 signal  0012  0032  0032 0
 ```
 
-list_mempool Return field description:
+`list mempool` return field description:
 
 | Field          | **Description**                                    |
 |----------------|--------------------|
@@ -217,10 +210,10 @@ list_mempool Return field description:
 
 ## Display Timer Status
 
-Use the `list_timer` command to display all the timer information in the system, including the name of the timer, whether it is the periodic timer, and the number of beats of the timer timeout.
+Use the `list timer` command to display all the timer information in the system, including the name of the timer, whether it is the periodic timer, and the number of beats of the timer timeout.
 
 ```c
-msh />list_timer
+msh />list timer
 timer     periodic   timeout       flag
 -------- ---------- ---------- -----------
 tshell   0x00000000 0x00000000 deactivated
@@ -228,7 +221,7 @@ tidle    0x00000000 0x00000000 deactivated
 timer    0x00000000 0x00000000 deactivated
 ```
 
-list_timer Return field description:
+`list timer` return field description:
 
 | Field    | **Description**                                              |
 |----------|--------------------------------|
@@ -239,17 +232,17 @@ list_timer Return field description:
 
 ## Display Device Status
 
-Use the `list_device` command to display all device information in the system, including the device name, device type, and the number of times the device was opened.
+Use the `list device` command to display all device information in the system, including the device name, device type, and the number of times the device was opened.
 
 ```c
-msh />list_device
+msh />list device
 device         type      ref count
 ------ ----------------- ----------
 e0     Network Interface 0
 uart0  Character Device  2
 ```
 
-list_device Return field description:
+`list device` return field description:
 
 | Field     | Description                               |
 |-----------|----------------|
@@ -450,7 +443,7 @@ msh />
 RT-Thread shell commands:
 hello             - say hello to RT-Thread
 version           - show RT-Thread version information
-list_thread       - list thread
+list              - list objects
 ……
 ```
 
@@ -502,7 +495,7 @@ RT-Thread shell commands:
 hello             - say hello to RT-Thread
 atcmd             - atcmd sample: atcmd <server|client>
 version           - show RT-Thread version information
-list_thread       - list thread
+list              - list objects
 ……
 ```
 
