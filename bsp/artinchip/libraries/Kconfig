@@ -2,5 +2,5 @@ config AIC_SOC_D21X
     bool
     default n
     help
-        Selects the ArtInChip D21x SoC layer. This initial port supports
-        D213 only; other family members require separate validation.
+        Build the common D21x SoC definitions and platform support.
+        Individual RT-Thread device drivers are enabled by the board Kconfig.

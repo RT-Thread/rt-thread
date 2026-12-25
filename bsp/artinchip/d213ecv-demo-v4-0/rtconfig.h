@@ -160,6 +160,7 @@
 #define RT_USING_SERIAL
 #define RT_USING_SERIAL_V1
 #define RT_SERIAL_RB_BUFSZ 512
+#define RT_USING_PIN
 /* end of Device Drivers */
 
 /* C/C++ and POSIX layer */
@@ -214,6 +215,7 @@
 
 /* Board options */
 
+#define BSP_USING_GPIO
 #define BSP_USING_UART0
 #define BSP_UART_CLK_FREQ 48000000
 #define BSP_CLINT_FREQ 4000000

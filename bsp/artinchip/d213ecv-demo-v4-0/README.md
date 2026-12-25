@@ -62,7 +62,7 @@ Generate `rtconfig.h` with the configuration tools rather than editing it direct
 | `BSP_UART_CLK_FREQ` | 48000000 | UART0 input clock in Hz |
 | `BSP_CLINT_FREQ` | 4000000 | CLINT timebase in Hz |
 
-The clock settings must match the bootloader configuration; they do not change hardware clock dividers. Serial-v2 is not supported by the UART0 driver.
+The clock settings must match the bootloader configuration; they do not reprogram the PLL or bus clock tree. For UART1–UART7, the BSP copies UART0's bootloader-programmed divider because the bootloader leaves those instances undivided. Serial-v2 is not supported by the UART driver.
 
 UTest is disabled by default. To use it, enable `RT_USING_UTESTCASES` and select the required test cases in menuconfig, then regenerate the configuration and rebuild.
 

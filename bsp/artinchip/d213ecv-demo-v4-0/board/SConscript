@@ -1,5 +1,5 @@
 from building import *
 
-group = DefineGroup('Board', ['board.c'], depend=[''],
+group = DefineGroup('Board', ['board.c', 'pinmux.c'], depend=[''],
                     CPPPATH=[GetCurrentDir()])
 Return('group')
