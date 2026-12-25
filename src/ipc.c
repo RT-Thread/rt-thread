@@ -97,29 +97,6 @@ static void _ipc_lifetime_init(struct rt_ipc_lifetime *lifetime)
 #endif
 }
 
-/* The caller must synchronize handle publication and withdrawal with deletion.
- * The object lock orders admission and waiter registration against deletion.
- */
-static rt_bool_t _ipc_object_get(struct rt_ipc_lifetime *lifetime,
-                                 struct rt_spinlock *lock)
-{
-    rt_base_t level = rt_spin_lock_irqsave(lock);
-    rt_bool_t available = !lifetime->deleting;
-
-    if (available)
-    {
-        rt_atomic_add(&lifetime->ref_count, 1);
-#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
-        if (rt_interrupt_get_nest() != 0)
-        {
-            rt_atomic_add(&lifetime->irq_users, 1);
-        }
-#endif
-    }
-    rt_spin_unlock_irqrestore(lock, level);
-    return available;
-}
-
 #ifdef RT_USING_HEAP
 static void _ipc_object_destroy(struct rt_ipc_object *ipc)
 {
@@ -240,12 +217,17 @@ static void _ipc_thread_cleanup(struct rt_thread *tid)
     }
 }
 
-static void _ipc_thread_guard_begin(struct _ipc_thread_guard *guard,
+/* The caller must synchronize handle publication/withdrawal with deletion.
+ * The object lock orders admission and cleanup publication against delete.
+ */
+static rt_bool_t _ipc_thread_guard_begin(struct _ipc_thread_guard *guard,
                                     struct rt_ipc_object *ipc,
-                                    struct rt_ipc_lifetime *lifetime)
+                                    struct rt_ipc_lifetime *lifetime,
+                                    struct rt_spinlock *lock)
 {
     rt_thread_t self = rt_thread_self();
     rt_base_t level;
+    rt_base_t object_level;
 
     rt_list_init(&guard->list);
     guard->thread = self;
@@ -254,9 +236,26 @@ static void _ipc_thread_guard_begin(struct _ipc_thread_guard *guard,
     guard->prev_cleanup = RT_NULL;
     guard->registered = RT_FALSE;
 
+    /* Keep admission and cleanup publication in one IRQ-disabled interval. */
+    object_level = rt_spin_lock_irqsave(lock);
+    if (lifetime->deleting)
+    {
+        guard->ipc = RT_NULL;
+        rt_spin_unlock_irqrestore(lock, object_level);
+        return RT_FALSE;
+    }
+    rt_atomic_add(&lifetime->ref_count, 1);
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    if (rt_interrupt_get_nest() != 0)
+    {
+        rt_atomic_add(&lifetime->irq_users, 1);
+    }
+#endif
+
     if (self == RT_NULL || rt_interrupt_get_nest() != 0)
     {
-        return;
+        rt_spin_unlock_irqrestore(lock, object_level);
+        return RT_TRUE;
     }
 
     level = rt_spin_lock_irqsave(&_ipc_thread_guard_lock);
@@ -265,6 +264,8 @@ static void _ipc_thread_guard_begin(struct _ipc_thread_guard *guard,
     self->cleanup = _ipc_thread_cleanup;
     guard->registered = RT_TRUE;
     rt_spin_unlock_irqrestore(&_ipc_thread_guard_lock, level);
+    rt_spin_unlock_irqrestore(lock, object_level);
+    return RT_TRUE;
 }
 
 static void _ipc_thread_guard_end(struct _ipc_thread_guard *guard)
@@ -273,6 +274,7 @@ static void _ipc_thread_guard_end(struct _ipc_thread_guard *guard)
     struct rt_ipc_object *ipc = RT_NULL;
     struct rt_ipc_lifetime *lifetime = RT_NULL;
     rt_base_t level;
+    rt_bool_t destroy = RT_FALSE;
 
     if (!guard->registered)
     {
@@ -297,12 +299,21 @@ static void _ipc_thread_guard_end(struct _ipc_thread_guard *guard)
             self->cleanup = guard->prev_cleanup;
         }
     }
-    rt_spin_unlock_irqrestore(&_ipc_thread_guard_lock, level);
-
     if (ipc != RT_NULL)
     {
-        _ipc_object_leave(ipc, lifetime);
+        destroy = rt_atomic_sub(&lifetime->ref_count, 1) == 1;
     }
+    rt_spin_unlock_irqrestore(&_ipc_thread_guard_lock, level);
+
+#ifdef RT_USING_HEAP
+    /* Heap teardown can take a mutex; never run it under the guard lock. */
+    if (destroy)
+    {
+        _ipc_object_destroy(ipc);
+    }
+#else
+    RT_UNUSED(destroy);
+#endif
 }
 
 #define _IPC_OBJECT_ENTER(ipc)                                    \
@@ -310,12 +321,11 @@ static void _ipc_thread_guard_end(struct _ipc_thread_guard *guard)
     do                                                            \
     {                                                             \
         RT_ASSERT((ipc) != RT_NULL);                              \
-        if (!_ipc_object_get(&(ipc)->lifetime, &(ipc)->spinlock)) \
+        if (!_ipc_thread_guard_begin(&_ipc_guard, &(ipc)->parent,  \
+                                     &(ipc)->lifetime, &(ipc)->spinlock)) \
         {                                                         \
             return -RT_EINVAL;                                    \
         }                                                         \
-        _ipc_thread_guard_begin(&_ipc_guard, &(ipc)->parent,      \
-                                &(ipc)->lifetime);                \
     } while (0)
 
 #define _IPC_OBJECT_EXIT(ipc)               \

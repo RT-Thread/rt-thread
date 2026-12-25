@@ -65,26 +65,6 @@ void rt_mp_free_sethook(void (*hook)(struct rt_mempool *mp, void *block))
 
 /**@{*/
 
-/* The caller must ensure the pool handle is live when entering the API. */
-static rt_bool_t _mp_get(rt_mp_t mp)
-{
-    rt_base_t level = rt_spin_lock_irqsave(&mp->spinlock);
-    rt_bool_t available = !mp->deleting;
-
-    if (available)
-    {
-        rt_atomic_add(&mp->ref_count, 1);
-#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
-        if (rt_interrupt_get_nest() != 0)
-        {
-            rt_atomic_add(&mp->irq_users, 1);
-        }
-#endif
-    }
-    rt_spin_unlock_irqrestore(&mp->spinlock, level);
-    return available;
-}
-
 #ifdef RT_USING_HEAP
 static void _mp_destroy(rt_mp_t mp)
 {
@@ -157,10 +137,11 @@ static void _mp_thread_cleanup(struct rt_thread *tid)
     }
 }
 
-static void _mp_thread_guard_begin(struct _mp_thread_guard *guard, rt_mp_t mp)
+static rt_bool_t _mp_thread_guard_begin(struct _mp_thread_guard *guard, rt_mp_t mp)
 {
     rt_thread_t self = rt_thread_self();
     rt_base_t level;
+    rt_base_t object_level;
 
     rt_list_init(&guard->list);
     guard->thread = self;
@@ -168,9 +149,25 @@ static void _mp_thread_guard_begin(struct _mp_thread_guard *guard, rt_mp_t mp)
     guard->prev_cleanup = RT_NULL;
     guard->registered = RT_FALSE;
 
+    object_level = rt_spin_lock_irqsave(&mp->spinlock);
+    if (mp->deleting)
+    {
+        guard->mp = RT_NULL;
+        rt_spin_unlock_irqrestore(&mp->spinlock, object_level);
+        return RT_FALSE;
+    }
+    rt_atomic_add(&mp->ref_count, 1);
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    if (rt_interrupt_get_nest() != 0)
+    {
+        rt_atomic_add(&mp->irq_users, 1);
+    }
+#endif
+
     if (self == RT_NULL || rt_interrupt_get_nest() != 0)
     {
-        return;
+        rt_spin_unlock_irqrestore(&mp->spinlock, object_level);
+        return RT_TRUE;
     }
 
     level = rt_spin_lock_irqsave(&_mp_thread_guard_lock);
@@ -179,6 +176,8 @@ static void _mp_thread_guard_begin(struct _mp_thread_guard *guard, rt_mp_t mp)
     self->cleanup = _mp_thread_cleanup;
     guard->registered = RT_TRUE;
     rt_spin_unlock_irqrestore(&_mp_thread_guard_lock, level);
+    rt_spin_unlock_irqrestore(&mp->spinlock, object_level);
+    return RT_TRUE;
 }
 
 static void _mp_thread_guard_end(struct _mp_thread_guard *guard)
@@ -186,6 +185,7 @@ static void _mp_thread_guard_end(struct _mp_thread_guard *guard)
     rt_thread_t self = rt_thread_self();
     rt_mp_t mp = RT_NULL;
     rt_base_t level;
+    rt_bool_t destroy = RT_FALSE;
 
     if (!guard->registered)
     {
@@ -209,12 +209,21 @@ static void _mp_thread_guard_end(struct _mp_thread_guard *guard)
             self->cleanup = guard->prev_cleanup;
         }
     }
-    rt_spin_unlock_irqrestore(&_mp_thread_guard_lock, level);
-
     if (mp != RT_NULL)
     {
-        _mp_put(mp);
+        destroy = rt_atomic_sub(&mp->ref_count, 1) == 1;
     }
+    rt_spin_unlock_irqrestore(&_mp_thread_guard_lock, level);
+
+#ifdef RT_USING_HEAP
+    /* The heap destructor may block. */
+    if (destroy)
+    {
+        _mp_destroy(mp);
+    }
+#else
+    RT_UNUSED(destroy);
+#endif
 }
 
 /**
@@ -569,12 +578,11 @@ void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
 
     RT_ASSERT(mp != RT_NULL);
 
-    if (!_mp_get(mp))
+    if (!_mp_thread_guard_begin(&guard, mp))
     {
         rt_set_errno(-RT_EINVAL);
         return RT_NULL;
     }
-    _mp_thread_guard_begin(&guard, mp);
 
     block = _rt_mp_alloc(mp, time);
 #if defined(RT_USING_HEAP) && defined(RT_USING_SMP)

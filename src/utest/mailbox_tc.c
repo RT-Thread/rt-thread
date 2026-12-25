@@ -529,6 +529,34 @@ static void test_mailbox_deleted_waiter(void)
     }
 }
 
+static void test_mailbox_guard_return(void)
+{
+    rt_mailbox_t mb = rt_mb_create("mbguard", 1, RT_IPC_FLAG_FIFO);
+    rt_thread_cleanup_t cleanup = rt_thread_self()->cleanup;
+    rt_ubase_t value;
+
+    uassert_not_null(mb);
+    if (mb == RT_NULL)
+    {
+        return;
+    }
+    /* ISR admission must keep irq_users balanced without replacing cleanup. */
+    rt_interrupt_enter();
+    uassert_int_equal(rt_mb_send(mb, 42), RT_EOK);
+    rt_interrupt_leave();
+    uassert_true(rt_thread_self()->cleanup == cleanup);
+    uassert_int_equal(rt_atomic_load(&mb->lifetime.ref_count), 1);
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    uassert_int_equal(rt_atomic_load(&mb->lifetime.irq_users), 0);
+#endif
+    uassert_int_equal(rt_mb_recv(mb, &value, RT_WAITING_NO), RT_EOK);
+    uassert_int_equal(value, 42);
+    uassert_int_equal(rt_mb_recv(mb, &value, RT_WAITING_NO), -RT_ETIMEOUT);
+    uassert_true(rt_thread_self()->cleanup == cleanup);
+    uassert_int_equal(rt_atomic_load(&mb->lifetime.ref_count), 1);
+    uassert_int_equal(rt_mb_delete(mb), RT_EOK);
+}
+
 static rt_err_t utest_tc_init(void)
 {
     /* This testcase may be run more than once in a single boot. The finish
@@ -560,5 +588,6 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_static_mailbox_send_recv);
     UTEST_UNIT_RUN(test_dynamic_mailbox_send_recv);
     UTEST_UNIT_RUN(test_mailbox_deleted_waiter);
+    UTEST_UNIT_RUN(test_mailbox_guard_return);
 }
 UTEST_TC_EXPORT(testcase, "core.ipc_mailbox", utest_tc_init, utest_tc_cleanup, 60);
