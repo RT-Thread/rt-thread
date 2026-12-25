@@ -182,6 +182,8 @@ rt_err_t rt_mmc_add_host(struct rt_mmc_host *mmc)
     mmc->rthost.max_blk_count = mmc->max_blk_count;
     mmc->rthost.valid_ocr     = mmc->ocr_avail;
 
+    /* A host that was unregistered must accept detections again. */
+    mmcsd_resume_detect(&mmc->rthost);
     mmcsd_change(&mmc->rthost);
 
     return RT_EOK;
@@ -203,6 +205,9 @@ struct rt_mmc_host *rt_mmc_alloc_host(int extra, struct rt_device *dev)
 
 void rt_mmc_remove_host(struct rt_mmc_host *host)
 {
+    /* Paired with mmcsd_host_init even if registration failed. */
+    rt_mutex_detach(&host->rthost.bus_lock);
+    rt_sem_detach(&host->rthost.sem_ack);
     rt_free(host);
 }
 
