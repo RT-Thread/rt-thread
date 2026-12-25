@@ -46,7 +46,7 @@ Extra arguments are passed through to d1s-qemu's `run.sh`.
 
 - **Pass:** `qemu.log` contains the RT-Thread banner (` \ | /`) and the
   `msh />` prompt.
-- Optional interactive check: at `msh />` run `list_thread` and `version`.
+- Optional interactive check: at `msh />` run `list thread` and `version`.
 - Exit code 124 just means the timeout was reached. That's normal for a
   smoke test, so judge the run by the log, not the exit code.
 

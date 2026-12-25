@@ -125,15 +125,7 @@ memcheck         - check memory data
 memtrace         - dump memory trace information
 clear            - clear the terminal screen
 version          - show RT-Thread version information
-list_thread      - list thread
-list_sem         - list semaphore in system
-list_event       - list event in system
-list_mutex       - list mutex in system
-list_mailbox     - list mail box in system
-list_msgqueue    - list message queue in system
-list_mempool     - list memory pool in system
-list_timer       - list timer in system
-list_device      - list device in system
+list             - list objects
 help             - RT-Thread shell help.
 ps               - List threads in the system.
 free             - Show the memory usage in the system.
