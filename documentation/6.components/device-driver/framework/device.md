@@ -195,10 +195,10 @@ flags parameters support the following parameters (multiple parameters can be su
 
 Device Stream Mode The RT_DEVICE_FLAG_STREAM parameter is used to output a character string to the serial terminal: when the output character is `\n` , it automatically fills in a `\r` to make a branch.
 
-Successfully registered devices can use the `list_device`  command on the FinSH command line to view all device information in the system, including the device name, device type, and number of times the device is opened:
+Successfully registered devices can use the `list device`  command on the FinSH command line to view all device information in the system, including the device name, device type, and number of times the device is opened:
 
 ```c
-msh />list_device
+msh />list device
 device           type         ref count
 -------- -------------------- ----------
 e0       Network Interface    0
