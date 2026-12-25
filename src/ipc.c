@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2006-2022, RT-Thread Development Team
+ * Copyright (c) 2006-2026, RT-Thread Development Team
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -46,6 +46,7 @@
  * 2022-10-16     Bernard      add prioceiling feature in mutex
  * 2023-04-16     Xin-zheqi    redesigen queue recv and send function return real message size
  * 2023-09-15     xqyjlj       perf rt_hw_interrupt_disable/enable
+ * 2026-12-19     BoXuesong    fix rt_susp_list_print long irq disable causing uart ore and rx loss
  */
 
 #include <rtthread.h>
@@ -54,6 +55,8 @@
 #define DBG_TAG "kernel.ipc"
 #define DBG_LVL DBG_INFO
 #include <rtdbg.h>
+
+#define SUSP_LIST_PRINT_NR 4
 
 #define GET_MESSAGEBYTE_ADDR(msg) ((struct rt_mq_message *)msg + 1)
 #if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
@@ -293,23 +296,57 @@ void rt_susp_list_print(rt_list_t *list)
 {
 #ifdef RT_USING_CONSOLE
     rt_sched_lock_level_t slvl;
-    struct rt_thread *thread;
     struct rt_list_node *node;
+    struct rt_thread *thread;
+    char names[SUSP_LIST_PRINT_NR][RT_NAME_MAX];
+    rt_size_t count = 0;
+    rt_size_t i;
+    rt_bool_t omitted = RT_FALSE;
+
+    if (list == RT_NULL)
+    {
+        return;
+    }
 
     rt_sched_lock(&slvl);
 
-    for (node = list->next; node != list; node = node->next)
+    node = list->next;
+    while (node != list)
     {
-        thread = RT_THREAD_LIST_NODE_ENTRY(node);
-        rt_kprintf("%.*s", RT_NAME_MAX, thread->parent.name);
-
-        if (node->next != list)
+        if (count >= SUSP_LIST_PRINT_NR)
         {
-            rt_kprintf("/");
+            omitted = RT_TRUE;
+            break;
         }
+
+        thread = RT_THREAD_LIST_NODE_ENTRY(node);
+        rt_memcpy(names[count], thread->parent.name, RT_NAME_MAX);
+        count++;
+        node = node->next;
     }
 
     rt_sched_unlock(slvl);
+
+    for (i = 0; i < count; i++)
+    {
+        if (i > 0)
+        {
+            rt_kprintf("/");
+        }
+        rt_kprintf("%.*s", RT_NAME_MAX, names[i]);
+    }
+
+    if (omitted)
+    {
+        if (count > 0)
+        {
+            rt_kprintf("/...");
+        }
+        else
+        {
+            rt_kprintf("...");
+        }
+    }
 #else
     (void)list;
 #endif
