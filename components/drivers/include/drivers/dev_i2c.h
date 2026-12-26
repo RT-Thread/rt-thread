@@ -193,6 +193,7 @@ extern "C" {
 #define RT_I2C_DEV_CTRL_TIMEOUT      (RT_DEVICE_CTRL_BASE(I2CBUS) + 0x03)
 #define RT_I2C_DEV_CTRL_RW           (RT_DEVICE_CTRL_BASE(I2CBUS) + 0x04)
 #define RT_I2C_DEV_CTRL_CLK          (RT_DEVICE_CTRL_BASE(I2CBUS) + 0x05)
+/** @brief Request backend recovery in thread context under the bus lock. Pass RT_NULL. */
 #define RT_I2C_DEV_CTRL_UNLOCK       (RT_DEVICE_CTRL_BASE(I2CBUS) + 0x06)
 #define RT_I2C_DEV_CTRL_GET_STATE    (RT_DEVICE_CTRL_BASE(I2CBUS) + 0x07)
 #define RT_I2C_DEV_CTRL_GET_MODE     (RT_DEVICE_CTRL_BASE(I2CBUS) + 0x08)
@@ -219,6 +220,33 @@ struct rt_i2c_msg
 };
 
 struct rt_i2c_bus_device;
+
+/** @brief Physical open-drain line operations for bus clear. */
+struct rt_i2c_bus_clear_ops
+{
+    void *ctx;                                /**< Context borrowed by the line callbacks. */
+    void (*set_scl)(void *ctx, rt_int32_t level); /**< Pull SCL low (0) or release it (1). */
+    void (*set_sda)(void *ctx, rt_int32_t level); /**< Pull SDA low (0) or release it (1). */
+    rt_int32_t (*get_scl)(void *ctx);           /**< Read SCL: 0 for low, positive for high. */
+    rt_int32_t (*get_sda)(void *ctx);           /**< Read SDA: 0 for low, positive for high. */
+    void (*udelay)(rt_uint32_t us);            /**< Wait for at least the requested microseconds. */
+};
+
+/**
+ * @brief Clear a stuck SDA with up to nine SCL pulses, attempting STOP on each high phase.
+ *
+ * Call in thread context with exclusive physical ownership of the bus.
+ * The hardware backend must quiesce the controller and DMA and manage any
+ * pin mux changes before and after the call. The helper releases both lines
+ * on exit. It leaves a bus with both lines already high unclocked.
+ *
+ * @param ops Borrowed line operations. All callbacks are required.
+ * @param delay_us Minimum time in microseconds for each recovery phase, clamped to at least 5.
+ * @return RT_EOK if both lines are high, -RT_EBUSY if SCL cannot be released,
+ *         -RT_EIO on a line read error or if SDA remains low, or -RT_ENOSYS
+ *         if a required callback is missing.
+ */
+rt_err_t rt_i2c_bus_clear(const struct rt_i2c_bus_clear_ops *ops, rt_uint32_t delay_us);
 
 /**
  * @brief I2C Bus Device Operations

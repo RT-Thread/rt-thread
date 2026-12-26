@@ -197,36 +197,7 @@ static const struct rt_i2c_bit_ops soft_i2c_ops =
     .udelay = rt_hw_us_delay,
 };
 
-/**
-* if i2c is locked, this function will unlock it
-*
-* @param i2c config class.
-*
-* @return RT_EOK indicates successful unlock.
-*/
-static rt_err_t i2c_bus_unlock(const struct soft_i2c_config *cfg)
-{
-    rt_ubase_t i = 0;
-
-    if(PIN_LOW == rt_pin_read(cfg->sda_pin))
-    {
-        while(i++ < 9)
-        {
-            rt_pin_write(cfg->scl_pin, PIN_HIGH);
-            rt_hw_us_delay(cfg->timing_delay);
-            rt_pin_write(cfg->scl_pin, PIN_LOW);
-            rt_hw_us_delay(cfg->timing_delay);
-        }
-    }
-    if(PIN_LOW == rt_pin_read(cfg->sda_pin))
-    {
-        return -RT_ERROR;
-    }
-
-    return RT_EOK;
-}
-
-/* I2C initialization function */
+/** @brief Set up and clear each open-drain bus before publishing it. */
 int rt_soft_i2c_init(void)
 {
     int err = RT_EOK;
@@ -245,9 +216,16 @@ int rt_soft_i2c_init(void)
         obj->i2c_bus.priv = &obj->ops;
         obj->ops.delay_us = cfg->timing_delay;
         obj->ops.timeout = cfg->timing_timeout;
+        /* The startup attempt precedes registration so clients cannot
+         * begin a transfer during recovery. Leave a failed bus registered
+         * so that a caller can request recovery again when the lines release.
+         */
+        if (get_sda(cfg) == PIN_LOW && rt_i2c_bit_bus_clear(&obj->ops) != RT_EOK)
+        {
+            LOG_W("Software I2C bus %s could not be cleared", cfg->bus_name);
+        }
         if(rt_i2c_bit_add_bus(&obj->i2c_bus, cfg->bus_name) == RT_EOK)
         {
-            i2c_bus_unlock(cfg);
             LOG_D("Software simulation %s init done"
                   ", SCL pin: 0x%02X, SDA pin: 0x%02X"
                   , cfg->bus_name
