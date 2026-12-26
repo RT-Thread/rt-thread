@@ -6,6 +6,13 @@ menuconfig RT_USING_CAN
 
 if RT_USING_CAN
 
+    config RT_CAN_DISABLE_MSH
+        bool "Disable the canstat MSH command"
+        depends on RT_USING_FINSH
+        default n
+        help
+            Omit the canstat shell command while keeping the CAN driver APIs available.
+
     config RT_CAN_USING_HDR
         bool "Enable CAN hardware filter support"
         default n
