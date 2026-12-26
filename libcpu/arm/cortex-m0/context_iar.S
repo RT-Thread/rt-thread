@@ -40,6 +40,11 @@ rt_hw_interrupt_disable:
     CPSID   I
     BX      LR
 
+    EXPORT rt_hw_interrupt_is_disabled
+rt_hw_interrupt_is_disabled:
+    MRS     r0, PRIMASK
+    BX      LR
+
 ;/*
 ; * void rt_hw_interrupt_enable(rt_base_t level);
 ; */
@@ -138,8 +143,7 @@ pendsv_exit
     ; restore interrupt
     MSR     PRIMASK, r2
 
-    MOVS    r0, #0x04
-    RSBS    r0, r0, #0x00
+    LDR     r0, =0xFFFFFFFD
     BX      r0
 
 ;/*
