@@ -190,13 +190,13 @@ Type `help` or press `Tab` to view all supported commands. As shown in the figur
 
 ![view all supported commands](figures/ubuntu-msh-help.png)
 
-For example, by entering the `list_thread` command, you can see the currently running threads, thread status and stack size; by entering the `list_timer`, you can see the status of the timers.
+For example, by entering the `list thread` command, you can see the currently running threads, thread status and stack size; by entering the `list timer`, you can see the status of the timers.
 
 ![threads and timers](figures/ubuntu-thread-timer.png)
 
 ### 5.4 Run the File System
 
-Type `list_device` to view all devices registered in the system. You can see the virtual SD card "sd0" device as shown in the following picture. Next, we can format the SD card using the `mkfs sd0` command, which will format the SD card into a FatFS file system. FatFs is a Microsoft fat-compatible file system developed for small embedded devices. It is written in ANSI C, uses abstract hardware I/O layer and provides continuous maintenance, so it has good portability.
+Type `list device` to view all devices registered in the system. You can see the virtual SD card "sd0" device as shown in the following picture. Next, we can format the SD card using the `mkfs sd0` command, which will format the SD card into a FatFS file system. FatFs is a Microsoft fat-compatible file system developed for small embedded devices. It is written in ANSI C, uses abstract hardware I/O layer and provides continuous maintenance, so it has good portability.
 
 > For more information on FatFS, click on the link: [http://elm-chan.org/fsw/ff/00index_e.html](http://elm-chan.org/fsw/ff/00index_e.html)
 
