@@ -32,7 +32,7 @@ struct gpio_fan_cool
 {
     struct rt_thermal_cooling_device parent;
 
-    rt_size_t pins_nr;
+    rt_ssize_t pins_nr;
     struct gpio_fan_desc *pins_desc;
 
     rt_size_t speed_nr;
@@ -52,7 +52,7 @@ static rt_err_t gpio_fan_cool_set_speed(struct gpio_fan_cool *gf_cool, rt_size_t
     {
         rt_uint8_t value = (ctrl_val >> i) & 1;
 
-        if (gf_cool->pins_desc[i].active_val)
+        if (!gf_cool->pins_desc[i].active_val)
         {
             value = !value;
         }
@@ -77,7 +77,7 @@ static rt_size_t gpio_fan_cool_get_speed(struct gpio_fan_cool *gf_cool)
         rt_pin_mode(gf_cool->pins_desc[i].pin, PIN_MODE_INPUT);
         value = rt_pin_read(gf_cool->pins_desc[i].pin);
 
-        if (gf_cool->pins_desc[i].active_val)
+        if (!gf_cool->pins_desc[i].active_val)
         {
             value = !value;
         }
@@ -184,7 +184,7 @@ static rt_err_t gpio_fan_cool_probe(struct rt_platform_device *pdev)
 
     rt_mutex_init(&gf_cool->lock, rt_dm_dev_get_name(dev), RT_IPC_FLAG_PRIO);
 
-    gf_cool->pins_nr = rt_ofw_get_named_pin_count(np, RT_NULL);
+    gf_cool->pins_nr = rt_ofw_get_named_pin_count(np, "gpios");
 
     if (gf_cool->pins_nr <= 0)
     {
