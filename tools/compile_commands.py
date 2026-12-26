@@ -142,7 +142,7 @@ def _is_path_under(path, root):
 
 
 def _strip_argument_quotes(arg):
-    """Strip quotes kept by non-POSIX shlex parsing."""
+    """Strip surrounding quotes if present in an argument list."""
     if len(arg) >= 2 and arg[0] == arg[-1] and arg[0] in ('"', "'"):
         return arg[1:-1]
 
@@ -159,8 +159,14 @@ def _get_entry_arguments(entry):
     if not command:
         return []
 
+    # POSIX mode recognizes quotes inside a token (e.g. -isystem"vendor inc").
+    # Keep Windows path separators literal and do not treat '#' as a comment.
+    lexer = shlex.shlex(command, posix=True)
+    lexer.whitespace_split = True
+    lexer.escape = ''
+    lexer.commenters = ''
     try:
-        return shlex.split(command, posix=False)
+        return list(lexer)
     except ValueError:
         return command.split()
 

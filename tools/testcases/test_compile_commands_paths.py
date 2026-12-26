@@ -135,6 +135,20 @@ def test_joined_include_options():
     return True
 
 
+def test_joined_include_options_in_command_string():
+    command = (r'gcc -isystem"vendor inc" -I"local  dir" '
+               r'/I"C:\SDK files\include" -iquote"dir#1" -Ilast -c file.c')
+    args = _get_entry_arguments({'command': command})
+    paths = _extract_include_paths(args)
+    expected = ['vendor inc', 'local  dir', r'C:\SDK files\include', 'dir#1', 'last']
+    if paths != expected:
+        print("FAILED: quoted paths in joined include options were lost:", paths)
+        return False
+
+    print("PASSED: quoted joined include options from command string are handled")
+    return True
+
+
 def main():
     success = True
 
@@ -148,6 +162,9 @@ def main():
         success = False
 
     if not test_joined_include_options():
+        success = False
+
+    if not test_joined_include_options_in_command_string():
         success = False
 
     if success:
