@@ -104,7 +104,7 @@ UTEST_TC_EXPORT(utest_do_tc, "core.klibc.rt_memcmp", RT_NULL, RT_NULL, 1000);
 
 ## Test Case LOG Output Interface
 
-The utest framework relies on the *ulog log module* for log output and the log output level in the utest framework. So just add `#include "utest.h"` to the test case to use all level interfaces (LOG_D/LOG_I/LOG_E) of the ulog log module.
+Include `utest.h` in a test case to use logging macros such as `LOG_D`, `LOG_I`, and `LOG_E`. The macros use `rtdbg.h`, which routes logs through ulog when `RT_USING_ULOG` is enabled and through `rt_kprintf()` otherwise. With ulog disabled, enabling `RT_USING_UTESTCASES` selects `RT_USING_DEBUG` to enable this fallback output.
 
 In addition, the utest framework adds an additional log control interface as follows:
 
