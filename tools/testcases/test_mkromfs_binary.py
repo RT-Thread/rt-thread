@@ -7,6 +7,27 @@ from pathlib import Path
 
 
 class MkromfsBinaryTest(unittest.TestCase):
+    def test_stdout_matches_output_file(self):
+        script = Path(__file__).resolve().parents[1] / 'mkromfs.py'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'root'
+            root.mkdir()
+            (root / 'data').write_bytes(bytes(range(256)))
+            output = Path(tmp) / 'image'
+            for options in ([], ['--binary']):
+                cmd = [sys.executable, str(script), str(root)]
+                subprocess.run(cmd + [str(output)] + options, check=True)
+                # Omitted output and an explicit '-' must both write the image
+                # to binary stdout, with --dump diagnostics kept off it.
+                for output_arg in ([], ['-']):
+                    for dump in ([], ['--dump']):
+                        with self.subTest(output=output_arg, options=options, dump=dump):
+                            result = subprocess.run(cmd + output_arg + options + dump, check=True,
+                                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                            self.assertEqual(result.stdout, output.read_bytes())
+                            if dump:
+                                self.assertIn(b'data', result.stderr)
+
     def test_utf8_names_align_directory_entries_and_file_data(self):
         script = Path(__file__).resolve().parents[1] / 'mkromfs.py'
         base = 0x1000

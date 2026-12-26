@@ -48,8 +48,8 @@ class File(object):
     def bin_data(self, base_addr=0x0):
         return bytes(self._data)
 
-    def dump(self, indent=0):
-        print('%s%s' % (' ' * indent, self._name))
+    def dump(self, indent=0, stream=sys.stdout):
+        stream.write('%s%s\n' % (' ' * indent, self._name))
 
 class Folder(object):
     bin_fmt = struct.Struct('IIII')
@@ -100,10 +100,10 @@ class Folder(object):
             if isinstance(c, Folder):
                 c.sort()
 
-    def dump(self, indent=0):
-        print('%s%s' % (' ' * indent, self._name))
+    def dump(self, indent=0, stream=sys.stdout):
+        stream.write('%s%s\n' % (' ' * indent, self._name))
         for c in self._children:
-            c.dump(indent + 1)
+            c.dump(indent + 1, stream)
 
     def c_data(self, prefix=''):
         '''get the C code represent of the folder.
@@ -240,16 +240,22 @@ if __name__ == '__main__':
     tree.walk()
     tree.sort()
 
+    # argparse.FileType('wb') maps an explicit '-' to sys.stdout (or its
+    # binary buffer), depending on the Python version. Treat '-' exactly like
+    # an omitted output file so both cases write the image to binary stdout.
+    output = args.output
+    stdout_buffer = getattr(sys.stdout, 'buffer', sys.stdout)
+    to_stdout = output is None or output is sys.stdout or output is stdout_buffer
+    if to_stdout:
+        output = stdout_buffer
+
     if args.dump:
-        tree.dump()
+        # Keep the image stream free of diagnostic text.
+        tree.dump(stream=sys.stderr if to_stdout else sys.stdout)
 
     if args.binary:
         data = get_bin_data(tree, int(args.addr, 16))
     else:
         data = get_c_data(tree).encode()
-
-    output = args.output
-    if not output:
-        output = sys.stdout
 
     output.write(data)
