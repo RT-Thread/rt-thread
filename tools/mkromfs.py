@@ -240,17 +240,22 @@ if __name__ == '__main__':
     tree.walk()
     tree.sort()
 
+    # argparse.FileType('wb') maps an explicit '-' to sys.stdout (or its
+    # binary buffer), depending on the Python version. Treat '-' exactly like
+    # an omitted output file so both cases write the image to binary stdout.
+    output = args.output
+    stdout_buffer = getattr(sys.stdout, 'buffer', sys.stdout)
+    to_stdout = output is None or output is sys.stdout or output is stdout_buffer
+    if to_stdout:
+        output = stdout_buffer
+
     if args.dump:
         # Keep the image stream free of diagnostic text.
-        tree.dump(stream=sys.stdout if args.output else sys.stderr)
+        tree.dump(stream=sys.stderr if to_stdout else sys.stdout)
 
     if args.binary:
         data = get_bin_data(tree, int(args.addr, 16))
     else:
         data = get_c_data(tree).encode()
-
-    output = args.output
-    if not output:
-        output = getattr(sys.stdout, 'buffer', sys.stdout)
 
     output.write(data)
