@@ -209,17 +209,10 @@ static void on_varea_close(struct rt_varea *varea)
         }
 
         dfs_aspace_unmap(file, varea);
-        dfs_file_lock();
-        if (rt_atomic_load(&(file->ref_count)) == 1)
-        {
-            dfs_file_close(file);
-            dfs_file_destroy(file);
-        }
-        else
-        {
-            rt_atomic_sub(&(file->ref_count), 1);
-        }
-        dfs_file_unlock();
+        /* Release the mapping reference through the same path as descriptors
+         * and external references so active I/O can defer final destruction.
+         */
+        dfs_file_put_ref(file);
     }
     else
     {

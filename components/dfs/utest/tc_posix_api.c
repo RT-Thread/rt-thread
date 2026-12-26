@@ -544,9 +544,20 @@ static rt_err_t utest_tc_init(void)
     return RT_EOK;
 }
 
+#ifdef RT_USING_DFS_V2
+static rt_bool_t test_active_pending;
+static rt_bool_t test_active_reclaim(void);
+#endif
+
 static rt_err_t utest_tc_cleanup(void)
 {
     /* Ensure all resources are cleaned up */
+#ifdef RT_USING_DFS_V2
+    if (test_active_pending)
+    {
+        (void)test_active_reclaim();
+    }
+#endif
     if (fd >= 0)
     {
         close(fd);
@@ -564,6 +575,353 @@ static rt_err_t utest_tc_cleanup(void)
     return RT_EOK;
 }
 
+#ifdef RT_USING_DFS_V2
+#include <dfs_mnt.h>
+
+/* The common libc unistd.h does not declare these DFS v2 entry points. */
+extern ssize_t pread(int fd, void *buf, size_t len, off_t offset);
+extern ssize_t pwrite(int fd, const void *buf, size_t len, off_t offset);
+
+static unsigned int test_close_count;
+
+static int test_lifetime_close(struct dfs_file *file)
+{
+    RT_UNUSED(file);
+    test_close_count++;
+    return 0;
+}
+
+static const struct dfs_file_ops test_lifetime_ops = {
+    .close = test_lifetime_close,
+};
+
+struct test_active_thread_ctx
+{
+    int fd;
+    unsigned int operation;
+    struct rt_semaphore ready;
+    struct rt_semaphore hold;
+    struct rt_semaphore done;
+};
+
+static struct test_active_thread_ctx test_active_ctx;
+static struct rt_thread test_active_thread;
+static rt_uint8_t test_active_stack[2048];
+static struct dfs_mnt *test_active_mnt;
+
+static rt_bool_t test_active_reclaim(void)
+{
+    if (!test_active_pending)
+    {
+        return RT_TRUE;
+    }
+    if (rt_sem_take(&test_active_ctx.done, rt_tick_from_millisecond(1000)) != RT_EOK)
+    {
+        return RT_FALSE;
+    }
+    test_active_pending = RT_FALSE;
+    rt_sem_detach(&test_active_ctx.ready);
+    rt_sem_detach(&test_active_ctx.hold);
+    rt_sem_detach(&test_active_ctx.done);
+    rt_free(test_active_mnt);
+    test_active_mnt = RT_NULL;
+    return RT_TRUE;
+}
+
+static ssize_t test_blocking_read(struct dfs_file *file, void *buf,
+                                  size_t count, off_t *pos)
+{
+    RT_UNUSED(file);
+    RT_UNUSED(buf);
+    RT_UNUSED(count);
+    RT_UNUSED(pos);
+
+    rt_sem_release(&test_active_ctx.ready);
+    rt_sem_take(&test_active_ctx.hold, RT_WAITING_FOREVER);
+    return 0;
+}
+
+static ssize_t test_blocking_write(struct dfs_file *file, const void *buf,
+                                   size_t count, off_t *pos)
+{
+    return test_blocking_read(file, (void *)buf, count, pos);
+}
+
+static int test_blocking_close(struct dfs_file *file)
+{
+    RT_UNUSED(file);
+    test_close_count++;
+    return 0;
+}
+
+static const struct dfs_file_ops test_blocking_ops = {
+    .close = test_blocking_close,
+    .read = test_blocking_read,
+    .write = test_blocking_write,
+};
+
+static void test_active_thread_cleanup(struct rt_thread *tid)
+{
+    RT_UNUSED(tid);
+    rt_sem_release(&test_active_ctx.done);
+}
+
+static void test_active_thread_entry(void *parameter)
+{
+    char byte = 0;
+
+    RT_UNUSED(parameter);
+    switch (test_active_ctx.operation)
+    {
+    case 0:
+        (void)read(test_active_ctx.fd, &byte, sizeof(byte));
+        break;
+    case 1:
+        (void)write(test_active_ctx.fd, &byte, sizeof(byte));
+        break;
+    case 2:
+        (void)pread(test_active_ctx.fd, &byte, sizeof(byte), 0);
+        break;
+    default:
+        (void)pwrite(test_active_ctx.fd, &byte, sizeof(byte), 0);
+        break;
+    }
+}
+
+static void test_active_file_deleted(unsigned int operation, rt_bool_t wait_fdlock)
+{
+    struct dfs_file *file;
+    int test_fd;
+    rt_err_t ret;
+
+    if (!test_active_reclaim())
+    {
+        uassert_true(RT_FALSE);
+        return;
+    }
+
+    test_fd = fd_new();
+    uassert_true(test_fd >= 0);
+    if (test_fd < 0)
+    {
+        return;
+    }
+
+    file = fd_get(test_fd);
+    uassert_not_null(file);
+    if (file == RT_NULL)
+    {
+        fd_release(test_fd);
+        return;
+    }
+    file->vnode = rt_calloc(1, sizeof(*file->vnode));
+    test_active_mnt = rt_calloc(1, sizeof(*test_active_mnt));
+    uassert_not_null(file->vnode);
+    uassert_not_null(test_active_mnt);
+    if (file->vnode == RT_NULL || test_active_mnt == RT_NULL)
+    {
+        rt_free(file->vnode);
+        rt_free(test_active_mnt);
+        test_active_mnt = RT_NULL;
+        fd_release(test_fd);
+        return;
+    }
+    test_active_mnt->flags = MNT_IS_MOUNTED;
+    file->vnode->mnt = test_active_mnt;
+    file->vnode->type = FT_DEVICE;
+    rt_atomic_store(&file->vnode->ref_count, 1);
+    file->flags = dfs_oflags(DFS_F_FREAD | DFS_F_FWRITE);
+    file->fops = &test_blocking_ops;
+
+    rt_memset(&test_active_ctx, 0, sizeof(test_active_ctx));
+    test_active_ctx.fd = test_fd;
+    test_active_ctx.operation = operation;
+    rt_sem_init(&test_active_ctx.ready, "dfsr", 0, RT_IPC_FLAG_FIFO);
+    rt_sem_init(&test_active_ctx.hold, "dfsh", 0, RT_IPC_FLAG_FIFO);
+    rt_sem_init(&test_active_ctx.done, "dfsd", 0, RT_IPC_FLAG_FIFO);
+
+    ret = rt_thread_init(&test_active_thread, "dfsact", test_active_thread_entry,
+                         &test_active_ctx, test_active_stack,
+                         sizeof(test_active_stack), 20, 5);
+    uassert_int_equal(ret, RT_EOK);
+    if (ret != RT_EOK)
+    {
+        close(test_fd);
+        rt_free(test_active_mnt);
+        test_active_mnt = RT_NULL;
+        rt_sem_detach(&test_active_ctx.ready);
+        rt_sem_detach(&test_active_ctx.hold);
+        rt_sem_detach(&test_active_ctx.done);
+        return;
+    }
+    test_active_thread.cleanup = test_active_thread_cleanup;
+
+    test_close_count = 0;
+    ret = rt_thread_startup(&test_active_thread);
+    uassert_int_equal(ret, RT_EOK);
+    if (ret != RT_EOK)
+    {
+        close(test_fd);
+        rt_free(test_active_mnt);
+        test_active_mnt = RT_NULL;
+        rt_sem_detach(&test_active_ctx.ready);
+        rt_sem_detach(&test_active_ctx.hold);
+        rt_sem_detach(&test_active_ctx.done);
+        return;
+    }
+
+    ret = rt_sem_take(&test_active_ctx.ready, rt_tick_from_millisecond(1000));
+    if (ret != RT_EOK)
+    {
+        uassert_int_equal(ret, RT_EOK);
+        rt_thread_detach(&test_active_thread);
+        test_active_pending = RT_TRUE;
+        return;
+    }
+    if (wait_fdlock)
+    {
+        rt_tick_t start;
+        rt_bool_t suspended = RT_FALSE;
+
+        ret = dfs_file_lock();
+        uassert_int_equal(ret, RT_EOK);
+        if (ret != RT_EOK)
+        {
+            close(test_fd);
+            rt_thread_detach(&test_active_thread);
+            test_active_pending = RT_TRUE;
+            return;
+        }
+        /* Let I/O return while its active guard must wait for fdlock. */
+        rt_sem_release(&test_active_ctx.hold);
+        start = rt_tick_get();
+        do
+        {
+            rt_thread_delay(1);
+            suspended = (RT_SCHED_CTX(&test_active_thread).stat & RT_THREAD_SUSPEND_MASK) != 0;
+        } while (!suspended && rt_tick_get_delta(start) < rt_tick_from_millisecond(1000));
+        uassert_true(suspended);
+        uassert_int_equal(rt_atomic_load(&file->active_count), 1);
+    }
+    uassert_int_equal(close(test_fd), 0);
+    uassert_int_equal(test_close_count, 0);
+    uassert_int_equal(rt_thread_detach(&test_active_thread), RT_EOK);
+    if (wait_fdlock)
+    {
+        dfs_file_unlock();
+    }
+
+    ret = rt_sem_take(&test_active_ctx.done, rt_tick_from_millisecond(1000));
+    if (ret != RT_EOK)
+    {
+        uassert_int_equal(ret, RT_EOK);
+        test_active_pending = RT_TRUE;
+        return;
+    }
+    uassert_int_equal(test_close_count, 1);
+    uassert_int_equal(rt_object_get_type((rt_object_t)&test_active_thread),
+                      RT_Object_Class_Null);
+
+    rt_sem_detach(&test_active_ctx.ready);
+    rt_sem_detach(&test_active_ctx.hold);
+    rt_sem_detach(&test_active_ctx.done);
+    rt_free(test_active_mnt);
+    test_active_mnt = RT_NULL;
+}
+
+static void test_posix_active_file_ref_on_thread_exit(void)
+{
+    unsigned int operation;
+
+    for (operation = 0; operation < 4; operation++)
+    {
+        test_active_file_deleted(operation, RT_FALSE);
+        if (test_active_pending)
+        {
+            break;
+        }
+    }
+}
+
+static void test_posix_active_file_ref_waiting_fdlock(void)
+{
+    unsigned int operation;
+
+    for (operation = 0; operation < 4; operation++)
+    {
+        test_active_file_deleted(operation, RT_TRUE);
+        if (test_active_pending)
+        {
+            break;
+        }
+    }
+}
+
+static void test_posix_active_file_ref(void)
+{
+    struct dfs_file *active;
+    struct dfs_file *ref;
+    int test_fd = fd_new();
+    int dup_fd;
+    int second_dup_fd;
+
+    uassert_true(test_fd >= 0);
+    if (test_fd < 0)
+    {
+        return;
+    }
+
+    active = fd_get_active(test_fd);
+    uassert_not_null(active);
+    if (active == RT_NULL)
+    {
+        fd_release(test_fd);
+        return;
+    }
+
+    active->vnode = rt_calloc(1, sizeof(*active->vnode));
+    uassert_not_null(active->vnode);
+    if (active->vnode == RT_NULL)
+    {
+        dfs_file_put_active(active);
+        fd_release(test_fd);
+        return;
+    }
+    rt_atomic_store(&active->vnode->ref_count, 1);
+
+    if (dfs_file_get_refs(&test_fd, 1, &ref) != 0)
+    {
+        uassert_true(RT_FALSE);
+        dfs_file_put_active(active);
+        close(test_fd);
+        return;
+    }
+
+    test_close_count = 0;
+    active->fops = &test_lifetime_ops;
+    dup_fd = dfs_dup(test_fd, 0);
+    uassert_true(dup_fd >= 0);
+    if (dup_fd >= 0)
+    {
+        second_dup_fd = dfs_dup(dup_fd, 0);
+        uassert_true(second_dup_fd >= 0);
+        if (second_dup_fd >= 0)
+        {
+            uassert_true(fd_get(second_dup_fd) == active);
+            uassert_int_equal(close(second_dup_fd), 0);
+        }
+        uassert_int_equal(close(dup_fd), 0);
+    }
+    uassert_int_equal(test_close_count, 0);
+    uassert_int_equal(close(test_fd), 0);
+    uassert_null(fd_get(test_fd));
+    dfs_file_put_ref(ref);
+    uassert_int_equal(test_close_count, 0);
+    dfs_file_put_active(active);
+    uassert_int_equal(test_close_count, 1);
+}
+#endif
+
 static void testcase(void)
 {
     UTEST_UNIT_RUN(test_mkfs);
@@ -572,6 +930,11 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_posix_write);
     UTEST_UNIT_RUN(test_posix_read);
     UTEST_UNIT_RUN(test_posix_close);
+#ifdef RT_USING_DFS_V2
+    UTEST_UNIT_RUN(test_posix_active_file_ref);
+    UTEST_UNIT_RUN(test_posix_active_file_ref_on_thread_exit);
+    UTEST_UNIT_RUN(test_posix_active_file_ref_waiting_fdlock);
+#endif
     UTEST_UNIT_RUN(test_posix_open_full);
     UTEST_UNIT_RUN(test_posix_stat);
     UTEST_UNIT_RUN(test_posix_unlink);
