@@ -153,6 +153,12 @@ static const struct dfs_filesystem_ops _mqueue = {
     .stat = dfs_mqueue_stat,
 };
 
+rt_bool_t dfs_mqueue_is_mqueue(struct dfs_file *file)
+{
+    return (file != RT_NULL) && (file->vnode != RT_NULL) &&
+           (file->vnode->fs != RT_NULL) && (file->vnode->fs->ops == &_mqueue);
+}
+
 int dfs_mqueue_init(void) {
     /* register mqueue file system */
     dfs_register(&_mqueue);
