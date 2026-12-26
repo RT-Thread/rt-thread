@@ -313,7 +313,6 @@ void rt_hw_trap(struct rt_hw_stack_frame *regs)
 
         rt_interrupt_enter();
 
-        xcause &= ~CAUSE_IRQ_FLAG;
         cause = xcause & 0xfff;
 
         if (cause == RV_IRQ_TIMER)
@@ -322,25 +321,25 @@ void rt_hw_trap(struct rt_hw_stack_frame *regs)
             goto _irq_done;
         }
         else if (cause == RV_IRQ_SOFT
-            #if defined(RT_PIC_RISCV_CLIC) || INTC_TYPE == INTC_TYPE_CLIC
-                || cause >= RV_IRQ_EXT)
-            #else
-                || cause == RV_IRQ_EXT)
-            #endif
+#if defined(RT_PIC_RISCV_CLIC) || INTC_TYPE == INTC_TYPE_CLIC
+                 || cause >= RV_IRQ_EXT)
+#else
+                 || cause == RV_IRQ_EXT)
+#endif
         {
-        #ifdef RT_USING_DM
+#ifdef RT_USING_DM
             if (!rt_pic_do_traps())
             {
                 goto _irq_done;
             }
-        #else
+#else
             rt_hw_interrupt_handle(cause, regs);
             goto _irq_done;
-        #endif
+#endif
         }
 
-        LOG_E("Unhandle IRQ: (%d) %s", xcause,
-              xcause >= sizeof(irq_name) / sizeof(irq_name[0]) ? "Reserved" : irq_name[xcause]);
+        LOG_E("Unhandle IRQ: (%d) %s", cause,
+              cause >= sizeof(irq_name) / sizeof(irq_name[0]) ? "Reserved" : irq_name[cause]);
 
     _irq_done:
         rt_interrupt_leave();
@@ -349,8 +348,10 @@ void rt_hw_trap(struct rt_hw_stack_frame *regs)
     else
     {
         struct rt_hw_backtrace_frame frame;
+        /* CLIC stores saved state in the upper mcause bits. */
+        rt_ubase_t cause = xcause & 0xfff;
 
-        switch (xcause)
+        switch (cause)
         {
         case EXC_INST_ILLEGAL:
         #ifdef ARCH_RISCV_VECTOR
@@ -377,7 +378,7 @@ void rt_hw_trap(struct rt_hw_stack_frame *regs)
             if (is_user_fault ||
                 (tval >= USER_VADDR_START && tval < USER_VADDR_TOP))
             {
-                if (user_fault_fixable(regs, xcause, tval))
+                if (user_fault_fixable(regs, cause, tval))
                 {
                     return;
                 }
@@ -392,9 +393,9 @@ void rt_hw_trap(struct rt_hw_stack_frame *regs)
 #endif /* RT_USING_SMART */
 
         default:
-            LOG_E("Unhandle Execption: (%d) %s, TVAL = %p", xcause,
-                    xcause >= sizeof(exception_name) / sizeof(exception_name[0]) ? "Reserved" : exception_name[xcause],
-                    tval);
+            LOG_E("Unhandle Execption: (%d) %s, TVAL = %p", cause,
+                  cause >= sizeof(exception_name) / sizeof(exception_name[0]) ? "Reserved" : exception_name[cause],
+                  tval);
         }
 
         rt_hw_show_register(regs);
