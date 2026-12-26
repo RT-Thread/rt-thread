@@ -689,7 +689,11 @@ int fcntl(int fildes, int cmd, ...)
 #endif
             if (ret < 0 && !rtc_fault)
             {
-                ret = dfs_file_fcntl(fildes, cmd, (unsigned long)arg);
+                int fcntl_ret = dfs_file_fcntl(fildes, cmd, (unsigned long)arg);
+                if (fcntl_ret != -EPERM || ret == -ENOSYS)
+                {
+                    ret = fcntl_ret;
+                }
             }
         }
     }
