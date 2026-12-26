@@ -64,7 +64,7 @@ static int hsotg_init(void)
     /* Enable OTG and ID detection function */
     HSOTG_ENABLE_PHY();
     HSOTG_ENABLE_ID_DETECT();
-    NVIC_EnableIRQ(USBOTG20_IRQn);
+    NVIC_EnableIRQ(HSOTG_IRQn);
 
     /* clear interrupt and enable relative interrupts */
     HSOTG_ENABLE_INT(HSOTG_INTEN_IDCHGIEN_Msk | HSOTG_INTEN_HOSTIEN_Msk | HSOTG_INTEN_PDEVIEN_Msk |
@@ -79,7 +79,7 @@ INIT_PREV_EXPORT(hsotg_init);
 
 
 /* HSOTG interrupt entry */
-void USBOTG20_IRQHandler(void)
+void HSOTG_IRQHandler(void)
 {
     __IO uint32_t reg;
 

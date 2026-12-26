@@ -388,7 +388,7 @@
           <state>$PROJ_DIR$\..\libraries\m031\Device\Nuvoton\M031\Include</state>
           <state>$PROJ_DIR$\..\..\..\examples\utest\testcases\lwp</state>
           <state>$PROJ_DIR$\board</state>
-          <state>$PROJ_DIR$\..\libraries\m031\CMSIS\Include</state>
+          <state>$PROJ_DIR$\..\libraries\nuvoton-series-latest\CMSIS\Core\Include</state>
           <state>$PROJ_DIR$\..\..\..\libcpu\arm\common</state>
           <state>$PROJ_DIR$\..\..\..\examples\utest\testcases\kernel\smp</state>
           <state>$PROJ_DIR$\..\libraries\nu_packages\TPC</state>

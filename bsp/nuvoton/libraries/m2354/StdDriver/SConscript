@@ -1,0 +1,8 @@
+from building import *
+
+cwd = GetCurrentDir()
+group = DefineGroup('M2354 TRNG', ['src/nu_trng.c'],
+                    depend=['BSP_USING_TRNG', 'RT_HWCRYPTO_USING_RNG'],
+                    CPPPATH=[cwd + '/inc'])
+
+Return('group')

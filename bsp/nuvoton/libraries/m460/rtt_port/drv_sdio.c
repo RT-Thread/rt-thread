@@ -29,7 +29,6 @@
 
 #define SDH_ALIGN_LEN   4
 #define SDH_BUFF_SIZE   512
-#define SDH_BLOCK_SIZE  512
 
 enum
 {

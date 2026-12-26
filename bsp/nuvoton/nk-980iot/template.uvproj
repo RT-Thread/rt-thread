@@ -161,7 +161,7 @@
             <CpuDllArguments></CpuDllArguments>
             <PeripheralDll></PeripheralDll>
             <PeripheralDllArguments></PeripheralDllArguments>
-            <InitializationFile>..\libraries\nuc980\Script\NUC980xx61.ini</InitializationFile>
+            <InitializationFile>..\libraries\nuvoton-series-latest\NUC980\Script\NUC980xx61.ini</InitializationFile>
             <Driver>Segger\JLTAgdi.dll</Driver>
           </TargetDlls>
         </DebugOption>

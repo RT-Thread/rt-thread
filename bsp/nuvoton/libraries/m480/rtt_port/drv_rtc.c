@@ -115,7 +115,7 @@ static void nu_rtc_alarm_reset(void)
     RTC_SetAlarmTimeMask(0, 0, 0, 0, 0, 0);
 
     /* Clear alarm flag for safe */
-    RTC_CLEAR_ALARM_INT_FLAG();
+    RTC_CLEAR_ALARM_INT_FLAG(RTC);
 }
 #endif
 
@@ -333,16 +333,16 @@ void RTC_IRQHandler(void)
 {
     rt_interrupt_enter();
 
-    if (RTC_GET_TICK_INT_FLAG())
+    if (RTC_GET_TICK_INT_FLAG(RTC))
     {
-        RTC_CLEAR_TICK_INT_FLAG();
+        RTC_CLEAR_TICK_INT_FLAG(RTC);
     }
 
 #if defined(RT_USING_ALARM)
 
-    if (RTC_GET_ALARM_INT_FLAG())
+    if (RTC_GET_ALARM_INT_FLAG(RTC))
     {
-        RTC_CLEAR_ALARM_INT_FLAG();
+        RTC_CLEAR_ALARM_INT_FLAG(RTC);
 
         /* Send an alarm event to notify rt-thread alarm service. */
         rt_alarm_update(&device_rtc, NULL);

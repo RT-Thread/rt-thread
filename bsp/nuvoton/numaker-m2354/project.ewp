@@ -371,7 +371,7 @@
           <state>$PROJ_DIR$\..\..\..\components\libc\posix\ipc</state>
           <state>$PROJ_DIR$\..\libraries\nu_packages\SLCD</state>
           <state>$PROJ_DIR$\..\..\..\components\drivers\hwcrypto</state>
-          <state>$PROJ_DIR$\..\libraries\m2354\CMSIS\Include</state>
+          <state>$PROJ_DIR$\..\libraries\nuvoton-series-latest\CMSIS\Core\Include</state>
           <state>$PROJ_DIR$\..\..\..\components\legacy\include</state>
           <state>$PROJ_DIR$\..\..\..\components\drivers\smp_call</state>
           <state>$PROJ_DIR$\..\..\..\components\finsh</state>
@@ -401,10 +401,11 @@
           <state>$PROJ_DIR$\..\..\..\components\net\at\at_socket</state>
           <state>$PROJ_DIR$\..\..\..\components\libc\compilers\common\extension\fcntl\octal</state>
           <state>$PROJ_DIR$\..\..\..\components\net\at\include</state>
+          <state>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\inc</state>
           <state>$PROJ_DIR$\..\libraries\m2354\StdDriver\inc</state>
           <state>$PROJ_DIR$\..\..\..\components\libc\posix\io\epoll</state>
           <state>$PROJ_DIR$\..\..\..\components\drivers\audio</state>
-          <state>$PROJ_DIR$\..\libraries\m2354\Device\Nuvoton\M2354\Include</state>
+          <state>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\Device\Nuvoton\M2354\Include</state>
         </option>
         <option>
           <name>CCStdIncCheck</name>
@@ -1466,7 +1467,7 @@
           <state>$PROJ_DIR$\..\..\..\components\libc\posix\ipc</state>
           <state>$PROJ_DIR$\..\libraries\nu_packages\SLCD</state>
           <state>$PROJ_DIR$\..\..\..\components\drivers\hwcrypto</state>
-          <state>$PROJ_DIR$\..\libraries\m2354\CMSIS\Include</state>
+          <state>$PROJ_DIR$\..\libraries\nuvoton-series-latest\CMSIS\Core\Include</state>
           <state>$PROJ_DIR$\..\..\..\components\legacy\include</state>
           <state>$PROJ_DIR$\..\..\..\components\drivers\smp_call</state>
           <state>$PROJ_DIR$\..\..\..\components\finsh</state>
@@ -1496,10 +1497,11 @@
           <state>$PROJ_DIR$\..\..\..\components\net\at\at_socket</state>
           <state>$PROJ_DIR$\..\..\..\components\libc\compilers\common\extension\fcntl\octal</state>
           <state>$PROJ_DIR$\..\..\..\components\net\at\include</state>
+          <state>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\inc</state>
           <state>$PROJ_DIR$\..\libraries\m2354\StdDriver\inc</state>
           <state>$PROJ_DIR$\..\..\..\components\libc\posix\io\epoll</state>
           <state>$PROJ_DIR$\..\..\..\components\drivers\audio</state>
-          <state>$PROJ_DIR$\..\libraries\m2354\Device\Nuvoton\M2354\Include</state>
+          <state>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\Device\Nuvoton\M2354\Include</state>
         </option>
         <option>
           <name>CCStdIncCheck</name>
@@ -2430,10 +2432,10 @@
   <group>
     <name>Drivers</name>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\Device\Nuvoton\M2354\Source\IAR\startup_M2354.s</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\Device\Nuvoton\M2354\Source\startup_M2354.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\Device\Nuvoton\M2354\Source\system_M2354.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\Device\Nuvoton\M2354\Source\system_M2354.c</name>
     </file>
     <file>
       <name>$PROJ_DIR$\..\libraries\m2354\rtt_port\drv_bpwm.c</name>
@@ -2703,130 +2705,130 @@
   <group>
     <name>Libraries</name>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_eadc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_eadc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_keystore.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_keystore.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_acmp.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_acmp.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_qei.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_qei.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_fvc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_fvc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_spi.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_spi.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_scuart.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_scuart.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_pdma.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_pdma.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_usbd.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_usbd.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_ebi.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_ebi.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_wwdt.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_wwdt.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_sdh.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_sdh.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_timer.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_timer.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_rng.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_rng.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_bpwm.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_bpwm.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_can.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_can.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_dac.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_dac.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_usci_uart.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_usci_uart.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_i2c.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_i2c.c</name>
     </file>
     <file>
       <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_trng.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_ewwdt.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_ewwdt.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_sc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_sc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_wdt.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_wdt.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_crc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_crc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_i2s.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_i2s.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_rtc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_rtc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_clk.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_clk.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_dpm.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_dpm.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_ewdt.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_ewdt.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_usci_i2c.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_usci_i2c.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_epwm.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_epwm.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_usci_spi.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_usci_spi.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_fmc.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_fmc.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_sys.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_sys.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_gpio.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_gpio.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_tamper.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_tamper.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_ecap.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_ecap.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_lcd.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_lcd.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_qspi.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_qspi.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_timer_pwm.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_timer_pwm.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_crypto.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_crypto.c</name>
     </file>
     <file>
-      <name>$PROJ_DIR$\..\libraries\m2354\StdDriver\src\nu_uart.c</name>
+      <name>$PROJ_DIR$\..\libraries\nuvoton-series-latest\M2354\StdDriver\src\nu_uart.c</name>
     </file>
   </group>
   <group>
