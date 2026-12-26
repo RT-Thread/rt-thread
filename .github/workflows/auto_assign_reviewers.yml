@@ -10,7 +10,6 @@
 # 2025-05-10     kurisaW      Fixed file existence, cache, and comment time issues
 # 2025-05-11     kurisaW      Fixed missing unique files creation and cache logic
 # 2025-07-14     kurisaW      Merge same tag with different paths, remove Path display from CI comment
-# 2026-12-23     Codex        Safely serialize PR filenames without eval
 
 # Script Function Description: Assign PR reviews based on the MAINTAINERS list.
 
