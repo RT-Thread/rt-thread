@@ -24,6 +24,13 @@ menuconfig RT_USING_PWM
     bool "Using PWM device drivers"
     default n
 
+config RT_PWM_DISABLE_MSH
+    bool "Disable the pwm MSH command"
+    depends on RT_USING_PWM && RT_USING_FINSH
+    default n
+    help
+        Omit the pwm shell command while keeping the PWM driver APIs available.
+
 if RT_USING_DM && RT_USING_PWM
     osource "$(SOC_DM_PWM_DIR)/Kconfig"
 endif

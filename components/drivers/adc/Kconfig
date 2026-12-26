@@ -14,6 +14,13 @@ if RT_USING_ADC
         bool
         default y if !RT_USING_ADC_V2
 
+    config RT_ADC_V1_DISABLE_MSH
+        bool "Disable the ADC V1 MSH command"
+        depends on RT_USING_ADC_V1 && RT_USING_FINSH
+        default n
+        help
+            Omit the adc shell command while keeping the ADC V1 driver APIs available.
+
 if RT_USING_DM && RT_USING_ADC_V1
     osource "$(SOC_DM_ADC_DIR)/Kconfig"
 endif
