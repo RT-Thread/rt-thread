@@ -16,14 +16,14 @@
 struct usbh_bluetooth {
     struct usbh_hubport *hport;
     uint8_t intf;
-    struct usb_endpoint_descriptor *bulkin;  /* Bulk IN endpoint */
-    struct usb_endpoint_descriptor *bulkout; /* Bulk OUT endpoint */
+    struct usbh_endpoint *bulkin;  /* Bulk IN endpoint */
+    struct usbh_endpoint *bulkout; /* Bulk OUT endpoint */
     struct usbh_urb bulkin_urb;              /* Bulk IN urb */
     struct usbh_urb bulkout_urb;             /* Bulk OUT urb */
 #ifndef CONFIG_USBHOST_BLUETOOTH_HCI_H4
-    struct usb_endpoint_descriptor *intin;  /* INTR endpoint */
-    struct usb_endpoint_descriptor *isoin;  /* Bulk IN endpoint */
-    struct usb_endpoint_descriptor *isoout; /* Bulk OUT endpoint */
+    struct usbh_endpoint *intin;  /* INTR endpoint */
+    struct usbh_endpoint *isoin;  /* Bulk IN endpoint */
+    struct usbh_endpoint *isoout; /* Bulk OUT endpoint */
     struct usbh_urb intin_urb;              /* INTR IN urb */
     struct usbh_urb *isoin_urb;             /* Bulk IN urb */
     struct usbh_urb *isoout_urb;            /* Bulk OUT urb */

@@ -16,31 +16,38 @@ static uint32_t g_devinuse = 0;
 static struct usbh_xbox *usbh_xbox_class_alloc(void)
 {
     uint8_t devno;
+    size_t flags = usb_osal_enter_critical_section();
 
     for (devno = 0; devno < CONFIG_USBHOST_MAX_XBOX_CLASS; devno++) {
         if ((g_devinuse & (1U << devno)) == 0) {
             g_devinuse |= (1U << devno);
+            usb_osal_leave_critical_section(flags);
+
             memset(&g_xbox_class[devno], 0, sizeof(struct usbh_xbox));
             g_xbox_class[devno].minor = devno;
             return &g_xbox_class[devno];
         }
     }
+    usb_osal_leave_critical_section(flags);
     return NULL;
 }
 
 static void usbh_xbox_class_free(struct usbh_xbox *xbox_class)
 {
     uint8_t devno = xbox_class->minor;
+    size_t flags;
 
+    memset(xbox_class, 0, sizeof(struct usbh_xbox));
+    flags = usb_osal_enter_critical_section();
     if (devno < 32) {
         g_devinuse &= ~(1U << devno);
     }
-    memset(xbox_class, 0, sizeof(struct usbh_xbox));
+    usb_osal_leave_critical_section(flags);
 }
 
 int usbh_xbox_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
 
     struct usbh_xbox *xbox_class = usbh_xbox_class_alloc();
     if (xbox_class == NULL) {
@@ -51,14 +58,14 @@ int usbh_xbox_connect(struct usbh_hubport *hport, uint8_t intf)
     xbox_class->hport = hport;
     xbox_class->intf = intf;
 
-    hport->config.intf[intf].priv = xbox_class;
+    usbh_set_intf_data(hport, intf, xbox_class);
 
     for (uint8_t i = 0; i < hport->config.intf[intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &hport->config.intf[intf].altsetting[0].ep[i].ep_desc;
-        if (ep_desc->bEndpointAddress & 0x80) {
-            USBH_EP_INIT(xbox_class->intin, ep_desc);
+        ep = &hport->config.intf[intf].altsetting[0].ep[i];
+        if (ep->ep_desc.bEndpointAddress & 0x80) {
+            USBH_EP_INIT(xbox_class->intin, ep);
         } else {
-            USBH_EP_INIT(xbox_class->intout, ep_desc);
+            USBH_EP_INIT(xbox_class->intout, ep);
         }
     }
 
@@ -74,26 +81,22 @@ int usbh_xbox_disconnect(struct usbh_hubport *hport, uint8_t intf)
 {
     int ret = 0;
 
-    struct usbh_xbox *xbox_class = (struct usbh_xbox *)hport->config.intf[intf].priv;
+    struct usbh_xbox *xbox_class = (struct usbh_xbox *)usbh_get_intf_data(hport, intf);
 
-    if (xbox_class) {
-        if (xbox_class->intin) {
-            usbh_kill_urb(&xbox_class->intin_urb);
-        }
-
-        if (xbox_class->intout) {
-            usbh_kill_urb(&xbox_class->intout_urb);
-        }
-
-        if (hport->config.intf[intf].devname[0] != '\0') {
-            usb_osal_thread_schedule_other();
-            USB_LOG_INFO("Unregister XBOX Class:%s\r\n", hport->config.intf[intf].devname);
-            usbh_xbox_stop(xbox_class);
-        }
-
-        usbh_xbox_class_free(xbox_class);
+    if (xbox_class->intin) {
+        usbh_kill_urb(&xbox_class->intin_urb);
     }
 
+    if (xbox_class->intout) {
+        usbh_kill_urb(&xbox_class->intout_urb);
+    }
+
+    usb_osal_thread_schedule_other();
+    USB_LOG_INFO("Unregister XBOX Class:%s\r\n", hport->config.intf[intf].devname);
+    usbh_xbox_stop(xbox_class);
+
+    usbh_set_intf_data(hport, intf, NULL);
+    usbh_xbox_class_free(xbox_class);
     return ret;
 }
 

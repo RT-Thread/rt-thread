@@ -14,52 +14,64 @@
 
 #define OHCI_PTR2ADDR(x) ((uint32_t)(uintptr_t)(x) & ~0x0F)
 #define OHCI_ADDR2ED(x)  ((struct ohci_ed_hw *)(uintptr_t)((uint32_t)(x) & ~0x0F))
-#define OHCI_ADDR2TD(x) ((struct ohci_td_hw *)(uintptr_t)((uint32_t)(x) & ~0x0F))
+#define OHCI_ADDR2TD(x)  ((struct ohci_td_hw *)(uintptr_t)((uint32_t)(x) & ~0x0F))
 
-#ifndef CONFIG_USB_OHCI_ED_NUM
-#define CONFIG_USB_OHCI_ED_NUM 10
+#ifndef CONFIG_USB_OHCI_MAX_EDS
+#define CONFIG_USB_OHCI_MAX_EDS 10
 #endif
-#ifndef CONFIG_USB_OHCI_TD_NUM
-#define CONFIG_USB_OHCI_TD_NUM 3
+#ifndef CONFIG_USB_OHCI_MAX_TDS
+#define CONFIG_USB_OHCI_MAX_TDS (CONFIG_USB_OHCI_MAX_EDS * 3)
 #endif
 
 #if CONFIG_USB_ALIGN_SIZE <= 32
-#define CONFIG_USB_OHCI_ALIGN_SIZE  32
+#define CONFIG_USB_OHCI_ALIGN_SIZE 32
 #elif CONFIG_USB_ALIGN_SIZE <= 64
-#define CONFIG_USB_OHCI_ALIGN_SIZE  64
+#define CONFIG_USB_OHCI_ALIGN_SIZE 64
 #else
 #error "CONFIG_USB_ALIGN_SIZE must be 32 or 64"
 #endif
 
 struct ohci_ed_hw;
 struct ohci_td_hw {
-    struct ohci_gtd hw;
-#if defined(CONFIG_USB_OHCI_DESC_DCACHE_ENABLE) && (CONFIG_USB_ALIGN_SIZE == 32)
-    uint8_t pad[16];
-#elif defined(CONFIG_USB_OHCI_DESC_DCACHE_ENABLE) && (CONFIG_USB_ALIGN_SIZE == 64)
-    uint8_t pad[48];
-#endif
-    struct usbh_urb *urb;
+    union {
+        struct ohci_gtd hw;
+        struct ohci_itd itd;
+        uint8_t pad[CONFIG_USB_OHCI_ALIGN_SIZE];
+    };
+    struct ohci_ed_hw *ed;
+    struct ohci_td_hw *next;
+    struct ohci_td_hw *done_next;
+    bool inuse;
     bool dir_in;
     uint32_t buf_start;
     uint32_t length;
-} __attribute__((aligned(CONFIG_USB_OHCI_ALIGN_SIZE))); /* min is 16bytes, we use CONFIG_USB_OHCI_ALIGN_SIZE for cacheline */
+    uint32_t packet_index;
+} __attribute__((aligned(CONFIG_USB_OHCI_ALIGN_SIZE)));
 
 struct ohci_ed_hw {
-    struct ohci_ed hw;
-#if defined(CONFIG_USB_OHCI_DESC_DCACHE_ENABLE) && (CONFIG_USB_ALIGN_SIZE == 32)
-    uint8_t pad[16];
-#elif defined(CONFIG_USB_OHCI_DESC_DCACHE_ENABLE) && (CONFIG_USB_ALIGN_SIZE == 64)
-    uint8_t pad[48];
-#endif
-    struct ohci_td_hw td_pool[CONFIG_USB_OHCI_TD_NUM];
+    union {
+        struct ohci_ed hw;
+        uint8_t pad[CONFIG_USB_OHCI_ALIGN_SIZE];
+    };
+    struct ohci_td_hw *first_td;
     uint32_t td_count;
-    uint8_t ed_type;
+    bool inuse;
+    bool is_timeout;
     usb_osal_sem_t waitsem;
-} __attribute__((aligned(CONFIG_USB_OHCI_ALIGN_SIZE))); /* min is 16bytes, we use CONFIG_USB_OHCI_ALIGN_SIZE for cacheline */
+    struct usbh_urb *urb;
+} __attribute__((aligned(CONFIG_USB_OHCI_ALIGN_SIZE)));
+
+struct ohci_dma {
+    struct ohci_hcca hcca;
+    struct ohci_ed_hw ed_pool[CONFIG_USB_OHCI_MAX_EDS];
+    struct ohci_td_hw td_pool[CONFIG_USB_OHCI_MAX_TDS];
+    struct ohci_ed_hw period_head[6];
+    struct ohci_ed_hw iso_head;
+    struct ohci_td_hw tail_td;
+};
 
 struct ohci_hcd {
-    bool ohci_ed_used[CONFIG_USB_OHCI_ED_NUM];
+    struct ohci_dma *dma;
     uint8_t n_ports;
 };
 

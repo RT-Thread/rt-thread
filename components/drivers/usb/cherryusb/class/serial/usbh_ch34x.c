@@ -12,7 +12,7 @@
 #include "usb_log.h"
 
 struct usbh_ch34x {
-    struct usb_endpoint_descriptor *intin;
+    struct usbh_endpoint *intin;
     struct usbh_urb intin_urb;
     struct usb_osal_timer *modem_timer;
     uint16_t modem_status;
@@ -70,41 +70,39 @@ static int usbh_ch34x_get_baudrate_div(uint32_t baudrate, uint8_t *factor, uint8
 
 static int usbh_ch34x_control_out(struct usbh_serial *serial, uint8_t bRequest, uint16_t wValue, uint16_t wIndex)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
 
     if (!serial || !serial->hport) {
         return -USB_ERR_INVAL;
     }
-    setup = serial->hport->setup;
 
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = bRequest;
-    setup->wValue = wValue;
-    setup->wIndex = wIndex;
-    setup->wLength = 0;
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = bRequest;
+    setup.wValue = wValue;
+    setup.wIndex = wIndex;
+    setup.wLength = 0;
 
-    return usbh_control_transfer(serial->hport, setup, NULL);
+    return usbh_control_transfer(serial->hport, &setup, NULL);
 }
 
 static int usbh_ch34x_control_in(struct usbh_serial *serial, uint8_t bRequest, uint16_t wValue, uint16_t wIndex, uint8_t *data, uint16_t size)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
     int ret;
 
     if (!serial || !serial->hport) {
         return -USB_ERR_INVAL;
     }
-    setup = serial->hport->setup;
 
-    setup->bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
-    setup->bRequest = bRequest;
-    setup->wValue = wValue;
-    setup->wIndex = wIndex;
-    setup->wLength = size;
+    setup.bmRequestType = USB_REQUEST_DIR_IN | USB_REQUEST_VENDOR | USB_REQUEST_RECIPIENT_DEVICE;
+    setup.bRequest = bRequest;
+    setup.wValue = wValue;
+    setup.wIndex = wIndex;
+    setup.wLength = size;
 
-    ret = usbh_control_transfer(serial->hport, setup, serial->iobuffer);
-    if (ret < 0) {
-        return ret;
+    ret = usbh_control_transfer(serial->hport, &setup, serial->iobuffer);
+    if (ret != size) {
+        return ret < 0 ? ret : -USB_ERR_IO;
     }
     memcpy(data, serial->iobuffer, size);
 
@@ -127,7 +125,7 @@ static int usbh_ch34x_get_version(struct usbh_serial *serial)
 
 static int usbh_ch34x_attach(struct usbh_serial *serial)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     int ret;
 
     struct usbh_ch34x *ch34x_class = usb_osal_malloc(sizeof(struct usbh_ch34x));
@@ -139,11 +137,11 @@ static int usbh_ch34x_attach(struct usbh_serial *serial)
     serial->priv = ch34x_class;
 
     for (uint8_t i = 0; i < serial->hport->config.intf[serial->intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &serial->hport->config.intf[serial->intf].altsetting[0].ep[i].ep_desc;
+        ep = &serial->hport->config.intf[serial->intf].altsetting[0].ep[i];
 
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(ch34x_class->intin, ep_desc);
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(ch34x_class->intin, ep);
                 break;
             } else {
             }
@@ -199,6 +197,7 @@ static int usbh_ch34x_set_line_coding(struct usbh_serial *serial, struct cdc_lin
     uint16_t index = 0;
     uint8_t factor = 0;
     uint8_t divisor = 0;
+    int ret;
 
     switch (line_coding->bParityType) {
         case 0:
@@ -240,7 +239,10 @@ static int usbh_ch34x_set_line_coding(struct usbh_serial *serial, struct cdc_lin
         reg_value |= CH341_L_SB;
     }
 
-    usbh_ch34x_get_baudrate_div(line_coding->dwDTERate, &factor, &divisor);
+    ret = usbh_ch34x_get_baudrate_div(line_coding->dwDTERate, &factor, &divisor);
+    if (ret < 0) {
+        return ret;
+    }
 
     reg_value |= 0xC0;
     value |= 0x9c;
@@ -303,7 +305,7 @@ static int __usbh_ch34x_get_modem_status(struct usbh_serial *serial, uint16_t *s
     }
     ch34x_class = (struct usbh_ch34x *)serial->priv;
 
-    usbh_int_urb_fill(&ch34x_class->intin_urb, serial->hport, ch34x_class->intin, &serial->iobuffer[USBH_SERIAL_INT_NOCACHE_OFFSET], ch34x_class->intin->wMaxPacketSize, 0xffffffff, NULL, NULL);
+    usbh_int_urb_fill(&ch34x_class->intin_urb, serial->hport, ch34x_class->intin, &serial->iobuffer[USBH_SERIAL_INT_NOCACHE_OFFSET], ch34x_class->intin->ep_desc.wMaxPacketSize, 0xffffffff, NULL, NULL);
     ret = usbh_submit_urb(&ch34x_class->intin_urb);
     if (ret < 0) {
         return ret;
@@ -375,12 +377,10 @@ static int usbh_ch34x_connect(struct usbh_hubport *hport, uint8_t intf)
 
 static int usbh_ch34x_disconnect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usbh_serial *serial = (struct usbh_serial *)hport->config.intf[intf].priv;
+    struct usbh_serial *serial = (struct usbh_serial *)usbh_get_intf_data(hport, intf);
 
-    if (serial) {
-        usbh_serial_remove(serial);
-    }
-
+    usbh_set_intf_data(hport, intf, NULL);
+    usbh_serial_remove(serial);
     return 0;
 }
 

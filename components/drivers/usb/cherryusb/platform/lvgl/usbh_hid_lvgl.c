@@ -318,11 +318,11 @@ void usbh_hid_mouse_callback(void *arg, int nbytes)
         hid_ctx->mouse.x += (int8_t)hid_mouse_buffer[1];
         hid_ctx->mouse.y += (int8_t)hid_mouse_buffer[2];
 
-        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_mouse_buffer, hid_class->intin->wMaxPacketSize, 0,
+        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_mouse_buffer, hid_class->intin->ep_desc.wMaxPacketSize, 0,
                           usbh_hid_mouse_callback, hid_class);
         usbh_submit_urb(&hid_class->intin_urb);
     } else if (nbytes == -USB_ERR_NAK) { /* only dwc2 should do this */
-        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_mouse_buffer, hid_class->intin->wMaxPacketSize, 0,
+        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_mouse_buffer, hid_class->intin->ep_desc.wMaxPacketSize, 0,
                           usbh_hid_mouse_callback, hid_class);
         usbh_submit_urb(&hid_class->intin_urb);
     } else {
@@ -420,11 +420,11 @@ void usbh_hid_keyboard_callback(void *arg, int nbytes)
             }
         }
 
-        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_keyboard_buffer, hid_class->intin->wMaxPacketSize, 0,
+        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_keyboard_buffer, hid_class->intin->ep_desc.wMaxPacketSize, 0,
                         usbh_hid_keyboard_callback, hid_class);
         usbh_submit_urb(&hid_class->intin_urb);
     } else if (nbytes == -USB_ERR_NAK) { /* only dwc2 should do this */
-        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_keyboard_buffer, hid_class->intin->wMaxPacketSize, 0,
+        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_keyboard_buffer, hid_class->intin->ep_desc.wMaxPacketSize, 0,
                         usbh_hid_keyboard_callback, hid_class);
         usbh_submit_urb(&hid_class->intin_urb);
     } else {
@@ -438,11 +438,11 @@ void usbh_hid_run(struct usbh_hid *hid_class)
     usbh_hid_set_protocol(hid_class, 0);
 
     if (hid_class->hport->config.intf[hid_class->intf].altsetting[0].intf_desc.bInterfaceProtocol == HID_PROTOCOL_KEYBOARD) {
-        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_keyboard_buffer, hid_class->intin->wMaxPacketSize, 0,
+        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_keyboard_buffer, hid_class->intin->ep_desc.wMaxPacketSize, 0,
                           usbh_hid_keyboard_callback, hid_class);
         usbh_submit_urb(&hid_class->intin_urb);
     } else if (hid_class->hport->config.intf[hid_class->intf].altsetting[0].intf_desc.bInterfaceProtocol == HID_PROTOCOL_MOUSE) {
-        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_mouse_buffer, hid_class->intin->wMaxPacketSize, 0,
+        usbh_int_urb_fill(&hid_class->intin_urb, hid_class->hport, hid_class->intin, hid_mouse_buffer, hid_class->intin->ep_desc.wMaxPacketSize, 0,
                           usbh_hid_mouse_callback, hid_class);
         usbh_submit_urb(&hid_class->intin_urb);
     } else {

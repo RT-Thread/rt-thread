@@ -11,7 +11,7 @@
 #include "usb_log.h"
 
 struct usbh_gsm {
-    struct usb_endpoint_descriptor *intin;
+    struct usbh_endpoint *intin;
     struct usbh_urb intin_urb;
     struct usb_osal_timer *modem_timer;
     uint16_t modem_status;
@@ -19,7 +19,7 @@ struct usbh_gsm {
 
 static int usbh_gsm_attach(struct usbh_serial *serial)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
 
     struct usbh_gsm *gsm_class = usb_osal_malloc(sizeof(struct usbh_gsm));
     if (!gsm_class) {
@@ -30,11 +30,11 @@ static int usbh_gsm_attach(struct usbh_serial *serial)
     serial->priv = gsm_class;
 
     for (uint8_t i = 0; i < serial->hport->config.intf[serial->intf].altsetting[0].intf_desc.bNumEndpoints; i++) {
-        ep_desc = &serial->hport->config.intf[serial->intf].altsetting[0].ep[i].ep_desc;
+        ep = &serial->hport->config.intf[serial->intf].altsetting[0].ep[i];
 
-        if (USB_GET_ENDPOINT_TYPE(ep_desc->bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(gsm_class->intin, ep_desc);
+        if (USB_GET_ENDPOINT_TYPE(ep->ep_desc.bmAttributes) == USB_ENDPOINT_TYPE_INTERRUPT) {
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(gsm_class->intin, ep);
                 break;
             } else {
             }
@@ -95,11 +95,10 @@ static int usbh_gsm_connect(struct usbh_hubport *hport, uint8_t intf)
 
 static int usbh_gsm_disconnect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usbh_serial *serial = (struct usbh_serial *)hport->config.intf[intf].priv;
+    struct usbh_serial *serial = (struct usbh_serial *)usbh_get_intf_data(hport, intf);
 
-    if (serial) {
-        usbh_serial_remove(serial);
-    }
+    usbh_set_intf_data(hport, intf, NULL);
+    usbh_serial_remove(serial);
     return 0;
 }
 

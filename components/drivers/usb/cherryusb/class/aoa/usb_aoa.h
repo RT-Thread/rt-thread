@@ -37,12 +37,12 @@
 #define AOA_ACCESSORY_STRING_SERIAL       5
 
 struct aoa_string_info {
-    char acc_manufacturer[64];
-    char acc_model[64];
-    char acc_description[64];
-    char acc_version[64];
-    char acc_uri[64];
-    char acc_serial[64];
+    char *acc_manufacturer;
+    char *acc_model;
+    char *acc_description;
+    char *acc_version;
+    char *acc_uri;
+    char *acc_serial;
 };
 
 #endif /* USB_AOA_H */

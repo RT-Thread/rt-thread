@@ -12,12 +12,12 @@
 
 usb_osal_thread_t usb_osal_thread_create(const char *name, uint32_t stack_size, uint32_t prio, usb_thread_entry_t entry, void *args)
 {
+    USB_ASSERT_MSG((prio <= CONFIG_USBHOST_PSC_PRIO), "prio %u must be <= CONFIG_USBHOST_PSC_PRIO (%u)", (unsigned int)prio, (unsigned int)CONFIG_USBHOST_PSC_PRIO);
+
     rt_thread_t htask;
     htask = rt_thread_create(name, entry, args, stack_size, prio, 10);
     if (htask == NULL) {
-        USB_LOG_ERR("Create thread %s failed\r\n", name);
-        while (1) {
-        }
+        return NULL;
     }
     rt_thread_startup(htask);
     return (usb_osal_thread_t)htask;
@@ -26,8 +26,12 @@ usb_osal_thread_t usb_osal_thread_create(const char *name, uint32_t stack_size, 
 void usb_osal_thread_delete(usb_osal_thread_t thread)
 {
     if (thread == NULL) {
+#if (RTTHREAD_VERSION >= RT_VERSION_CHECK(3, 1, 5))
         rt_thread_t self = rt_thread_self();
         rt_thread_control(self, RT_THREAD_CTRL_CLOSE, RT_NULL);
+#else
+        rt_thread_exit();
+#endif
         return;
     }
 
@@ -53,16 +57,10 @@ void usb_osal_thread_schedule_other(void)
 
 usb_osal_sem_t usb_osal_sem_create(uint32_t initial_count)
 {
-    usb_osal_sem_t sem = (usb_osal_sem_t)rt_sem_create("usbh_sem", initial_count, RT_IPC_FLAG_FIFO);
-    if (sem == NULL) {
-        USB_LOG_ERR("Create semaphore failed\r\n");
-        while (1) {
-        }
-    }
-    return sem;
+    return (usb_osal_sem_t)rt_sem_create("usbh_sem", initial_count, RT_IPC_FLAG_FIFO);
 }
 
-usb_osal_sem_t usb_osal_sem_create_counting(uint32_t max_count)
+usb_osal_sem_t usb_osal_sem_create_counting(void)
 {
     return usb_osal_sem_create(0);
 }
@@ -105,13 +103,7 @@ void usb_osal_sem_reset(usb_osal_sem_t sem)
 
 usb_osal_mutex_t usb_osal_mutex_create(void)
 {
-    usb_osal_mutex_t mutex = (usb_osal_mutex_t)rt_mutex_create("usbh_mutex", RT_IPC_FLAG_FIFO);
-    if (mutex == NULL) {
-        USB_LOG_ERR("Create mutex failed\r\n");
-        while (1) {
-        }
-    }
-    return mutex;
+    return (usb_osal_mutex_t)rt_mutex_create("usbh_mutex", RT_IPC_FLAG_FIFO);
 }
 
 void usb_osal_mutex_delete(usb_osal_mutex_t mutex)
@@ -171,17 +163,14 @@ struct usb_osal_timer *usb_osal_timer_create(const char *name, uint32_t timeout_
 
     timer = rt_malloc(sizeof(struct usb_osal_timer));
     if (timer == NULL) {
-        USB_LOG_ERR("Create usb_osal_timer failed\r\n");
-        while (1) {
-        }
+        return NULL;
     }
     memset(timer, 0, sizeof(struct usb_osal_timer));
 
-    timer->timer = (void *)rt_timer_create(name, handler, argument, timeout_ms, is_period ? (RT_TIMER_FLAG_PERIODIC | RT_TIMER_FLAG_SOFT_TIMER) : (RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER));
+    timer->timer = (void *)rt_timer_create(name, handler, argument, rt_tick_from_millisecond(timeout_ms), is_period ? (RT_TIMER_FLAG_PERIODIC | RT_TIMER_FLAG_SOFT_TIMER) : (RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER));
     if (timer->timer == NULL) {
-        USB_LOG_ERR("Create timer failed\r\n");
-        while (1) {
-        }
+        rt_free(timer);
+        return NULL;
     }
     return timer;
 }

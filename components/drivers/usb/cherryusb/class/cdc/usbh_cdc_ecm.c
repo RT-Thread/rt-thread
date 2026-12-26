@@ -26,59 +26,80 @@
 
 static USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t g_cdc_ecm_rx_buffer[USB_ALIGN_UP(CONFIG_USBHOST_CDC_ECM_ETH_MAX_SIZE, CONFIG_USB_ALIGN_SIZE)];
 static USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t g_cdc_ecm_tx_buffer[USB_ALIGN_UP(CONFIG_USBHOST_CDC_ECM_ETH_MAX_SIZE, CONFIG_USB_ALIGN_SIZE)];
-static USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t g_cdc_ecm_inttx_buffer[USB_ALIGN_UP(16, CONFIG_USB_ALIGN_SIZE)];
+static USB_NOCACHE_RAM_SECTION USB_MEM_ALIGNX uint8_t g_cdc_ecm_intr_buffer[USB_ALIGN_UP(sizeof(struct cdc_eth_notification), CONFIG_USB_ALIGN_SIZE)];
 
 static struct usbh_cdc_ecm g_cdc_ecm_class;
 
+static void usbh_cdc_ecm_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV);
+
 static int usbh_cdc_ecm_set_eth_packet_filter(struct usbh_cdc_ecm *cdc_ecm_class, uint16_t filter_value)
 {
-    struct usb_setup_packet *setup;
+    struct usb_setup_packet setup;
 
     if (!cdc_ecm_class || !cdc_ecm_class->hport) {
         return -USB_ERR_INVAL;
     }
-    setup = cdc_ecm_class->hport->setup;
 
-    setup->bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_INTERFACE;
-    setup->bRequest = CDC_REQUEST_SET_ETHERNET_PACKET_FILTER;
-    setup->wValue = filter_value;
-    setup->wIndex = cdc_ecm_class->ctrl_intf;
-    setup->wLength = 0;
+    setup.bmRequestType = USB_REQUEST_DIR_OUT | USB_REQUEST_CLASS | USB_REQUEST_RECIPIENT_INTERFACE;
+    setup.bRequest = CDC_REQUEST_SET_ETHERNET_PACKET_FILTER;
+    setup.wValue = filter_value;
+    setup.wIndex = cdc_ecm_class->ctrl_intf;
+    setup.wLength = 0;
 
-    return usbh_control_transfer(cdc_ecm_class->hport, setup, NULL);
+    return usbh_control_transfer(cdc_ecm_class->hport, &setup, NULL);
 }
 
-int usbh_cdc_ecm_get_connect_status(struct usbh_cdc_ecm *cdc_ecm_class)
+static void usbh_cdc_ecm_rx_complete(void *arg, int nbytes)
 {
-    int ret;
+    struct usbh_cdc_ecm *cdc_ecm_class = (struct usbh_cdc_ecm *)arg;
 
-    usbh_int_urb_fill(&cdc_ecm_class->intin_urb, cdc_ecm_class->hport, cdc_ecm_class->intin, g_cdc_ecm_inttx_buffer, 16, USB_OSAL_WAITING_FOREVER, NULL, NULL);
-    ret = usbh_submit_urb(&cdc_ecm_class->intin_urb);
-    if (ret < 0) {
-        return ret;
+    (void)nbytes;
+    usb_osal_sem_give(cdc_ecm_class->rx_sem);
+}
+
+static void usbh_cdc_ecm_intr_complete(void *arg, int nbytes)
+{
+    struct usbh_cdc_ecm *cdc_ecm_class = (struct usbh_cdc_ecm *)arg;
+    struct cdc_eth_notification *notification = (struct cdc_eth_notification *)g_cdc_ecm_intr_buffer;
+
+    if (nbytes < 0) {
+        USB_LOG_ERR("int transfer error: %d\r\n", nbytes);
+        return;
     }
 
-    if (g_cdc_ecm_inttx_buffer[1] == CDC_ECM_NOTIFY_CODE_NETWORK_CONNECTION) {
-        if (g_cdc_ecm_inttx_buffer[2] == CDC_ECM_NET_CONNECTED) {
-            cdc_ecm_class->connect_status = true;
-        } else {
-            cdc_ecm_class->connect_status = false;
+    if (nbytes >= (int)offsetof(struct cdc_eth_notification, data)) {
+        if (notification->bNotificationType == CDC_ECM_NOTIFY_CODE_NETWORK_CONNECTION) {
+            if (notification->wValue == CDC_ECM_NET_CONNECTED) {
+                if (cdc_ecm_class->link_state == USBH_CDC_ECM_LINK_STATE_DOWN) {
+                    cdc_ecm_class->link_state = USBH_CDC_ECM_LINK_STATE_PENDING_UP;
+                    usb_osal_sem_give(cdc_ecm_class->link_sem);
+                }
+            } else if (cdc_ecm_class->link_state == USBH_CDC_ECM_LINK_STATE_UP) {
+                cdc_ecm_class->link_state = USBH_CDC_ECM_LINK_STATE_PENDING_DOWN;
+                usb_osal_sem_give(cdc_ecm_class->rx_sem);
+                usb_osal_sem_give(cdc_ecm_class->link_sem);
+            }
+        } else if (notification->bNotificationType == CDC_ECM_NOTIFY_CODE_CONNECTION_SPEED_CHANGE &&
+                   nbytes >= sizeof(struct cdc_eth_notification)) {
+            memcpy(&cdc_ecm_class->link_speed, notification->data, sizeof(cdc_ecm_class->link_speed));
         }
-    } else if (g_cdc_ecm_inttx_buffer[1] == CDC_ECM_NOTIFY_CODE_CONNECTION_SPEED_CHANGE) {
-        memcpy(cdc_ecm_class->speed, &g_cdc_ecm_inttx_buffer[8], 8);
     }
-    return 0;
+
+    usbh_int_urb_fill(&cdc_ecm_class->intin_urb, cdc_ecm_class->hport, cdc_ecm_class->intin,
+                      g_cdc_ecm_intr_buffer, sizeof(struct cdc_eth_notification), 0, usbh_cdc_ecm_intr_complete, cdc_ecm_class);
+    usbh_submit_urb(&cdc_ecm_class->intin_urb);
 }
 
 static int usbh_cdc_ecm_connect(struct usbh_hubport *hport, uint8_t intf)
 {
-    struct usb_endpoint_descriptor *ep_desc;
+    struct usbh_endpoint *ep;
     int ret;
     uint8_t altsetting = 0;
     char mac_buffer[12];
     uint8_t *p;
     uint8_t cur_iface = 0xff;
     uint8_t mac_str_idx = 0xff;
+    uint32_t desc_len = 0;
 
     struct usbh_cdc_ecm *cdc_ecm_class = &g_cdc_ecm_class;
 
@@ -88,18 +109,25 @@ static int usbh_cdc_ecm_connect(struct usbh_hubport *hport, uint8_t intf)
     cdc_ecm_class->ctrl_intf = intf;
     cdc_ecm_class->data_intf = intf + 1;
 
-    hport->config.intf[intf].priv = cdc_ecm_class;
-    hport->config.intf[intf + 1].priv = NULL;
+    usbh_set_intf_data(hport, intf, cdc_ecm_class);
+    usbh_set_intf_data(hport, intf + 1, NULL);
+
+    if (hport->config.intf[intf + 1].altsetting[0].intf_desc.bInterfaceClass != USB_DEVICE_CLASS_CDC_DATA) {
+        ret = -USB_ERR_INVAL;
+        goto errout;
+    }
 
     p = hport->raw_config_desc;
-    while (p[DESC_bLength]) {
+    while (desc_len < hport->config.config_desc.wTotalLength) {
         switch (p[DESC_bDescriptorType]) {
             case USB_DESCRIPTOR_TYPE_INTERFACE:
                 cur_iface = p[INTF_DESC_bInterfaceNumber];
                 //cur_alt_setting = p[INTF_DESC_bAlternateSetting];
                 break;
             case CDC_CS_INTERFACE:
-                if ((cur_iface == cdc_ecm_class->ctrl_intf) && p[DESC_bDescriptorSubType] == CDC_FUNC_DESC_ETHERNET_NETWORKING) {
+                if ((cur_iface == cdc_ecm_class->ctrl_intf) &&
+                    (p[DESC_bDescriptorSubType] == CDC_FUNC_DESC_ETHERNET_NETWORKING) &&
+                    (p[DESC_bLength] == sizeof(struct cdc_eth_descriptor))) {
                     struct cdc_eth_descriptor *desc = (struct cdc_eth_descriptor *)p;
                     mac_str_idx = desc->iMACAddress;
                     cdc_ecm_class->max_segment_size = desc->wMaxSegmentSize;
@@ -111,19 +139,21 @@ static int usbh_cdc_ecm_connect(struct usbh_hubport *hport, uint8_t intf)
                 break;
         }
         /* skip to next descriptor */
+        desc_len += p[DESC_bLength];
         p += p[DESC_bLength];
     }
 
 get_mac:
     if (mac_str_idx == 0xff) {
         USB_LOG_ERR("Do not find cdc ecm mac string\r\n");
-        return -1;
+        ret = -1;
+        goto errout;
     }
 
     memset(mac_buffer, 0, 12);
     ret = usbh_get_string_desc(cdc_ecm_class->hport, mac_str_idx, (uint8_t *)mac_buffer, 12);
     if (ret < 0) {
-        return ret;
+        goto errout;
     }
 
     for (int i = 0, j = 0; i < 12; i += 2, j++) {
@@ -136,7 +166,7 @@ get_mac:
         cdc_ecm_class->mac[j] = (unsigned char)byte;
     }
 
-    USB_LOG_INFO("CDC ECM MAC address %02x:%02x:%02x:%02x:%02x:%02x\r\n",
+    USB_LOG_INFO("MAC address %02x:%02x:%02x:%02x:%02x:%02x\r\n",
                  cdc_ecm_class->mac[0],
                  cdc_ecm_class->mac[1],
                  cdc_ecm_class->mac[2],
@@ -145,38 +175,38 @@ get_mac:
                  cdc_ecm_class->mac[5]);
 
     if (cdc_ecm_class->max_segment_size > CONFIG_USBHOST_CDC_ECM_ETH_MAX_SIZE) {
-        USB_LOG_ERR("CDC ECM Max Segment Size is overflow, default is %u, but now %u\r\n", CONFIG_USBHOST_CDC_ECM_ETH_MAX_SIZE, cdc_ecm_class->max_segment_size);
+        USB_LOG_ERR("Max Segment Size is overflow, default is %u, but now %u\r\n", CONFIG_USBHOST_CDC_ECM_ETH_MAX_SIZE, cdc_ecm_class->max_segment_size);
     } else {
-        USB_LOG_INFO("CDC ECM Max Segment Size:%u\r\n", cdc_ecm_class->max_segment_size);
+        USB_LOG_INFO("Max Segment Size:%u\r\n", cdc_ecm_class->max_segment_size);
     }
 
     /* enable int ep */
-    ep_desc = &hport->config.intf[intf].altsetting[0].ep[0].ep_desc;
-    USBH_EP_INIT(cdc_ecm_class->intin, ep_desc);
+    ep = &hport->config.intf[intf].altsetting[0].ep[0];
+    USBH_EP_INIT(cdc_ecm_class->intin, ep);
 
     if (hport->config.intf[intf + 1].altsetting_num > 1) {
         altsetting = hport->config.intf[intf + 1].altsetting_num - 1;
 
         for (uint8_t i = 0; i < hport->config.intf[intf + 1].altsetting[altsetting].intf_desc.bNumEndpoints; i++) {
-            ep_desc = &hport->config.intf[intf + 1].altsetting[altsetting].ep[i].ep_desc;
+            ep = &hport->config.intf[intf + 1].altsetting[altsetting].ep[i];
 
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(cdc_ecm_class->bulkin, ep_desc);
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(cdc_ecm_class->bulkin, ep);
             } else {
-                USBH_EP_INIT(cdc_ecm_class->bulkout, ep_desc);
+                USBH_EP_INIT(cdc_ecm_class->bulkout, ep);
             }
         }
 
-        USB_LOG_INFO("Select cdc ecm altsetting: %d\r\n", altsetting);
+        USB_LOG_INFO("Select altsetting: %d\r\n", altsetting);
         usbh_set_interface(cdc_ecm_class->hport, cdc_ecm_class->data_intf, altsetting);
     } else {
         for (uint8_t i = 0; i < hport->config.intf[intf + 1].altsetting[0].intf_desc.bNumEndpoints; i++) {
-            ep_desc = &hport->config.intf[intf + 1].altsetting[0].ep[i].ep_desc;
+            ep = &hport->config.intf[intf + 1].altsetting[0].ep[i];
 
-            if (ep_desc->bEndpointAddress & 0x80) {
-                USBH_EP_INIT(cdc_ecm_class->bulkin, ep_desc);
+            if (ep->ep_desc.bEndpointAddress & 0x80) {
+                USBH_EP_INIT(cdc_ecm_class->bulkin, ep);
             } else {
-                USBH_EP_INIT(cdc_ecm_class->bulkout, ep_desc);
+                USBH_EP_INIT(cdc_ecm_class->bulkout, ep);
             }
         }
     }
@@ -189,15 +219,47 @@ get_mac:
     */
     ret = usbh_cdc_ecm_set_eth_packet_filter(cdc_ecm_class, CONFIG_USBHOST_CDC_ECM_PKT_FILTER);
     if (ret < 0) {
-        return ret;
+        goto errout;
     }
-    USB_LOG_INFO("Set CDC ECM packet filter:%04x\r\n", CONFIG_USBHOST_CDC_ECM_PKT_FILTER);
+    USB_LOG_INFO("Set packet filter:%04x\r\n", CONFIG_USBHOST_CDC_ECM_PKT_FILTER);
 
     strncpy(hport->config.intf[intf].devname, DEV_FORMAT, CONFIG_USBHOST_DEV_NAMELEN);
+
+    cdc_ecm_class->link_sem = usb_osal_sem_create(0);
+    if (cdc_ecm_class->link_sem == NULL) {
+        ret = -USB_ERR_NOMEM;
+        goto errout;
+    }
+
+    cdc_ecm_class->rx_sem = usb_osal_sem_create(0);
+    if (cdc_ecm_class->rx_sem == NULL) {
+        ret = -USB_ERR_NOMEM;
+        goto errout;
+    }
+
+    cdc_ecm_class->thread = usb_osal_thread_create("usbh_cdc_ecm", CONFIG_USBHOST_NET_STACKSIZE,
+                                                   CONFIG_USBHOST_NET_PRIO, usbh_cdc_ecm_thread, NULL);
+    if (cdc_ecm_class->thread == NULL) {
+        ret = -USB_ERR_NOMEM;
+        goto errout;
+    }
 
     USB_LOG_INFO("Register CDC ECM Class:%s\r\n", hport->config.intf[intf].devname);
 
     usbh_cdc_ecm_run(cdc_ecm_class);
+    usbh_int_urb_fill(&cdc_ecm_class->intin_urb, cdc_ecm_class->hport, cdc_ecm_class->intin,
+                      g_cdc_ecm_intr_buffer, sizeof(struct cdc_eth_notification), 0, usbh_cdc_ecm_intr_complete, cdc_ecm_class);
+    usbh_submit_urb(&cdc_ecm_class->intin_urb);
+    return 0;
+errout:
+    if (cdc_ecm_class->rx_sem) {
+        usb_osal_sem_delete(cdc_ecm_class->rx_sem);
+    }
+    if (cdc_ecm_class->link_sem) {
+        usb_osal_sem_delete(cdc_ecm_class->link_sem);
+    }
+    usbh_set_intf_data(hport, intf, NULL);
+    memset(cdc_ecm_class, 0, sizeof(struct usbh_cdc_ecm));
     return ret;
 }
 
@@ -205,88 +267,82 @@ static int usbh_cdc_ecm_disconnect(struct usbh_hubport *hport, uint8_t intf)
 {
     int ret = 0;
 
-    struct usbh_cdc_ecm *cdc_ecm_class = (struct usbh_cdc_ecm *)hport->config.intf[intf].priv;
+    struct usbh_cdc_ecm *cdc_ecm_class = (struct usbh_cdc_ecm *)usbh_get_intf_data(hport, intf);
 
-    if (cdc_ecm_class) {
-        if (cdc_ecm_class->bulkin) {
-            usbh_kill_urb(&cdc_ecm_class->bulkin_urb);
-        }
+    cdc_ecm_class->link_state = USBH_CDC_ECM_LINK_STATE_DOWN;
 
-        if (cdc_ecm_class->bulkout) {
-            usbh_kill_urb(&cdc_ecm_class->bulkout_urb);
-        }
+    usbh_kill_urb(&cdc_ecm_class->intin_urb);
+    usbh_kill_urb(&cdc_ecm_class->bulkin_urb);
+    usbh_kill_urb(&cdc_ecm_class->bulkout_urb);
 
-        if (cdc_ecm_class->intin) {
-            usbh_kill_urb(&cdc_ecm_class->intin_urb);
-        }
+    usb_osal_thread_schedule_other();
 
-        if (hport->config.intf[intf].devname[0] != '\0') {
-            usb_osal_thread_schedule_other();
-            USB_LOG_INFO("Unregister CDC ECM Class:%s\r\n", hport->config.intf[intf].devname);
-            usbh_cdc_ecm_stop(cdc_ecm_class);
-        }
+    usb_osal_thread_delete(cdc_ecm_class->thread);
+    usb_osal_sem_delete(cdc_ecm_class->rx_sem);
+    usb_osal_sem_delete(cdc_ecm_class->link_sem);
+    USB_LOG_INFO("Unregister CDC ECM Class:%s\r\n", hport->config.intf[intf].devname);
+    usbh_cdc_ecm_stop(cdc_ecm_class);
 
-        memset(cdc_ecm_class, 0, sizeof(struct usbh_cdc_ecm));
-    }
-
+    usbh_set_intf_data(hport, intf, NULL);
+    memset(cdc_ecm_class, 0, sizeof(struct usbh_cdc_ecm));
     return ret;
 }
 
-void usbh_cdc_ecm_rx_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
+static void usbh_cdc_ecm_thread(CONFIG_USB_OSAL_THREAD_SET_ARGV)
 {
-    uint32_t g_cdc_ecm_rx_length;
+    struct usbh_cdc_ecm *cdc_ecm_class = &g_cdc_ecm_class;
+    uint32_t actual_length;
     int ret;
 
     (void)CONFIG_USB_OSAL_THREAD_GET_ARGV;
-    USB_LOG_INFO("Create cdc ecm rx thread\r\n");
-    // clang-format off
-find_class:
-    // clang-format on
-    g_cdc_ecm_class.connect_status = false;
-    if (usbh_find_class_instance("/dev/cdc_ether") == NULL) {
-        goto delete;
-    }
 
-    while (g_cdc_ecm_class.connect_status == false) {
-        ret = usbh_cdc_ecm_get_connect_status(&g_cdc_ecm_class);
-        if (ret < 0) {
-            usb_osal_msleep(100);
-            goto find_class;
-        }
-        usb_osal_msleep(128);
-    }
-
-    g_cdc_ecm_rx_length = 0;
+    USB_LOG_INFO("Link Down\r\n");
     while (1) {
-        usbh_bulk_urb_fill(&g_cdc_ecm_class.bulkin_urb, g_cdc_ecm_class.hport, g_cdc_ecm_class.bulkin, g_cdc_ecm_rx_buffer, CONFIG_USBHOST_CDC_ECM_ETH_MAX_SIZE, USB_OSAL_WAITING_FOREVER, NULL, NULL);
-        ret = usbh_submit_urb(&g_cdc_ecm_class.bulkin_urb);
-        if (ret < 0) {
-            goto find_class;
-        }
+        usb_osal_sem_take(cdc_ecm_class->link_sem, USB_OSAL_WAITING_FOREVER);
+        if (cdc_ecm_class->link_state == USBH_CDC_ECM_LINK_STATE_PENDING_UP) {
+            cdc_ecm_class->link_state = USBH_CDC_ECM_LINK_STATE_UP;
 
-        g_cdc_ecm_rx_length = g_cdc_ecm_class.bulkin_urb.actual_length;
+            usb_osal_sem_reset(cdc_ecm_class->rx_sem);
+            usbh_cdc_ecm_link_up(true);
+            USB_LOG_INFO("Link Up\r\n");
 
-        /* A transfer is complete because last packet is a short packet.
-         * Short packet is not zero, match g_cdc_ecm_rx_length % USB_GET_MAXPACKETSIZE(g_cdc_ecm_class.bulkin->wMaxPacketSize).
-         * Short packet is zero, check if g_cdc_ecm_class.bulkin_urb.actual_length < transfer_size, for example transfer is complete with size is 512 < 1514.
-         * This case is always true
-        */
-        if (g_cdc_ecm_rx_length % USB_GET_MAXPACKETSIZE(g_cdc_ecm_class.bulkin->wMaxPacketSize) ||
-            (g_cdc_ecm_class.bulkin_urb.actual_length < CONFIG_USBHOST_CDC_ECM_ETH_MAX_SIZE)) {
-            USB_LOG_DBG("rxlen:%d\r\n", g_cdc_ecm_rx_length);
+            while (cdc_ecm_class->link_state == USBH_CDC_ECM_LINK_STATE_UP) {
+                usbh_bulk_urb_fill(&cdc_ecm_class->bulkin_urb, cdc_ecm_class->hport, cdc_ecm_class->bulkin,
+                                   g_cdc_ecm_rx_buffer, CONFIG_USBHOST_CDC_ECM_ETH_MAX_SIZE, 0, usbh_cdc_ecm_rx_complete, cdc_ecm_class);
+                ret = usbh_submit_urb(&cdc_ecm_class->bulkin_urb);
+                if (ret < 0) {
+                    break;
+                }
 
-            usbh_cdc_ecm_eth_input(g_cdc_ecm_rx_buffer, g_cdc_ecm_rx_length);
+                usb_osal_sem_take(cdc_ecm_class->rx_sem, USB_OSAL_WAITING_FOREVER);
+                if (cdc_ecm_class->link_state != USBH_CDC_ECM_LINK_STATE_UP) {
+                    break;
+                }
 
-            g_cdc_ecm_rx_length = 0;
-        } else {
-            /* There's no way to run here. */
+                if (cdc_ecm_class->bulkin_urb.errorcode < 0) {
+                    break;
+                }
+
+                actual_length = cdc_ecm_class->bulkin_urb.actual_length;
+                if (actual_length == 0) {
+                    continue;
+                }
+                if (actual_length < CONFIG_USBHOST_CDC_ECM_ETH_MAX_SIZE) {
+                    USB_LOG_DBG("rxlen:%d\r\n", actual_length);
+                    usbh_cdc_ecm_eth_input(g_cdc_ecm_rx_buffer, actual_length);
+                } else {
+                    USB_LOG_ERR("rx packet overflow\r\n");
+                }
+            }
+        } else if (cdc_ecm_class->link_state == USBH_CDC_ECM_LINK_STATE_PENDING_DOWN) {
+            cdc_ecm_class->link_state = USBH_CDC_ECM_LINK_STATE_DOWN;
+            usbh_cdc_ecm_link_up(false);
+
+            usbh_kill_urb(&cdc_ecm_class->bulkin_urb);
+            usbh_kill_urb(&cdc_ecm_class->bulkout_urb);
+            USB_LOG_INFO("Link Down\r\n");
         }
     }
-    // clang-format off
-delete:
-    USB_LOG_INFO("Delete cdc ecm rx thread\r\n");
-    usb_osal_thread_delete(NULL);
-    // clang-format on
 }
 
 uint8_t *usbh_cdc_ecm_get_eth_txbuf(void)
@@ -296,8 +352,12 @@ uint8_t *usbh_cdc_ecm_get_eth_txbuf(void)
 
 int usbh_cdc_ecm_eth_output(uint32_t buflen)
 {
-    if (g_cdc_ecm_class.connect_status == false) {
+    if (g_cdc_ecm_class.link_state != USBH_CDC_ECM_LINK_STATE_UP) {
         return -USB_ERR_NOTCONN;
+    }
+
+    if (buflen > sizeof(g_cdc_ecm_tx_buffer)) {
+        return -USB_ERR_NOMEM;
     }
 
     USB_LOG_DBG("txlen:%d\r\n", buflen);

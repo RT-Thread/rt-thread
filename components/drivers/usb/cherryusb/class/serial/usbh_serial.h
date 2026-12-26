@@ -9,14 +9,20 @@
 
 #include "usb_cdc.h"
 
+#ifndef CONFIG_USBHOST_SERIAL_BULKIN_SIZE
+#define CONFIG_USBHOST_SERIAL_BULKIN_SIZE 512
+#endif
+
 #define USBH_SERIAL_CTRL_NOCACHE_OFFSET 0
 #define USBH_SERIAL_CTRL_NOCACHE_SIZE   32
 #define USBH_SERIAL_INT_NOCACHE_OFFSET  USB_ALIGN_UP(USBH_SERIAL_CTRL_NOCACHE_SIZE, CONFIG_USB_ALIGN_SIZE)
 #define USBH_SERIAL_INT_NOCACHE_SIZE    32
 #define USBH_SERIAL_RX_NOCACHE_OFFSET   USB_ALIGN_UP((USBH_SERIAL_INT_NOCACHE_OFFSET + USBH_SERIAL_INT_NOCACHE_SIZE), CONFIG_USB_ALIGN_SIZE)
-#define USBH_SERIAL_RX_NOCACHE_SIZE     512
-#define USBH_SERIAL_RX2_NOCACHE_OFFSET  USB_ALIGN_UP((USBH_SERIAL_RX_NOCACHE_OFFSET + USBH_SERIAL_RX_NOCACHE_SIZE), CONFIG_USB_ALIGN_SIZE)
-#define USBH_SERIAL_RX2_NOCACHE_SIZE    512
+#define USBH_SERIAL_RX2_NOCACHE_OFFSET  USB_ALIGN_UP((USBH_SERIAL_RX_NOCACHE_OFFSET + CONFIG_USBHOST_SERIAL_BULKIN_SIZE), CONFIG_USB_ALIGN_SIZE)
+
+#if CONFIG_USBHOST_SERIAL_RX_SIZE < CONFIG_USBHOST_SERIAL_BULKIN_SIZE
+#error "CONFIG_USBHOST_SERIAL_RX_SIZE must be greater than or equal to CONFIG_USBHOST_SERIAL_BULKIN_SIZE"
+#endif
 
 #define USBH_SERIAL_DATABITS_5 5
 #define USBH_SERIAL_DATABITS_6 6
@@ -116,35 +122,40 @@ struct usbh_serial_driver {
  */
 struct usbh_serial {
     struct usbh_hubport *hport;
-    uint8_t intf;      /* Interface Number */
-    int minor;         /* Serial Port Number (/dev/ttyUSBx or /dev/ttyACMx) */
-    int cdc_minor;     /* Serial Port Number (/dev/ttyACMx) */
-    uint8_t *iobuffer; /* I/O buffer for serial transfers */
-    uint8_t ref_count; /* Reference Count */
-    uint32_t open_flags;
-    uint32_t rx_timeout_ms;
-
-    struct cdc_line_coding line_coding;
-    uint16_t line_state;
-    bool rtscts; /* hardware flow control */
-    struct usbh_serial_async_icount iocount;
-
-    struct usb_endpoint_descriptor *bulkin;  /* Bulk IN endpoint */
-    struct usb_endpoint_descriptor *bulkout; /* Bulk OUT endpoint */
+    struct usbh_endpoint *bulkin;  /* Bulk IN endpoint */
+    struct usbh_endpoint *bulkout; /* Bulk OUT endpoint */
     struct usbh_urb bulkout_urb;
     struct usbh_urb bulkin_urb;
 
+    int minor;         /* Serial Port Number (/dev/ttyUSBx or /dev/ttyACMx) */
+    int cdc_minor;     /* Serial Port Number (/dev/ttyACMx) */
+    uint8_t *iobuffer; /* I/O buffer for serial transfers */
+    uint8_t intf;      /* Interface Number */
+    uint8_t ref_count; /* Held from successful open until close completes */
+    bool disconnected;
+    bool closing;
+    usb_osal_mutex_t mutex;
+    usb_osal_sem_t close_sem;
+    uint32_t open_flags;
+    uint32_t rx_timeout_ms;
+
+    struct usbh_serial_async_icount iocount;
     const struct usbh_serial_driver *driver;
 
     usb_ringbuffer_t rx_rb;
-    uint8_t rx_rb_pool[CONFIG_USBHOST_SERIAL_RX_SIZE];
     usb_osal_sem_t rx_complete_sem;
-    uint8_t rx_buf_index;
     int rx_errorcode;
     usbh_serial_rx_complete_callback_t rx_complete_callback;
 
     void *priv;      /* Private Data */
     void *user_data; /* User Data */
+
+    uint16_t line_state;
+    bool rtscts; /* hardware flow control */
+    uint8_t rx_buf_index;
+    bool rx_pending;
+    struct cdc_line_coding line_coding;
+    uint8_t rx_rb_pool[CONFIG_USBHOST_SERIAL_RX_SIZE];
 };
 
 /* internal api */

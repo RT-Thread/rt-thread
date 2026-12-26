@@ -75,13 +75,21 @@
 
 #define USB_LOG_RAW(...) CONFIG_USB_PRINTF(__VA_ARGS__)
 
+#if defined(__GNUC__) || defined(__clang__) || defined(__CC_ARM)
+__attribute__((noreturn))
+#endif
+static inline void usb_assert_fail(void)
+{
+    while (1) {
+    }
+}
+
 #ifndef CONFIG_USB_ASSERT_DISABLE
 #define USB_ASSERT(f)                                                            \
     do {                                                                         \
         if (!(f)) {                                                              \
             USB_LOG_ERR("ASSERT FAIL [%s] @ %s:%d\r\n", #f, __FILE__, __LINE__); \
-            while (1) {                                                          \
-            }                                                                    \
+            usb_assert_fail();                                                   \
         }                                                                        \
     } while (false)
 
@@ -90,13 +98,23 @@
         if (!(f)) {                                                              \
             USB_LOG_ERR("ASSERT FAIL [%s] @ %s:%d\r\n", #f, __FILE__, __LINE__); \
             USB_LOG_ERR(fmt "\r\n", ##__VA_ARGS__);                              \
-            while (1) {                                                          \
-            }                                                                    \
+            usb_assert_fail();                                                   \
         }                                                                        \
     } while (false)
 #else
-#define USB_ASSERT(f) {}
-#define USB_ASSERT_MSG(f, fmt, ...) {}
+#define USB_ASSERT(f)                                                            \
+    do {                                                                         \
+        if (!(f)) {                                                              \
+            usb_assert_fail();                                                   \
+        }                                                                        \
+    } while (false)
+
+#define USB_ASSERT_MSG(f, fmt, ...)                                              \
+    do {                                                                         \
+        if (!(f)) {                                                              \
+            usb_assert_fail();                                                   \
+        }                                                                        \
+    } while (false)
 #endif
 
 #define ___is_print(ch) ((unsigned int)((ch) - ' ') < 127u - ' ')

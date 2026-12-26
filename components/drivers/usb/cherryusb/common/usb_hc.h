@@ -15,6 +15,7 @@ extern "C" {
 typedef void (*usbh_complete_callback_t)(void *arg, int nbytes);
 
 struct usbh_bus;
+struct usbh_endpoint;
 
 /**
  * @brief USB Iso Configuration.
@@ -34,11 +35,10 @@ struct usbh_iso_frame_packet {
  * Structure containing the USB Urb configuration.
  */
 struct usbh_urb {
-    usb_slist_t list;
+    usb_dlist_t list;
     void *hcpriv;
     struct usbh_hubport *hport;
-    struct usb_endpoint_descriptor *ep;
-    uint8_t data_toggle;
+    struct usbh_endpoint *ep;
     uint32_t interval;
     struct usb_setup_packet *setup;
     uint8_t *transfer_buffer;
@@ -56,6 +56,28 @@ struct usbh_urb {
 #else
     struct usbh_iso_frame_packet iso_packet[0];
 #endif
+};
+
+/**
+ * @brief USB host controller driver.
+ *
+ * Structure containing the USB host controller driver.
+ */
+struct usbh_hc_driver {
+    const char *driver_name;
+    const char *driver_desc;
+    int (*init)(struct usbh_bus *bus);
+    int (*deinit)(struct usbh_bus *bus);
+    uint16_t (*get_frame_number)(struct usbh_bus *bus);
+    int (*roothub_control)(struct usbh_bus *bus, struct usb_setup_packet *setup, uint8_t *buf);
+    int (*submit_urb)(struct usbh_urb *urb);
+    int (*kill_urb)(struct usbh_urb *urb);
+    void (*irq_handler)(uint8_t busid);
+
+    /* xHCI specific functions */
+    int (*alloc_device)(struct usbh_bus *bus, struct usbh_hubport *hport);
+    int (*free_device)(struct usbh_bus *bus, struct usbh_hubport *hport);
+    int (*address_device)(struct usbh_bus *bus, struct usbh_hubport *hport);
 };
 
 /**
@@ -78,6 +100,7 @@ int usb_hc_deinit(struct usbh_bus *bus);
  * @return frame number.
  */
 uint16_t usbh_get_frame_number(struct usbh_bus *bus);
+
 /**
  * @brief control roothub.
  *
@@ -107,6 +130,11 @@ int usbh_submit_urb(struct usbh_urb *urb);
  * @return  On success will return 0, and others indicate fail.
  */
 int usbh_kill_urb(struct usbh_urb *urb);
+
+/* xHCI specific functions */
+int usbh_xhci_alloc_device(struct usbh_bus *bus, struct usbh_hubport *hport);
+int usbh_xhci_free_device(struct usbh_bus *bus, struct usbh_hubport *hport);
+int usbh_xhci_address_device(struct usbh_bus *bus, struct usbh_hubport *hport);
 
 /* called by user */
 void USBH_IRQHandler(uint8_t busid);
