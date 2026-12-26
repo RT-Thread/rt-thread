@@ -244,8 +244,7 @@ menuconfig RT_USING_DEBUG
 
         config RT_DEBUGING_CRITICAL
             bool "Enable critical level tracing"
-            depends on RT_USING_SMP
-            default y if RT_USING_SMART
+            default y if RT_USING_SMART && RT_USING_SMP
             default n
     endif
 

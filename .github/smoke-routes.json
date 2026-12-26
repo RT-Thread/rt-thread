@@ -1,0 +1,1321 @@
+{
+  "version": 1,
+  "l1_platforms": [
+    "a9",
+    "cm4f",
+    "riscv",
+    "aarch64-virt"
+  ],
+  "l1_config": "default.cfg",
+  "full_smoke_labels": [
+    "ci:full-smoke"
+  ],
+  "full_smoke_files": [
+    "Kconfig",
+    "SConstruct",
+    "include/rtdef.h",
+    "include/rtthread.h",
+    "include/rtservice.h",
+    ".github/workflows/utest_auto_run.yml",
+    ".github/smoke-routes.json",
+    "tools/ci/smoke_router.py"
+  ],
+  "full_smoke_prefixes": [
+    "tools/"
+  ],
+  "full_smoke_exclude_prefixes": [
+    "tools/ci/test_"
+  ],
+  "ignore_prefixes": [
+    "documentation/"
+  ],
+  "ignore_suffixes": [
+    ".md",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".svg"
+  ],
+  "platforms": {
+    "a9": {
+      "UTEST": "A9",
+      "RTT_BSP": "bsp/qemu-vexpress-a9",
+      "QEMU_ARCH": "arm",
+      "QEMU_MACHINE": "vexpress-a9",
+      "SD_FILE": "sd.bin",
+      "KERNEL": "standard",
+      "SMP_RUN": ""
+    },
+    "a9-rtsmart": {
+      "UTEST": "A9-rtsmart",
+      "RTT_BSP": "bsp/qemu-vexpress-a9",
+      "QEMU_ARCH": "arm",
+      "QEMU_MACHINE": "vexpress-a9",
+      "SD_FILE": "sd.bin",
+      "KERNEL": "rtsmart",
+      "SMP_RUN": ""
+    },
+    "a9-smp": {
+      "UTEST": "A9-smp",
+      "RTT_BSP": "bsp/qemu-vexpress-a9",
+      "QEMU_ARCH": "arm",
+      "QEMU_MACHINE": "vexpress-a9",
+      "SD_FILE": "sd.bin",
+      "KERNEL": "standard",
+      "SMP_RUN": "smp"
+    },
+    "riscv": {
+      "UTEST": "RISCV",
+      "RTT_BSP": "bsp/qemu-virt64-riscv",
+      "QEMU_ARCH": "riscv64",
+      "QEMU_MACHINE": "virt",
+      "SD_FILE": "None",
+      "KERNEL": "standard",
+      "SMP_RUN": ""
+    },
+    "riscv-rtsmart": {
+      "UTEST": "RISCV-rtsmart",
+      "RTT_BSP": "bsp/qemu-virt64-riscv",
+      "QEMU_ARCH": "riscv64",
+      "QEMU_MACHINE": "virt",
+      "SD_FILE": "None",
+      "KERNEL": "rtsmart",
+      "SMP_RUN": ""
+    },
+    "riscv-smp": {
+      "UTEST": "RISCV-smp",
+      "RTT_BSP": "bsp/qemu-virt64-riscv",
+      "QEMU_ARCH": "riscv64",
+      "QEMU_MACHINE": "virt",
+      "SD_FILE": "None",
+      "KERNEL": "standard",
+      "SMP_RUN": "smp"
+    },
+    "xuantie-rtsmart": {
+      "UTEST": "XUANTIE-rtsmart",
+      "RTT_BSP": "bsp/xuantie/virt64/c906",
+      "QEMU_ARCH": "riscv64",
+      "QEMU_MACHINE": "virt",
+      "SD_FILE": "sd.bin",
+      "KERNEL": "rtsmart",
+      "SMP_RUN": ""
+    },
+    "aarch64-virt": {
+      "UTEST": "AARCH64",
+      "RTT_BSP": "bsp/qemu-virt64-aarch64",
+      "QEMU_ARCH": "aarch64",
+      "QEMU_MACHINE": "virt",
+      "SD_FILE": "sd.bin",
+      "KERNEL": "standard",
+      "SMP_RUN": ""
+    },
+    "aarch64-virt-rtsmart": {
+      "UTEST": "AARCH64-rtsmart",
+      "RTT_BSP": "bsp/qemu-virt64-aarch64",
+      "QEMU_ARCH": "aarch64",
+      "QEMU_MACHINE": "virt",
+      "SD_FILE": "sd.bin",
+      "KERNEL": "rtsmart",
+      "SMP_RUN": ""
+    },
+    "aarch64-virt-smp": {
+      "UTEST": "AARCH64-smp",
+      "RTT_BSP": "bsp/qemu-virt64-aarch64",
+      "QEMU_ARCH": "aarch64",
+      "QEMU_MACHINE": "virt",
+      "SD_FILE": "sd.bin",
+      "KERNEL": "standard",
+      "SMP_RUN": "smp"
+    },
+    "zynqmp-a53": {
+      "UTEST": "AARCH64",
+      "RTT_BSP": "bsp/zynqmp-a53-dfzu2eg",
+      "QEMU_ARCH": "aarch64",
+      "QEMU_MACHINE": "xlnx-zcu102",
+      "SD_FILE": "None",
+      "KERNEL": "standard",
+      "SMP_RUN": ""
+    },
+    "zynqmp-a53-rtsmart": {
+      "UTEST": "AARCH64-rtsmart",
+      "RTT_BSP": "bsp/zynqmp-a53-dfzu2eg",
+      "QEMU_ARCH": "aarch64",
+      "QEMU_MACHINE": "xlnx-zcu102",
+      "SD_FILE": "None",
+      "KERNEL": "rtsmart",
+      "SMP_RUN": ""
+    },
+    "zynqmp-a53-smp": {
+      "UTEST": "AARCH64-smp",
+      "RTT_BSP": "bsp/zynqmp-a53-dfzu2eg",
+      "QEMU_ARCH": "aarch64",
+      "QEMU_MACHINE": "xlnx-zcu102",
+      "SD_FILE": "None",
+      "KERNEL": "standard",
+      "SMP_RUN": "smp"
+    },
+    "rh850": {
+      "UTEST": "RH850",
+      "RTT_BSP": "bsp/renesas/rh850/qemu-rh850-u2c",
+      "QEMU_ARCH": "rh850",
+      "QEMU_MACHINE": "rh850-u2c",
+      "SD_FILE": "None",
+      "KERNEL": "standard",
+      "SMP_RUN": ""
+    },
+    "cm4f": {
+      "UTEST": "CM4F",
+      "RTT_BSP": "bsp/qemu-mps2-an386",
+      "QEMU_ARCH": "arm",
+      "QEMU_MACHINE": "mps2-an386",
+      "SD_FILE": "None",
+      "KERNEL": "standard",
+      "SMP_RUN": ""
+    }
+  },
+  "full_matrix": [
+    {
+      "platform": "a9",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "a9-rtsmart",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "a9-smp",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "riscv",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "riscv-rtsmart",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "riscv-smp",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "xuantie-rtsmart",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "aarch64-virt",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "aarch64-virt-rtsmart",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "aarch64-virt-smp",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "zynqmp-a53",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "zynqmp-a53-rtsmart",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "zynqmp-a53-smp",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "rh850",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "cm4f",
+      "config_file": "default.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "kernel/kernel_basic.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "kernel/ipc.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "a9-rtsmart",
+      "config_file": "kernel/kernel_basic.cfg"
+    },
+    {
+      "platform": "a9-rtsmart",
+      "config_file": "kernel/ipc.cfg"
+    },
+    {
+      "platform": "a9-rtsmart",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "a9-smp",
+      "config_file": "kernel/kernel_basic.cfg"
+    },
+    {
+      "platform": "a9-smp",
+      "config_file": "kernel/ipc.cfg"
+    },
+    {
+      "platform": "a9-smp",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "riscv",
+      "config_file": "kernel/kernel_basic.cfg"
+    },
+    {
+      "platform": "riscv",
+      "config_file": "kernel/ipc.cfg"
+    },
+    {
+      "platform": "riscv",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "riscv-rtsmart",
+      "config_file": "kernel/kernel_basic.cfg"
+    },
+    {
+      "platform": "riscv-rtsmart",
+      "config_file": "kernel/ipc.cfg"
+    },
+    {
+      "platform": "riscv-rtsmart",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "xuantie-rtsmart",
+      "config_file": "kernel/kernel_basic.cfg"
+    },
+    {
+      "platform": "xuantie-rtsmart",
+      "config_file": "kernel/ipc.cfg"
+    },
+    {
+      "platform": "xuantie-rtsmart",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "riscv-smp",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "aarch64-virt",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "aarch64-virt-rtsmart",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "aarch64-virt-smp",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "rh850",
+      "config_file": "kernel/kernel_basic.cfg"
+    },
+    {
+      "platform": "rh850",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "cm4f",
+      "config_file": "kernel/kernel_basic.cfg"
+    },
+    {
+      "platform": "cm4f",
+      "config_file": "kernel/ipc.cfg"
+    },
+    {
+      "platform": "cm4f",
+      "config_file": "kernel/mem.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "kernel/atomic_c11.cfg"
+    },
+    {
+      "platform": "riscv",
+      "config_file": "kernel/atomic_c11.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "cpp11/cpp11.cfg"
+    },
+    {
+      "platform": "rh850",
+      "config_file": "components/cplusplus.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/lwip.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/netdev.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/sal.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/dfs.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/libc.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/spi.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/dac.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/i2c.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/dlmodule.cfg"
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/ulog-default.cfg",
+      "utest_loop": 5
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/ulog-lean.cfg",
+      "utest_loop": 1
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/ulog-lean-threadname.cfg",
+      "utest_loop": 1
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/ulog-async.cfg",
+      "utest_loop": 1
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/ulog-timestamp.cfg",
+      "utest_loop": 1
+    },
+    {
+      "platform": "a9",
+      "config_file": "components/ulog-float.cfg",
+      "utest_loop": 1
+    }
+  ],
+  "routes": [
+    {
+      "name": "libcpu-cortex-m",
+      "patterns": [
+        "libcpu/arm/cortex-m*"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "cm4f",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/mem.cfg"
+        }
+      ]
+    },
+    {
+      "name": "libcpu-cortex-a",
+      "patterns": [
+        "libcpu/arm/cortex-a"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/atomic_c11.cfg"
+        }
+      ]
+    },
+    {
+      "name": "libcpu-arm-common",
+      "patterns": [
+        "libcpu/arm/common"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/atomic_c11.cfg"
+        }
+      ]
+    },
+    {
+      "name": "libcpu-aarch64",
+      "patterns": [
+        "libcpu/aarch64"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "aarch64-virt",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "aarch64-virt-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "aarch64-virt-smp",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "zynqmp-a53",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "zynqmp-a53-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "zynqmp-a53-smp",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "aarch64-virt",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "aarch64-virt-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "aarch64-virt-smp",
+          "config_file": "kernel/mem.cfg"
+        }
+      ]
+    },
+    {
+      "name": "libcpu-riscv",
+      "patterns": [
+        "libcpu/risc-v"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "riscv",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "riscv-smp",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "riscv-smp",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/atomic_c11.cfg"
+        }
+      ]
+    },
+    {
+      "name": "libcpu-rh850",
+      "patterns": [
+        "libcpu/rh850"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "rh850",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "rh850",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "rh850",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "rh850",
+          "config_file": "components/cplusplus.cfg"
+        }
+      ]
+    },
+    {
+      "name": "kernel-sched-time-irq",
+      "patterns": [
+        "src/scheduler*",
+        "src/cpu_*",
+        "src/clock.c",
+        "src/timer.c",
+        "src/irq.c"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "riscv-smp",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "aarch64-virt",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "aarch64-virt-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "aarch64-virt-smp",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "rh850",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "riscv-smp",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "aarch64-virt",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "aarch64-virt-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "aarch64-virt-smp",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "rh850",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "rh850",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/atomic_c11.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/atomic_c11.cfg"
+        }
+      ]
+    },
+    {
+      "name": "kernel-core",
+      "patterns": [
+        "src",
+        "include"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "riscv-smp",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "aarch64-virt",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "aarch64-virt-smp",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "rh850",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9-smp",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "riscv-smp",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "aarch64-virt",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "aarch64-virt-smp",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "rh850",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "rh850",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "kernel/atomic_c11.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/atomic_c11.cfg"
+        }
+      ]
+    },
+    {
+      "name": "rtsmart-lwp-mm",
+      "patterns": [
+        "components/lwp",
+        "components/mm"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "aarch64-virt-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "zynqmp-a53-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "xuantie-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        },
+        {
+          "platform": "aarch64-virt-rtsmart",
+          "config_file": "kernel/mem.cfg"
+        }
+      ]
+    },
+    {
+      "name": "dfs",
+      "patterns": [
+        "components/dfs"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "components/dfs.cfg"
+        },
+        {
+          "platform": "a9-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "riscv-rtsmart",
+          "config_file": "default.cfg"
+        },
+        {
+          "platform": "aarch64-virt-rtsmart",
+          "config_file": "default.cfg"
+        }
+      ]
+    },
+    {
+      "name": "net",
+      "patterns": [
+        "components/net"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "components/lwip.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "components/netdev.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "components/sal.cfg"
+        }
+      ]
+    },
+    {
+      "name": "dlmodule",
+      "patterns": [
+        "components/libc/posix/libdl"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "components/libc.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "components/dlmodule.cfg"
+        }
+      ]
+    },
+    {
+      "name": "libc",
+      "patterns": [
+        "components/libc"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "components/libc.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "cpp11/cpp11.cfg"
+        },
+        {
+          "platform": "rh850",
+          "config_file": "components/cplusplus.cfg"
+        }
+      ]
+    },
+    {
+      "name": "cplusplus",
+      "patterns": [
+        "components/cplusplus"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "cpp11/cpp11.cfg"
+        },
+        {
+          "platform": "rh850",
+          "config_file": "components/cplusplus.cfg"
+        }
+      ]
+    },
+    {
+      "name": "drivers-spi",
+      "patterns": [
+        "components/drivers/spi"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "components/spi.cfg"
+        }
+      ]
+    },
+    {
+      "name": "drivers-dac",
+      "patterns": [
+        "components/drivers/misc"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "components/dac.cfg"
+        }
+      ]
+    },
+    {
+      "name": "drivers-i2c",
+      "patterns": [
+        "components/drivers/i2c"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "components/i2c.cfg"
+        }
+      ]
+    },
+    {
+      "name": "drivers-core",
+      "patterns": [
+        "components/drivers/core"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/kernel_basic.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/kernel_basic.cfg"
+        }
+      ]
+    },
+    {
+      "name": "drivers-ipc",
+      "patterns": [
+        "components/drivers/ipc"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "riscv",
+          "config_file": "kernel/ipc.cfg"
+        },
+        {
+          "platform": "cm4f",
+          "config_file": "kernel/ipc.cfg"
+        }
+      ]
+    },
+    {
+      "name": "ulog",
+      "patterns": [
+        "components/utilities/ulog"
+      ],
+      "include_l1": true,
+      "select": [
+        {
+          "platform": "a9",
+          "config_file": "components/ulog-default.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "components/ulog-lean.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "components/ulog-lean-threadname.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "components/ulog-async.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "components/ulog-timestamp.cfg"
+        },
+        {
+          "platform": "a9",
+          "config_file": "components/ulog-float.cfg"
+        }
+      ]
+    },
+    {
+      "name": "utest-framework",
+      "patterns": [
+        "components/utilities/utest",
+        "examples/utest"
+      ],
+      "include_l1": true,
+      "select": []
+    }
+  ]
+}

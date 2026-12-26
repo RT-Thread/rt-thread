@@ -75,7 +75,7 @@ ISR 测试依赖 `ULOG_USING_ISR_LOG`，通过 console 后端与设备操作表�
 
 ## CI 配置矩阵
 
-配置文件位于 [.github/utest/configs/components](../../../../.github/utest/configs/components)，由 [utest_auto_run.yml](../../../../.github/workflows/utest_auto_run.yml) 矩阵在 qemu-vexpress-a9 上运行：
+配置文件位于 [.github/utest/configs/components](../../../../.github/utest/configs/components)，在 [.github/smoke-routes.json](../../../../.github/smoke-routes.json) 中登记于 `full_matrix` 与 `ulog` 路由，并由 [utest_auto_run.yml](../../../../.github/workflows/utest_auto_run.yml) 动态矩阵在 qemu-vexpress-a9 上运行：
 
 | 配置 | 轮数 | 启用的用例 | 验证差异 |
 | --- | --- | --- | --- |

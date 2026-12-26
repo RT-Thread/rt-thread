@@ -9,10 +9,12 @@ on:
       - master
     paths:
       - '.github/workflows/utest_auto_run.yml'
+      - '.github/smoke-routes.json'
       - '.github/utest/configs/**'
       - 'Kconfig'
       - 'components/utilities/utest/Kconfig'
       - 'bsp/qemu-vexpress-a9/**'
+      - 'bsp/qemu-mps2-an386/**'
       - 'bsp/qemu-virt64-aarch64/**'
       - 'bsp/qemu-virt64-riscv/**'
       - 'bsp/xuantie/virt64/c906/**'
@@ -30,10 +32,12 @@ on:
       - master
     paths:
       - '.github/workflows/utest_auto_run.yml'
+      - '.github/smoke-routes.json'
       - '.github/utest/configs/**'
       - 'Kconfig'
       - 'components/utilities/utest/Kconfig'
       - 'bsp/qemu-vexpress-a9/**'
+      - 'bsp/qemu-mps2-an386/**'
       - 'bsp/qemu-virt64-aarch64/**'
       - 'bsp/qemu-virt64-riscv/**'
       - 'bsp/xuantie/virt64/c906/**'
@@ -57,6 +61,11 @@ on:
         description: '自动运行重复次数 (1-18)，留空用矩阵默认值（ulog 默认配置 5 轮，其余 1 轮）；大于 1 时每轮结束后执行 free/ps 观测内存与线程变化'
         required: false
         type: string
+      qemu_cover_tier:
+        description: 'QEMU 覆盖测试分层 (auto / l1 / l2 / full)，默认 full 以兼容每日定时全量回归'
+        required: false
+        default: 'full'
+        type: string
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -66,132 +75,68 @@ permissions:
   contents: read
 
 jobs:
+  smoke-router:
+    runs-on: ubuntu-22.04
+    name: Route QEMU smoke matrix
+    if: github.repository_owner == 'RT-Thread'
+    outputs:
+      has_jobs: ${{ steps.route.outputs.has_jobs }}
+      tier_resolved: ${{ steps.route.outputs.tier_resolved }}
+      job_count: ${{ steps.route.outputs.job_count }}
+      matrix: ${{ steps.route.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@main
+        with:
+          fetch-depth: 0
+
+      - name: Test smoke router
+        run: python3 -m unittest tools/ci/test_smoke_router.py
+
+      - name: Compute changed files and route matrix
+        id: route
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          QEMU_COVER_TIER_INPUT: ${{ github.event.inputs.qemu_cover_tier }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          LABELS_JSON: ${{ toJson(github.event.pull_request.labels) }}
+        run: |
+          CHANGED_FILE="$RUNNER_TEMP/changed_files.txt"
+          : > "$CHANGED_FILE"
+          FORCE_FULL_ARG=""
+          TIER="${QEMU_COVER_TIER_INPUT:-auto}"
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if ! git diff --name-only "$PR_BASE_SHA" "$PR_HEAD_SHA" > "$CHANGED_FILE" 2>/dev/null; then
+              FORCE_FULL_ARG="--force-full"
+            fi
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ -z "$PUSH_BEFORE" || "$PUSH_BEFORE" == "0000000000000000000000000000000000000000" ]] || \
+               ! git diff --name-only "$PUSH_BEFORE" "$HEAD_SHA" > "$CHANGED_FILE" 2>/dev/null; then
+              FORCE_FULL_ARG="--force-full"
+            fi
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            TIER="${QEMU_COVER_TIER_INPUT:-full}"
+          fi
+
+          python3 tools/ci/smoke_router.py \
+            --routes .github/smoke-routes.json \
+            --tier "$TIER" \
+            --event-name "$EVENT_NAME" \
+            --labels-json "${LABELS_JSON:-[]}" \
+            --changed-files "$CHANGED_FILE" \
+            $FORCE_FULL_ARG
+
   test:
     runs-on: ubuntu-22.04
+    needs: smoke-router
     name: ${{ matrix.platform.UTEST }} :${{ matrix.config_file }}
-    if: github.repository_owner == 'RT-Thread'
+    if: github.repository_owner == 'RT-Thread' && needs.smoke-router.outputs.has_jobs == 'true'
     strategy:
       fail-fast: false
-      matrix:
-        platform:
-          - { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-          - { UTEST: "A9-rtsmart",    RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "rtsmart",  "SMP_RUN":"" }
-          - { UTEST: "A9-smp",        RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard",  "SMP_RUN":"smp" }
-
-          - { UTEST: "RISCV",         RTT_BSP: "bsp/qemu-virt64-riscv",     QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "None",   KERNEL: "standard", "SMP_RUN":"" }
-          - { UTEST: "RISCV-rtsmart", RTT_BSP: "bsp/qemu-virt64-riscv",     QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "None",   KERNEL: "rtsmart",  "SMP_RUN":"" }
-          - { UTEST: "RISCV-smp",     RTT_BSP: "bsp/qemu-virt64-riscv",     QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "None",   KERNEL: "standard", "SMP_RUN":"smp" }
-          - { UTEST: "XUANTIE-rtsmart", RTT_BSP: "bsp/xuantie/virt64/c906", QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "sd.bin", KERNEL: "rtsmart",  "SMP_RUN":"" }
-
-          - { UTEST: "AARCH64",       RTT_BSP: "bsp/qemu-virt64-aarch64",   QEMU_ARCH: "aarch64", QEMU_MACHINE: "virt",        SD_FILE: "sd.bin", KERNEL: "standard",  "SMP_RUN":"" }
-          - { UTEST: "AARCH64-rtsmart", RTT_BSP: "bsp/qemu-virt64-aarch64", QEMU_ARCH: "aarch64", QEMU_MACHINE: "virt",        SD_FILE: "sd.bin", KERNEL: "rtsmart",  "SMP_RUN":"" }
-          - { UTEST: "AARCH64-smp",   RTT_BSP: "bsp/qemu-virt64-aarch64",   QEMU_ARCH: "aarch64", QEMU_MACHINE: "virt",        SD_FILE: "sd.bin", KERNEL: "standard",  "SMP_RUN":"smp" }
-
-          - { UTEST: "AARCH64",       RTT_BSP: "bsp/zynqmp-a53-dfzu2eg",   QEMU_ARCH: "aarch64", QEMU_MACHINE: "xlnx-zcu102",  SD_FILE: "None", KERNEL: "standard",  "SMP_RUN":"" }
-          - { UTEST: "AARCH64-rtsmart", RTT_BSP: "bsp/zynqmp-a53-dfzu2eg", QEMU_ARCH: "aarch64", QEMU_MACHINE: "xlnx-zcu102",  SD_FILE: "None", KERNEL: "rtsmart",  "SMP_RUN":"" }
-          - { UTEST: "AARCH64-smp",   RTT_BSP: "bsp/zynqmp-a53-dfzu2eg",   QEMU_ARCH: "aarch64", QEMU_MACHINE: "xlnx-zcu102",  SD_FILE: "None", KERNEL: "standard",  "SMP_RUN":"smp" }
-
-          - { UTEST: "RH850",         RTT_BSP: "bsp/renesas/rh850/qemu-rh850-u2c", QEMU_ARCH: "rh850", QEMU_MACHINE: "rh850-u2c", SD_FILE: "None", KERNEL: "standard", "SMP_RUN":"" }
-
-        config_file:
-          - "default.cfg"
-
-        include:
-          # run kernel utest set on all QEMU boards
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "kernel/kernel_basic.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "kernel/ipc.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "kernel/mem.cfg"
-          - platform: { UTEST: "A9-rtsmart",    RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "rtsmart",  "SMP_RUN":"" }
-            config_file: "kernel/kernel_basic.cfg"
-          - platform: { UTEST: "A9-rtsmart",    RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "rtsmart",  "SMP_RUN":"" }
-            config_file: "kernel/ipc.cfg"
-          - platform: { UTEST: "A9-rtsmart",    RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "rtsmart",  "SMP_RUN":"" }
-            config_file: "kernel/mem.cfg"
-          - platform: { UTEST: "A9-smp",        RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"smp" }
-            config_file: "kernel/kernel_basic.cfg"
-          - platform: { UTEST: "A9-smp",        RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"smp" }
-            config_file: "kernel/ipc.cfg"
-          - platform: { UTEST: "A9-smp",        RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"smp" }
-            config_file: "kernel/mem.cfg"
-          - platform: { UTEST: "RISCV",         RTT_BSP: "bsp/qemu-virt64-riscv",     QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "None",   KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "kernel/kernel_basic.cfg"
-          - platform: { UTEST: "RISCV",         RTT_BSP: "bsp/qemu-virt64-riscv",     QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "None",   KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "kernel/ipc.cfg"
-          - platform: { UTEST: "RISCV",         RTT_BSP: "bsp/qemu-virt64-riscv",     QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "None",   KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "kernel/mem.cfg"
-          - platform: { UTEST: "RISCV-rtsmart", RTT_BSP: "bsp/qemu-virt64-riscv",     QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "None",   KERNEL: "rtsmart",  "SMP_RUN":"" }
-            config_file: "kernel/kernel_basic.cfg"
-          - platform: { UTEST: "RISCV-rtsmart", RTT_BSP: "bsp/qemu-virt64-riscv",     QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "None",   KERNEL: "rtsmart",  "SMP_RUN":"" }
-            config_file: "kernel/ipc.cfg"
-          - platform: { UTEST: "RISCV-rtsmart", RTT_BSP: "bsp/qemu-virt64-riscv",     QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "None",   KERNEL: "rtsmart",  "SMP_RUN":"" }
-            config_file: "kernel/mem.cfg"
-          - platform: { UTEST: "XUANTIE-rtsmart", RTT_BSP: "bsp/xuantie/virt64/c906", QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "sd.bin", KERNEL: "rtsmart",  "SMP_RUN":"" }
-            config_file: "kernel/kernel_basic.cfg"
-          - platform: { UTEST: "XUANTIE-rtsmart", RTT_BSP: "bsp/xuantie/virt64/c906", QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "sd.bin", KERNEL: "rtsmart",  "SMP_RUN":"" }
-            config_file: "kernel/ipc.cfg"
-          - platform: { UTEST: "XUANTIE-rtsmart", RTT_BSP: "bsp/xuantie/virt64/c906", QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "sd.bin", KERNEL: "rtsmart",  "SMP_RUN":"" }
-            config_file: "kernel/mem.cfg"
-          - platform: { UTEST: "RISCV-smp",     RTT_BSP: "bsp/qemu-virt64-riscv",     QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "None",   KERNEL: "standard", "SMP_RUN":"smp" }
-            config_file: "kernel/mem.cfg"
-          - platform: { UTEST: "AARCH64",       RTT_BSP: "bsp/qemu-virt64-aarch64",   QEMU_ARCH: "aarch64", QEMU_MACHINE: "virt",        SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "kernel/mem.cfg"
-          - platform: { UTEST: "AARCH64-rtsmart", RTT_BSP: "bsp/qemu-virt64-aarch64", QEMU_ARCH: "aarch64", QEMU_MACHINE: "virt",        SD_FILE: "sd.bin", KERNEL: "rtsmart",  "SMP_RUN":"" }
-            config_file: "kernel/mem.cfg"
-          - platform: { UTEST: "AARCH64-smp",   RTT_BSP: "bsp/qemu-virt64-aarch64",   QEMU_ARCH: "aarch64", QEMU_MACHINE: "virt",        SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"smp" }
-            config_file: "kernel/mem.cfg"
-          - platform: { UTEST: "RH850",         RTT_BSP: "bsp/renesas/rh850/qemu-rh850-u2c", QEMU_ARCH: "rh850", QEMU_MACHINE: "rh850-u2c", SD_FILE: "None", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "kernel/kernel_basic.cfg"
-          - platform: { UTEST: "RH850",         RTT_BSP: "bsp/renesas/rh850/qemu-rh850-u2c", QEMU_ARCH: "rh850", QEMU_MACHINE: "rh850-u2c", SD_FILE: "None", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "kernel/mem.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "kernel/atomic_c11.cfg"
-          - platform: { UTEST: "RISCV",         RTT_BSP: "bsp/qemu-virt64-riscv",     QEMU_ARCH: "riscv64", QEMU_MACHINE: "virt",        SD_FILE: "None",   KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "kernel/atomic_c11.cfg"
-
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "cpp11/cpp11.cfg"
-          - platform: { UTEST: "RH850",         RTT_BSP: "bsp/renesas/rh850/qemu-rh850-u2c", QEMU_ARCH: "rh850", QEMU_MACHINE: "rh850-u2c", SD_FILE: "None", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/cplusplus.cfg"
-
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/lwip.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/netdev.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/sal.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/dfs.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/libc.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/spi.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/dac.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/i2c.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/dlmodule.cfg"
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/ulog-default.cfg"
-            utest_loop: 5
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/ulog-lean.cfg"
-            utest_loop: 1
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/ulog-lean-threadname.cfg"
-            utest_loop: 1
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/ulog-async.cfg"
-            utest_loop: 1
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/ulog-timestamp.cfg"
-            utest_loop: 1
-          - platform: { UTEST: "A9",            RTT_BSP: "bsp/qemu-vexpress-a9",      QEMU_ARCH: "arm",     QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", "SMP_RUN":"" }
-            config_file: "components/ulog-float.cfg"
-            utest_loop: 1
+      matrix: ${{ fromJson(needs.smoke-router.outputs.matrix) }}
 
     env:
       TEST_QEMU_ARCH: ${{ matrix.platform.QEMU_ARCH }}
@@ -328,6 +273,7 @@ jobs:
           # Passed through env rather than interpolated into the script, so a value
           # like "$(...)" or a backtick can never be executed by the shell.
           UTEST_LOOP_INPUT: ${{ github.event.inputs.utest_loop }}
+          MATRIX_UTEST_LOOP: ${{ matrix.utest_loop }}
         run: |
           # Validate the loop count before anything is appended to .config. The value
           # must be a plain decimal integer in 1..18: 18 loops x 20 minutes is the
@@ -338,8 +284,7 @@ jobs:
           # the default of a job: the default ulog set runs 5 loops to watch resources
           # across loops, the lean representative configurations run once. Without both
           # the run is a single loop.
-          UTEST_LOOP="${UTEST_LOOP_INPUT:-${{ matrix.utest_loop }}}"
-          UTEST_LOOP="${UTEST_LOOP:-1}"
+          UTEST_LOOP="${UTEST_LOOP_INPUT:-${MATRIX_UTEST_LOOP:-1}}"
           case "$UTEST_LOOP" in
             ''|*[!0-9]*)
               echo "ERROR: utest_loop must be a decimal integer in 1..18, got '$UTEST_LOOP'"
@@ -498,6 +443,12 @@ jobs:
                 -icount shift=4,sleep=on \
                 -kernel $TEST_BSP_ROOT/rtthread.elf \
                 > qemu_output_$TEST_QEMU_ARCH.log 2>&1 &
+          elif [[ "${{ matrix.platform.QEMU_MACHINE }}" == "mps2-an386" ]]; then
+            qemu-system-$TEST_QEMU_ARCH \
+                -nographic \
+                -M $TEST_QEMU_MACHINE \
+                -kernel $TEST_BSP_ROOT/rtthread.elf \
+                > qemu_output_$TEST_QEMU_ARCH.log 2>&1 &
           elif [[ "${{ matrix.platform.QEMU_ARCH }}"  == "arm" ]]; then 
             qemu-system-$TEST_QEMU_ARCH \
                 -nographic \
@@ -565,6 +516,20 @@ jobs:
                 exit 1
               fi
 
+              if [[ "${line,,}" == *"un-compatible critical level"* || \
+                    "${line,,}" == *"hard fault on thread"* || \
+                    "${line,,}" == *"hard fault on handler"* || \
+                    "${line,,}" == *"usage fault:"* || \
+                    "${line,,}" == *"bus fault:"* || \
+                    "${line,,}" == *"mem manage fault:"* ]]; then
+                echo "=========================================================================================="
+                echo " ||                                                                                    || "
+                echo " ||              Error: Fatal kernel/CPU fault detected in QEMU log.                  || "
+                echo " VV                                                                                    VV "
+                echo "=========================================================================================="
+                exit 1
+              fi
+
               if [[ "$line" == *"[==========] [ utest    ] all loops finished"* ]]; then
                 if [[ "$FAILURE_DETECTED" == "true" ]]; then
                   echo "=========================================================================================="
@@ -591,12 +556,12 @@ jobs:
             echo " ||             Error: Utest run timed out after ${MONITOR_TIMEOUT_MIN} minutes. Exiting...               || "
             echo " VV                                                                                    VV "
             echo "=========================================================================================="
-            pkill -f "qemu-system-${TEST_QEMU_ARCH}.*${TEST_BSP_ROOT}/rtthread.bin" || true
+            pkill -f "qemu-system-${TEST_QEMU_ARCH}.*${TEST_BSP_ROOT}/rtthread" || true
             exit 1
           fi
 
           if [[ $monitor_status -ne 0 ]]; then
-            pkill -f "qemu-system-${TEST_QEMU_ARCH}.*${TEST_BSP_ROOT}/rtthread.bin" || true
+            pkill -f "qemu-system-${TEST_QEMU_ARCH}.*${TEST_BSP_ROOT}/rtthread" || true
           fi
 
           exit $monitor_status

@@ -60,11 +60,13 @@ CONFIG_RT_UTEST_MEMHEAP=y
 CONFIG_RT_USING_MEMHEAP=y
 ```
 
-2. 如果要添加新的测试集合，需要参考已有的测试集合，在 [.github/utest/configs](../../../.github/utest/configs) 目录下添加新的测试集合配置项。并更新 [.github/workflows/utest_auto_run.yml](../../../.github/workflows/utest_auto_run.yml) 内的测试集合。
+2. 如果要添加新的测试集合，需要参考已有的测试集合，在 [.github/utest/configs](../../../.github/utest/configs) 目录下添加新的测试集合配置项，并同步更新 [.github/smoke-routes.json](../../../.github/smoke-routes.json) 的 `full_matrix`（及对应 `routes` 路由规则）；[.github/workflows/utest_auto_run.yml](../../../.github/workflows/utest_auto_run.yml) 会通过 `tools/ci/smoke_router.py` 按变更路径和分层动态生成矩阵。更新后可执行 `python3 -m unittest tools/ci/test_smoke_router.py` 校验配置完整性。
 
-```
-- platform: { UTEST: "A9", RTT_BSP: "bsp/qemu-vexpress-a9", QEMU_ARCH: "arm", QEMU_MACHINE: "vexpress-a9", SD_FILE: "sd.bin", KERNEL: "standard", SMP_RUN: "" }
-  config_file: "kernel/mem.cfg"
+```json
+{
+  "platform": "a9",
+  "config_file": "kernel/mem.cfg"
+}
 ```
 
 3. 向 RT-Thread 主仓库提交合并请求。
