@@ -57,7 +57,7 @@ LPCXpresso55S69 BSP 默认只支持 Flexcomm4作为I2C，开发者如果需要�
 
 ### 6. 编译下载
 
-检查完工程后，编译下载到开发板，程序会自动开始运行。输入 `list_device` 命令，可以看到 I2C1 总线已经注册到内核，说明驱动已经添加成功。
+检查完工程后，编译下载到开发板，程序会自动开始运行。输入 `list device` 命令，可以看到 I2C1 总线已经注册到内核，说明驱动已经添加成功。
 
 ![list i2c1 device](figures/run_i2c.png)
 
@@ -101,7 +101,7 @@ LPCXpresso55S69 BSP 默认只支持 Flexcomm4作为I2C，开发者如果需要�
 
 ![timer 编译](figures/timer_config2.png)
 
- 3. 查看结果，输入 `list_device` 命令，可以看到 gpt1 设备已经注册到内核，说明驱动已经添加成功。
+ 3. 查看结果，输入 `list device` 命令，可以看到 gpt1 设备已经注册到内核，说明驱动已经添加成功。
 
  ![timer 编译](figures/timer_config3.png)
 
@@ -119,7 +119,7 @@ LPCXpresso55S69 BSP 默认只支持 Flexcomm4作为I2C，开发者如果需要�
 
  ![pwm 编译](figures/pwm_config3.png)
 
-4. 查看结果，输入 `list_device` 命令，可以看到 pwm 设备已经注册到内核，说明驱动已经添加成功。
+4. 查看结果，输入 `list device` 命令，可以看到 pwm 设备已经注册到内核，说明驱动已经添加成功。
 
  ![pwm 编译](figures/pwm_device.png)
 
@@ -132,6 +132,6 @@ LPCXpresso55S69 BSP 默认只支持 Flexcomm4作为I2C，开发者如果需要�
 
 ![adc 编译](figures/adc_config3.png)
 
-4. 查看结果，输入 `list_device` 命令，可以看到 adc0 设备已经注册到内核，说明驱动已经添加成功。
+4. 查看结果，输入 `list device` 命令，可以看到 adc0 设备已经注册到内核，说明驱动已经添加成功。
 
  ![adc 编译](figures/adc_config4.png)
