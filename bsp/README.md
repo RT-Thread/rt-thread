@@ -248,6 +248,12 @@ This document is based on the RT-Thread mainline repository and categorizes the 
 |----------|------|------|-----|----------|-------|------|-------|-----|--------|
 | [qemu-vexpress-a9](qemu-vexpress-a9) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | - | - |
 
+#### 🟢 QEMU MPS2-AN386 (Cortex-M4F)
+
+| BSP Name | UART |
+|----------|------|
+| [qemu-mps2-an386](qemu-mps2-an386) | ✅ |
+
 #### 🟢 QEMU Virt64 AArch64 (RT-Smart) (SMP)
 
 | BSP Name | GPIO | UART | RTC | WDT | PCI | Storage | Flash | LCD | Input | Camera | Sound | Crypto | RNG | Net | Console | RPMSG |
