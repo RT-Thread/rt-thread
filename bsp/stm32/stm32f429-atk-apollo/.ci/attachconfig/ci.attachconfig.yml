@@ -17,3 +17,9 @@ devices.soft_i2c:
     - CONFIG_RT_SOFT_I2C1_SCL_PIN=116
     - CONFIG_RT_SOFT_I2C1_SDA_PIN=117
     - CONFIG_RT_SOFT_I2C1_BUS_NAME="swi2c1"
+# ------ peripheral CI ------
+peripheral.ethernet_sr8201f:
+    kconfig:
+      - CONFIG_BSP_USING_ETH=y
+      - CONFIG_PHY_USING_SR8201F=y
+      - CONFIG_RT_USING_DEVICE_OPS=y

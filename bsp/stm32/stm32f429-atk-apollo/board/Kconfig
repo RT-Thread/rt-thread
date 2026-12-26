@@ -41,9 +41,6 @@ menu "Onboard Peripheral Drivers"
         select PKG_USING_MPU6XXX
         default n
 
-    config PHY_USING_LAN8720A
-        bool
-
     config BSP_USING_ETH
         bool "Enable Ethernet (Ethernet pin conflict with uart3)"
         select RT_USING_I2C
@@ -51,8 +48,26 @@ menu "Onboard Peripheral Drivers"
         select BSP_USING_SOFT_I2C1
         select PKG_USING_PCF8574
         select RT_USING_LWIP
-        select PHY_USING_LAN8720A
         default n
+        if BSP_USING_ETH
+            choice
+                prompt "Select PHY"
+                default PHY_USING_LAN8720A
+
+                config PHY_USING_LAN8720A
+                    bool "LAN8720A"
+                config PHY_USING_LAN8742A
+                    bool "LAN8742A"
+                config PHY_USING_DM9161CEP
+                    bool "DM9161CEP"
+                config PHY_USING_DP83848C
+                    bool "DP83848C"
+                config PHY_USING_YT8512C
+                    bool "YT8512C"
+                config PHY_USING_SR8201F
+                    bool "SR8201F"
+            endchoice
+        endif
 
     config BSP_USING_SDCARD
         bool "Enable SDCARD (sdio)"
@@ -110,7 +125,7 @@ menu "On-chip Peripheral Drivers"
                 int "UART TX timeout"
                 default 2000
                 depends on RT_USING_SERIAL_V1
-                
+
             menuconfig BSP_USING_UART1
                 bool "Enable UART1"
                 default y
@@ -141,7 +156,7 @@ menu "On-chip Peripheral Drivers"
                         int "Set UART1 RX DMA ping-pong buffer size"
                         range 32 65535
                         depends on RT_USING_SERIAL_V2 && BSP_UART1_RX_USING_DMA
-                        default 64    
+                        default 64
                 endif
 
             menuconfig BSP_USING_UART2
@@ -174,7 +189,7 @@ menu "On-chip Peripheral Drivers"
                         int "Set UART2 RX DMA ping-pong buffer size"
                         range 32 65535
                         depends on RT_USING_SERIAL_V2 && BSP_UART2_RX_USING_DMA
-                        default 64                        
+                        default 64
                 endif
 
             menuconfig BSP_USING_UART3
@@ -190,7 +205,7 @@ menu "On-chip Peripheral Drivers"
                         bool "Enable UART3 TX DMA"
                         depends on BSP_USING_UART3 && RT_SERIAL_USING_DMA
                         default n
-                        
+
                     config BSP_UART3_RX_BUFSIZE
                         int "Set UART3 RX buffer size"
                         range 64 65535
@@ -207,7 +222,7 @@ menu "On-chip Peripheral Drivers"
                         int "Set UART3 RX DMA ping-pong buffer size"
                         range 32 65535
                         depends on RT_USING_SERIAL_V2 && BSP_UART3_RX_USING_DMA
-                        default 64    
+                        default 64
                 endif
         endif
 
