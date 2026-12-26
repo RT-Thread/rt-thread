@@ -65,6 +65,167 @@ void rt_mp_free_sethook(void (*hook)(struct rt_mempool *mp, void *block))
 
 /**@{*/
 
+#ifdef RT_USING_HEAP
+static void _mp_destroy(rt_mp_t mp)
+{
+    rt_free(mp->start_address);
+    rt_object_delete(&(mp->parent));
+}
+
+#endif /* RT_USING_HEAP */
+
+static void _mp_put(rt_mp_t mp)
+{
+#ifdef RT_USING_HEAP
+    if (rt_atomic_sub(&(mp->ref_count), 1) == 1)
+    {
+        _mp_destroy(mp);
+    }
+#else
+    rt_atomic_sub(&(mp->ref_count), 1);
+#endif
+}
+
+struct _mp_thread_guard
+{
+    rt_list_t list;
+    rt_thread_t thread;
+    rt_mp_t mp;
+    rt_thread_cleanup_t prev_cleanup;
+    rt_bool_t registered;
+};
+
+static rt_list_t _mp_thread_guard_list = RT_LIST_OBJECT_INIT(_mp_thread_guard_list);
+static struct rt_spinlock _mp_thread_guard_lock = RT_SPINLOCK_INIT;
+
+static void _mp_thread_cleanup(struct rt_thread *tid)
+{
+    rt_list_t *node;
+    rt_list_t *next;
+    rt_mp_t mp = RT_NULL;
+    rt_thread_cleanup_t prev_cleanup = RT_NULL;
+    rt_base_t level;
+
+    level = rt_spin_lock_irqsave(&_mp_thread_guard_lock);
+    rt_list_for_each_safe(node, next, &_mp_thread_guard_list)
+    {
+        struct _mp_thread_guard *guard = rt_list_entry(node, struct _mp_thread_guard, list);
+
+        if (guard->thread == tid && guard->registered)
+        {
+            guard->registered = RT_FALSE;
+            mp = guard->mp;
+            guard->mp = RT_NULL;
+            prev_cleanup = guard->prev_cleanup;
+            rt_list_remove(&guard->list);
+            if (tid->cleanup == _mp_thread_cleanup)
+            {
+                tid->cleanup = prev_cleanup;
+            }
+            break;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_mp_thread_guard_lock, level);
+
+    if (mp != RT_NULL)
+    {
+        _mp_put(mp);
+    }
+    if (prev_cleanup != RT_NULL)
+    {
+        prev_cleanup(tid);
+    }
+}
+
+static rt_bool_t _mp_thread_guard_begin(struct _mp_thread_guard *guard, rt_mp_t mp)
+{
+    rt_thread_t self = rt_thread_self();
+    rt_base_t level;
+    rt_base_t object_level;
+
+    rt_list_init(&guard->list);
+    guard->thread = self;
+    guard->mp = mp;
+    guard->prev_cleanup = RT_NULL;
+    guard->registered = RT_FALSE;
+
+    object_level = rt_spin_lock_irqsave(&mp->spinlock);
+    if (mp->deleting)
+    {
+        guard->mp = RT_NULL;
+        rt_spin_unlock_irqrestore(&mp->spinlock, object_level);
+        return RT_FALSE;
+    }
+    rt_atomic_add(&mp->ref_count, 1);
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    if (rt_interrupt_get_nest() != 0)
+    {
+        rt_atomic_add(&mp->irq_users, 1);
+    }
+#endif
+
+    if (self == RT_NULL || rt_interrupt_get_nest() != 0)
+    {
+        rt_spin_unlock_irqrestore(&mp->spinlock, object_level);
+        return RT_TRUE;
+    }
+
+    level = rt_spin_lock_irqsave(&_mp_thread_guard_lock);
+    guard->prev_cleanup = self->cleanup;
+    rt_list_insert_after(&_mp_thread_guard_list, &guard->list);
+    self->cleanup = _mp_thread_cleanup;
+    guard->registered = RT_TRUE;
+    rt_spin_unlock_irqrestore(&_mp_thread_guard_lock, level);
+    rt_spin_unlock_irqrestore(&mp->spinlock, object_level);
+    return RT_TRUE;
+}
+
+static void _mp_thread_guard_end(struct _mp_thread_guard *guard)
+{
+    rt_thread_t self = rt_thread_self();
+    rt_mp_t mp = RT_NULL;
+    rt_base_t level;
+    rt_bool_t destroy = RT_FALSE;
+
+    if (!guard->registered)
+    {
+        if (guard->mp != RT_NULL)
+        {
+            _mp_put(guard->mp);
+            guard->mp = RT_NULL;
+        }
+        return;
+    }
+
+    level = rt_spin_lock_irqsave(&_mp_thread_guard_lock);
+    if (guard->registered)
+    {
+        guard->registered = RT_FALSE;
+        mp = guard->mp;
+        guard->mp = RT_NULL;
+        rt_list_remove(&guard->list);
+        if (self != RT_NULL && self->cleanup == _mp_thread_cleanup)
+        {
+            self->cleanup = guard->prev_cleanup;
+        }
+    }
+    if (mp != RT_NULL)
+    {
+        destroy = rt_atomic_sub(&mp->ref_count, 1) == 1;
+    }
+    rt_spin_unlock_irqrestore(&_mp_thread_guard_lock, level);
+
+#ifdef RT_USING_HEAP
+    /* The heap destructor may block. */
+    if (destroy)
+    {
+        _mp_destroy(mp);
+    }
+#else
+    RT_UNUSED(destroy);
+#endif
+}
+
 /**
  * @brief  This function will initialize a memory pool object, normally which is used
  *         for static object.
@@ -127,6 +288,12 @@ rt_err_t rt_mp_init(struct rt_mempool *mp,
 
     mp->block_list = block_ptr;
     rt_spin_lock_init(&(mp->spinlock));
+
+    rt_atomic_store(&(mp->ref_count), 1);
+    mp->deleting = RT_FALSE;
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    rt_atomic_store(&mp->irq_users, 0);
+#endif
 
     return RT_EOK;
 }
@@ -229,6 +396,12 @@ rt_mp_t rt_mp_create(const char *name,
     mp->block_list = block_ptr;
     rt_spin_lock_init(&(mp->spinlock));
 
+    rt_atomic_store(&(mp->ref_count), 1);
+    mp->deleting = RT_FALSE;
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    rt_atomic_store(&mp->irq_users, 0);
+#endif
+
     return mp;
 }
 RTM_EXPORT(rt_mp_create);
@@ -238,7 +411,8 @@ RTM_EXPORT(rt_mp_create);
  *
  * @param mp is the memory pool object.
  *
- * @return RT_EOK
+ * @return RT_EOK on success, or -RT_EBUSY if blocks are still allocated.
+ *         Return all allocated blocks before retrying deletion.
  */
 rt_err_t rt_mp_delete(rt_mp_t mp)
 {
@@ -252,16 +426,33 @@ rt_err_t rt_mp_delete(rt_mp_t mp)
     RT_ASSERT(rt_object_is_systemobject(&mp->parent) == RT_FALSE);
 
     level = rt_spin_lock_irqsave(&(mp->spinlock));
+    if (mp->deleting)
+    {
+        rt_spin_unlock_irqrestore(&(mp->spinlock), level);
+        return -RT_EINVAL;
+    }
+
+    if (mp->block_free_count != mp->block_total_count)
+    {
+        rt_spin_unlock_irqrestore(&(mp->spinlock), level);
+        return -RT_EBUSY;
+    }
+
+    mp->deleting = RT_TRUE;
     /* wake up all suspended threads */
     rt_susp_list_resume_all(&mp->suspend_thread, RT_ERROR);
 
     rt_spin_unlock_irqrestore(&(mp->spinlock), level);
 
-    /* release allocated room */
-    rt_free(mp->start_address);
-
-    /* detach object */
-    rt_object_delete(&(mp->parent));
+    /* Drop the owner reference.  A waiting allocator keeps the pool alive
+     * until it has left rt_mp_alloc(). */
+#ifdef RT_USING_SMP
+    while (rt_atomic_load(&mp->irq_users) != 0)
+    {
+        rt_thread_yield();
+    }
+#endif
+    _mp_put(mp);
 
     return RT_EOK;
 }
@@ -278,7 +469,7 @@ RTM_EXPORT(rt_mp_delete);
  *
  * @return the allocated memory block or RT_NULL on allocated failed.
  */
-void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
+static void *_rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
 {
     rt_uint8_t *block_ptr;
     rt_base_t level;
@@ -293,8 +484,20 @@ void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
 
     level = rt_spin_lock_irqsave(&(mp->spinlock));
 
-    while (mp->block_free_count == 0)
+    while (1)
     {
+        if (mp->deleting)
+        {
+            rt_spin_unlock_irqrestore(&(mp->spinlock), level);
+            rt_set_errno(-RT_EINVAL);
+            return RT_NULL;
+        }
+
+        if (mp->block_free_count != 0)
+        {
+            break;
+        }
+
         /* memory block is unavailable. */
         if (time == 0)
         {
@@ -366,6 +569,33 @@ void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
                         (mp, (rt_uint8_t *)(block_ptr + sizeof(rt_uint8_t *))));
 
     return (rt_uint8_t *)(block_ptr + sizeof(rt_uint8_t *));
+}
+
+void *rt_mp_alloc(rt_mp_t mp, rt_int32_t time)
+{
+    void *block;
+    struct _mp_thread_guard guard;
+
+    RT_ASSERT(mp != RT_NULL);
+
+    if (!_mp_thread_guard_begin(&guard, mp))
+    {
+        rt_set_errno(-RT_EINVAL);
+        return RT_NULL;
+    }
+
+    block = _rt_mp_alloc(mp, time);
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    if (rt_interrupt_get_nest() != 0)
+    {
+        rt_atomic_sub(&mp->ref_count, 1);
+        rt_atomic_sub(&mp->irq_users, 1);
+        return block;
+    }
+#endif
+    _mp_thread_guard_end(&guard);
+
+    return block;
 }
 RTM_EXPORT(rt_mp_alloc);
 

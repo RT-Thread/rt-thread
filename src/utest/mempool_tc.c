@@ -133,6 +133,36 @@ static void test_mp_dynamic_alloc_free(void)
     uassert_true(mp_dynamic->block_free_count == MEMPOOL_BLOCK_COUNT);
 }
 
+static void test_mp_delete_with_live_block(void)
+{
+    rt_mp_t pool = rt_mp_create("mp_busy", 1, MEMPOOL_BLOCK_SIZE);
+    rt_uint8_t *block;
+
+    uassert_not_null(pool);
+    if (pool == RT_NULL)
+    {
+        return;
+    }
+    block = rt_mp_alloc(pool, RT_WAITING_NO);
+    uassert_not_null(block);
+    if (block == RT_NULL)
+    {
+        rt_mp_delete(pool);
+        return;
+    }
+
+    if (rt_mp_delete(pool) != -RT_EBUSY)
+    {
+        uassert_true(RT_FALSE);
+        return;
+    }
+
+    block[0] = 0x5a;
+    uassert_int_equal(block[0], 0x5a);
+    rt_mp_free(block);
+    uassert_int_equal(rt_mp_delete(pool), RT_EOK);
+}
+
 /* Boundary test: allocate all blocks and try to allocate more */
 static void test_mp_boundary_alloc_exceed(void)
 {
@@ -203,6 +233,144 @@ static void test_mp_stress_alloc_free(void)
     }
 }
 
+struct mp_delete_ctx
+{
+    rt_mp_t mp;
+};
+
+static struct rt_thread mp_delete_thread;
+static rt_align(RT_ALIGN_SIZE) rt_uint8_t mp_delete_stack[UTEST_THR_STACK_SIZE];
+static struct mp_delete_ctx mp_delete_ctx;
+static struct rt_semaphore mp_delete_done;
+static rt_bool_t mp_delete_pending;
+static int mp_delete_before;
+static void *mp_delete_block;
+
+static rt_bool_t mp_delete_reclaim(void)
+{
+    if (!mp_delete_pending)
+    {
+        return RT_TRUE;
+    }
+    if (rt_sem_take(&mp_delete_done, rt_tick_from_millisecond(1000)) != RT_EOK)
+    {
+        return RT_FALSE;
+    }
+    mp_delete_pending = RT_FALSE;
+    uassert_int_equal(rt_object_get_type((rt_object_t)&mp_delete_thread),
+                      RT_Object_Class_Null);
+    rt_mp_free(mp_delete_block);
+    mp_delete_block = RT_NULL;
+    uassert_int_equal(rt_mp_delete(mp_delete_ctx.mp), RT_EOK);
+    uassert_int_equal(rt_object_get_length(RT_Object_Class_MemPool), mp_delete_before);
+    rt_sem_detach(&mp_delete_done);
+    return RT_TRUE;
+}
+
+static void mp_delete_cleanup(struct rt_thread *tid)
+{
+    RT_UNUSED(tid);
+    rt_sem_release(&mp_delete_done);
+}
+
+static void mp_delete_entry(void *parameter)
+{
+    struct mp_delete_ctx *ctx = parameter;
+
+    (void)rt_mp_alloc(ctx->mp, RT_WAITING_FOREVER);
+}
+
+static void test_mp_deleted_allocator(void)
+{
+    rt_mp_t mp;
+    void *block;
+    rt_err_t ret;
+    rt_bool_t suspended;
+    int i;
+    int before;
+
+    if (!mp_delete_reclaim())
+    {
+        uassert_true(RT_FALSE);
+        return;
+    }
+
+    before = rt_object_get_length(RT_Object_Class_MemPool);
+    mp = rt_mp_create("mpdel", 1, MEMPOOL_BLOCK_SIZE);
+    uassert_not_null(mp);
+    if (mp == RT_NULL)
+    {
+        return;
+    }
+    block = rt_mp_alloc(mp, RT_WAITING_NO);
+    uassert_not_null(block);
+
+    mp_delete_ctx.mp = mp;
+    mp_delete_block = block;
+    rt_sem_init(&mp_delete_done, "mpdone", 0, RT_IPC_FLAG_FIFO);
+    ret = rt_thread_init(&mp_delete_thread, "mpdel", mp_delete_entry,
+                         &mp_delete_ctx, mp_delete_stack,
+                         sizeof(mp_delete_stack), 20, 5);
+    uassert_int_equal(ret, RT_EOK);
+    if (ret != RT_EOK)
+    {
+        rt_sem_detach(&mp_delete_done);
+        rt_mp_free(block);
+        mp_delete_block = RT_NULL;
+        rt_mp_delete(mp);
+        return;
+    }
+    mp_delete_thread.cleanup = mp_delete_cleanup;
+    rt_thread_startup(&mp_delete_thread);
+
+    suspended = RT_FALSE;
+    for (i = 0; i < 100; i++)
+    {
+        if (RT_SCHED_CTX(&mp_delete_thread).stat & RT_THREAD_SUSPEND_MASK)
+        {
+            rt_thread_mdelay(1);
+            if (RT_SCHED_CTX(&mp_delete_thread).stat & RT_THREAD_SUSPEND_MASK)
+            {
+                suspended = RT_TRUE;
+                break;
+            }
+        }
+        rt_thread_mdelay(1);
+    }
+    uassert_true(suspended);
+    if (!suspended)
+    {
+        if (rt_thread_detach(&mp_delete_thread) == RT_EOK)
+        {
+            mp_delete_before = before;
+            mp_delete_pending = RT_TRUE;
+        }
+        else
+        {
+            rt_sem_detach(&mp_delete_done);
+            rt_mp_free(block);
+            mp_delete_block = RT_NULL;
+            rt_mp_delete(mp);
+        }
+        return;
+    }
+
+    uassert_int_equal(rt_thread_detach(&mp_delete_thread), RT_EOK);
+    ret = rt_sem_take(&mp_delete_done, rt_tick_from_millisecond(1000));
+    if (ret != RT_EOK)
+    {
+        uassert_int_equal(ret, RT_EOK);
+        mp_delete_before = before;
+        mp_delete_pending = RT_TRUE;
+        return;
+    }
+    rt_mp_free(block);
+    mp_delete_block = RT_NULL;
+    uassert_int_equal(rt_mp_delete(mp), RT_EOK);
+    uassert_int_equal(rt_object_get_length(RT_Object_Class_MemPool), before);
+    rt_sem_detach(&mp_delete_done);
+}
+
 static rt_err_t utest_tc_init(void)
 {
     return RT_EOK;
@@ -210,6 +378,7 @@ static rt_err_t utest_tc_init(void)
 
 static rt_err_t utest_tc_cleanup(void)
 {
+    (void)mp_delete_reclaim();
     /* Detach static mempool */
     rt_mp_detach(&mp_static);
 
@@ -228,9 +397,11 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_mp_dynamic_create);
     UTEST_UNIT_RUN(test_mp_static_alloc_free);
     UTEST_UNIT_RUN(test_mp_dynamic_alloc_free);
+    UTEST_UNIT_RUN(test_mp_delete_with_live_block);
     UTEST_UNIT_RUN(test_mp_boundary_alloc_exceed);
     UTEST_UNIT_RUN(test_mp_boundary_free_invalid);
     UTEST_UNIT_RUN(test_mp_stress_alloc_free);
+    UTEST_UNIT_RUN(test_mp_deleted_allocator);
 }
 
 UTEST_TC_EXPORT(testcase, "core.mempool", utest_tc_init, utest_tc_cleanup, 10);

@@ -387,6 +387,176 @@ static void test_dynamic_mailbox_send_recv(void)
     uassert_true(1);
 }
 
+struct mb_delete_ctx
+{
+    rt_mailbox_t mb;
+    rt_sem_t done;
+    rt_bool_t send;
+};
+
+static struct rt_thread mb_delete_thread;
+static rt_align(RT_ALIGN_SIZE) rt_uint8_t mb_delete_stack[UTEST_THR_STACK_SIZE];
+static struct mb_delete_ctx mb_delete_ctx;
+static struct rt_semaphore mb_delete_done;
+static rt_bool_t mb_delete_pending;
+static int mb_delete_before;
+
+static rt_bool_t mb_delete_reclaim(void)
+{
+    if (!mb_delete_pending)
+    {
+        return RT_TRUE;
+    }
+    if (rt_sem_take(&mb_delete_done, rt_tick_from_millisecond(1000)) != RT_EOK)
+    {
+        return RT_FALSE;
+    }
+    mb_delete_pending = RT_FALSE;
+    uassert_int_equal(rt_object_get_type((rt_object_t)&mb_delete_thread),
+                      RT_Object_Class_Null);
+    uassert_int_equal(rt_mb_delete(mb_delete_ctx.mb), RT_EOK);
+    uassert_int_equal(rt_object_get_length(RT_Object_Class_MailBox), mb_delete_before);
+    rt_sem_detach(&mb_delete_done);
+    return RT_TRUE;
+}
+
+static void mb_delete_cleanup(struct rt_thread *tid)
+{
+    RT_UNUSED(tid);
+    rt_sem_release(&mb_delete_done);
+}
+
+static void mb_delete_entry(void *parameter)
+{
+    struct mb_delete_ctx *ctx = parameter;
+
+    if (ctx->send)
+    {
+        rt_mb_send_wait(ctx->mb, 2, RT_WAITING_FOREVER);
+    }
+    else
+    {
+        rt_ubase_t value;
+        rt_mb_recv(ctx->mb, &value, RT_WAITING_FOREVER);
+    }
+}
+
+static void test_mailbox_deleted_waiter(void)
+{
+    rt_err_t ret;
+    rt_bool_t suspended;
+    int i;
+    int before;
+    int iteration;
+
+    if (!mb_delete_reclaim())
+    {
+        uassert_true(RT_FALSE);
+        return;
+    }
+
+    for (iteration = 0; iteration < 2; iteration++)
+    {
+        before = rt_object_get_length(RT_Object_Class_MailBox);
+        mb_delete_ctx.mb = rt_mb_create("mbdel", 1, RT_IPC_FLAG_FIFO);
+        mb_delete_ctx.send = (iteration == 1);
+        uassert_not_null(mb_delete_ctx.mb);
+        if (mb_delete_ctx.mb == RT_NULL)
+        {
+            return;
+        }
+        if (mb_delete_ctx.send)
+        {
+            uassert_int_equal(rt_mb_send(mb_delete_ctx.mb, 1), RT_EOK);
+        }
+
+        rt_sem_init(&mb_delete_done, "mbdone", 0, RT_IPC_FLAG_FIFO);
+        ret = rt_thread_init(&mb_delete_thread, "mbdel", mb_delete_entry,
+                             &mb_delete_ctx, mb_delete_stack,
+                             sizeof(mb_delete_stack), 20, 5);
+        uassert_int_equal(ret, RT_EOK);
+        if (ret != RT_EOK)
+        {
+            rt_sem_detach(&mb_delete_done);
+            rt_mb_delete(mb_delete_ctx.mb);
+            return;
+        }
+        mb_delete_thread.cleanup = mb_delete_cleanup;
+        rt_thread_startup(&mb_delete_thread);
+
+        suspended = RT_FALSE;
+        for (i = 0; i < 100; i++)
+        {
+            if (RT_SCHED_CTX(&mb_delete_thread).stat & RT_THREAD_SUSPEND_MASK)
+            {
+                rt_thread_mdelay(1);
+                if (RT_SCHED_CTX(&mb_delete_thread).stat & RT_THREAD_SUSPEND_MASK)
+                {
+                    suspended = RT_TRUE;
+                    break;
+                }
+            }
+            rt_thread_mdelay(1);
+        }
+        uassert_true(suspended);
+        if (!suspended)
+        {
+            if (rt_thread_detach(&mb_delete_thread) == RT_EOK)
+            {
+                mb_delete_before = before;
+                mb_delete_pending = RT_TRUE;
+            }
+            else
+            {
+                rt_sem_detach(&mb_delete_done);
+                rt_mb_delete(mb_delete_ctx.mb);
+            }
+            return;
+        }
+
+        uassert_int_equal(rt_thread_detach(&mb_delete_thread), RT_EOK);
+        ret = rt_sem_take(&mb_delete_done, rt_tick_from_millisecond(1000));
+        if (ret != RT_EOK)
+        {
+            uassert_int_equal(ret, RT_EOK);
+            mb_delete_before = before;
+            mb_delete_pending = RT_TRUE;
+            return;
+        }
+        uassert_int_equal(rt_mb_delete(mb_delete_ctx.mb), RT_EOK);
+        uassert_int_equal(rt_object_get_length(RT_Object_Class_MailBox), before);
+        rt_sem_detach(&mb_delete_done);
+    }
+}
+
+static void test_mailbox_guard_return(void)
+{
+    rt_mailbox_t mb = rt_mb_create("mbguard", 1, RT_IPC_FLAG_FIFO);
+    rt_thread_cleanup_t cleanup = rt_thread_self()->cleanup;
+    rt_ubase_t value;
+
+    uassert_not_null(mb);
+    if (mb == RT_NULL)
+    {
+        return;
+    }
+    /* ISR admission must keep irq_users balanced without replacing cleanup. */
+    rt_interrupt_enter();
+    uassert_int_equal(rt_mb_send(mb, 42), RT_EOK);
+    rt_interrupt_leave();
+    uassert_true(rt_thread_self()->cleanup == cleanup);
+    uassert_int_equal(rt_atomic_load(&mb->lifetime.ref_count), 1);
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    uassert_int_equal(rt_atomic_load(&mb->lifetime.irq_users), 0);
+#endif
+    uassert_int_equal(rt_mb_recv(mb, &value, RT_WAITING_NO), RT_EOK);
+    uassert_int_equal(value, 42);
+    uassert_int_equal(rt_mb_recv(mb, &value, RT_WAITING_NO), -RT_ETIMEOUT);
+    uassert_true(rt_thread_self()->cleanup == cleanup);
+    uassert_int_equal(rt_atomic_load(&mb->lifetime.ref_count), 1);
+    uassert_int_equal(rt_mb_delete(mb), RT_EOK);
+}
+
 static rt_err_t utest_tc_init(void)
 {
     /* This testcase may be run more than once in a single boot. The finish
@@ -405,6 +575,7 @@ static rt_err_t utest_tc_init(void)
 
 static rt_err_t utest_tc_cleanup(void)
 {
+    (void)mb_delete_reclaim();
     return RT_EOK;
 }
 
@@ -416,5 +587,7 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_mailbox_delete);
     UTEST_UNIT_RUN(test_static_mailbox_send_recv);
     UTEST_UNIT_RUN(test_dynamic_mailbox_send_recv);
+    UTEST_UNIT_RUN(test_mailbox_deleted_waiter);
+    UTEST_UNIT_RUN(test_mailbox_guard_return);
 }
 UTEST_TC_EXPORT(testcase, "core.ipc_mailbox", utest_tc_init, utest_tc_cleanup, 60);
