@@ -15,10 +15,9 @@
 #include "fsl_common.h"
 #include "fsl_flexcan.h"
 
-#define TX_MB_IDX       (6)
-#define RX_MB_COUNT     (1)
-static flexcan_frame_t frame[RX_MB_COUNT];    /* one frame buffer per RX MB */
-
+#define TX_MB_IDX   (6)
+#define RX_MB_COUNT (1)
+static flexcan_frame_t frame[RX_MB_COUNT]; /* one frame buffer per RX MB */
 
 enum
 {
@@ -32,19 +31,18 @@ enum
 
 struct imxrt_can
 {
-    char                    *name;
-    CAN_Type                *base;
-    IRQn_Type               irqn;
-    uint32_t                instance;
-    clock_div_name_t        clock_div_name;
-    clock_attach_id_t       clock_attach_id;
-    flexcan_handle_t        handle;
-    struct rt_can_device    can_dev;
+    char *name;
+    CAN_Type *base;
+    IRQn_Type irqn;
+    uint32_t instance;
+    clock_div_name_t clock_div_name;
+    clock_attach_id_t clock_attach_id;
+    flexcan_handle_t handle;
+    struct rt_can_device can_dev;
     rt_uint32_t filter_mask;
 };
 
-struct imxrt_can flexcans[] =
-{
+struct imxrt_can flexcans[] = {
 #ifdef BSP_USING_CAN0
     {
         .name = "can0",
@@ -67,8 +65,6 @@ struct imxrt_can flexcans[] =
 #endif
 };
 
-
-
 static void flexcan_callback(CAN_Type *base, flexcan_handle_t *handle, status_t status, uint64_t result, void *userData)
 {
     struct imxrt_can *can;
@@ -78,21 +74,18 @@ static void flexcan_callback(CAN_Type *base, flexcan_handle_t *handle, status_t 
 
     switch (status)
     {
-        case kStatus_FLEXCAN_RxIdle:
-            if (result >= 1U && result <= RX_MB_COUNT)
-            {
-                rt_hw_can_isr(&can->can_dev, RT_CAN_EVENT_RX_IND | result << 8);
-                rxXfer.frame = &frame[result - 1];
-                rxXfer.mbIdx = result;
-                FLEXCAN_TransferReceiveNonBlocking(can->base, &can->handle, &rxXfer);
-            }
-            break;
+    case kStatus_FLEXCAN_RxIdle:
+        rt_hw_can_isr(&can->can_dev, RT_CAN_EVENT_RX_IND | result << 8);
+        rxXfer.frame = &frame[result - 1];
+        rxXfer.mbIdx = result;
+        FLEXCAN_TransferReceiveNonBlocking(can->base, &can->handle, &rxXfer);
+        break;
 
-        case kStatus_FLEXCAN_TxIdle:
-            rt_hw_can_isr(&can->can_dev, RT_CAN_EVENT_TX_DONE | result << 8);
-            break;
-        default:
-            break;
+    case kStatus_FLEXCAN_TxIdle:
+        rt_hw_can_isr(&can->can_dev, RT_CAN_EVENT_TX_DONE | result << 8);
+        break;
+    default:
+        break;
     }
 }
 
@@ -160,7 +153,7 @@ static rt_bool_t can_restore_filters(struct rt_can_device *can_dev, struct imxrt
 
 static rt_err_t can_cfg(struct rt_can_device *can_dev, struct can_configure *cfg)
 {
-    struct imxrt_can *can =  (struct imxrt_can *)can_dev->parent.user_data;
+    struct imxrt_can *can = (struct imxrt_can *)can_dev->parent.user_data;
     flexcan_config_t config;
     rt_uint32_t res = RT_EOK;
     flexcan_rx_mb_config_t mbConfig;
@@ -169,7 +162,7 @@ static rt_err_t can_cfg(struct rt_can_device *can_dev, struct can_configure *cfg
 
     FLEXCAN_GetDefaultConfig(&config);
     config.baudRate = cfg->baud_rate;
-    config.enableIndividMask = true;    /* one filter per MB */
+    config.enableIndividMask = true; /* one filter per MB */
     config.disableSelfReception = true;
 
     switch (cfg->mode)
@@ -189,7 +182,7 @@ static rt_err_t can_cfg(struct rt_can_device *can_dev, struct can_configure *cfg
     flexcan_timing_config_t timing_config;
     rt_memset(&timing_config, 0, sizeof(flexcan_timing_config_t));
 
-    if(FLEXCAN_CalculateImprovedTimingValues(can->base, config.baudRate, CLOCK_GetFlexcanClkFreq(can->instance), &timing_config))
+    if (FLEXCAN_CalculateImprovedTimingValues(can->base, config.baudRate, CLOCK_GetFlexcanClkFreq(can->instance), &timing_config))
     {
         /* Update the improved timing configuration*/
         rt_memcpy(&(config.timingConfig), &timing_config, sizeof(flexcan_timing_config_t));
@@ -234,14 +227,13 @@ static rt_err_t can_cfg(struct rt_can_device *can_dev, struct can_configure *cfg
     return res;
 }
 
-
 static rt_err_t can_control(struct rt_can_device *can_dev, int cmd, void *arg)
 {
     struct imxrt_can *can;
     rt_uint32_t argval, mask;
     rt_uint32_t res = RT_EOK;
     flexcan_rx_mb_config_t mbConfig;
-    struct rt_can_filter_config  *cfg;
+    struct rt_can_filter_config *cfg;
     struct rt_can_filter_item *item;
     rt_uint32_t count, idx, pending_mask;
     rt_uint8_t i, index;
@@ -254,7 +246,7 @@ static rt_err_t can_control(struct rt_can_device *can_dev, int cmd, void *arg)
     switch (cmd)
     {
     case RT_DEVICE_CTRL_SET_INT:
-        argval = (rt_uint32_t) arg;
+        argval = (rt_uint32_t)arg;
         if (argval == RT_DEVICE_FLAG_INT_RX)
         {
             mask = kFLEXCAN_RxWarningInterruptEnable;
@@ -419,39 +411,39 @@ static rt_err_t can_control(struct rt_can_device *can_dev, int cmd, void *arg)
             /* RX MB index from 1 to RX_MB_COUNT, hdr index maps to RX MB. */
             FLEXCAN_SetRxIndividualMask(can->base, index + 1, mask);
             FLEXCAN_SetRxMbConfig(can->base, index + 1, &mbConfig, true);
-            can->filter_mask |= (1U << index);
+            can->filter_mask |= 1U << index;
         }
 
         break;
 
     case RT_CAN_CMD_SET_BAUD:
+    {
+        struct can_configure *cfg = (struct can_configure *)arg;
+        if (cfg != RT_NULL)
         {
-            struct can_configure *cfg = (struct can_configure *)arg;
-            if (cfg != RT_NULL)
-            {
-                can->can_dev.config = *cfg;
-                can_cfg(can_dev, cfg);
-                res = RT_EOK;
-            }
-            else
-            {
-                res = -RT_ERROR;
-            }
-            break;
+            can->can_dev.config = *cfg;
+            can_cfg(can_dev, cfg);
+            res = RT_EOK;
         }
+        else
+        {
+            res = -RT_ERROR;
+        }
+        break;
+    }
     case RT_CAN_CMD_SET_MODE:
-        res = -RT_ERROR;
+        res = -RT_ENOSYS;
         break;
 
     case RT_CAN_CMD_SET_PRIV:
-        res = -RT_ERROR;
+        res = -RT_ENOSYS;
         break;
     case RT_CAN_CMD_GET_STATUS:
         FLEXCAN_GetBusErrCount(can->base, (rt_uint8_t *)(&can->can_dev.status.snderrcnt), (rt_uint8_t *)(&can->can_dev.status.rcverrcnt));
         rt_memcpy(arg, &can->can_dev.status, sizeof(can->can_dev.status));
         break;
     default:
-        res = -RT_ERROR;
+        res = -RT_ENOSYS;
         break;
     }
 
@@ -470,11 +462,16 @@ static rt_ssize_t can_send(struct rt_can_device *can_dev, const void *buf, rt_ui
     RT_ASSERT(buf != RT_NULL);
 
     can = (struct imxrt_can *)can_dev->parent.user_data;
-    msg = (struct rt_can_msg *) buf;
+    msg = (struct rt_can_msg *)buf;
 
     RT_ASSERT(can != RT_NULL);
     RT_ASSERT(msg != RT_NULL);
 
+    /* The SDK-private MB idle state is 0; do not reset an active TX mailbox. */
+    if (can->handle.mbState[boxno] != (uint8_t)0U)
+    {
+        return -RT_EBUSY;
+    }
     FLEXCAN_SetTxMbConfig(can->base, boxno, true);
 
     if (RT_CAN_STDID == msg->ide)
@@ -522,6 +519,9 @@ static rt_ssize_t can_send(struct rt_can_device *can_dev, const void *buf, rt_ui
     case kStatus_FLEXCAN_TxBusy:
         ret = -RT_EBUSY;
         break;
+    default:
+        ret = -RT_ERROR;
+        break;
     }
 
     return (rt_ssize_t)ret;
@@ -536,7 +536,7 @@ static rt_ssize_t can_recv(struct rt_can_device *can_dev, void *buf, rt_uint32_t
     RT_ASSERT(can_dev != RT_NULL);
 
     can = (struct imxrt_can *)can_dev->parent.user_data;
-    pmsg = (struct rt_can_msg *) buf;
+    pmsg = (struct rt_can_msg *)buf;
     RT_ASSERT(can != RT_NULL);
 
     if (boxno < 1U || boxno > RX_MB_COUNT)
@@ -565,7 +565,7 @@ static rt_ssize_t can_recv(struct rt_can_device *can_dev, void *buf, rt_uint32_t
     {
         pmsg->rtr = RT_CAN_RTR;
     }
-    pmsg->hdr_index = index;      /* one hdr filter per MB */
+    pmsg->hdr_index = index; /* one hdr filter per MB */
     pmsg->len = frame[index].length;
     pmsg->data[0] = frame[index].dataByte0;
     pmsg->data[1] = frame[index].dataByte1;
@@ -579,16 +579,13 @@ static rt_ssize_t can_recv(struct rt_can_device *can_dev, void *buf, rt_uint32_t
     return 0;
 }
 
-
-
-static struct rt_can_ops imxrt_can_ops =
-{
-    .configure    = can_cfg,
-    .control      = can_control,
-    .sendmsg      = can_send,
-    .recvmsg      = can_recv,
+static struct rt_can_ops imxrt_can_ops = {
+    .configure = can_cfg,
+    .control = can_control,
+    .sendmsg = can_send,
+    .recvmsg = can_recv,
+    .nonblocking_supported = RT_TRUE,
 };
-
 
 int rt_hw_can_init(void)
 {
@@ -601,7 +598,7 @@ int rt_hw_can_init(void)
     config.sndboxnumber = 1;
     config.msgboxsz = RX_MB_COUNT;
 #ifdef RT_CAN_USING_HDR
-    config.maxhdr = RX_MB_COUNT;          /* filter count,one filter per MB */
+    config.maxhdr = RX_MB_COUNT; /* filter count,one filter per MB */
 #endif
 
     for (i = 0; i < sizeof(flexcans) / sizeof(flexcans[0]); i++)

@@ -27,7 +27,8 @@
 #endif
 
 #define RX_MB_COUNT 32
-static flexcan_frame_t frame[RX_MB_COUNT];    /* one frame buffer per RX MB */
+static flexcan_frame_t frame[RX_MB_COUNT]; /* one frame buffer per RX MB */
+static rt_uint32_t filter_mask = 0;
 
 #if defined(SOC_IMXRT1170_SERIES) || defined(SOC_IMXRT1180_SERIES)
 #define USE_IMPROVED_TIMING_CONFIG (1U)
@@ -133,12 +134,8 @@ static void flexcan_callback(CAN_Type *base, flexcan_handle_t *handle, status_t 
         break;
 
     case kStatus_FLEXCAN_WakeUp:
-
     case kStatus_FLEXCAN_ErrorStatus:
-        if ((result >= 47) && (result <= 63))
-        {
-            rt_hw_can_isr(&can->can_dev, RT_CAN_EVENT_TX_FAIL | (63 - result) << 8);
-        }
+        /* Error-status result is controller-wide, not a mailbox terminal index. */
         break;
 
     case kStatus_FLEXCAN_TxSwitchToRx:
@@ -228,8 +225,8 @@ static rt_err_t can_cfg(struct rt_can_device *can_dev, struct can_configure *cfg
 
     FLEXCAN_GetDefaultConfig(&config);
     config.baudRate = cfg->baud_rate;
-    config.maxMbNum = 64;               /* all series have 64 MB */
-    config.enableIndividMask = true;    /* one filter per MB */
+    config.maxMbNum = 64;            /* all series have 64 MB */
+    config.enableIndividMask = true; /* one filter per MB */
     switch (cfg->mode)
     {
     case RT_CAN_MODE_NORMAL:
@@ -262,26 +259,17 @@ static rt_err_t can_cfg(struct rt_can_device *can_dev, struct can_configure *cfg
     FLEXCAN_Init(can->base, &config, GetCanSrcFreq(can->base));
     can->filter_mask = 0;
     FLEXCAN_TransferCreateHandle(can->base, &can->handle, flexcan_callback, can);
-#ifdef RT_CAN_USING_HDR
-    if (!can_restore_filters(can_dev, can))
-#endif
-    {
-        /* init RX_MB_COUNT RX MB to default status */
-        mbConfig.format = kFLEXCAN_FrameFormatStandard; /* standard ID */
-        mbConfig.type = kFLEXCAN_FrameTypeData;         /* data frame */
-        mbConfig.id = FLEXCAN_ID_STD(0);                /* default ID is 0 */
-        for (i = 0; i < RX_MB_COUNT; i++)
-        {
-            /* the used MB index from 1 to RX_MB_COUNT */
-            mailbox = i + 1;
-            /* all ID bit in the filter is "don't care" */
-            FLEXCAN_SetRxIndividualMask(can->base, mailbox, FLEXCAN_RX_MB_STD_MASK(0, 0, 0));
-            FLEXCAN_SetRxMbConfig(can->base, mailbox, &mbConfig, true);
-        }
-    }
-
+    /* init RX_MB_COUNT RX MB to default status */
+    mbConfig.format = kFLEXCAN_FrameFormatStandard; /* standard ID */
+    mbConfig.type = kFLEXCAN_FrameTypeData;         /* data frame */
+    mbConfig.id = FLEXCAN_ID_STD(0);                /* default ID is 0 */
     for (i = 0; i < RX_MB_COUNT; i++)
     {
+        /* the used MB index from 1 to RX_MB_COUNT */
+        mailbox = i + 1;
+        /* all ID bit in the filter is "don't care" */
+        FLEXCAN_SetRxIndividualMask(can->base, mailbox, FLEXCAN_RX_MB_STD_MASK(0, 0, 0));
+        FLEXCAN_SetRxMbConfig(can->base, mailbox, &mbConfig, true);
         /* one frame buffer per MB */
         mailbox = i + 1;
         rxXfer.frame = &frame[i];
@@ -466,11 +454,19 @@ static rt_err_t can_control(struct rt_can_device *can_dev, int cmd, void *arg)
                         break;
                     }
                 }
-                item->hdr_bank = index;
             }
             else /* use user specified hdr_bank */
             {
-                index = (rt_uint8_t)item->hdr_bank;
+                if (filter_mask & (1U << item->hdr_bank))
+                {
+                    res = -RT_ERROR;
+                    LOG_E("%s hdr%d filter already set!\n", can->name, item->hdr_bank);
+                    break;
+                }
+                else
+                {
+                    index = item->hdr_bank;
+                }
             }
 
             /* RX MB index from 1 to RX_MB_COUNT, hdr index maps to RX MB. */
@@ -482,21 +478,21 @@ static rt_err_t can_control(struct rt_can_device *can_dev, int cmd, void *arg)
         break;
 
     case RT_CAN_CMD_SET_BAUD:
-        res = -RT_ERROR;
+        res = -RT_ENOSYS;
         break;
     case RT_CAN_CMD_SET_MODE:
-        res = -RT_ERROR;
+        res = -RT_ENOSYS;
         break;
 
     case RT_CAN_CMD_SET_PRIV:
-        res = -RT_ERROR;
+        res = -RT_ENOSYS;
         break;
     case RT_CAN_CMD_GET_STATUS:
         FLEXCAN_GetBusErrCount(can->base, (rt_uint8_t *)(&can->can_dev.status.snderrcnt), (rt_uint8_t *)(&can->can_dev.status.rcverrcnt));
         rt_memcpy(arg, &can->can_dev.status, sizeof(can->can_dev.status));
         break;
     default:
-        res = -RT_ERROR;
+        res = -RT_ENOSYS;
         break;
     }
 
@@ -522,6 +518,11 @@ static rt_ssize_t can_send(struct rt_can_device *can_dev, const void *buf, rt_ui
 
     /* use the last 16 MB to send msg */
     sendMB = 63 - boxno;
+    /* The SDK-private MB idle state is 0; it is not exported by fsl_flexcan.h. */
+    if (can->handle.mbState[sendMB] != (uint8_t)0U)
+    {
+        return -RT_EBUSY;
+    }
     FLEXCAN_SetTxMbConfig(can->base, sendMB, true);
 
     if (RT_CAN_STDID == msg->ide)
@@ -569,6 +570,9 @@ static rt_ssize_t can_send(struct rt_can_device *can_dev, const void *buf, rt_ui
     case kStatus_FLEXCAN_TxBusy:
         ret = -RT_EBUSY;
         break;
+    default:
+        ret = -RT_ERROR;
+        break;
     }
 
     return (rt_ssize_t)ret;
@@ -612,7 +616,7 @@ static rt_ssize_t can_recv(struct rt_can_device *can_dev, void *buf, rt_uint32_t
     {
         pmsg->rtr = RT_CAN_RTR;
     }
-    pmsg->hdr_index = index;      /* one hdr filter per MB */
+    pmsg->hdr_index = index; /* one hdr filter per MB */
     pmsg->len = frame[index].length;
     pmsg->data[0] = frame[index].dataByte0;
     pmsg->data[1] = frame[index].dataByte1;
@@ -631,6 +635,7 @@ static struct rt_can_ops imxrt_can_ops = {
     .control = can_control,
     .sendmsg = can_send,
     .recvmsg = can_recv,
+    .nonblocking_supported = RT_TRUE,
 };
 
 int rt_hw_can_init(void)
@@ -641,10 +646,10 @@ int rt_hw_can_init(void)
 
     config.privmode = 0;
     config.ticks = 50;
-    config.sndboxnumber = 16;             /* send Mailbox count */
-    config.msgboxsz = RX_MB_COUNT;        /* RX msg buffer count */
+    config.sndboxnumber = 16;      /* send Mailbox count */
+    config.msgboxsz = RX_MB_COUNT; /* RX msg buffer count */
 #ifdef RT_CAN_USING_HDR
-    config.maxhdr = RX_MB_COUNT;          /* filter count,one filter per MB */
+    config.maxhdr = RX_MB_COUNT; /* filter count,one filter per MB */
 #endif
 
     for (i = 0; i < sizeof(flexcans) / sizeof(flexcans[0]); i++)
