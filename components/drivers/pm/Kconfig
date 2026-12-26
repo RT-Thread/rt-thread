@@ -11,6 +11,11 @@ config RT_USING_PM
             bool "PM using custom pm config"
             default n
 
+        config PM_USING_CLOCK_TIME
+            bool "PM using continuous clock_time source/event"
+            depends on RT_USING_CLOCK_TIME
+            default n
+
         config PM_ENABLE_DEBUG
             bool "PM Enable Debug"
             default n

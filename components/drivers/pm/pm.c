@@ -12,6 +12,7 @@
  * 2020-11-27     zhangsz      update pm 2.0
  * 2024-07-04     wdfk-prog    The device is registered and uninstalled by linked list
  * 2026-06-12     GuEe-GUI     port DVFS support
+ * 2026-12-19     flespark     add clock_time binder
  */
 
 #include <rthw.h>
@@ -19,6 +20,9 @@
 #include <drivers/pm.h>
 #ifdef RT_USING_DVFS
 #include <drivers/dvfs.h>
+#endif
+#ifdef PM_USING_CLOCK_TIME
+#include <drivers/clock_time.h>
 #endif
 #include <stdlib.h>
 
@@ -79,6 +83,7 @@ rt_weak void rt_pm_exit_critical(rt_uint32_t ctx, rt_uint8_t sleep_mode)
     rt_hw_interrupt_enable(ctx);
 }
 
+#ifndef PM_USING_CLOCK_TIME
 /* lptimer start */
 static void pm_lptimer_start(struct rt_pm *pm, uint32_t timeout)
 {
@@ -101,6 +106,7 @@ static rt_tick_t pm_lptimer_get_timeout(struct rt_pm *pm)
 
     return RT_TICK_MAX;
 }
+#endif /* PM_USING_CLOCK_TIME */
 
 /* enter sleep mode */
 static void pm_sleep(struct rt_pm *pm, uint8_t sleep_mode)
@@ -310,6 +316,119 @@ static rt_bool_t _pm_device_check_idle(void)
     return RT_TRUE;
 }
 
+#ifdef PM_USING_CLOCK_TIME
+
+rt_err_t rt_pm_clock_time_register(struct rt_clock_time_device *dev)
+{
+    rt_bool_t bound = RT_FALSE;
+    rt_base_t level;
+
+    if (dev == RT_NULL || dev->ops == RT_NULL)
+    {
+        return -RT_EINVAL;
+    }
+
+    level = rt_hw_interrupt_disable();
+    if ((dev->caps & (RT_CLOCK_TIME_CAP_SOURCE | RT_CLOCK_TIME_CAP_CONTINUOUS)) ==
+            (RT_CLOCK_TIME_CAP_SOURCE | RT_CLOCK_TIME_CAP_CONTINUOUS) &&
+        dev->ops->get_counter != RT_NULL && dev->ops->get_freq != RT_NULL &&
+        dev->sleep_alive_mask != 0)
+    {
+        _pm.clock_source = dev;
+        _pm.clock_subtick_rem = 0;
+        _pm.clock_last_cnt = 0;
+        _pm.clock_last_tick = 0;
+        _pm.clock_last_valid = RT_FALSE;
+        bound = RT_TRUE;
+    }
+    if ((dev->caps & RT_CLOCK_TIME_CAP_EVENT) &&
+        dev->ops->set_timeout != RT_NULL && dev->ops->get_freq != RT_NULL &&
+        dev->wakeup_mask != 0)
+    {
+        _pm.clock_event = dev;
+        bound = RT_TRUE;
+    }
+    rt_hw_interrupt_enable(level);
+
+    return bound ? RT_EOK : -RT_EINVAL;
+}
+
+static rt_bool_t _pm_can_use_clock_time(struct rt_pm *pm, rt_uint8_t mode)
+{
+    RT_ASSERT(PM_SLEEP_MODE_MAX <= 8);
+
+    if (mode >= PM_SLEEP_MODE_MAX)
+    {
+        return RT_FALSE;
+    }
+    if (pm->clock_source == RT_NULL || pm->clock_event == RT_NULL)
+    {
+        return RT_FALSE;
+    }
+    if ((pm->clock_source->sleep_alive_mask & (1U << mode)) == 0)
+    {
+        return RT_FALSE;
+    }
+    if ((pm->clock_event->wakeup_mask & (1U << mode)) == 0)
+    {
+        return RT_FALSE;
+    }
+    return RT_TRUE;
+}
+
+static rt_tick_t _pm_clock_time_calc_ticks(struct rt_pm *pm, rt_uint64_t delta_cnt)
+{
+    rt_uint64_t freq = pm->clock_source->ops->get_freq(pm->clock_source);
+    rt_uint64_t sec;
+    rt_uint64_t rem_cnt;
+    rt_uint64_t acc;
+    rt_uint64_t ticks;
+
+    if (freq == 0 || delta_cnt == 0)
+    {
+        return 0;
+    }
+
+    sec = delta_cnt / freq;
+    rem_cnt = delta_cnt % freq;
+
+    acc = rem_cnt * RT_TICK_PER_SECOND + pm->clock_subtick_rem;
+    ticks = sec * RT_TICK_PER_SECOND + (acc / freq);
+    pm->clock_subtick_rem = acc % freq;
+
+    return (ticks > RT_TICK_MAX) ? RT_TICK_MAX : (rt_tick_t)ticks;
+}
+
+static rt_bool_t _pm_clock_time_arm_event(struct rt_pm *pm, rt_tick_t ticks)
+{
+    rt_uint64_t freq = pm->clock_event->ops->get_freq(pm->clock_event);
+    rt_uint64_t sec;
+    rt_uint64_t rem_cnt;
+    rt_uint64_t delta_cnt;
+    rt_err_t res;
+
+    if (freq == 0 || ticks == 0)
+    {
+        return RT_FALSE;
+    }
+
+    sec = ticks / RT_TICK_PER_SECOND;
+    rem_cnt = ticks % RT_TICK_PER_SECOND;
+    delta_cnt = sec * freq + (rem_cnt * freq) / RT_TICK_PER_SECOND;
+    if (delta_cnt == 0)
+    {
+        return RT_FALSE;
+    }
+    if (pm->clock_event->max_delta != 0 && delta_cnt > pm->clock_event->max_delta)
+    {
+        delta_cnt = pm->clock_event->max_delta;
+    }
+    res = pm->clock_event->ops->set_timeout(pm->clock_event, delta_cnt);
+    return (res == RT_EOK);
+}
+
+#endif /* PM_USING_CLOCK_TIME */
+
 /**
  * @brief  Get the next system wake-up time
  * @note   When used by default, it goes into STANDBY mode and sleeps forever. tickless external rewriting is required
@@ -390,9 +509,19 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
 {
     rt_tick_t timeout_tick = 0, delta_tick = 0;
     rt_base_t level = 0;
+    rt_base_t critical_level;
     uint8_t sleep_mode = PM_SLEEP_MODE_DEEP;
     rt_uint8_t suspend_mode;
 
+    /*
+     * Lock the scheduler outside rt_pm_enter_critical() so nested critical
+     * sections unwind in strict LIFO order (including SMP rt_cpus_lock/unlock
+     * under RT_DEBUGING_CRITICAL). Disabling IRQs alone does not stop
+     * rt_tick_increase_tick() from calling rt_schedule(), mutating
+     * current_thread, or switching threads before devices are resumed and
+     * IRQs are re-enabled.
+     */
+    critical_level = rt_enter_critical();
     level = rt_pm_enter_critical(pm->sleep_mode);
 
     /* judge sleep mode from module request */
@@ -410,8 +539,10 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
 
     if (_pm.sleep_mode == PM_SLEEP_MODE_NONE)
     {
+#ifdef PM_USING_CLOCK_TIME
+        pm->clock_last_valid = RT_FALSE;
+#endif
         pm_sleep(pm, PM_SLEEP_MODE_NONE);
-        rt_pm_exit_critical(level, pm->sleep_mode);
     }
     else
     {
@@ -438,13 +569,78 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
             {
                 pm->sleep_mode = PM_SUSPEND_SLEEP_MODE;
             }
+#ifdef PM_USING_CLOCK_TIME
+            pm->clock_last_valid = RT_FALSE;
+#endif
             pm->ops->sleep(pm, pm->sleep_mode); /* suspend failed */
             rt_pm_exit_critical(level, pm->sleep_mode);
+            rt_exit_critical_safe(critical_level);
             return;
         }
 #else
         _pm_device_suspend(suspend_mode);
 #endif
+
+#ifdef PM_USING_CLOCK_TIME
+        rt_bool_t use_clock_time = _pm_can_use_clock_time(pm, pm->sleep_mode);
+        rt_uint64_t enter_cnt = 0;
+        rt_bool_t event_armed = RT_FALSE;
+
+        if (use_clock_time)
+        {
+            timeout_tick = pm_timer_next_timeout_tick(pm->sleep_mode);
+            timeout_tick = timeout_tick - rt_tick_get();
+
+            /* Judge sleep_mode from threshold time */
+            pm->sleep_mode = pm_get_sleep_threshold_mode(pm->sleep_mode, timeout_tick);
+            use_clock_time = _pm_can_use_clock_time(pm, pm->sleep_mode);
+        }
+
+        if (use_clock_time)
+        {
+            /*
+             * Reuse the last wake-up counter if rt_tick has not moved since
+             * the previous tickless exit so sub-tick active windows are
+             * accumulated instead of lost when SysTick is reset on wake-up.
+             */
+            if (pm->clock_last_valid && rt_tick_get() == pm->clock_last_tick)
+            {
+                enter_cnt = pm->clock_last_cnt;
+            }
+            else
+            {
+                enter_cnt = pm->clock_source->ops->get_counter(pm->clock_source);
+            }
+            event_armed = _pm_clock_time_arm_event(pm, timeout_tick);
+        }
+        else
+        {
+            pm->clock_last_valid = RT_FALSE;
+        }
+
+        if (!use_clock_time || event_armed)
+        {
+            pm_sleep(pm, pm->sleep_mode);
+        }
+
+        /* wake up from lower power state */
+        if (use_clock_time && event_armed)
+        {
+            rt_uint64_t exit_cnt = pm->clock_source->ops->get_counter(pm->clock_source);
+            if (pm->clock_event->ops->cancel_timeout != RT_NULL)
+            {
+                pm->clock_event->ops->cancel_timeout(pm->clock_event);
+            }
+            delta_tick = _pm_clock_time_calc_ticks(pm, exit_cnt - enter_cnt);
+            if (delta_tick)
+            {
+                rt_tick_increase_tick(delta_tick);
+            }
+            pm->clock_last_cnt = exit_cnt;
+            pm->clock_last_tick = rt_tick_get();
+            pm->clock_last_valid = RT_TRUE;
+        }
+#else
         /* Tickless*/
         if (pm->timer_mask & (0x01 << pm->sleep_mode))
         {
@@ -470,20 +666,20 @@ static void _pm_change_sleep_mode(struct rt_pm *pm)
             pm_lptimer_stop(pm);
             if (delta_tick)
             {
-                rt_interrupt_enter();
                 rt_tick_increase_tick(delta_tick);
-                rt_interrupt_leave();
             }
         }
+#endif /* PM_USING_CLOCK_TIME */
 
         /* resume all device */
         _pm_device_resume(suspend_mode);
 
         if (_pm_notify.notify)
             _pm_notify.notify(RT_PM_EXIT_SLEEP, suspend_mode, _pm_notify.data);
-
-        rt_pm_exit_critical(level, pm->sleep_mode);
     }
+
+    rt_pm_exit_critical(level, pm->sleep_mode);
+    rt_exit_critical_safe(critical_level);
 }
 
 /**

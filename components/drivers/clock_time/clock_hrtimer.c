@@ -61,15 +61,16 @@ rt_weak unsigned long rt_clock_hrtimer_getfrq(void)
 
 static rt_tick_t _hrtimer_cnt_to_tick(unsigned long cnt)
 {
-    rt_uint64_t res = rt_clock_hrtimer_getres();
     rt_uint64_t ns;
+    rt_uint64_t freq;
 
-    if (res == 0)
+    freq = (rt_uint64_t)rt_clock_hrtimer_getfrq();
+    if (freq == 0)
     {
         return 0;
     }
 
-    ns = ((rt_uint64_t)cnt * res) / RT_CLOCK_TIME_RESMUL;
+    ns = rt_clock_time_cycles_to_ns((rt_uint64_t)cnt, freq);
     if (ns == 0)
     {
         return 1;

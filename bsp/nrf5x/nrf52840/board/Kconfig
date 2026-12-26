@@ -385,6 +385,19 @@ menu "On-chip Peripheral Drivers"
 
         endif
 
+    config BSP_USING_CLOCK_TIME
+        bool "Enable Clock Time"
+        select RT_USING_CLOCK_TIME
+        default n
+
+    config BSP_USING_PM
+        bool "Enable PM(Power Manager)"
+        select RT_USING_PM
+        select RT_USING_CLOCK_TIME
+        select BSP_USING_CLOCK_TIME
+        select PM_USING_CLOCK_TIME
+        default n
+
     menuconfig BSP_USING_PWM
         bool "Enable PWM"
         select RT_USING_PWM
@@ -756,6 +769,15 @@ if BSP_USING_ONCHIP_RTC
         int
         range 0 2
         default 2
+endif
+
+if BSP_USING_CLOCK_TIME
+    config NRFX_RTC_ENABLED
+    int
+    default 1
+    config NRFX_RTC1_ENABLED
+    int
+    default 1
 endif
 
 endmenu
