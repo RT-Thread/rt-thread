@@ -135,4 +135,76 @@ config BSP_USING_CAN1
     select BSP_USING_CAN
     default n
 
+config BSP_USING_SPI
+    bool
+    select RT_USING_SPI
+    select RT_USING_PIN
+    select RT_USING_MUTEX
+
+config BSP_USING_SPI0
+    bool "Enable SPI0 on PB.0-PB.5 (boot NAND)"
+    select BSP_USING_SPI
+    default n
+
+config BSP_USING_W25N01GV
+    bool "Register the W25N01GV boot NAND as MTD"
+    depends on BSP_USING_SPI0
+    select RT_USING_MTD_NAND
+    default n
+
+config BSP_W25N01GV_FIRST_BLOCK
+    int "First reserved NAND block (0 keeps the device read-only)"
+    depends on BSP_USING_W25N01GV
+    range 0 1023
+    default 0
+    help
+        Reserve a dedicated range in the bootloader partition map before
+        enabling writes. Block indices are absolute, in units of 128 KiB.
+
+config BSP_W25N01GV_LAST_BLOCK
+    int "Last writable NAND block (inclusive)"
+    depends on BSP_USING_W25N01GV && BSP_W25N01GV_FIRST_BLOCK > 0
+    range BSP_W25N01GV_FIRST_BLOCK 1023
+    default BSP_W25N01GV_FIRST_BLOCK
+
+config BSP_W25N01GV_WRITE
+    bool "Allow erase and program in the reserved NAND range"
+    depends on BSP_USING_W25N01GV && BSP_W25N01GV_FIRST_BLOCK > 0
+    default n
+    help
+        Explicitly allow programming and erasing only the reserved blocks.
+        Selecting a block range alone leaves the MTD device read-only.
+
+config BSP_USING_SPI1
+    bool "Enable SPI1 on PB.8-PB.11"
+    depends on !BSP_USING_UART5 && !BSP_USING_UART6
+    select BSP_USING_SPI
+    default n
+
+config BSP_USING_SDMC1
+    bool "Enable SDMC1 TF card on PC.0-PC.5"
+    select RT_USING_SDIO
+    select RT_USING_SEMAPHORE
+    select RT_USING_MUTEX
+    default n
+    help
+        Insert the card before boot. The host uses its internal DMA engine
+        and supports standard-speed SD cards in 1-bit and 4-bit mode.
+
+config BSP_SPI_RX_DMA
+    bool "Use GPDMA for large SPI reads"
+    depends on BSP_USING_SPI
+    default n
+    help
+        Reserve GPDMA channel 0 for SPI0 and channel 1 for SPI1 when
+        the corresponding bus is enabled. Short transfers use the FIFO.
+
+config BSP_SPI_TX_DMA
+    bool "Use GPDMA for large SPI writes"
+    depends on BSP_USING_SPI
+    default n
+    help
+        Use the same per-bus DMA channel as RX for transmit-only messages.
+        Full-duplex exchanges and short tails use the FIFO.
+
 endmenu

@@ -59,6 +59,25 @@ void aic_pinmux_init(void)
     AIC_PINMUX_UART_PIN(5, 8, AIC_GPIO_PIN_PULL_NONE);
     AIC_PINMUX_UART_PIN(5, 9, AIC_GPIO_PIN_PULL_UP);
 #endif
+#ifdef BSP_USING_SDMC1
+    /* TF card CLK, CMD and DAT[3:0]. Probe once at boot. */
+    for (int pin = 0; pin <= 5; pin++)
+    {
+        mux_pin(2, pin, 2, AIC_GPIO_PIN_PULL_UP);
+    }
+#endif
+#ifdef BSP_USING_SPI0
+    for (int pin = 0; pin <= 5; pin++)
+    {
+        mux_pin(1, pin, 3, AIC_GPIO_PIN_PULL_UP);
+    }
+#endif
+#ifdef BSP_USING_SPI1
+    for (int pin = 8; pin <= 11; pin++)
+    {
+        mux_pin(1, pin, 3, AIC_GPIO_PIN_PULL_UP);
+    }
+#endif
 #ifdef BSP_USING_CAN0
     mux_pin(4, 16, 4, AIC_GPIO_PIN_PULL_NONE);
     mux_pin(4, 17, 4, AIC_GPIO_PIN_PULL_NONE);

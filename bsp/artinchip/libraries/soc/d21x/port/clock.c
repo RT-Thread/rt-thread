@@ -70,6 +70,53 @@ static void aic_uart_clock_enable(rt_uint32_t index)
 }
 #endif
 
+/* D21x User Manual 7.1.5.3. PLL_FRA0 also drives DDR. Read the loader's
+ * factors without retuning the PLL, including the OSC24M bypass case. */
+static rt_uint64_t aic_pll_fra0_rate(void)
+{
+    rt_uint32_t pll = aic_read32(AIC_CMU_BASE + AIC_CMU_PLL_FRA0_GEN);
+    rt_uint32_t frac = aic_read32(AIC_CMU_BASE + AIC_CMU_PLL_FRA0_CFG);
+    rt_uint32_t div = (pll & 1U) + 1;
+    rt_uint64_t rate = 24000000ULL;
+
+    if (!(pll & AIC_CMU_PLL_OUT))
+    {
+        return rate;
+    }
+    if (pll & AIC_CMU_PLL_USE_M)
+    {
+        div *= ((pll >> 4) & 3U) + 1;
+    }
+    rate *= ((pll >> 8) & 0xffU) + 1;
+    if (frac & AIC_CMU_FRAC_EN)
+    {
+        rate += 24000000ULL * (frac & AIC_CMU_FRAC_MASK) / AIC_CMU_FRAC_MASK;
+    }
+    return (rate + div - 1) / div;
+}
+
+/* QSPI and SDMC have a five-bit linear divider. Round up so the device
+ * clock never exceeds the requested limit. Return zero if unreachable. */
+rt_uint32_t aic_storage_clock_enable(rt_uint32_t reg, rt_uint32_t max_hz)
+{
+    rt_ubase_t addr = AIC_CMU_BASE + reg;
+    rt_uint64_t rate = aic_pll_fra0_rate();
+    rt_uint64_t div;
+
+    if (!max_hz)
+    {
+        return 0;
+    }
+    div = (rate + max_hz - 1) / max_hz;
+    if (div > 32)
+    {
+        return 0;
+    }
+    aic_write32(addr, (aic_read32(addr) & ~0x1fU) | (div - 1));
+    aic_cmu_enable(addr, AIC_CMU_BUS_GATE | AIC_CMU_MODULE_GATE);
+    return (rate + div - 1) / div;
+}
+
 void aic_clock_init(void)
 {
 #ifdef BSP_USING_UART0
@@ -130,6 +177,10 @@ void aic_clock_init(void)
 #endif
 #ifdef BSP_USING_CAN1
     aic_cmu_enable(AIC_CMU_BASE + AIC_CMU_CAN_REG(1), AIC_CMU_BUS_GATE);
+#endif
+
+#if defined(BSP_SPI_RX_DMA) || defined(BSP_SPI_TX_DMA)
+    aic_cmu_enable(AIC_CMU_BASE + AIC_CMU_DMA_REG, AIC_CMU_BUS_GATE);
 #endif
 
     /* GPIO gates the pin controller used by the pin device and pinmux. */

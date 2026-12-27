@@ -31,6 +31,19 @@
 
 #define AIC_CMU_CAN_REG(n) (0x980U + (n) * 4U)
 
+#define AIC_CMU_PLL_FRA0_GEN 0x020U
+#define AIC_CMU_PLL_FRA0_CFG 0x060U
+#define AIC_CMU_PLL_OUT      (1U << 20)
+#define AIC_CMU_PLL_USE_M    (1U << 19)
+#define AIC_CMU_FRAC_EN      (1U << 20)
+#define AIC_CMU_FRAC_MASK    0x1ffffU
+
+#define AIC_CMU_QSPI_REG(n) (0x460U + (n) * 4U)
+
+#define AIC_CMU_SDMC1_REG 0x474U
+
+#define AIC_CMU_DMA_REG 0x410U
+
 /* Common gate and reset bits in peripheral control registers. */
 #define AIC_CMU_BUS_GATE    (1U << 12)
 #define AIC_CMU_MODULE_GATE (1U << 8)

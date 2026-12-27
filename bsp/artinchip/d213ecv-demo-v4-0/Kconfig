@@ -4,8 +4,15 @@ BSP_DIR := .
 RTT_DIR := ../../..
 PKGS_DIR := packages
 
+# Set the board default before the generic SDIO default. RV64 card
+# enumeration and partition probing exceed the 2 KiB idle stack.
+config RT_MMCSD_STACK_SIZE
+    int
+    default 4096 if BSP_USING_SDMC1
+    range 4096 2147483647 if BSP_USING_SDMC1
+
 source "$(RTT_DIR)/Kconfig"
-osource "$(PKGS_DIR)/Kconfig"
+osource "$PKGS_DIR/Kconfig"
 orsource "libraries/Kconfig"
 orsource "../libraries/Kconfig"
 rsource "board/Kconfig"

@@ -4,6 +4,7 @@ import subprocess
 
 ARCH = 'risc-v'
 CPU = 'c906'
+VENDOR = 't-head'
 CROSS_TOOL = 'gcc'
 PLATFORM = 'gcc'
 EXEC_PATH = os.getenv('RTT_EXEC_PATH') or ''

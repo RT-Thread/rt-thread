@@ -43,6 +43,7 @@ struct aic_device_resource
 
 void aic_soc_init(void);
 void aic_clock_init(void);
+rt_uint32_t aic_storage_clock_enable(rt_uint32_t reg, rt_uint32_t max_hz);
 void aic_interrupt_init(void);
 
 /* Order device accesses. The loader must leave MMIO non-cacheable. */
