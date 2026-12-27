@@ -12,9 +12,11 @@
 #endif
 
 /**
- * This function attach a driver to bus
+ * @brief Register a driver with the bus specified in its bus member.
  *
- * @param drv the driver to be attached
+ * @param drv The driver to register.
+ * @retval RT_EOK The driver was registered.
+ * @retval -RT_EINVAL The driver does not specify a bus.
  */
 rt_err_t rt_driver_register(rt_driver_t drv)
 {
@@ -38,9 +40,11 @@ rt_err_t rt_driver_register(rt_driver_t drv)
 RTM_EXPORT(rt_driver_register);
 
 /**
- * This function remove driver from system.
+ * @brief Unregister a driver from its bus.
  *
- * @param drv the driver to be removed
+ * @param drv A driver previously registered with a bus.
+ * @retval RT_EOK The driver was unregistered.
+ * @retval -RT_EBUSY The driver is still referenced by a device.
  */
 rt_err_t rt_driver_unregister(rt_driver_t drv)
 {
