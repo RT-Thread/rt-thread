@@ -4,6 +4,9 @@ src = ['board.c', 'pinmux.c']
 if GetDepend('BSP_USING_W25N01GV'):
     src += ['w25n01gv.c']
 
+if GetDepend('BSP_USING_GT911'):
+    src += ['gt911.c']
+
 group = DefineGroup('Board', src, depend=[''],
                     CPPPATH=[GetCurrentDir()])
 Return('group')

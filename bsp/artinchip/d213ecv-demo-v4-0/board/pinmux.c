@@ -59,6 +59,12 @@ void aic_pinmux_init(void)
     AIC_PINMUX_UART_PIN(5, 8, AIC_GPIO_PIN_PULL_NONE);
     AIC_PINMUX_UART_PIN(5, 9, AIC_GPIO_PIN_PULL_UP);
 #endif
+#ifdef BSP_USING_LVDS1
+    for (rt_uint32_t pin = 8; pin <= 17; pin++)
+    {
+        mux_pin(3, pin, 3, AIC_GPIO_PIN_PULL_NONE);
+    }
+#endif
 #ifdef BSP_USING_USBH1
     /* PU.2/PU.3 use GPIO bank O (14) in the D21x pin controller. */
     mux_pin(14, 2, 2, AIC_GPIO_PIN_PULL_NONE);
@@ -100,6 +106,9 @@ void aic_pinmux_init(void)
 #ifdef BSP_USING_CAN1
     mux_pin(4, 18, 4, AIC_GPIO_PIN_PULL_NONE);
     mux_pin(4, 19, 4, AIC_GPIO_PIN_PULL_NONE);
+#endif
+#ifdef BSP_USING_AUDIO
+    mux_pin(4, 11, 4, AIC_GPIO_PIN_PULL_NONE);
 #endif
 #ifdef BSP_USING_PWM
     mux_pin(2, 7, 7, AIC_GPIO_PIN_PULL_NONE);

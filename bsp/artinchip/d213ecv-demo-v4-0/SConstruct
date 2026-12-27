@@ -21,6 +21,11 @@ env['ASCOM'] = env['ASPPCOM']
 Export('RTT_ROOT', 'rtconfig')
 objs = PrepareBuilding(env, RTT_ROOT, has_libcpu=False)
 
+# LVGL exports RapidJSON's private stack.h ahead of the RISC-V header.
+if GetDepend('BSP_USING_LVGL'):
+    riscv_include = os.path.join(RTT_ROOT, 'libcpu', 'risc-v', 'common', 'include')
+    env.PrependUnique(CPPPATH=[riscv_include], delete_existing=True)
+
 # The dist project carries the shared SoC sources inside its own root.
 libraries = 'libraries' if os.path.isdir('libraries') else '../libraries'
 objs += SConscript(os.path.join(libraries, 'SConscript'),

@@ -38,6 +38,20 @@
 #define AIC_CMU_FRAC_EN      (1U << 20)
 #define AIC_CMU_FRAC_MASK    0x1ffffU
 
+#define AIC_CMU_AUDIO_REG      0x830U
+#define AIC_CMU_PLL_FRA1_GEN   0x024U
+#define AIC_CMU_PLL_FRA2_GEN   0x028U
+#define AIC_CMU_PLL_CFG_OFFSET 0x040U
+#define AIC_CMU_PLL_SDM_OFFSET 0x060U
+#define AIC_CMU_PLL_REG_GATE   (1U << 31)
+#define AIC_CMU_PLL_SYS_OUT    (1U << 18)
+#define AIC_CMU_PLL_LOCK       (1U << 17)
+#define AIC_CMU_PLL_ENABLE     (1U << 16)
+#define AIC_CMU_DISP_REG       0x220U
+#define AIC_CMU_LVDS_REG       0x884U
+#define AIC_CMU_GE_REG         0x8c4U
+#define AIC_CMU_DE_REG         0x8c0U
+
 #define AIC_CMU_QSPI_REG(n) (0x460U + (n) * 4U)
 
 #define AIC_CMU_SDMC1_REG 0x474U
