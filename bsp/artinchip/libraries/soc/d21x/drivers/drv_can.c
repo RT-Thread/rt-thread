@@ -17,6 +17,7 @@
 #define CAN_INTEN       0x10
 #define CAN_BTR0        0x18
 #define CAN_BTR1        0x1c
+#define CAN_ERRCODE     0x30
 #define CAN_RX_ERRORS   0x38
 #define CAN_TX_ERRORS   0x3c
 #define CAN_BUF(i)      (0x40 + 4 * (i))
@@ -38,6 +39,7 @@
 #define IRQ_TX          (1U << 1)
 #define IRQ_OVF         (1U << 3)
 #define IRQ_BUS_ERROR   (1U << 7)
+#define ERR_DIR_RX      (1U << 5)
 #define FRAME_RTR       (1U << 6)
 #define FRAME_EXT       (1U << 7)
 
@@ -408,6 +410,12 @@ static void can_isr(int vector, void *param)
     rt_uint32_t enabled = aic_read32(base + CAN_INTEN);
     rt_uint32_t active = pending & enabled;
 
+    /* ERRB covers both directions. A receive error can occur while the
+     * local frame is waiting for the bus. Keep its error interrupt armed. */
+    if ((active & IRQ_BUS_ERROR) && (aic_read32(base + CAN_ERRCODE) & ERR_DIR_RX))
+    {
+        active &= ~IRQ_BUS_ERROR;
+    }
     if (active & (IRQ_TX | IRQ_BUS_ERROR))
     {
         aic_write32(base + CAN_INTEN, enabled & ~IRQ_BUS_ERROR);
