@@ -421,7 +421,7 @@ static rt_err_t _audio_dev_open(struct rt_device *dev, rt_uint16_t oflag)
  *
  * @param[in] dev pointer to audio device
  *
- * @return useless param
+ * @return RT_EOK.
  */
 static rt_err_t _audio_dev_close(struct rt_device *dev)
 {
@@ -474,17 +474,18 @@ static rt_ssize_t _audio_dev_read(struct rt_device *dev, rt_off_t pos, void *buf
 }
 
 /**
- * @brief Write data into replay data queue and replay it
+ * @brief Queue audio data for playback.
  *
  * @param[in] dev pointer to device
  *
- * @param[in] pos useless param
+ * @param[in] pos Unused.
  *
  * @param[in] buffer a data buffer to be written into data queue
  *
- * @param[in] size buffer size
+ * @param[in] size Number of bytes to write.
  *
- * @return the actually read size on successfully, otherwise 0 will be returned.
+ * @return The number of bytes accepted for playback, or 0 if the device is
+ *         not open for writing or has no playback stream.
  *
  * @note This function will take mutex.
  */
