@@ -21,6 +21,19 @@
 #include <drivers/clock_time.h>
 #endif
 
+#ifndef RT_USING_DM
+#include <interrupt.h>
+#include <board.h>
+
+#ifndef INTC_TYPE
+#define INTC_TYPE INTC_TYPE_RISCV
+#endif
+
+#if INTC_TYPE == INTC_TYPE_CLIC
+#define RISCV_TIMER_USE_CLIC_IRQ
+#endif
+#endif /* !RT_USING_DM */
+
 static rt_uint32_t timebase_frequency;
 static volatile rt_ubase_t tick_cycles;
 
@@ -208,12 +221,19 @@ void riscv_timer_init(void)
     }
 
     /* Keep the timer masked while programming its first event. */
+#ifdef RISCV_TIMER_USE_CLIC_IRQ
+    /* CLIC gates timer delivery through clicintie, not mie. */
+    rt_hw_interrupt_mask(IRQ_CLIC(RV_IRQ_TIMER));
+#endif
     csr_clear(CSR_IE, BIT(RV_IRQ_TIMER));
 
     /* Set timer */
     riscv_timer_next_event();
 
     csr_set(CSR_IE, BIT(RV_IRQ_TIMER));
+#ifdef RISCV_TIMER_USE_CLIC_IRQ
+    rt_hw_interrupt_umask(IRQ_CLIC(RV_IRQ_TIMER));
+#endif
 }
 
 rt_weak int rt_hw_tick_init(void)
