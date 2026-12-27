@@ -6,6 +6,7 @@
  * Change Logs:
  * Date           Author       Notes
  * 2021-06-01     KyleChan     first version
+ * 2026-12-28     meng-plus    report UART idle as RX timeout event
  */
 
 #include "board.h"
@@ -338,6 +339,7 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         if (ctrl_arg == RT_DEVICE_FLAG_INT_RX)
         {
             __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_RXNE);
+            __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_IDLE);
         }
         else if (ctrl_arg == RT_DEVICE_FLAG_INT_TX)
         {
@@ -347,6 +349,7 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         else if (ctrl_arg == RT_DEVICE_FLAG_DMA_RX)
         {
             __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_RXNE);
+            __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_IDLE);
 
             if (stm32_dma_deinit(&(uart->dma_rx.handle), uart->config->dma_rx, RT_TRUE) != RT_EOK)
             {
@@ -392,6 +395,8 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         if (ctrl_arg == RT_DEVICE_FLAG_INT_RX)
         {
             __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_RXNE);
+            __HAL_UART_CLEAR_IDLEFLAG(&(uart->handle));
+            __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_IDLE);
         }
         else if (ctrl_arg == RT_DEVICE_FLAG_INT_TX)
         {
@@ -714,7 +719,15 @@ static void dma_recv_isr(struct rt_serial_device *serial, rt_uint8_t isr_flag)
         SCB_InvalidateDCache_by_Addr((uint32_t *)ptr, serial->config.dma_ping_bufsz);
 #endif /* defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1U) */
         uart->dma_rx.remaining_cnt = counter;
-        rt_hw_serial_isr(serial, RT_SERIAL_EVENT_RX_DMADONE | (recv_len << 8));
+        if (isr_flag != UART_RX_DMA_IT_IDLE_FLAG)
+        {
+            rt_hw_serial_isr(serial, RT_SERIAL_EVENT_RX_DMADONE | (recv_len << 8));
+        }
+    }
+    /* HT/TC may already consume the DMA count; still report idle as frame end. */
+    if (isr_flag == UART_RX_DMA_IT_IDLE_FLAG)
+    {
+        rt_hw_serial_isr(serial, RT_SERIAL_EVENT_RX_TIMEOUT | (recv_len << 8));
     }
 }
 #endif /* RT_SERIAL_USING_DMA */
@@ -783,13 +796,21 @@ static void uart_isr(struct rt_serial_device *serial)
         }
     }
 
-#ifdef RT_SERIAL_USING_DMA
-    if ((uart->uart_dma_flag & RT_DEVICE_FLAG_DMA_RX) && (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_IDLE)) && (__HAL_UART_GET_IT_SOURCE(&(uart->handle), UART_IT_IDLE)))
+    if ((__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_IDLE)) &&
+        (__HAL_UART_GET_IT_SOURCE(&(uart->handle), UART_IT_IDLE)))
     {
-        dma_recv_isr(serial, UART_RX_DMA_IT_IDLE_FLAG);
+#ifdef RT_SERIAL_USING_DMA
+        if (uart->uart_dma_flag & RT_DEVICE_FLAG_DMA_RX)
+        {
+            dma_recv_isr(serial, UART_RX_DMA_IT_IDLE_FLAG);
+        }
+        else
+#endif /* RT_SERIAL_USING_DMA */
+        {
+            rt_hw_serial_isr(serial, RT_SERIAL_EVENT_RX_TIMEOUT);
+        }
         __HAL_UART_CLEAR_IDLEFLAG(&uart->handle);
     }
-#endif /* RT_SERIAL_USING_DMA */
 
     if (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_ORE))
     {

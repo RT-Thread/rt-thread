@@ -6,6 +6,7 @@
  * Change Logs:
  * Date           Author       Notes
  * 2021-06-01     KyleChan     first version
+ * 2026-12-28     meng-plus    handle RX timeout/idle and expose RX event
  */
 
 #include <rthw.h>
@@ -2113,6 +2114,7 @@ rt_err_t rt_hw_serial_register(struct rt_serial_device *serial,
     device->control = rt_serial_control;
 #endif
     device->user_data = data;
+    serial->rx_indicate_event = 0;
 
     /* register a character device */
     ret = rt_device_register(device, name, flag);
@@ -2196,6 +2198,16 @@ rt_err_t rt_hw_serial_control_isr(struct rt_serial_device *serial, int cmd, void
     return ret;
 }
 
+rt_uint8_t rt_serial_get_rx_event(rt_device_t dev)
+{
+    struct rt_serial_device *serial;
+
+    RT_ASSERT(dev != RT_NULL);
+    serial = (struct rt_serial_device *)dev;
+
+    return serial->rx_indicate_event;
+}
+
 /**
   * @brief ISR for serial interrupt
   * @param serial RT-thread serial device.
@@ -2210,6 +2222,7 @@ void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
     /* Interrupt receive event */
     case RT_SERIAL_EVENT_RX_IND:
     case RT_SERIAL_EVENT_RX_DMADONE:
+    case RT_SERIAL_EVENT_RX_TIMEOUT:
     {
         struct rt_serial_rx_fifo *rx_fifo;
         rt_size_t rx_length;
@@ -2218,7 +2231,8 @@ void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
 
 #ifdef RT_SERIAL_USING_DMA
         rt_base_t level;
-        /* If the event is RT_SERIAL_EVENT_RX_IND, rx_length is equal to 0 */
+        /* INT RX_IND/RX_TIMEOUT have no packed length, so event >> 8 is 0.
+         * DMA RX_DMADONE and DMA RX_TIMEOUT carry recv_len in event >> 8. */
         rx_length = event >> 8;
 
         /* RT_SERIAL_EVENT_RX_DMADONE MODE */
@@ -2272,7 +2286,8 @@ void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
 #endif /* RT_SERIAL_USING_DMA */
 
         rx_length = rt_ringbuffer_data_len(&rx_fifo->rb);
-        if (rx_length == 0)
+        /* Idle/timeout is a frame-end event even when HT/TC already queued the data. */
+        if ((rx_length == 0) && ((event & 0xff) != RT_SERIAL_EVENT_RX_TIMEOUT))
         {
             break;
         }
@@ -2286,6 +2301,7 @@ void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
             }
         }
 
+        serial->rx_indicate_event = event & 0xff;
         /* Trigger the receiving completion callback */
         if (serial->parent.rx_indicate != RT_NULL)
         {

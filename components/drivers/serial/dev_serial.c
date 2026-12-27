@@ -28,6 +28,7 @@
  * 2021-08-22     Meco Man     implement function of getting window's size(TIOCGWINSZ)
  * 2023-09-15     xqyjlj       perf rt_hw_interrupt_disable/enable
  * 2024-11-25     zhujiale     add bypass mode
+ * 2026-12-28     meng-plus    handle RX timeout/idle and expose RX event
  */
 
 #include <rthw.h>
@@ -1544,6 +1545,7 @@ rt_err_t rt_hw_serial_register(struct rt_serial_device *serial,
     device->control     = rt_serial_control;
 #endif
     device->user_data   = data;
+    serial->rx_indicate_event = 0;
 
     /* register a character device */
     ret = rt_device_register(device, name, flag);
@@ -1560,16 +1562,36 @@ rt_err_t rt_hw_serial_register(struct rt_serial_device *serial,
     return ret;
 }
 
+rt_uint8_t rt_serial_get_rx_event(rt_device_t dev)
+{
+    struct rt_serial_device *serial;
+
+    RT_ASSERT(dev != RT_NULL);
+    serial = (struct rt_serial_device *)dev;
+
+    return serial->rx_indicate_event;
+}
+
 /* ISR for serial interrupt */
 void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
 {
     switch (event & 0xff)
     {
         case RT_SERIAL_EVENT_RX_IND:
+        case RT_SERIAL_EVENT_RX_TIMEOUT:
         {
             int ch = -1;
             rt_base_t level;
             struct rt_serial_rx_fifo* rx_fifo;
+
+#ifdef RT_SERIAL_USING_DMA
+            /* DMA idle uses the DMA RX path. Packed length may be 0 after HT/TC. */
+            if (((event & 0xff) == RT_SERIAL_EVENT_RX_TIMEOUT) &&
+                (serial->parent.open_flag & RT_DEVICE_FLAG_DMA_RX))
+            {
+                goto __dma_rx_indicate;
+            }
+#endif /* RT_SERIAL_USING_DMA */
 
             /* interrupt mode receive */
             rx_fifo = (struct rt_serial_rx_fifo*)serial->serial_rx;
@@ -1627,6 +1649,7 @@ void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
                 rt_workqueue_dowork(serial->bypass->lower_workq, &serial->bypass->work);
 #endif
 
+            serial->rx_indicate_event = event & 0xff;
             if (serial->parent.rx_indicate != RT_NULL)
             {
                 rt_size_t rx_length;
@@ -1682,12 +1705,14 @@ void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
             break;
         }
         case RT_SERIAL_EVENT_RX_DMADONE:
+        __dma_rx_indicate:
         {
             int length;
             rt_base_t level;
 
             /* get DMA rx length */
             length = (event & (~0xff)) >> 8;
+            serial->rx_indicate_event = event & 0xff;
 
             if (serial->config.bufsz == 0)
             {
@@ -1704,8 +1729,11 @@ void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
             {
                 /* disable interrupt */
                 level = rt_spin_lock_irqsave(&(serial->spinlock));
-                /* update fifo put index */
-                rt_dma_recv_update_put_index(serial, length);
+                /* update fifo put index only when new DMA bytes arrived */
+                if (length)
+                {
+                    rt_dma_recv_update_put_index(serial, length);
+                }
                 /* calculate received total length */
                 length = rt_dma_calc_recved_len(serial);
                 /* enable interrupt */
