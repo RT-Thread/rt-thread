@@ -78,7 +78,7 @@ rt_device_init(wdg_dev);
 The application can configure the watchdog device using the command control word, which can be done by the following function:
 
 ```c
-rt_err_t rt_device_control(rt_device_t dev, rt_uint8_t cmd, void* arg);
+rt_err_t rt_device_control(rt_device_t dev, int cmd, void *arg);
 ```
 
 | **Function**     | **Description**                    |
@@ -88,26 +88,26 @@ rt_err_t rt_device_control(rt_device_t dev, rt_uint8_t cmd, void* arg);
 | arg              | controlled parameter               |
 | **return**       | ——                                 |
 | RT_EOK           | function executed successfully     |
-| -RT_ENOSYS       | execution failed, the dev is empty |
+| -RT_ENOSYS       | control operation is not implemented |
 | other error code | execution failed                   |
 
-The command control word `'cmd'` can take the following macro definition values:
+Use the watchdog commands defined in `<drivers/dev_watchdog.h>`.
 
-```c
-#define RT_DEVICE_CTRL_WDT_GET_TIMEOUT    (1) /* get the overflow time */
-#define RT_DEVICE_CTRL_WDT_SET_TIMEOUT    (2) /* set the overflow time */
-#define RT_DEVICE_CTRL_WDT_GET_TIMELEFT   (3) /* get the remaining time */
-#define RT_DEVICE_CTRL_WDT_KEEPALIVE      (4) /* feed the dog */
-#define RT_DEVICE_CTRL_WDT_START          (5) /* start the watchdog */
-#define RT_DEVICE_CTRL_WDT_STOP           (6) /* stop the watchdog */
-```
+| Command | Description |
+| ------- | ----------- |
+| `RT_DEVICE_CTRL_WDT_GET_TIMEOUT` | Get the timeout in seconds. |
+| `RT_DEVICE_CTRL_WDT_SET_TIMEOUT` | Set the timeout in seconds. Pass a pointer to an `rt_uint32_t` value as `arg`. |
+| `RT_DEVICE_CTRL_WDT_GET_TIMELEFT` | Get the remaining time in seconds. |
+| `RT_DEVICE_CTRL_WDT_KEEPALIVE` | Refresh the watchdog. |
+| `RT_DEVICE_CTRL_WDT_START` | Start the watchdog. |
+| `RT_DEVICE_CTRL_WDT_STOP` | Stop the watchdog. |
 
 An example of setting the overflow time of the watchdog is as follows:
 
 ```c
 #define IWDG_DEVICE_NAME    "iwg"    /* the name of the watchdog device */
 
-rt_uint32_t timeout = 1000;    /* the overflow time */
+rt_uint32_t timeout = 5;       /* timeout in seconds */
 static rt_device_t wdg_dev;    /* handle of the watchdog device */
 /* find the watchdog device based on the device's name and obtain the device handle */
 wdg_dev = rt_device_find(IWDG_DEVICE_NAME);
@@ -115,7 +115,7 @@ wdg_dev = rt_device_find(IWDG_DEVICE_NAME);
 rt_device_init(wdg_dev);
 
 /* set the overflow time of the watch dog */
-rt_device_control(wdg_dev, RT_DEVICE_CTRL_WDT_SET_TIMEOUT, (void *)timeout);
+rt_device_control(wdg_dev, RT_DEVICE_CTRL_WDT_SET_TIMEOUT, &timeout);
 /* set idle-hook function */
 rt_thread_idle_sethook(idle_hook);
 ```
@@ -184,7 +184,7 @@ static void idle_hook(void)
 static int iwdg_sample(int argc, char *argv[])
 {
     rt_err_t ret = RT_EOK;
-    rt_uint32_t timeout = 1000;    /* the overflow time */
+    rt_uint32_t timeout = 5;       /* timeout in seconds */
     char device_name[RT_NAME_MAX];
 
     /* Determine if the command-line parameter is given the device name */
