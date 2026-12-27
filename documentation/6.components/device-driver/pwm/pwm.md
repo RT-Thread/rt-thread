@@ -183,6 +183,23 @@ msh />pwm_disable pwm1 1
 msh />
 ```
 
+# Run the PWM Matrix Test
+
+The PWM matrix test applies a set of frequencies and duty cycles to PWM channels registered by the BSP.
+
+1. Enable `RT_USING_UTESTCASES` in menuconfig, then enable `RT_UTEST_PWM` under **RT-Thread Utestcases → Kernel Components → Drivers → PWM Test**.
+   `RT_UTEST_PWM` enables `RT_USING_PWM`. Enable FinSH/MSH to run the test from the shell.
+2. Check that the BSP provides the device and channel in the test configuration. The default `pwm_tc_config.h` enables only device `pwm12`, channel `0`.
+   For another board, use that header as a template, set the enabled devices and channels, and set `RT_PWM_TC_CONFIG_FILE` to the name of the new header on the compiler's include path.
+   A nonzero readback tolerance requires the driver to support `PWM_CMD_GET`.
+3. Build and boot the BSP, then run the test from MSH.
+
+```text
+utest_run components.drivers.pwm.configuration_matrix
+```
+
+To verify the physical waveform, connect an oscilloscope or logic analyzer to the configured PWM output and compare its frequency and duty cycle with the points in the test configuration.
+
 # PWM Device Usage Example
 
 The following sample code is a  PWM device usage sample . The main steps of the sample code are as follows:
