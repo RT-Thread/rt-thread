@@ -44,6 +44,10 @@
 
 #define AIC_CMU_DMA_REG 0x410U
 
+#define AIC_CMU_GMAC0_REG  0x440U
+#define AIC_CMU_SYSCFG_REG 0x800U
+#define AIC_CMU_CLK_OUT2   0x0e8U
+
 /* Common gate and reset bits in peripheral control registers. */
 #define AIC_CMU_BUS_GATE    (1U << 12)
 #define AIC_CMU_MODULE_GATE (1U << 8)

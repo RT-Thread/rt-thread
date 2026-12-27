@@ -59,6 +59,16 @@ void aic_pinmux_init(void)
     AIC_PINMUX_UART_PIN(5, 8, AIC_GPIO_PIN_PULL_NONE);
     AIC_PINMUX_UART_PIN(5, 9, AIC_GPIO_PIN_PULL_UP);
 #endif
+#ifdef BSP_USING_GMAC0
+    /* RMII, MDC/MDIO and CLK_OUT2. PE.6 is the active-low PHY reset. */
+    for (int pin = 0; pin <= 10; pin++)
+    {
+        if (pin != 6)
+        {
+            mux_pin(4, pin, 6, AIC_GPIO_PIN_PULL_NONE);
+        }
+    }
+#endif
 #ifdef BSP_USING_SDMC1
     /* TF card CLK, CMD and DAT[3:0]. Probe once at boot. */
     for (int pin = 0; pin <= 5; pin++)

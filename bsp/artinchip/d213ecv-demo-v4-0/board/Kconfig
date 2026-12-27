@@ -207,4 +207,23 @@ config BSP_SPI_TX_DMA
         Use the same per-bus DMA channel as RX for transmit-only messages.
         Full-duplex exchanges and short tails use the FIFO.
 
+config BSP_USING_GMAC0
+    bool "Enable GMAC0 with RTL8201F (RMII)"
+    depends on BSP_USING_GPIO && RT_USING_LWIP && !LWIP_NO_RX_THREAD
+    default n
+
+config BSP_GMAC0_MAC_SUFFIX
+    hex "Last three bytes of the locally administered MAC address"
+    depends on BSP_USING_GMAC0
+    range 0x000000 0xffffff
+    default 0x000001
+    help
+        The demo address is 02:d2:13:00:00:01. Assign a unique suffix
+        to each board on the same network before deploying the image.
+
+config BSP_GMAC0_RESET_PIN
+    string
+    depends on BSP_USING_GMAC0
+    default "PE.6"
+
 endmenu
