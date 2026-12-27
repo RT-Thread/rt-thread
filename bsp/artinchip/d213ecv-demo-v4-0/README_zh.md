@@ -153,7 +153,7 @@ ls "$stage"/*.img
 
 I²C 和 CAN 使用 24 MHz APB1。I²C 支持 7 位地址、100 kHz、轮询收发和同地址组合传输。将寄存器地址写入和数据读取放在一次 `rt_i2c_transfer` 中，最后一条消息产生 STOP。I²C3 与电阻触摸和 JTAG 共用引脚。CAN 使用单发送邮箱和全接收过滤，默认 500 kbit/s。以 `RT_DEVICE_FLAG_INT_RX | RT_DEVICE_FLAG_INT_TX` 打开设备，使用 `RT_CAN_CMD_START` 启动。支持经典 CAN 标准帧、扩展帧和远程帧，支持正常、监听及自测模式。
 
-使用 `RT_CAN_CMD_SET_FILTER` 配置一个掩码过滤项，选择 FIFO0，`hdr_bank` 设为 -1 或 0。掩码中为 1 的位参与 ID 比较。硬件同时比较 RTR，驱动检查帧格式。启用 `RT_CAN_USING_HDR` 时，使用索引 0 读取匹配帧。更换过滤项前将 `actived` 设为 0 并提交原过滤项，恢复全接收。显式停启保留过滤项。最后一次关闭设备时释放过滤项，再次打开恢复全接收。
+使用 `RT_CAN_CMD_SET_FILTER` 配置一个掩码过滤项，选择 FIFO0，`hdr_bank` 设为 -1 或 0。掩码中为 1 的位参与 ID 比较。硬件同时比较 RTR，驱动检查帧格式。启用 `RT_CAN_USING_HDR` 时，使用索引 0 读取匹配帧。更换过滤项前将 `actived` 设为 0 并提交原过滤项，恢复全接收。若发送超时，可调用 `rt_device_control(dev, RT_CAN_CMD_START, RT_NULL)` 停止控制器，再传入 `(void *)RT_TRUE` 重新启动。停止时取消待发帧并保留过滤项。最后一次关闭设备时释放过滤项，再次打开恢复全接收。
 
 使用 `RT_CAN_CMD_GET_STATUS` 读取收发错误计数和 `errcode`（`NORMAL`、`ERRWARNING`、`ERRPASSIVE` 或 `BUSOFF`）。总线离线后，排除接线或位速率故障，再调用 `rt_device_control(dev, RT_CAN_CMD_START, (void *)RT_TRUE)` 退出复位。控制器检测到 128 次连续 11 个隐性位后完成恢复，发送前请再次检查状态。
 

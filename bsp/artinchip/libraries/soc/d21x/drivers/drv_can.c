@@ -234,6 +234,10 @@ static rt_err_t can_control(struct rt_can_device *can, int cmd, void *arg)
     case RT_CAN_CMD_SET_FILTER:
         return can_set_filter(port, arg);
     case RT_CAN_CMD_SET_BAUD:
+        if (value > RT_UINT32_MAX)
+        {
+            return -RT_EINVAL;
+        }
         cfg.baud_rate = value;
         return can_configure(can, &cfg);
     case RT_CAN_CMD_SET_MODE:
@@ -249,14 +253,18 @@ static rt_err_t can_control(struct rt_can_device *can, int cmd, void *arg)
             return can_configure(can, &cfg);
         }
         level = rt_hw_interrupt_disable();
-        if (port->transmitting && can->parent.ref_count)
-        {
-            rt_hw_interrupt_enable(level);
-            return -RT_EBUSY;
-        }
         aic_write32(base + CAN_INTEN, aic_read32(base + CAN_INTEN) & ~IRQ_BUS_ERROR);
         aic_write32(base + CAN_MODE, MODE_RESET);
-        port->transmitting = RT_FALSE;
+        /* Explicit stop cancels the mailbox, including a timed-out send.
+         * On last close the core has already freed the TX queue. */
+        if (port->transmitting)
+        {
+            port->transmitting = RT_FALSE;
+            if (can->can_tx)
+            {
+                rt_hw_can_isr(can, RT_CAN_EVENT_TX_FAIL);
+            }
+        }
         if (!can->parent.ref_count)
         {
             /* The core freed its filter table. Re-run device init on the
@@ -320,7 +328,7 @@ static rt_ssize_t can_send(struct rt_can_device *can, const void *buf, rt_uint32
     }
 #endif
     level = rt_hw_interrupt_disable();
-    if ((aic_read32(base + CAN_MODE) & (MODE_RESET | MODE_LISTEN)) ||
+    if (port->transmitting || (aic_read32(base + CAN_MODE) & (MODE_RESET | MODE_LISTEN)) ||
         (aic_read32(base + CAN_STATUS) & (STATUS_TX_FREE | STATUS_BUS_OFF)) != STATUS_TX_FREE)
     {
         rt_hw_interrupt_enable(level);
@@ -406,19 +414,35 @@ static void can_isr(int vector, void *param)
 {
     struct aic_can *port = param;
     rt_ubase_t base = port->base;
+    /* CAN_INTR is read-to-clear except for RX, which stays asserted
+     * until CMD_RELEASE drains the FIFO (D21x manual 11.6.3.4). */
     rt_uint32_t pending = aic_read32(base + CAN_INTR);
     rt_uint32_t enabled = aic_read32(base + CAN_INTEN);
     rt_uint32_t active = pending & enabled;
 
-    /* ERRB covers both directions. A receive error can occur while the
-     * local frame is waiting for the bus. Keep its error interrupt armed. */
-    if ((active & IRQ_BUS_ERROR) && (aic_read32(base + CAN_ERRCODE) & ERR_DIR_RX))
+    /* Reading the capture register also releases it for the next error,
+     * even when ERRB was masked. RX errors leave pending TX armed. */
+    if ((pending & IRQ_BUS_ERROR) && (aic_read32(base + CAN_ERRCODE) & ERR_DIR_RX))
     {
         active &= ~IRQ_BUS_ERROR;
     }
-    if (active & (IRQ_TX | IRQ_BUS_ERROR))
+    /* Finish the captured TX event before invoking an RX callback that
+     * may stop or reconfigure the controller. */
+    if (port->transmitting && (active & (IRQ_TX | IRQ_BUS_ERROR)))
     {
+        int event = RT_CAN_EVENT_TX_FAIL;
+
         aic_write32(base + CAN_INTEN, enabled & ~IRQ_BUS_ERROR);
+        port->transmitting = RT_FALSE;
+        if (!(active & IRQ_TX))
+        {
+            aic_write32(base + CAN_CMD, CMD_ABORT);
+        }
+        else if (aic_read32(base + CAN_STATUS) & STATUS_TX_OK)
+        {
+            event = RT_CAN_EVENT_TX_DONE;
+        }
+        rt_hw_can_isr(&port->dev, event);
     }
 
     if (active & IRQ_OVF)
@@ -429,24 +453,6 @@ static void can_isr(int vector, void *param)
     if (active & IRQ_RX)
     {
         rt_hw_can_isr(&port->dev, RT_CAN_EVENT_RX_IND);
-    }
-    /* Follow the D21x HAL acknowledgement sequence after releasing RX. */
-    aic_write32(base + CAN_INTR, pending);
-    if (!port->transmitting || !(active & (IRQ_TX | IRQ_BUS_ERROR)))
-    {
-        return;
-    }
-    port->transmitting = RT_FALSE;
-    if (active & IRQ_TX)
-    {
-        rt_uint32_t status = aic_read32(base + CAN_STATUS);
-
-        rt_hw_can_isr(&port->dev, (status & STATUS_TX_OK) ? RT_CAN_EVENT_TX_DONE : RT_CAN_EVENT_TX_FAIL);
-    }
-    else
-    {
-        aic_write32(base + CAN_CMD, CMD_ABORT);
-        rt_hw_can_isr(&port->dev, RT_CAN_EVENT_TX_FAIL);
     }
 }
 
@@ -475,13 +481,13 @@ static int aic_can_init(void)
 #endif
         aic_write32(port->base + CAN_INTEN, 0);
         aic_write32(port->base + CAN_MODE, MODE_RESET);
-        rt_hw_interrupt_install(IRQ_PLIC(port->irq), can_isr, port, port->name);
-        rt_hw_interrupt_umask(IRQ_PLIC(port->irq));
         ret = rt_hw_can_register(&port->dev, port->name, &can_ops, RT_NULL);
         if (ret != RT_EOK)
         {
             return ret;
         }
+        rt_hw_interrupt_install(IRQ_PLIC(port->irq), can_isr, port, port->name);
+        rt_hw_interrupt_umask(IRQ_PLIC(port->irq));
     }
     return RT_EOK;
 }
