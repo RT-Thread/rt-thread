@@ -164,28 +164,40 @@ static rt_err_t nand_check(struct rt_mtd_nand_device *dev, rt_uint32_t block)
     return marker == 0xff ? RT_EOK : -RT_MTD_EIO;
 }
 
+/* The bootloader owns the protection and configuration registers. */
+static rt_err_t nand_check_config(rt_bool_t writing)
+{
+    rt_uint8_t config, protection;
+
+    if (nand_feature(NAND_CONFIG, &config))
+    {
+        return -RT_MTD_EIO;
+    }
+    /* In continuous read mode 03h ignores the column address, so an OOB
+     * read would return page data instead of the bad-block marker. */
+    if ((config & (NAND_OTP | NAND_BUFFER_MODE | NAND_ECC_ENABLE)) != (NAND_BUFFER_MODE | NAND_ECC_ENABLE))
+    {
+        return -RT_EPERM;
+    }
+    if (writing)
+    {
+        if (nand_feature(NAND_PROTECTION, &protection))
+        {
+            return -RT_MTD_EIO;
+        }
+        if (protection & NAND_BP_MASK)
+        {
+            return -RT_EPERM;
+        }
+    }
+    return RT_EOK;
+}
+
 #ifdef BSP_W25N01GV_WRITE
 #if BSP_W25N01GV_FIRST_BLOCK < 1 || BSP_W25N01GV_LAST_BLOCK < BSP_W25N01GV_FIRST_BLOCK || \
     BSP_W25N01GV_LAST_BLOCK >= NAND_BLOCK_COUNT
 #error "W25N01GV writes require a reserved range within blocks 1..1023"
 #endif
-
-/* The bootloader owns the protection and configuration registers. */
-static rt_err_t nand_check_config(void)
-{
-    rt_uint8_t config, protection;
-
-    if (nand_feature(NAND_CONFIG, &config) || nand_feature(NAND_PROTECTION, &protection))
-    {
-        return -RT_MTD_EIO;
-    }
-    if ((config & (NAND_OTP | NAND_BUFFER_MODE | NAND_ECC_ENABLE)) != (NAND_BUFFER_MODE | NAND_ECC_ENABLE) ||
-        (protection & NAND_BP_MASK))
-    {
-        return -RT_EPERM;
-    }
-    return RT_EOK;
-}
 
 static rt_err_t nand_modify(struct rt_mtd_nand_device *dev, rt_uint32_t page,
                             const rt_uint8_t *data, const rt_uint8_t *oob)
@@ -209,13 +221,13 @@ static rt_err_t nand_modify(struct rt_mtd_nand_device *dev, rt_uint32_t page,
     {
         return ret;
     }
-    /* Read the marker before WREN. A page read clears the write latch. */
-    ret = nand_check(dev, block);
+    ret = nand_check_config(RT_TRUE);
     if (ret != RT_EOK)
     {
         goto out;
     }
-    ret = nand_check_config();
+    /* Read the marker before WREN. A page read clears the write latch. */
+    ret = nand_check(dev, block);
     if (ret != RT_EOK)
     {
         goto out;
@@ -338,6 +350,10 @@ static int board_nand_init(void)
     if (ret == RT_EOK && nand_id(&nand) != NAND_ID)
     {
         ret = -RT_EIO;
+    }
+    if (ret == RT_EOK)
+    {
+        ret = nand_check_config(RT_FALSE);
     }
     if (ret == RT_EOK)
     {

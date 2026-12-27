@@ -167,7 +167,7 @@ SPI 和 SDMC 从 Bootloader 配置的 PLL_FRA0 或其 24 MHz 旁路计算分频�
 
 启用 SPI0 和 W25N01GV 后，驱动检查 JEDEC ID `ef aa 21`，将启动闪存注册为 MTD 设备。使用 `rt_mtd_nand_read` 按物理页读取数据和 OOB，使用 `rt_mtd_nand_check_block` 检查坏块标记。每页包含 2048 字节数据和 64 字节 OOB，每块 64 页。调用方负责处理坏块。读取返回 `-RT_MTD_EECC_CORRECT` 时可以使用纠错后的数据，其他错误需丢弃本次读取的缓冲区内容。
 
-默认配置 `BSP_W25N01GV_FIRST_BLOCK=0` 表示只读。启用写入前，在镜像分区表中预留按擦除块对齐的专用分区，再将 `BSP_W25N01GV_FIRST_BLOCK` 和 `BSP_W25N01GV_LAST_BLOCK` 设为该分区的物理起止块号，包含两端。驱动逐次检查擦写范围。启动、备份、NFTL 和 refresh 区域应位于该范围之外。Bootloader 交接时需启用缓冲读取模式和片内 ECC，关闭 OTP 模式并清除块保护位。驱动保留芯片的保护设置。配置块范围后还需显式启用 `BSP_W25N01GV_WRITE`。此选项默认关闭。
+默认配置 `BSP_W25N01GV_FIRST_BLOCK=0` 表示只读。启用写入前，在镜像分区表中预留按擦除块对齐的专用分区，再将 `BSP_W25N01GV_FIRST_BLOCK` 和 `BSP_W25N01GV_LAST_BLOCK` 设为该分区的物理起止块号，包含两端。驱动逐次检查擦写范围。启动、备份、NFTL 和 refresh 区域应位于该范围之外。注册设备时要求启用缓冲读取模式（BUF=1）和片内 ECC，并关闭 OTP 模式。连续读取模式会忽略 OOB 列地址。擦写还需清除块保护位。驱动保留芯片的保护设置。配置块范围后还需显式启用 `BSP_W25N01GV_WRITE`。此选项默认关闭。
 
 在线程上下文中使用 `rt_mtd_nand_check_block` 检查坏块标记，使用 `rt_mtd_nand_erase_block` 擦除整块，再按物理页号递增顺序调用 `rt_mtd_nand_write`，每页一次写入 2048 字节。OOB 可传空指针和零长度，也可传 64 字节的完整缓冲区。用户数据仅可放在偏移 4–7、20–23、36–39 和 52–55，其余位置填 `0xff`。擦写失败后应先检查块状态再决定是否复用。应用负责分配和淘汰故障块。页搬移和永久标坏接口返回 `-RT_ENOSYS`。
 
