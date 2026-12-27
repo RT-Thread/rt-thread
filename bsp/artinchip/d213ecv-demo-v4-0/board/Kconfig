@@ -226,4 +226,14 @@ config BSP_GMAC0_RESET_PIN
     depends on BSP_USING_GMAC0
     default "PE.6"
 
+config BSP_USING_USBH1
+    bool "Enable USB1 high-speed host on PU.2/PU.3"
+    depends on RT_CHERRYUSB_HOST_EHCI_CUSTOM
+    select RT_USING_TIMER_SOFT
+    select RT_USING_CACHE
+    default y
+    help
+        Use CherryUSB's custom EHCI controller on the USB1 Type-A port.
+        Select the MSC class for high-speed USB storage.
+
 endmenu

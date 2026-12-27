@@ -59,6 +59,11 @@ void aic_pinmux_init(void)
     AIC_PINMUX_UART_PIN(5, 8, AIC_GPIO_PIN_PULL_NONE);
     AIC_PINMUX_UART_PIN(5, 9, AIC_GPIO_PIN_PULL_UP);
 #endif
+#ifdef BSP_USING_USBH1
+    /* PU.2/PU.3 use GPIO bank O (14) in the D21x pin controller. */
+    mux_pin(14, 2, 2, AIC_GPIO_PIN_PULL_NONE);
+    mux_pin(14, 3, 2, AIC_GPIO_PIN_PULL_NONE);
+#endif
 #ifdef BSP_USING_GMAC0
     /* RMII, MDC/MDIO and CLK_OUT2. PE.6 is the active-low PHY reset. */
     for (int pin = 0; pin <= 10; pin++)
