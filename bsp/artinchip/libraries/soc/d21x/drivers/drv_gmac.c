@@ -69,6 +69,11 @@
 #define PHY_100_HALF   (1U << 7)
 #define PHY_10_FULL    (1U << 6)
 
+/* DMA0_INT_STS (11.2.5.4): bits 14:13 and 10:0 are W1C. Include the
+ * captured summary flags as in the vendor driver, excluding reserved
+ * bits and the DMA state fields. */
+#define DMA_IRQ_ACK (IRQ_NORMAL | IRQ_ABNORMAL | (3U << 13) | 0x7ffU)
+
 struct gmac_frame
 {
     rt_uint32_t status;
@@ -271,7 +276,9 @@ static void gmac_isr(int vector, void *param)
 {
     rt_uint32_t pending = aic_read32(DMA_STATUS);
 
-    aic_write32(DMA_STATUS, pending);
+    /* Clear all captured causes before PLIC completion, including TX and
+     * early RX events sharing the summary. TX polls descriptor ownership. */
+    aic_write32(DMA_STATUS, pending & DMA_IRQ_ACK);
     if (pending & (RX_IRQ | RX_UNAVAILABLE))
     {
         if (eth_device_ready(&eth) != RT_EOK)

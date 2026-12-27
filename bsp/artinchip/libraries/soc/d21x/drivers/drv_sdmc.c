@@ -6,6 +6,7 @@
 
 #include <rtdevice.h>
 #include <drivers/dev_mmcsd_core.h>
+#include <drivers/misc.h>
 #include <riscv_timer.h>
 #include "aic_soc.h"
 #include "aic_cmu_reg.h"
@@ -64,6 +65,8 @@
 #define DMA_NO_DESC    (1U << 4)
 #define DMA_BUS_ERROR  (1U << 2)
 #define DMA_ERRORS     (DMA_CARD_ERROR | DMA_NO_DESC | DMA_BUS_ERROR)
+#define DMA_W1C        (DMA_ERRORS | (3U << 8) | 3U) /* Summary, errors and RX/TX done */
+#define CMD_DATA_W1C   0xfffeU                       /* Leave card detect and SDIO events alone */
 #define DESC_ERROR     (1U << 30)
 #define DESC_OWN       (1U << 31)
 #define DESC_CHAIN     (1U << 4)
@@ -182,7 +185,7 @@ static rt_err_t sdmc_prepare(struct rt_mmcsd_data *data)
     desc.next = 0;
     aic_dma_prepare(bounce, len);
     aic_dma_prepare(&desc, sizeof(desc));
-    aic_write32(DMA_STATUS, RT_UINT32_MAX);
+    aic_write32(DMA_STATUS, DMA_W1C);
     aic_write32(DMA_BASE_PTR, (rt_ubase_t)&desc);
     /* Reset the host DMA interface when switching from FIFO to IDMA. */
     aic_write32(CONTROL, HW_RSTN | USE_IDMA | RESET_DMA);
@@ -276,7 +279,7 @@ static rt_err_t sdmc_command(struct rt_mmcsd_cmd *cmd, struct rt_mmcsd_data *dat
             flags |= CMD_WRITE;
         }
     }
-    aic_write32(RAW_STATUS, RT_UINT32_MAX);
+    aic_write32(RAW_STATUS, CMD_DATA_W1C);
     aic_write32(ARGUMENT, cmd->arg);
     aic_write32(COMMAND, flags);
     ret = sdmc_wait(CMD_DONE, RT_FALSE);
@@ -321,7 +324,7 @@ static rt_err_t sdmc_read_fifo(rt_size_t len)
         if (!(aic_read32(STATUS) & FIFO_EMPTY))
         {
             rt_uint32_t word = aic_read32(FIFO_DATA);
-            rt_memcpy(bounce + offset, &word, sizeof(word));
+            rt_memcpy(bounce + offset, &word, rt_min(len - offset, sizeof(word)));
             offset += sizeof(word);
         }
     }

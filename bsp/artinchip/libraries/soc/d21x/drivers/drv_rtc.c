@@ -179,9 +179,12 @@ static rt_err_t rtc_init(void)
     rt_base_t level = rt_hw_interrupt_disable();
 
     aic_write32(RTC_KEY, RTC_UNLOCK);
-    aic_write32(RTC_CTL, aic_read32(RTC_CTL) | RTC_COUNT_EN);
-#ifdef RT_USING_ALARM
+    /* Preserve time across warm boots, but do not deliver a loader alarm
+     * to a newly initialized alarm service. */
+    aic_write32(RTC_IRQ_EN, 0);
+    aic_write32(RTC_CTL, (aic_read32(RTC_CTL) & ~RTC_ALARM_EN) | RTC_COUNT_EN);
     aic_write32(RTC_IRQ_STA, RTC_ALARM_IRQ);
+#ifdef RT_USING_ALARM
     aic_write32(RTC_IRQ_EN, RTC_ALARM_IRQ);
     rt_hw_interrupt_install(IRQ_PLIC(RTC_IRQ), rtc_isr, RT_NULL, "rtc");
     rt_hw_interrupt_umask(IRQ_PLIC(RTC_IRQ));
