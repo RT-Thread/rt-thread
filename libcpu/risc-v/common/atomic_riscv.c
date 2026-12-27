@@ -105,7 +105,7 @@ rt_atomic_t rt_hw_atomic_compare_exchange_strong(volatile rt_atomic_t *ptr, rt_a
 
     /* Preserve the expected value when a failed store-conditional retries. */
     __asm__ volatile(
-        " fence rw, rw\n"
+        " fence iorw, rw\n"
         "1: lr." REG_WIDTH ".aqrl  %[result], (%[ptr])\n"
         "   bne      %[result], %[expected], 2f\n"
         "   sc." REG_WIDTH ".rl  %[status], %[desired], (%[ptr])\n"
