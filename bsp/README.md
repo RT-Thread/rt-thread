@@ -888,9 +888,9 @@ This document is based on the RT-Thread mainline repository and categorizes the 
 
 #### ⚪ ArtInChip
 
-| BSP Name | GPIO | UART | ADC | I2C | SPI | WDT |
-|----------|------|------|-----|-----|-----|-----|
-| [d213ecv-demo-v4-0](artinchip/d213ecv-demo-v4-0) | ✅ | ✅ | - | - | - | - |
+| BSP Name | GPIO | UART | ADC | I2C | SPI | WDT | SD Card | Ethernet |
+|----------|------|------|-----|-----|-----|-----|---------|----------|
+| [d213ecv-demo-v4-0](artinchip/d213ecv-demo-v4-0) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ---
 
