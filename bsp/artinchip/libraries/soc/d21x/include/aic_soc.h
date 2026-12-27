@@ -24,6 +24,9 @@
 #define AIC_PLIC_BASE  0x20000000UL
 #define AIC_CLINT_BASE 0x24000000UL
 
+/* D21x interrupt table lists GPIO groups A through F. */
+#define AIC_GPIO_IRQ_GROUPS 6U
+#define AIC_GPIO_IRQ(n)     (68 + (n))
 #define AIC_UART_IRQ(n) (76 + (n))
 
 struct aic_device_resource

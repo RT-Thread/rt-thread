@@ -26,9 +26,8 @@ config BSP_USING_UART0
     depends on RT_USING_SERIAL_V1
     default y
     help
-        UART0 on PA.0/PA.1. Transmit is polled; a polling thread supplies
-        the serial-v1 receive FIFO. UART hardware interrupts and DMA are
-        not supported in this initial BSP.
+        UART0 on PA.0/PA.1. Transmit is polled. Receive interrupts
+        feed the serial-v1 FIFO when opened with RT_DEVICE_FLAG_INT_RX.
 
 config BSP_USING_UART1
     bool "Enable UART1"
@@ -36,7 +35,7 @@ config BSP_USING_UART1
     default n
 
 config BSP_USING_UART2
-    bool "Enable UART2"
+    bool "Enable UART2 controller (not routed on this board)"
     depends on RT_USING_SERIAL_V1
     default n
 

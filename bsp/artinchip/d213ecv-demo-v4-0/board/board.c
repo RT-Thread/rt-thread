@@ -47,7 +47,7 @@ void rt_hw_board_init(void)
     rt_components_board_init();
 #endif
 
-#if defined(RT_USING_CONSOLE) && defined(BSP_USING_UART0)
+#if defined(RT_USING_CONSOLE) && defined(RT_USING_DEVICE)
     rt_console_set_device(RT_CONSOLE_DEVICE_NAME);
 #endif
 }
