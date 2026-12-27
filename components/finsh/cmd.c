@@ -307,7 +307,7 @@ long list_thread(void)
                                (unsigned long)((rt_ubase_t)thread->sp - (rt_ubase_t)thread->stack_addr),
                                (unsigned long)thread->stack_size,
                                (long)(((rt_ubase_t)ptr - (rt_ubase_t)thread->stack_addr) * 100 / thread->stack_size),
-                               (unsigned long)thread->remaining_tick,
+                               (unsigned long)RT_SCHED_PRIV(thread).remaining_tick,
                                rt_strerror(thread->error),
                                thread);
 #else
