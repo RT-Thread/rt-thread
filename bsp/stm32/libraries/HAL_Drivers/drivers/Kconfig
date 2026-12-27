@@ -170,6 +170,16 @@ config BSP_USING_UDID
     select RT_USING_HWCRYPTO
     default n
 
+config BSP_RS485_DE_ENABLE
+    bool "Enable UART RS485 DE control"
+    depends on RT_USING_SERIAL
+    depends on RT_USING_PIN
+    default n
+    help
+        Enable optional RS485 DE/RE direction control in the STM32 UART driver.
+        Set BSP_UARTx_RS485_DE_PIN in the board header to the DE GPIO.
+        UARTs that keep the default PIN_NONE stay in normal full-duplex mode.
+
 if SOC_SERIES_STM32H7
     config BSP_USING_BDMA
         bool

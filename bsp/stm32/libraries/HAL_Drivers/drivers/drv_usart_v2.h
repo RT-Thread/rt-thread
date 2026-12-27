@@ -63,6 +63,10 @@ struct stm32_uart_config
     const struct stm32_dma_config *dma_rx;
     const struct stm32_dma_config *dma_tx;
 #endif
+#ifdef BSP_RS485_DE_ENABLE
+    rt_base_t rs485_pin;
+    rt_uint8_t rs485_tx_level;
+#endif
 };
 
 /* stm32 uart dirver class */

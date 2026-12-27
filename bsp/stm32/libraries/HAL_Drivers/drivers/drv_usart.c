@@ -97,6 +97,73 @@ static struct stm32_uart_config uart_config[] = {
 
 static struct stm32_uart uart_obj[sizeof(uart_config) / sizeof(uart_config[0])] = { 0 };
 
+#if defined(BSP_RS485_DE_ENABLE)
+#if !defined(RT_USING_PIN)
+#error "BSP_RS485_DE_ENABLE requires RT_USING_PIN"
+#endif
+static rt_bool_t stm32_uart_rs485_enabled(const struct stm32_uart *uart)
+{
+    return (uart != RT_NULL) && (uart->config != RT_NULL) &&
+           (uart->config->rs485_pin != PIN_NONE);
+}
+
+static void stm32_uart_rs485_set_dir(struct stm32_uart *uart, rt_bool_t tx_enable)
+{
+    rt_uint8_t level;
+
+    if (!stm32_uart_rs485_enabled(uart))
+    {
+        return;
+    }
+
+    if (tx_enable)
+    {
+        level = uart->config->rs485_tx_level ? PIN_HIGH : PIN_LOW;
+    }
+    else
+    {
+        level = uart->config->rs485_tx_level ? PIN_LOW : PIN_HIGH;
+    }
+    rt_pin_write(uart->config->rs485_pin, level);
+}
+
+static void stm32_uart_rs485_pin_init(struct stm32_uart *uart)
+{
+    if (!stm32_uart_rs485_enabled(uart))
+    {
+        return;
+    }
+
+    rt_pin_mode(uart->config->rs485_pin, PIN_MODE_OUTPUT);
+    stm32_uart_rs485_set_dir(uart, RT_FALSE);
+}
+
+static rt_bool_t stm32_uart_tx_busy(struct stm32_uart *uart)
+{
+    if ((uart->handle.gState == HAL_UART_STATE_BUSY_TX) ||
+        (uart->handle.gState == HAL_UART_STATE_BUSY_TX_RX))
+    {
+        return RT_TRUE;
+    }
+
+    return RT_FALSE;
+}
+
+static void stm32_uart_rs485_try_rx(struct stm32_uart *uart)
+{
+    if (!stm32_uart_rs485_enabled(uart) || stm32_uart_tx_busy(uart))
+    {
+        return;
+    }
+
+    stm32_uart_rs485_set_dir(uart, RT_FALSE);
+}
+#else
+#define stm32_uart_rs485_set_dir(uart, tx_enable) ((void)0)
+#define stm32_uart_rs485_pin_init(uart)           ((void)0)
+#define stm32_uart_rs485_try_rx(uart)             ((void)0)
+#endif /* BSP_RS485_DE_ENABLE */
+
 rt_uint32_t stm32_uart_get_mask(rt_uint32_t word_length, rt_uint32_t parity)
 {
     rt_uint32_t mask = 0x00FFU;
@@ -235,6 +302,7 @@ static rt_err_t stm32_configure(struct rt_serial_device *serial, struct serial_c
     }
     uart->DR_mask = stm32_uart_get_mask(uart->handle.Init.WordLength, uart->handle.Init.Parity);
     uart->tx_block_timeout = BSP_STM32_UART_V1_TX_TIMEOUT;
+    stm32_uart_rs485_pin_init(uart);
     return RT_EOK;
 }
 
@@ -306,6 +374,7 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
 
     case RT_DEVICE_CTRL_CLOSE:
     {
+        stm32_uart_rs485_set_dir(uart, RT_FALSE);
         if (HAL_UART_DeInit(&(uart->handle)) != HAL_OK)
         {
             LOG_E("%s uart deinit failed", uart->config->name);
@@ -340,6 +409,7 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
 
     uart = rt_container_of(serial, struct stm32_uart, serial);
     rt_uint32_t block_timeout = uart->tx_block_timeout;
+    stm32_uart_rs485_set_dir(uart, RT_TRUE);
     UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_TC);
 #if defined(SOC_SERIES_STM32L4) || defined(SOC_SERIES_STM32WL) || defined(SOC_SERIES_STM32F7) || defined(SOC_SERIES_STM32F0) || defined(SOC_SERIES_STM32L0) || defined(SOC_SERIES_STM32G0) || defined(SOC_SERIES_STM32H7) || defined(SOC_SERIES_STM32L5) || defined(SOC_SERIES_STM32G4) || defined(SOC_SERIES_STM32MP1) || defined(SOC_SERIES_STM32WB) || defined(SOC_SERIES_STM32F3) || defined(SOC_SERIES_STM32U5) || defined(SOC_SERIES_STM32H5) || defined(SOC_SERIES_STM32H7RS) || defined(SOC_SERIES_STM32N6)
     uart->handle.Instance->TDR = c;
@@ -347,6 +417,7 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
     uart->handle.Instance->DR = c;
 #endif
     while (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_TC) == RESET && --block_timeout);
+    stm32_uart_rs485_set_dir(uart, RT_FALSE);
     return (block_timeout != 0) ? 1 : -1;
 }
 
@@ -383,12 +454,14 @@ static rt_ssize_t stm32_dma_transmit(struct rt_serial_device *serial, rt_uint8_t
 
     if (RT_SERIAL_DMA_TX == direction)
     {
+        stm32_uart_rs485_set_dir(uart, RT_TRUE);
         if (HAL_UART_Transmit_DMA(&uart->handle, buf, size) == HAL_OK)
         {
             return size;
         }
         else
         {
+            stm32_uart_rs485_set_dir(uart, RT_FALSE);
             return 0;
         }
     }
@@ -1127,6 +1200,8 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
     struct stm32_uart *uart = (struct stm32_uart *)huart;
     LOG_D("%s: %s %d\n", __FUNCTION__, uart->config->name, huart->ErrorCode);
     UNUSED(uart);
+    /* TX DMA error ends the transfer without TxCplt; restore RX if TX is idle. */
+    stm32_uart_rs485_try_rx(uart);
 }
 
 /**
@@ -1191,6 +1266,7 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
     RT_ASSERT(huart != NULL);
     uart = (struct stm32_uart *)huart;
     _dma_tx_complete(&uart->serial);
+    stm32_uart_rs485_try_rx(uart);
 }
 #endif  /* RT_SERIAL_USING_DMA */
 
@@ -1215,6 +1291,7 @@ int rt_hw_usart_init(void)
         uart_obj[i].config = &uart_config[i];
         uart_obj[i].serial.ops = &stm32_uart_ops;
         uart_obj[i].serial.config = config;
+        stm32_uart_rs485_pin_init(&uart_obj[i]);
 
         /* register UART device */
         result = rt_hw_serial_register(&uart_obj[i].serial, uart_obj[i].config->name,
