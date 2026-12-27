@@ -17,6 +17,20 @@
 #define AIC_CMU_GPIO_REG    0x083CUL
 #define AIC_CMU_UART_REG(n) (0x0840UL + (n) * 4UL)
 
+#define AIC_CMU_WDT_REG 0x020CUL
+
+#define AIC_CMU_RTC_REG 0x0908UL
+
+#define AIC_CMU_I2C_REG(n) (0x960U + (n) * 4U)
+
+#define AIC_CMU_ADCIM_REG 0x9a0U
+#define AIC_CMU_GPAI_REG  0x9a4U
+
+#define AIC_CMU_PWM_REG      0x990U
+#define AIC_CMU_PWM_DIV_MASK 0x1fU
+
+#define AIC_CMU_CAN_REG(n) (0x980U + (n) * 4U)
+
 /* Common gate and reset bits in peripheral control registers. */
 #define AIC_CMU_BUS_GATE    (1U << 12)
 #define AIC_CMU_MODULE_GATE (1U << 8)

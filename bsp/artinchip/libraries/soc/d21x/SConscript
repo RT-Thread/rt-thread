@@ -6,6 +6,18 @@ if any(GetDepend('BSP_USING_UART%d' % index) for index in range(8)):
     src += ['drivers/drv_uart.c']
 if GetDepend('BSP_USING_GPIO'):
     src += ['drivers/drv_gpio.c']
+if GetDepend('BSP_USING_WDT'):
+    src += ['drivers/drv_wdt.c']
+if GetDepend('BSP_USING_RTC') and not GetDepend('RT_USING_SOFT_RTC'):
+    src += ['drivers/drv_rtc.c']
+if GetDepend('BSP_USING_I2C'):
+    src += ['drivers/drv_i2c.c']
+if GetDepend(['BSP_USING_GPAI', 'RT_USING_ADC_V1']):
+    src += ['drivers/drv_gpai.c']
+if GetDepend('BSP_USING_PWM'):
+    src += ['drivers/drv_pwm.c']
+if GetDepend('BSP_USING_CAN'):
+    src += ['drivers/drv_can.c']
 
 group = DefineGroup('D21x', src, depend=['AIC_SOC_D21X'],
                     CPPPATH=[cwd + '/include', cwd + '/../../include'])

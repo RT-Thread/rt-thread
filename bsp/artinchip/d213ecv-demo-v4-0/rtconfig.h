@@ -160,6 +160,11 @@
 #define RT_USING_SERIAL
 #define RT_USING_SERIAL_V1
 #define RT_SERIAL_RB_BUFSZ 512
+#define RT_USING_ADC
+#define RT_USING_ADC_V1
+#define RT_USING_I2C
+#define RT_USING_RTC
+#define RT_USING_WDT
 #define RT_USING_PIN
 /* end of Device Drivers */
 
@@ -219,6 +224,13 @@
 #define BSP_USING_UART0
 #define BSP_UART_CLK_FREQ 48000000
 #define BSP_CLINT_FREQ 4000000
+#define BSP_USING_WDT
+#define BSP_USING_RTC
+#define BSP_USING_I2C
+#define BSP_USING_I2C0
+#define BSP_USING_I2C3
+#define BSP_USING_GPAI
+#define BSP_GPAI_CHANNEL 6
 /* end of Board options */
 
 #endif

@@ -15,6 +15,6 @@
 #define INTC_TYPE    INTC_TYPE_RISCV
 
 void rt_hw_serial_init(void);
-void aic_pinmux_uart(void);
+void aic_pinmux_init(void);
 
 #endif /* __BOARD_H__ */

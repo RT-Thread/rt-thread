@@ -97,6 +97,41 @@ void aic_clock_init(void)
     aic_uart_clock_enable(7);
 #endif
 
+#ifdef BSP_USING_WDT
+    aic_cmu_enable(AIC_CMU_BASE + AIC_CMU_WDT_REG, AIC_CMU_BUS_GATE | AIC_CMU_MODULE_GATE);
+#endif
+
+#if defined(BSP_USING_RTC) && !defined(RT_USING_SOFT_RTC)
+    aic_cmu_enable(AIC_CMU_BASE + AIC_CMU_RTC_REG, AIC_CMU_BUS_GATE);
+#endif
+
+#ifdef BSP_USING_I2C0
+    aic_cmu_enable(AIC_CMU_BASE + AIC_CMU_I2C_REG(0), AIC_CMU_BUS_GATE);
+#endif
+#ifdef BSP_USING_I2C3
+    aic_cmu_enable(AIC_CMU_BASE + AIC_CMU_I2C_REG(3), AIC_CMU_BUS_GATE);
+#endif
+
+#if defined(BSP_USING_GPAI) && defined(RT_USING_ADC_V1)
+    aic_cmu_enable(AIC_CMU_BASE + AIC_CMU_ADCIM_REG, AIC_CMU_BUS_GATE | AIC_CMU_MODULE_GATE);
+    aic_cmu_enable(AIC_CMU_BASE + AIC_CMU_GPAI_REG, AIC_CMU_BUS_GATE);
+#endif
+
+#ifdef BSP_USING_PWM
+    /* Divide the board's 1.2 GHz PLL_INT1 by 12 for a 100 MHz PWM clock. */
+    rt_ubase_t pwm_clk = AIC_CMU_BASE + AIC_CMU_PWM_REG;
+
+    aic_write32(pwm_clk, (aic_read32(pwm_clk) & ~AIC_CMU_PWM_DIV_MASK) | 11U);
+    aic_cmu_enable(pwm_clk, AIC_CMU_BUS_GATE | AIC_CMU_MODULE_GATE);
+#endif
+
+#ifdef BSP_USING_CAN0
+    aic_cmu_enable(AIC_CMU_BASE + AIC_CMU_CAN_REG(0), AIC_CMU_BUS_GATE);
+#endif
+#ifdef BSP_USING_CAN1
+    aic_cmu_enable(AIC_CMU_BASE + AIC_CMU_CAN_REG(1), AIC_CMU_BUS_GATE);
+#endif
+
     /* GPIO gates the pin controller used by the pin device and pinmux. */
     aic_cmu_enable(AIC_CMU_BASE + AIC_CMU_GPIO_REG, AIC_CMU_BUS_GATE);
 }

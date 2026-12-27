@@ -74,4 +74,65 @@ config BSP_CLINT_FREQ
     range 1000000 100000000
     default 4000000
 
+config BSP_USING_WDT
+    bool "Enable watchdog and system reset"
+    select RT_USING_WDT
+    default y
+
+config BSP_USING_RTC
+    bool "Enable on-chip RTC"
+    select RT_USING_RTC
+    default y
+    help
+        Select the hardware RTC unless RT_USING_SOFT_RTC owns the rtc device.
+
+config BSP_USING_I2C
+    bool
+    select RT_USING_I2C
+    select RT_USING_MUTEX
+
+config BSP_USING_I2C0
+    bool "Enable I2C0 on PD.6 and PD.7"
+    select BSP_USING_I2C
+    default y
+
+config BSP_USING_I2C3
+    bool "Enable I2C3 on PA.10 and PA.11"
+    select BSP_USING_I2C
+    default y
+
+config BSP_USING_GPAI
+    bool "Enable KEYADC on PA.6 (ADC v1)"
+    select RT_USING_ADC
+    select RT_USING_MUTEX
+    default y
+    help
+        The KEYADC driver requires ADC v1. Selecting ADC v2 releases PA.6.
+
+config BSP_GPAI_CHANNEL
+    int
+    depends on BSP_USING_GPAI
+    default 6
+
+config BSP_USING_PWM
+    bool "Enable PWM3_B on PC.7 (LCD backlight)"
+    select RT_USING_PWM
+    default n
+
+config BSP_USING_CAN
+    bool
+    select RT_USING_CAN
+    select RT_USING_MUTEX
+    select RT_USING_SEMAPHORE
+
+config BSP_USING_CAN0
+    bool "Enable CAN0 on PE.16 and PE.17"
+    select BSP_USING_CAN
+    default n
+
+config BSP_USING_CAN1
+    bool "Enable CAN1 on PE.18 and PE.19"
+    select BSP_USING_CAN
+    default n
+
 endmenu
