@@ -124,6 +124,14 @@ er\inc -ILibraries\CMSIS\CM3\DeviceSupport\ST\STM32F10x -IF:\Project\git\rt-thre
 ...
 ```
 
+### Troubleshoot long linker commands on Windows
+
+If GNU Arm Embedded GCC reports `collect2.exe: CreateProcess: No such file or directory` during linking, check that `collect2.exe` exists at the path shown in the error. If the file is missing, check the toolchain installation and the toolchain path used by the BSP.
+
+If the file exists, rerun `scons --verbose` from the BSP directory and inspect the link command. A long list of object file paths can exceed the Windows process command-line limit. [Microsoft CreateProcessW documentation](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)
+
+Current RT-Thread build scripts use response files for long commands sent to supported GNU tools on Windows. If the error occurs in an older checkout or an exported project, check which version of the RT-Thread build scripts it uses. To see whether path length contributes to the failure, build from a shorter project path such as `C:\rtt`, using the same BSP, configuration, and toolchain.
+
 # SCons Advanced
 
 SCons uses SConscript and SConstruct files to organize the source structure. Usually a project has only one SConstruct, but there will be multiple SConscripts. In general, an SConscript will be placed in each subdirectory where the source code is stored.
