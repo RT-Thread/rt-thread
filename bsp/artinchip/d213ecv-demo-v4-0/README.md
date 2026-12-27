@@ -185,6 +185,8 @@ Open the device with `RT_DEVICE_OFLAG_WRONLY`. Before writing, use `AUDIO_CTL_CO
 
 Write one replay pool block per call (4096 bytes by default), then write any remaining complete stereo frames and close the device to drain playback. The first write starts DMA after buffering the entire request. A first write larger than the pool can block indefinitely. Choose a block size from 512 to 32768 bytes in multiples of 128 so each half occupies whole cache lines.
 
+Serialize writes and playback controls. To check playback status, pass a pointer to an `int` set to `AUDIO_STREAM_REPLAY` to `AUDIO_CTL_STOP` before closing. A successful write reports bytes buffered, and close does not propagate playback errors. If the DMA channel stalls, reports an address error or completes multiple periods between interrupts, the driver mutes the amplifier and discards queued audio. Stop the stream before restarting it. The driver returns `-RT_EBUSY` on startup while DMA still owns the buffer. Increase the block size if interrupt latency exceeds one period (half a block).
+
 ## USB1 high-speed host
 
 Enable `RT_USING_CHERRYUSB` and `RT_CHERRYUSB_HOST` in menuconfig and choose `ehci_custom` (`RT_CHERRYUSB_HOST_EHCI_CUSTOM`). This enables `BSP_USING_USBH1` by default. The USB1 Type-A port supports directly attached high-speed USB 2.0 devices using EHCI, PLIC interrupt 37 and 64-byte cache lines. USB0 serves as the download port. Direct low-speed and full-speed connections require OHCI support.

@@ -27,6 +27,8 @@ struct dma_task
 typedef void (*aic_dma_callback_t)(rt_uint32_t index, rt_err_t result);
 
 rt_bool_t aic_dma_active(rt_uint32_t index);
+rt_uint32_t aic_dma_completed(rt_uint32_t index);
+void aic_dma_cancel(rt_uint32_t index);
 rt_err_t aic_dma_start(rt_uint32_t index, const struct dma_task *task, rt_uint32_t mode, aic_dma_callback_t callback);
 rt_err_t aic_dma_stop(rt_uint32_t index);
 

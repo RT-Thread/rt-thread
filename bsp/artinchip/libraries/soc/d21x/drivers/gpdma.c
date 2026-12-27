@@ -20,6 +20,7 @@
 #define CH_PAUSE      0x04
 #define CH_TASK       0x08
 #define CH_MODE       0x28
+#define CH_PACKAGES   0x30
 #define TASK_DONE     (1U << 1)
 #define CHAIN_DONE    (1U << 2)
 #define ADDRESS_ERROR (1U << 3)
@@ -76,10 +77,18 @@ rt_err_t aic_dma_start(rt_uint32_t index, const struct dma_task *task, rt_uint32
     return RT_EOK;
 }
 
-rt_err_t aic_dma_stop(rt_uint32_t index)
+/* DMA_PKG_NUM counts completed descriptors even when IRQs coalesce. */
+rt_uint32_t aic_dma_completed(rt_uint32_t index)
+{
+    RT_ASSERT(index < DMA_CHANNEL_COUNT);
+    return aic_read32(CHANNEL(index) + CH_PACKAGES);
+}
+
+/* Stop requests from interrupt context must not poll for the bus to idle.
+ * The channel still owns its buffers until aic_dma_stop() succeeds. */
+void aic_dma_cancel(rt_uint32_t index)
 {
     rt_base_t level;
-    rt_uint64_t start;
 
     RT_ASSERT(index < DMA_CHANNEL_COUNT);
     level = rt_hw_interrupt_disable();
@@ -87,6 +96,13 @@ rt_err_t aic_dma_stop(rt_uint32_t index)
     aic_write32(CHANNEL(index) + CH_ENABLE, 0);
     callbacks[index] = RT_NULL;
     rt_hw_interrupt_enable(level);
+}
+
+rt_err_t aic_dma_stop(rt_uint32_t index)
+{
+    rt_uint64_t start;
+
+    aic_dma_cancel(index);
     start = riscv_timer_rdtime();
     while (aic_dma_active(index))
     {

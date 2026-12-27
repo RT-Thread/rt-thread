@@ -32,8 +32,7 @@
  * does not insert silence between the first two blocks. */
 #define PERIOD_BYTES (RT_AUDIO_REPLAY_MP_BLOCK_SIZE / 2)
 
-/* Keep each period private to the DMA engine until task completion.
- * The audio core uses a 16-bit byte offset into the ring. */
+/* Each DMA period must own whole cache lines. */
 #if PERIOD_BYTES < 256 || RT_AUDIO_REPLAY_MP_BLOCK_SIZE % (2 * AIC_CACHE_LINE) || PERIOD_BYTES > 16384
 #error "Select a 128-byte aligned replay block size between 512 and 32768"
 #endif
@@ -43,9 +42,24 @@ static rt_base_t pa_pin;
 static const rt_uint32_t rates[] = { 48000, 32000, 24000, 16000, 12000, 8000 };
 static rt_uint32_t rate_index;
 static int volume = 85;
+
+enum playback_state
+{
+    PLAYBACK_IDLE,
+    PLAYBACK_STARTING,
+    PLAYBACK_RUNNING,
+    PLAYBACK_DRAINING,
+    PLAYBACK_FAILED,
+    PLAYBACK_STOPPING,
+};
+
+static volatile enum playback_state playback;
 static struct rt_completion period_done;
-static struct rt_timer error_timer;
-static volatile rt_err_t dma_error;
+static struct rt_timer replay_timer;
+static rt_tick_t last_period;
+static rt_tick_t period_timeout;
+static rt_uint32_t completed;
+static rt_err_t dma_error;
 rt_align(AIC_CACHE_LINE) static struct dma_task tasks[2];
 rt_align(AIC_CACHE_LINE) static rt_uint8_t samples[2 * PERIOD_BYTES];
 
@@ -128,7 +142,7 @@ static rt_err_t codec_configure(struct rt_audio_device *audio, struct rt_audio_c
     {
         return -RT_EINVAL;
     }
-    if (audio->replay->activated)
+    if (playback != PLAYBACK_IDLE || audio->replay->activated)
     {
         return -RT_EBUSY;
     }
@@ -173,115 +187,183 @@ static void codec_buffer_info(struct rt_audio_device *audio, struct rt_audio_buf
 
 static rt_ssize_t codec_transmit(struct rt_audio_device *audio, const void *data, void *rx, rt_size_t size)
 {
-    aic_dma_clean((void *)data, size);
+    if (playback != PLAYBACK_FAILED)
+    {
+        aic_dma_clean((void *)data, size);
+    }
     return size;
 }
 
-/* The audio core waits indefinitely for queued blocks on close. Release
- * them even if a DMA address error has stopped hardware interrupts. */
-static void discard_period(void *param)
+/* Called with interrupts masked. Stop DRQ and mute immediately. Only the
+ * thread calling codec_stop may wait for DMA to relinquish the ring. */
+static void playback_fail(rt_err_t error)
 {
-    /* A timed-out stop leaves the ring owned by DMA. Give the audio
-     * core a private sink so queued writes and close can still finish. */
-    if (codec.replay->buf_info.buffer == samples && aic_dma_active(DMA_CHANNEL))
-    {
-        rt_align(AIC_CACHE_LINE) static rt_uint8_t sink[256];
-        struct rt_audio_buf_info *info = &codec.replay->buf_info;
+    /* DMA may still own both periods. Drain queued blocks into a private
+     * buffer until the audio core acknowledges the stop request. */
+    static rt_uint8_t sink[512];
+    struct rt_audio_buf_info *info = &codec.replay->buf_info;
+    rt_bool_t draining = playback == PLAYBACK_DRAINING;
 
-        info->buffer = sink;
-        info->block_size = sizeof(sink);
-        info->block_count = 1;
-        info->total_size = sizeof(sink);
-        codec.replay->pos = 0;
+    dma_error = error;
+    playback = PLAYBACK_FAILED;
+    aic_write32(FIFO_ENABLE, 0);
+    rt_pin_write(pa_pin, PIN_HIGH);
+    aic_write32(GLOBAL_CTRL, 0);
+    aic_dma_cancel(DMA_CHANNEL);
+    info->buffer = sink;
+    info->block_size = sizeof(sink);
+    info->block_count = 1;
+    info->total_size = sizeof(sink);
+    if (draining)
+    {
+        rt_completion_done(&period_done);
     }
-    rt_audio_tx_complete(&codec);
+}
+
+/* The audio core waits for an empty queue before it calls stop. Detect
+ * missing IRQs here, independently of the completion used for draining. */
+static void replay_check(void *param)
+{
+    rt_base_t level = rt_hw_interrupt_disable();
+
+    if (playback == PLAYBACK_RUNNING && rt_tick_get() - last_period >= period_timeout)
+    {
+        playback_fail(-RT_ETIMEOUT);
+    }
+    if (playback == PLAYBACK_FAILED && (codec.replay->event || rt_data_queue_len(&codec.replay->queue)))
+    {
+        /* A soft timer can wake the closing thread halfway through the
+         * audio core's completion callback. Finish before it resumes. */
+        rt_enter_critical();
+        rt_hw_interrupt_enable(level);
+        codec.replay->pos = 0;
+        rt_audio_tx_complete(&codec);
+        rt_exit_critical();
+        return;
+    }
+    rt_hw_interrupt_enable(level);
 }
 
 static void dma_complete(rt_uint32_t channel, rt_err_t result)
 {
+    rt_uint32_t count;
+
+    if (playback != PLAYBACK_RUNNING && playback != PLAYBACK_DRAINING)
+    {
+        return;
+    }
     if (result != RT_EOK)
     {
-        aic_write32(FIFO_ENABLE, 0);
-        dma_error = aic_dma_stop(channel) == RT_EOK ? result : -RT_ETIMEOUT;
-        rt_timer_start(&error_timer);
+        playback_fail(result);
+        return;
+    }
+    /* A missed task interrupt breaks the ping-pong order. Never refill
+     * a potentially active period. Unsigned subtraction handles wrap. */
+    count = aic_dma_completed(channel);
+    if (count - completed != 1U)
+    {
+        playback_fail(-RT_EIO);
+        return;
+    }
+    completed = count;
+    last_period = rt_tick_get();
+    if (playback == PLAYBACK_DRAINING)
+    {
+        rt_completion_done(&period_done);
     }
     else
     {
         rt_audio_tx_complete(&codec);
     }
-    rt_completion_done(&period_done);
 }
 
 static rt_err_t codec_start(struct rt_audio_device *audio, int stream)
 {
-    rt_base_t level;
-    rt_err_t ret;
+    rt_base_t level = rt_hw_interrupt_disable();
+    rt_err_t ret = -RT_EBUSY;
 
-    if (aic_dma_active(DMA_CHANNEL))
-    {
-        dma_error = -RT_EBUSY;
-        rt_timer_start(&error_timer);
-        return dma_error;
-    }
-    codec_buffer_info(audio, &audio->replay->buf_info);
-    audio->replay->pos = 0;
-    rt_audio_tx_complete(audio);
-    rt_audio_tx_complete(audio);
-    /* Enable both playback channels, zero on underrun, 64 free words. */
-    aic_write32(TX_PLAYBACK, 0x300U | (7U << 4) | (rate_index << 1));
-    aic_write32(TX_FIFO, FIFO_FLUSH | (64U << 8) | (1U << 2) | 3U);
-    rt_completion_init(&period_done);
-    /* An address error may interrupt as soon as the channel is enabled. */
-    level = rt_hw_interrupt_disable();
-    ret = aic_dma_start(DMA_CHANNEL, tasks, DMA_DST_REQUEST, dma_complete);
-    dma_error = ret;
-    if (ret != RT_EOK)
+    if (playback != PLAYBACK_IDLE)
     {
         rt_hw_interrupt_enable(level);
-        rt_timer_start(&error_timer);
-        return ret;
+        return -RT_EBUSY;
     }
-    aic_write32(FIFO_ENABLE, TX_DRQ);
-    aic_write32(GLOBAL_CTRL, TX_ENABLE);
-    rt_pin_write(pa_pin, PIN_LOW);
+    playback = PLAYBACK_STARTING;
+    rt_completion_init(&period_done);
+    /* Four periods of signed 16-bit stereo plus scheduling margin. */
+    period_timeout = rt_tick_from_millisecond(PERIOD_BYTES * 1000U / rates[rate_index] + 100U);
+    if (!aic_dma_active(DMA_CHANNEL))
+    {
+        rt_hw_interrupt_enable(level);
+        codec_buffer_info(audio, &audio->replay->buf_info);
+        audio->replay->pos = 0;
+        rt_audio_tx_complete(audio);
+        rt_audio_tx_complete(audio);
+        /* Enable both playback channels, zero on underrun, 64 free words. */
+        aic_write32(TX_PLAYBACK, 0x300U | (7U << 4) | (rate_index << 1));
+        aic_write32(TX_FIFO, FIFO_FLUSH | (64U << 8) | (1U << 2) | 3U);
+        level = rt_hw_interrupt_disable();
+        ret = aic_dma_start(DMA_CHANNEL, tasks, DMA_DST_REQUEST, dma_complete);
+    }
+    if (ret == RT_EOK)
+    {
+        completed = aic_dma_completed(DMA_CHANNEL);
+        last_period = rt_tick_get();
+        playback = PLAYBACK_RUNNING;
+        aic_write32(FIFO_ENABLE, TX_DRQ);
+        aic_write32(GLOBAL_CTRL, TX_ENABLE);
+        rt_pin_write(pa_pin, PIN_LOW);
+    }
+    else
+    {
+        /* The core marks replay active even if start returns an error. */
+        playback_fail(ret);
+    }
+    rt_timer_start(&replay_timer);
     rt_hw_interrupt_enable(level);
-    return RT_EOK;
+    return ret;
 }
 
 static rt_err_t codec_stop(struct rt_audio_device *audio, int stream)
 {
     rt_err_t result = RT_EOK;
+    rt_base_t level = rt_hw_interrupt_disable();
 
-    /* The core signals empty when refilling one half with silence.
-     * Wait for the other half and then the 128-word FIFO to drain. */
-    rt_completion_init(&period_done);
-    if (dma_error == RT_EOK)
+    if (playback == PLAYBACK_RUNNING)
     {
-        int ms = PERIOD_BYTES * 250U / rates[rate_index] + 50;
-        result = rt_completion_wait(&period_done, rt_tick_from_millisecond(ms));
+        /* The core signalled empty while refilling one half with silence.
+         * Wait for the other half before disabling peripheral requests. */
+        playback = PLAYBACK_DRAINING;
+        rt_hw_interrupt_enable(level);
+        result = rt_completion_wait(&period_done, period_timeout);
+        level = rt_hw_interrupt_disable();
     }
-    aic_write32(FIFO_ENABLE, 0);
-    /* Mask DMA callbacks before inspecting the final error. Otherwise an
-     * address error can restart the discard timer during close. */
-    if (aic_dma_stop(DMA_CHANNEL) != RT_EOK)
+    if (playback == PLAYBACK_FAILED)
     {
-        result = -RT_ETIMEOUT;
-    }
-    if (dma_error != RT_EOK)
-    {
-        rt_timer_stop(&error_timer);
         result = dma_error;
     }
-    for (int retry = 0; retry < 20 && FIFO_SPACE(aic_read32(FIFO_STATUS)) < 128; retry++)
-    {
-        rt_thread_mdelay(1);
-    }
-    if (FIFO_SPACE(aic_read32(FIFO_STATUS)) < 128 && result == RT_EOK)
+    playback = PLAYBACK_STOPPING;
+    rt_timer_stop(&replay_timer);
+    aic_write32(FIFO_ENABLE, 0);
+    rt_hw_interrupt_enable(level);
+
+    if (aic_dma_stop(DMA_CHANNEL) != RT_EOK && result == RT_EOK)
     {
         result = -RT_ETIMEOUT;
+    }
+    if (result == RT_EOK)
+    {
+        for (int retry = 0; retry < 20 && FIFO_SPACE(aic_read32(FIFO_STATUS)) < 128; retry++)
+        {
+            rt_thread_mdelay(1);
+        }
+        if (FIFO_SPACE(aic_read32(FIFO_STATUS)) < 128)
+        {
+            result = -RT_ETIMEOUT;
+        }
     }
     rt_pin_write(pa_pin, PIN_HIGH);
     aic_write32(GLOBAL_CTRL, 0);
+    playback = PLAYBACK_IDLE;
     return result;
 }
 
@@ -330,12 +412,12 @@ static int codec_init(void)
         tasks[i].next = (rt_ubase_t)&tasks[1 - i];
     }
     aic_dma_clean(tasks, sizeof(tasks));
-    rt_timer_init(&error_timer, "snderr", discard_period, RT_NULL, 1, RT_TIMER_FLAG_PERIODIC);
+    rt_timer_init(&replay_timer, "sndmon", replay_check, RT_NULL, rt_tick_from_millisecond(5), RT_TIMER_FLAG_PERIODIC);
     codec.ops = &codec_ops;
     result = rt_audio_register(&codec, "sound0", RT_DEVICE_FLAG_WRONLY | RT_DEVICE_FLAG_STANDALONE, RT_NULL);
     if (result != RT_EOK)
     {
-        rt_timer_detach(&error_timer);
+        rt_timer_detach(&replay_timer);
         if (rt_device_find("sound0") == &codec.parent)
         {
             rt_device_unregister(&codec.parent);
