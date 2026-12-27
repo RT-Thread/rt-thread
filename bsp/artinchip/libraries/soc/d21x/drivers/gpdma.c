@@ -47,7 +47,9 @@ static void dma_isr(int vector, void *param)
 rt_bool_t aic_dma_active(rt_uint32_t index)
 {
     RT_ASSERT(index < DMA_CHANNEL_COUNT);
-    return !!(aic_read32(ACTIVE) & (1U << index));
+    /* A channel waiting for a peripheral request can still own its task. */
+    return (aic_read32(CHANNEL(index) + CH_ENABLE) & 1U) ||
+           (aic_read32(ACTIVE) & (1U << index));
 }
 
 rt_err_t aic_dma_start(rt_uint32_t index, const struct dma_task *task, rt_uint32_t mode, aic_dma_callback_t callback)
@@ -108,7 +110,17 @@ static int gpdma_init(void)
 #ifdef BSP_USING_AUDIO
     mask |= IRQ_MASK(2);
 #endif
-    aic_write32(IRQ_ENABLE, aic_read32(IRQ_ENABLE) & ~mask);
+    /* The BSP owns the shared IRQ. Mask stale loader notifications before
+     * enabling the PLIC, and stop only channels reserved by this build.
+     * Each start checks for idle before publishing its descriptor. */
+    aic_write32(IRQ_ENABLE, 0);
+    for (rt_uint32_t i = 0; i < DMA_CHANNEL_COUNT; i++)
+    {
+        if (mask & IRQ_MASK(i))
+        {
+            aic_write32(CHANNEL(i) + CH_ENABLE, 0);
+        }
+    }
     aic_write32(IRQ_STATUS, mask);
     rt_hw_interrupt_install(IRQ_PLIC(32), dma_isr, RT_NULL, "gpdma");
     rt_hw_interrupt_umask(IRQ_PLIC(32));

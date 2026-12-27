@@ -58,6 +58,10 @@ static void set_volume(int value)
 
 static rt_err_t codec_getcaps(struct rt_audio_device *audio, struct rt_audio_caps *caps)
 {
+    if (!caps)
+    {
+        return -RT_EINVAL;
+    }
     if (caps->main_type == AUDIO_TYPE_QUERY)
     {
         caps->udata.mask = AUDIO_TYPE_OUTPUT | AUDIO_TYPE_MIXER;
@@ -110,6 +114,10 @@ static rt_err_t codec_configure(struct rt_audio_device *audio, struct rt_audio_c
 {
     rt_uint32_t rate;
 
+    if (!caps)
+    {
+        return -RT_EINVAL;
+    }
     if (caps->main_type == AUDIO_TYPE_MIXER && caps->sub_type == AUDIO_MIXER_VOLUME &&
         caps->udata.value >= 0 && caps->udata.value <= 100)
     {
@@ -173,6 +181,19 @@ static rt_ssize_t codec_transmit(struct rt_audio_device *audio, const void *data
  * them even if a DMA address error has stopped hardware interrupts. */
 static void discard_period(void *param)
 {
+    /* A timed-out stop leaves the ring owned by DMA. Give the audio
+     * core a private sink so queued writes and close can still finish. */
+    if (codec.replay->buf_info.buffer == samples && aic_dma_active(DMA_CHANNEL))
+    {
+        rt_align(AIC_CACHE_LINE) static rt_uint8_t sink[256];
+        struct rt_audio_buf_info *info = &codec.replay->buf_info;
+
+        info->buffer = sink;
+        info->block_size = sizeof(sink);
+        info->block_count = 1;
+        info->total_size = sizeof(sink);
+        codec.replay->pos = 0;
+    }
     rt_audio_tx_complete(&codec);
 }
 
@@ -181,8 +202,7 @@ static void dma_complete(rt_uint32_t channel, rt_err_t result)
     if (result != RT_EOK)
     {
         aic_write32(FIFO_ENABLE, 0);
-        aic_dma_stop(channel);
-        dma_error = result;
+        dma_error = aic_dma_stop(channel) == RT_EOK ? result : -RT_ETIMEOUT;
         rt_timer_start(&error_timer);
     }
     else
@@ -194,6 +214,16 @@ static void dma_complete(rt_uint32_t channel, rt_err_t result)
 
 static rt_err_t codec_start(struct rt_audio_device *audio, int stream)
 {
+    rt_base_t level;
+    rt_err_t ret;
+
+    if (aic_dma_active(DMA_CHANNEL))
+    {
+        dma_error = -RT_EBUSY;
+        rt_timer_start(&error_timer);
+        return dma_error;
+    }
+    codec_buffer_info(audio, &audio->replay->buf_info);
     audio->replay->pos = 0;
     rt_audio_tx_complete(audio);
     rt_audio_tx_complete(audio);
@@ -201,15 +231,20 @@ static rt_err_t codec_start(struct rt_audio_device *audio, int stream)
     aic_write32(TX_PLAYBACK, 0x300U | (7U << 4) | (rate_index << 1));
     aic_write32(TX_FIFO, FIFO_FLUSH | (64U << 8) | (1U << 2) | 3U);
     rt_completion_init(&period_done);
-    dma_error = aic_dma_start(DMA_CHANNEL, tasks, DMA_DST_REQUEST, dma_complete);
-    if (dma_error != RT_EOK)
+    /* An address error may interrupt as soon as the channel is enabled. */
+    level = rt_hw_interrupt_disable();
+    ret = aic_dma_start(DMA_CHANNEL, tasks, DMA_DST_REQUEST, dma_complete);
+    dma_error = ret;
+    if (ret != RT_EOK)
     {
+        rt_hw_interrupt_enable(level);
         rt_timer_start(&error_timer);
-        return dma_error;
+        return ret;
     }
     aic_write32(FIFO_ENABLE, TX_DRQ);
     aic_write32(GLOBAL_CTRL, TX_ENABLE);
     rt_pin_write(pa_pin, PIN_LOW);
+    rt_hw_interrupt_enable(level);
     return RT_EOK;
 }
 
@@ -226,14 +261,16 @@ static rt_err_t codec_stop(struct rt_audio_device *audio, int stream)
         result = rt_completion_wait(&period_done, rt_tick_from_millisecond(ms));
     }
     aic_write32(FIFO_ENABLE, 0);
+    /* Mask DMA callbacks before inspecting the final error. Otherwise an
+     * address error can restart the discard timer during close. */
+    if (aic_dma_stop(DMA_CHANNEL) != RT_EOK)
+    {
+        result = -RT_ETIMEOUT;
+    }
     if (dma_error != RT_EOK)
     {
         rt_timer_stop(&error_timer);
         result = dma_error;
-    }
-    else if (aic_dma_stop(DMA_CHANNEL) != RT_EOK)
-    {
-        result = -RT_ETIMEOUT;
     }
     for (int retry = 0; retry < 20 && FIFO_SPACE(aic_read32(FIFO_STATUS)) < 128; retry++)
     {
@@ -295,6 +332,15 @@ static int codec_init(void)
     aic_dma_clean(tasks, sizeof(tasks));
     rt_timer_init(&error_timer, "snderr", discard_period, RT_NULL, 1, RT_TIMER_FLAG_PERIODIC);
     codec.ops = &codec_ops;
-    return rt_audio_register(&codec, "sound0", RT_DEVICE_FLAG_WRONLY | RT_DEVICE_FLAG_STANDALONE, RT_NULL);
+    result = rt_audio_register(&codec, "sound0", RT_DEVICE_FLAG_WRONLY | RT_DEVICE_FLAG_STANDALONE, RT_NULL);
+    if (result != RT_EOK)
+    {
+        rt_timer_detach(&error_timer);
+        if (rt_device_find("sound0") == &codec.parent)
+        {
+            rt_device_unregister(&codec.parent);
+        }
+    }
+    return result;
 }
 INIT_COMPONENT_EXPORT(codec_init);

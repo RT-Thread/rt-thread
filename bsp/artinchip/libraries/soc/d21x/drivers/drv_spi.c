@@ -80,12 +80,23 @@ static rt_err_t spi_wait_clear(rt_ubase_t reg, rt_uint32_t mask)
     return RT_EOK;
 }
 
+/* In interrupt context the SPI core takes a spinlock instead of the bus
+ * mutex. Do not preempt a thread holding CS or waiting for DMA. */
+static rt_bool_t spi_bus_busy(struct rt_spi_bus *bus)
+{
+    return !rt_scheduler_is_available() && rt_mutex_get_owner(&bus->lock) != RT_NULL;
+}
+
 static rt_err_t spi_configure(struct rt_spi_device *device, struct rt_spi_configuration *cfg)
 {
     struct aic_spi *port = rt_container_of(device->bus, struct aic_spi, bus);
     rt_ubase_t base = port->base;
     rt_uint32_t div;
 
+    if (spi_bus_busy(device->bus))
+    {
+        return -RT_EBUSY;
+    }
     port->control = 0;
     if (!cfg->max_hz || cfg->data_width != 8 || device->cs_pin != PIN_NONE ||
         (cfg->mode & ~(RT_SPI_MSB | RT_SPI_CPHA | RT_SPI_CPOL)))
@@ -235,6 +246,15 @@ static rt_ssize_t spi_xfer(struct rt_spi_device *device, struct rt_spi_message *
     rt_size_t left = msg->length;
     rt_err_t ret;
 
+    if (spi_bus_busy(device->bus))
+    {
+        return -RT_EBUSY;
+    }
+    /* A successful transfer must fit the signed byte count returned by xfer. */
+    if (left > RT_SIZE_MAX / 2)
+    {
+        return -RT_EINVAL;
+    }
     /* A reset invalidates the registers even if the caller holds the bus. */
     if (!port->control)
     {
