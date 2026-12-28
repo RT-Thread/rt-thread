@@ -331,7 +331,7 @@ static int ds1307_rtc_set_alarm(struct ds1307_rtc *ds1307,
 
     if (ds1307->type == mcp794xx)
     {
-        rt_uint8_t regs[7];
+        rt_uint8_t regs[10];
 
         res = i2c_read_block(client, RTC_CTL_REG_ADDR, sizeof(regs), regs);
 
