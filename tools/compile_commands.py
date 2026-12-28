@@ -21,6 +21,7 @@
 # Date           Author       Notes
 # 2025-03-02     ZhaoCake    Create compile_commands.json without bear.
 
+import ntpath
 import os
 import json
 import re
@@ -165,6 +166,15 @@ def _get_entry_arguments(entry):
     lexer.whitespace_split = True
     lexer.escape = ''
     lexer.commenters = ''
+    # Prefer the build directory to the host OS for cross-host databases.
+    directory = entry.get('directory') or ''
+    windows = bool(ntpath.splitdrive(directory)[0])
+    if not windows and not directory.startswith('/'):
+        # Entries without an absolute directory may still have a drive or UNC path.
+        windows = os.name == 'nt' or bool(re.search(r'[A-Za-z]:[\\/](?!/)|\\\\', command))
+    if windows:
+        # An apostrophe in a Windows path is literal, not a quote delimiter.
+        lexer.quotes = '"'
     try:
         return list(lexer)
     except ValueError:

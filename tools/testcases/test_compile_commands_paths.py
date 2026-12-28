@@ -121,6 +121,27 @@ def test_command_string_keeps_windows_backslashes():
     return True
 
 
+def test_command_string_apostrophes():
+    cases = [
+        ({'command': r'''gcc -IC:\O'Brien\inc -isystem "vendor inc" -c app.c'''},
+         [r"C:\O'Brien\inc", 'vendor inc']),
+        ({'directory': r'C:\src', 'command': r'''gcc -IO'Brien -ID'Arcy -I"local dir"'''},
+         ["O'Brien", "D'Arcy", 'local dir']),
+        ({'directory': r'\\server\share', 'command': '''gcc -IO'Brien -I"local dir"'''},
+         ["O'Brien", 'local dir']),
+        ({'directory': '/src', 'command': "gcc -I'local dir' -isystem 'vendor inc'"},
+         ['local dir', 'vendor inc']),
+    ]
+    for entry, expected in cases:
+        paths = _extract_include_paths(_get_entry_arguments(entry))
+        if paths != expected:
+            print('FAILED: unexpected include paths:', paths, 'expected:', expected)
+            return False
+
+    print('PASSED: Windows apostrophes and POSIX single quotes are handled')
+    return True
+
+
 def test_joined_include_options():
     args = ['gcc', '-isystemsys', '-iquotequoted dir', '-idirafterafter',
             '-Ilocal', '/Iwin', '-isystem', 'separate',
@@ -159,6 +180,9 @@ def main():
         success = False
 
     if not test_command_string_keeps_windows_backslashes():
+        success = False
+
+    if not test_command_string_apostrophes():
         success = False
 
     if not test_joined_include_options():
