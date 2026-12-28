@@ -60,6 +60,8 @@ if GetDepend(['RT_UTEST_MEMPOOL']):
 
 # Stressful testcase for scheduler (MP/UP)
 if GetDepend(['RT_UTEST_SCHEDULER']):
+    if GetDepend(['RT_USING_SMP', 'ARCH_USING_HW_THREAD_SELF']):
+        src += ['sched_flag_race_tc.c']
     src += ['sched_timeout_race_tc.c']
     src += ['sched_timed_sem_tc.c']
     src += ['sched_timed_mtx_tc.c']
