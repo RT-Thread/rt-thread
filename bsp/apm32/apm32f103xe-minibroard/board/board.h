@@ -18,7 +18,6 @@
 #include "apm32f10x_gpio.h"
 #include "apm32f10x_rcm.h"
 #include "apm32f10x_misc.h"
-#include "apm32f10x_rcm.h"
 #include "apm32f10x_eint.h"
 #include "apm32f10x_usart.h"
 #include "apm32f10x_dma.h"

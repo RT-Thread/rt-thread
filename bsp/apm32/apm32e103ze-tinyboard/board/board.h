@@ -17,7 +17,6 @@
 #include "apm32e10x_gpio.h"
 #include "apm32e10x_rcm.h"
 #include "apm32e10x_misc.h"
-#include "apm32e10x_rcm.h"
 #include "apm32e10x_eint.h"
 #include "apm32e10x_usart.h"
 #include "apm32e10x_dma.h"
