@@ -1,3 +1,16 @@
+config AIC_USING_E907
+    bool
+    select ARCH_RISCV32
+    select ARCH_RISCV_M_MODE
+    select RT_USING_RISCV_NEW_COMMON
+    select RT_USING_ADT
+    select RT_USING_ADT_BITMAP
+
+config AIC_SOC_D13X
+    bool
+    select AIC_USING_E907
+    select ARCH_RISCV_FPU_D
+
 config AIC_SOC_D21X
     bool
     default n

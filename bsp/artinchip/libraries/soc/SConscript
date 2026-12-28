@@ -4,7 +4,7 @@ import os
 from building import *
 
 cwd = GetCurrentDir()
-objs = []
+objs = DefineGroup('ArtInChip E907', ['e907.c'], depend=['AIC_USING_E907'])
 list = os.listdir(cwd)
 
 for d in list:

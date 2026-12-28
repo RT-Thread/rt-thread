@@ -1,0 +1,6 @@
+from building import *
+
+group = []
+if any(GetDepend('BSP_USING_UART%d' % index) for index in range(8)):
+    group = DefineGroup('ArtInChip UART', ['drv_uart.c'], depend=['RT_USING_SERIAL_V1'])
+Return('group')
