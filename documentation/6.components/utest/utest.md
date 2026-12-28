@@ -296,7 +296,7 @@ From the above flow chart you can get the following:
 
 The utest_run tool now supports dynamic auto-completion for test case names. After entering the utest_run command in the terminal, users can press the TAB key to activate the auto-completion feature. The system will then dynamically match and suggest available test case names in real time.
 
-![utest_run_auto_option](.\figures\utest_run_auto_option.png)
+![utest_run_auto_option](./figures/utest_run_auto_option.png)
 
 # NOTE
 
