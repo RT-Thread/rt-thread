@@ -253,7 +253,8 @@ static rt_ssize_t spi_xfer(struct rt_spi_device *device, struct rt_spi_message *
     /* A successful transfer must fit the signed byte count returned by xfer. */
     if (left > RT_SIZE_MAX / 2)
     {
-        return -RT_EINVAL;
+        ret = -RT_EINVAL;
+        goto reset;
     }
     /* A reset invalidates the registers even if the caller holds the bus. */
     if (!port->control)
