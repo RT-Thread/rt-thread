@@ -233,6 +233,12 @@ Input parameters and return values of rt_calloc()
 | Pointer pointing to the first memory block address | Successful, all allocated memory blocks are initialized to zero. |
 | RT_NULL                    | Allocation failed                |
 
+### Query Heap Usage
+
+The default implementation of `rt_memory_info()` reports the total size, current usage, and peak usage of the system heap. To query a specific memheap, pass its control block to `rt_memheap_info()`.
+
+MSH provides the `free` command when `RT_USING_HEAP` is enabled. With `RT_USING_MEMHEAP_AS_HEAP` enabled, `free` lists the pool size, peak usage, and available space for each registered memheap. Otherwise, it displays system heap statistics from `rt_memory_info()`.
+
 ### Set Memory Hook Function
 
 When allocating memory blocks, user can set a hook function. The function interface called is as follows:
