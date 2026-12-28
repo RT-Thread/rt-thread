@@ -319,6 +319,8 @@ static struct riscv_clic *riscv_clic_common_init(rt_ubase_t clic_base, rt_size_t
     }
 
 #ifdef RT_USING_SMP
+    /* Reserve the appended vectors for IPIs; hwirqs at or above ipi_base are IPIs. */
+    clic->ipi_base = clic->irqs_count;
     clic->irqs_count += RT_MAX_IPI;
 #endif
 
@@ -507,8 +509,6 @@ static rt_err_t riscv_clic_ofw_init(struct rt_ofw_node *np, const struct rt_ofw_
     rt_pic_add_traps(clic_handler, clic);
 
 #ifdef RT_USING_SMP
-    clic->ipi_base = clic->irqs_count - RT_MAX_IPI;
-
     for (int ipi = 0; ipi < RT_MAX_IPI; ++ipi)
     {
         rt_pic_config_ipi(&clic->parent, ipi, clic->ipi_base + ipi);
