@@ -119,14 +119,14 @@ jobs:
       - name: Install Tools
         shell: bash
         run: |
-          wget https://raw.githubusercontent.com/RT-Thread/env/master/install_ubuntu.sh
-          chmod 777 install_ubuntu.sh
-          ./install_ubuntu.sh
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 -qq install -y python3 python3-venv gcc git
+          bash tools/ci/setup_env.sh
           pip install -r tools/requirements.txt
+          ~/.env/tools/scripts/pkgs --help > /dev/null
           git config --global http.postBuffer 524288000
           echo "RTT_ROOT=${{ github.workspace }}" >> $GITHUB_ENV
           echo "RTT_CC=gcc" >> $GITHUB_ENV
-          echo "export PATH=~/.env/tools/scripts:$PATH" > ~/.env/env.sh
 
       - name: Cache GCC Arm Toolchain
         if: ${{ matrix.legs.RTT_TOOL_CHAIN == 'sourcery-arm'}}
