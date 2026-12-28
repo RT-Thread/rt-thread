@@ -102,7 +102,8 @@ rt_weak rt_uint64_t riscv_timer_rdtime(void)
 
     return cycles64;
 #else
-    rt_uint32_t hi, lo, hi_check;
+    /* Inline asm outputs are opaque to static analysis; initialize before the loop. */
+    rt_uint32_t hi = 0, lo = 0, hi_check = 0;
 
     do
     {
