@@ -43,8 +43,8 @@ struct rt_sched_thread_priv
 };
 
 /**
- * Scheduler public status binding on thread. Caller must hold the scheduler
- * lock before access any one of its member.
+ * Per-thread scheduler state. Hold the scheduler lock when accessing shared
+ * state. The current thread can update its pending switch outside this lock.
  */
 struct rt_sched_thread_ctx
 {
@@ -54,14 +54,18 @@ struct rt_sched_thread_ctx
     rt_uint8_t                  sched_flag_locked:1;    /**< calling thread have the scheduler locked */
     rt_uint8_t                  sched_flag_ttmr_set:1;  /**< thread timer is start */
 
-#ifdef ARCH_USING_HW_THREAD_SELF
+#if defined(ARCH_USING_HW_THREAD_SELF) && !defined(RT_USING_SMP)
     rt_uint8_t                  critical_switch_flag:1; /**< critical switch pending */
-#endif /* ARCH_USING_HW_THREAD_SELF */
+#endif
 
 #ifdef RT_USING_SMP
     rt_uint8_t                  bind_cpu;               /**< thread is bind to cpu */
     rt_uint8_t                  oncpu;                  /**< process on cpu */
 
+#ifdef ARCH_USING_HW_THREAD_SELF
+    /* A local switch request must not overwrite a remote timer stop. */
+    rt_uint8_t critical_switch_flag; /**< critical switch pending */
+#endif
     rt_base_t                   critical_lock_nest;     /**< critical lock count */
 #endif
 

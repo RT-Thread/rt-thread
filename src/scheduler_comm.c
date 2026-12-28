@@ -40,6 +40,9 @@ void rt_sched_thread_init_ctx(struct rt_thread *thread, rt_uint32_t tick, rt_uin
     /* not bind on any cpu */
     RT_SCHED_CTX(thread).bind_cpu = RT_CPUS_NR;
     RT_SCHED_CTX(thread).oncpu = RT_CPU_DETACHED;
+#ifdef ARCH_USING_HW_THREAD_SELF
+    RT_SCHED_CTX(thread).critical_switch_flag = 0;
+#endif
 #endif /* RT_USING_SMP */
 
     rt_sched_thread_init_priv(thread, tick, priority);
