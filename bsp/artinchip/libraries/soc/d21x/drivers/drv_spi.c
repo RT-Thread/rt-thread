@@ -10,6 +10,7 @@
 #include "aic_soc.h"
 #include "aic_cmu_reg.h"
 #if defined(BSP_SPI_RX_DMA) || defined(BSP_SPI_TX_DMA)
+#include "gpdma.h"
 #include "spi_dma.h"
 #endif
 
@@ -87,6 +88,15 @@ static rt_bool_t spi_bus_busy(struct rt_spi_bus *bus)
     return !rt_scheduler_is_available() && rt_mutex_get_owner(&bus->lock) != RT_NULL;
 }
 
+static void spi_invalidate(struct aic_spi *port)
+{
+    if (port->control && !(port->control & CS_HIGH))
+    {
+        aic_write32(port->base + SPI_TCFG, port->control | CS_HIGH);
+    }
+    port->control = 0;
+}
+
 static rt_err_t spi_configure(struct rt_spi_device *device, struct rt_spi_configuration *cfg)
 {
     struct aic_spi *port = rt_container_of(device->bus, struct aic_spi, bus);
@@ -97,7 +107,9 @@ static rt_err_t spi_configure(struct rt_spi_device *device, struct rt_spi_config
     {
         return -RT_EBUSY;
     }
-    port->control = 0;
+    /* A failed reconfiguration after rt_spi_take() must release CS even
+     * if the new configuration also prevents rt_spi_release(). */
+    spi_invalidate(port);
     if (!cfg->max_hz || cfg->data_width != 8 || device->cs_pin != PIN_NONE ||
         (cfg->mode & ~(RT_SPI_MSB | RT_SPI_CPHA | RT_SPI_CPOL)))
     {
@@ -256,6 +268,15 @@ static rt_ssize_t spi_xfer(struct rt_spi_device *device, struct rt_spi_message *
         ret = -RT_EINVAL;
         goto reset;
     }
+#if defined(BSP_SPI_RX_DMA) || defined(BSP_SPI_TX_DMA)
+    /* A timed-out DMA stop can leave a peripheral access in flight.
+     * Even a FIFO-only retry must wait for the channel to go idle. */
+    if (aic_dma_active(port->index))
+    {
+        ret = -RT_EBUSY;
+        goto reset;
+    }
+#endif
     /* A reset invalidates the registers even if the caller holds the bus. */
     if (!port->control)
     {
@@ -315,9 +336,8 @@ static rt_ssize_t spi_xfer(struct rt_spi_device *device, struct rt_spi_message *
 
 reset:
     /* Terminate even a failed intermediate message with CS inactive. */
-    aic_write32(port->base + SPI_TCFG, port->control | CS_HIGH);
+    spi_invalidate(port);
     aic_write32(port->base + SPI_CFG, CFG_RESET);
-    port->control = 0;
     return ret;
 }
 

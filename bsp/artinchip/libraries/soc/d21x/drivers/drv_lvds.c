@@ -158,16 +158,20 @@ static int aic_lcd_init(void)
     aic_write32(SYNC_WIDTH, (LCD_V_SYNC << 16) | LCD_H_SYNC);
     aic_write32(TIMING_LINE, 2U << 16); /* Prefetch two lines. */
     aic_write32(DE_UPDATE, 1);
-    aic_write32(LVDS_PHY1, aic_read32(LVDS_PHY1) | PHY_BIAS | PHY_LDO);
-    aic_write32(LVDS_CTRL, LINK1 | FRAME_SYNC | 1U);
-    aic_write32(TIMING_CTRL, 1);
-
     lcd.type = RT_Device_Class_Graphic;
 #ifdef RT_USING_DEVICE_OPS
     lcd.ops = &lcd_ops;
 #else
     lcd.control = lcd_control;
 #endif
-    return rt_device_register(&lcd, "lcd", RT_DEVICE_FLAG_RDWR);
+    ret = rt_device_register(&lcd, "lcd", RT_DEVICE_FLAG_RDWR);
+    if (ret != RT_EOK)
+    {
+        return ret;
+    }
+    aic_write32(LVDS_PHY1, aic_read32(LVDS_PHY1) | PHY_BIAS | PHY_LDO);
+    aic_write32(LVDS_CTRL, LINK1 | FRAME_SYNC | 1U);
+    aic_write32(TIMING_CTRL, 1);
+    return RT_EOK;
 }
 INIT_DEVICE_EXPORT(aic_lcd_init);

@@ -37,6 +37,8 @@
 #define FULL_DUPLEX    (1U << 4)
 #define DMA_ENHANCED   (1U << 9)
 #define DMA_START      (1U << 0)
+#define TX_DMA_STATE   (7U << 20)
+#define TX_FLUSH       (1U << 4)
 #define TX_STORE       (1U << 5)
 #define TX_POLL        (1U << 7)
 #define RX_STORE       (1U << 3)
@@ -91,6 +93,7 @@ static rt_uint32_t rx_index;
 static struct eth_device eth;
 static volatile rt_bool_t link_up;
 static volatile rt_bool_t retry_rx;
+static rt_bool_t tx_recovery_pending;
 static const rt_uint8_t mac[] = {
     0x02,
     0xd2,
@@ -116,6 +119,11 @@ static rt_err_t gmac_wait(rt_ubase_t reg, rt_uint32_t mask)
 
 static int phy_read(rt_uint32_t reg)
 {
+    /* A timed-out MDIO command may still own the data register. */
+    if (gmac_wait(MII_CMD, MDIO_BUSY) != RT_EOK)
+    {
+        return -RT_ETIMEOUT;
+    }
     aic_write32(MII_CMD, (PHY_ADDR << 11) | (reg << 6) | MDIO_DIV124 | MDIO_BUSY);
     if (gmac_wait(MII_CMD, MDIO_BUSY) != RT_EOK)
     {
@@ -195,7 +203,28 @@ static rt_err_t gmac_control(rt_device_t dev, int cmd, void *arg)
     return RT_EOK;
 }
 
-static rt_err_t gmac_tx(rt_device_t dev, struct pbuf *p)
+/* Stop only TX. DMA0_INT_STS[22:20] must report stopped before the CPU
+ * can reclaim an owned descriptor (D21x User Manual 11.2.5.4, 11.2.5.10). */
+static rt_err_t gmac_recover_tx(void)
+{
+    aic_write32(DMA_TX, TX_STORE);
+    if (gmac_wait(DMA_STATUS, TX_DMA_STATE) != RT_EOK)
+    {
+        return -RT_ETIMEOUT;
+    }
+    aic_write32(DMA_TX, TX_STORE | TX_FLUSH);
+    if (gmac_wait(DMA_TX, TX_FLUSH) != RT_EOK)
+    {
+        return -RT_ETIMEOUT;
+    }
+    aic_dma_complete(&tx, AIC_CACHE_LINE);
+    tx.status = 0;
+    aic_dma_prepare(&tx, AIC_CACHE_LINE);
+    aic_write32(TX_BASE, (rt_ubase_t)&tx);
+    return RT_EOK;
+}
+
+static rt_err_t gmac_send(struct pbuf *p)
 {
     rt_uint64_t start;
 
@@ -208,6 +237,14 @@ static rt_err_t gmac_tx(rt_device_t dev, struct pbuf *p)
     if (!p || !p->tot_len || p->tot_len > FRAME_SIZE)
     {
         return -RT_EINVAL;
+    }
+    if (tx_recovery_pending)
+    {
+        if (gmac_recover_tx() != RT_EOK)
+        {
+            return -RT_EBUSY;
+        }
+        tx_recovery_pending = RT_FALSE;
     }
     aic_dma_complete(&tx, AIC_CACHE_LINE);
     if (tx.status & DESC_OWN)
@@ -232,7 +269,23 @@ static rt_err_t gmac_tx(rt_device_t dev, struct pbuf *p)
             return tx.status & DESC_ERROR ? -RT_EIO : RT_EOK;
         }
     } while (riscv_timer_rdtime() - start < BSP_CLINT_FREQ / 10);
+    tx_recovery_pending = gmac_recover_tx() != RT_EOK;
     return -RT_ETIMEOUT;
+}
+
+static rt_err_t gmac_tx(rt_device_t dev, struct pbuf *p)
+{
+    static rt_atomic_t busy;
+    rt_err_t ret;
+
+    /* Direct lwIP callers share one descriptor, including during recovery. */
+    if (rt_atomic_exchange(&busy, 1))
+    {
+        return -RT_EBUSY;
+    }
+    ret = gmac_send(p);
+    rt_atomic_store(&busy, 0);
+    return ret;
 }
 
 static struct pbuf *gmac_rx(rt_device_t dev)

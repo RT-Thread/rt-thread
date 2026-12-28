@@ -55,11 +55,47 @@ static struct aic_uart uart_instances[] = {
 #endif
 };
 
+/* DLL/DLH alias the data and interrupt registers. Only access them after
+ * confirming DLAB, and check for writes rejected while the UART is busy. */
+static rt_uint32_t uart_divisor(rt_ubase_t base)
+{
+    return (aic_read32(base + UART_DLL) & 0xff) | ((aic_read32(base + UART_DLH) & 0xff) << 8);
+}
+
+static void uart_set_divisor(rt_ubase_t base, rt_uint32_t divisor)
+{
+    aic_write32(base + UART_DLL, divisor & 0xff);
+    aic_write32(base + UART_DLH, divisor >> 8);
+}
+
+/* Called with interrupts disabled. Keep the requested RX state across a
+ * failed line change, but never write IER while it aliases DLH. */
+static rt_err_t uart_sync_rx(struct aic_uart *uart)
+{
+    if (aic_read32(uart->resource.base + UART_LCR) & UART_LCR_DLAB)
+    {
+        rt_hw_interrupt_mask(IRQ_PLIC(uart->resource.irq));
+        return -RT_EIO;
+    }
+    if (uart->rx_enabled)
+    {
+        aic_write32(uart->resource.base + UART_IER, UART_IER_RDA);
+        rt_hw_interrupt_umask(IRQ_PLIC(uart->resource.irq));
+    }
+    else
+    {
+        /* Serial-v1 frees the receive FIFO after CLR_INT returns. */
+        rt_hw_interrupt_mask(IRQ_PLIC(uart->resource.irq));
+        aic_write32(uart->resource.base + UART_IER, 0);
+    }
+    return RT_EOK;
+}
+
 static rt_err_t aic_uart_configure(struct rt_serial_device *serial,
                                    struct serial_configure *cfg)
 {
     struct aic_uart *uart = serial->parent.user_data;
-    rt_uint32_t divisor, lcr, old_lcr, frame_bits;
+    rt_uint32_t divisor, old_divisor, lcr, old_lcr, frame_bits;
     rt_uint64_t deadline, tx_timeout;
     rt_err_t ret = -RT_EIO;
     rt_base_t level;
@@ -141,11 +177,19 @@ static rt_err_t aic_uart_configure(struct rt_serial_device *serial,
     {
         goto restore_lcr;
     }
-    aic_write32(uart->resource.base + UART_DLL, divisor & 0xff);
-    aic_write32(uart->resource.base + UART_DLH, divisor >> 8);
-    aic_write32(uart->resource.base + UART_LCR, lcr);
+    old_divisor = uart_divisor(uart->resource.base);
+    uart_set_divisor(uart->resource.base, divisor);
+    if (uart_divisor(uart->resource.base) == divisor)
+    {
+        aic_write32(uart->resource.base + UART_LCR, lcr);
+    }
     if ((aic_read32(uart->resource.base + UART_LCR) & 0xff) != lcr)
     {
+        /* Serial-v1 keeps the previous configuration on error. */
+        if (aic_read32(uart->resource.base + UART_LCR) & UART_LCR_DLAB)
+        {
+            uart_set_divisor(uart->resource.base, old_divisor);
+        }
         goto restore_lcr;
     }
     aic_write32(uart->resource.base + UART_MCR, 0);
@@ -156,11 +200,7 @@ static rt_err_t aic_uart_configure(struct rt_serial_device *serial,
 restore_lcr:
     aic_write32(uart->resource.base + UART_LCR, old_lcr);
 out:
-    /* Restore RX after a live baud change only once IER is accessible. */
-    if (uart->rx_enabled && !(aic_read32(uart->resource.base + UART_LCR) & UART_LCR_DLAB))
-    {
-        aic_write32(uart->resource.base + UART_IER, UART_IER_RDA);
-    }
+    uart_sync_rx(uart);
     rt_hw_interrupt_enable(level);
     return ret;
 }
@@ -169,6 +209,7 @@ static rt_err_t aic_uart_control(struct rt_serial_device *serial, int cmd, void 
 {
     struct aic_uart *uart = serial->parent.user_data;
     rt_base_t level;
+    rt_err_t ret;
 
     if (cmd != RT_DEVICE_CTRL_SET_INT && cmd != RT_DEVICE_CTRL_CLR_INT)
     {
@@ -177,19 +218,9 @@ static rt_err_t aic_uart_control(struct rt_serial_device *serial, int cmd, void 
 
     level = rt_hw_interrupt_disable();
     uart->rx_enabled = (cmd == RT_DEVICE_CTRL_SET_INT);
-    if (uart->rx_enabled)
-    {
-        aic_write32(uart->resource.base + UART_IER, UART_IER_RDA);
-        rt_hw_interrupt_umask(IRQ_PLIC(uart->resource.irq));
-    }
-    else
-    {
-        /* Serial-v1 frees the receive FIFO after CLR_INT returns. */
-        rt_hw_interrupt_mask(IRQ_PLIC(uart->resource.irq));
-        aic_write32(uart->resource.base + UART_IER, 0);
-    }
+    ret = uart_sync_rx(uart);
     rt_hw_interrupt_enable(level);
-    return RT_EOK;
+    return ret;
 }
 
 static int aic_uart_putc(struct rt_serial_device *serial, char c)
@@ -208,6 +239,10 @@ static int aic_uart_putc(struct rt_serial_device *serial, char c)
             return -1;
         }
     }
+    if (aic_read32(uart->resource.base + UART_LCR) & UART_LCR_DLAB)
+    {
+        return -1;
+    }
     aic_write32(uart->resource.base + UART_THR, (rt_uint8_t)c);
     return 1;
 }
@@ -216,7 +251,8 @@ static int aic_uart_getc(struct rt_serial_device *serial)
 {
     struct aic_uart *uart = serial->parent.user_data;
 
-    if (aic_read32(uart->resource.base + UART_LSR) & UART_LSR_DR)
+    if ((aic_read32(uart->resource.base + UART_LSR) & UART_LSR_DR) &&
+        !(aic_read32(uart->resource.base + UART_LCR) & UART_LCR_DLAB))
     {
         return aic_read32(uart->resource.base + UART_RBR) & 0xff;
     }

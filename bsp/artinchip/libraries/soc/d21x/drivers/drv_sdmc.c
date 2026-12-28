@@ -56,6 +56,8 @@
 #define RESET_DMA      (1U << 2)
 #define CMD_DONE       (1U << 2)
 #define DATA_DONE      (1U << 3)
+#define START_BIT_ERR  (1U << 13)
+#define CMD_ERRORS     0x1142U   /* Lock, response timeout, response CRC and response error */
 #define IRQ_TIMEOUT    (7U << 8) /* Response, data read and host timeout */
 #define IRQ_ERRORS     0xb8c2U   /* End/start bit, lock, FIFO, CRC and response errors */
 #define DMA_RESET      (1U << 0)
@@ -119,7 +121,14 @@ static rt_err_t sdmc_clock(rt_uint32_t value)
 {
     aic_write32(CLOCK_CFG, value);
     aic_write32(COMMAND, CMD_START | CMD_CLOCK | CMD_WAIT);
-    return wait_clear(COMMAND, CMD_START);
+    if (wait_clear(COMMAND, CMD_START) != RT_EOK)
+    {
+        /* START locks CMD, CMDARG and CLKCTRL until CIF accepts the
+         * command or CTRL_RESET clears it (8.1.3.1.1, 8.1.6.13). */
+        sdmc_reset(RESET_CORE);
+        return -RT_ETIMEOUT;
+    }
+    return RT_EOK;
 }
 
 static void sdmc_iocfg(struct rt_mmcsd_host *host, struct rt_mmcsd_io_cfg *cfg)
@@ -197,13 +206,13 @@ static rt_err_t sdmc_prepare(struct rt_mmcsd_data *data)
     return RT_EOK;
 }
 
-static rt_err_t sdmc_wait(rt_uint32_t event, rt_bool_t use_dma)
+static rt_err_t sdmc_wait(rt_uint32_t event, rt_uint32_t errors, rt_bool_t use_dma)
 {
     rt_uint64_t start = riscv_timer_rdtime();
 
     do
     {
-        rt_uint32_t raw = aic_read32(RAW_STATUS);
+        rt_uint32_t raw = aic_read32(RAW_STATUS) & (event | errors);
 
         if (raw & IRQ_TIMEOUT)
         {
@@ -282,9 +291,15 @@ static rt_err_t sdmc_command(struct rt_mmcsd_cmd *cmd, struct rt_mmcsd_data *dat
     aic_write32(RAW_STATUS, CMD_DATA_W1C);
     aic_write32(ARGUMENT, cmd->arg);
     aic_write32(COMMAND, flags);
-    ret = sdmc_wait(CMD_DONE, RT_FALSE);
+    /* A data error can coincide with CMD_DONE. Leave it for sdmc_finish
+     * so we still terminate an accepted multi-block command with CMD12. */
+    ret = sdmc_wait(CMD_DONE, data ? CMD_ERRORS : IRQ_ERRORS | IRQ_TIMEOUT, RT_FALSE);
     if (ret != RT_EOK)
     {
+        if (!data && (aic_read32(COMMAND) & CMD_START))
+        {
+            sdmc_reset(RESET_CORE);
+        }
         return ret;
     }
     if (resp == RESP_R2)
@@ -328,12 +343,12 @@ static rt_err_t sdmc_read_fifo(rt_size_t len)
             offset += sizeof(word);
         }
     }
-    return sdmc_wait(DATA_DONE, RT_FALSE);
+    return sdmc_wait(DATA_DONE, IRQ_ERRORS | IRQ_TIMEOUT, RT_FALSE);
 }
 
 static rt_err_t sdmc_finish_dma(struct rt_mmcsd_data *data, rt_size_t len)
 {
-    rt_err_t ret = sdmc_wait(DATA_DONE, RT_TRUE);
+    rt_err_t ret = sdmc_wait(DATA_DONE, IRQ_ERRORS | IRQ_TIMEOUT, RT_TRUE);
 
     if (ret != RT_EOK)
     {
@@ -373,19 +388,29 @@ static void sdmc_request(struct rt_mmcsd_host *host, struct rt_mmcsd_req *req)
     req->cmd->err = ret;
     if (data)
     {
+        struct rt_mmcsd_cmd *stop = req->stop;
+        struct rt_mmcsd_cmd abort = { .cmd_code = STOP_TRANSMISSION, .flags = RESP_R1B | CMD_AC };
+
         if (!ret)
         {
             ret = sdmc_finish(data);
-        }
-        if (req->stop && !req->cmd->err)
-        {
-            req->stop->err = sdmc_command(req->stop, RT_NULL);
-            if (!ret)
+            /* A start-bit error leaves even a single-block memory read
+             * waiting for a stop command (D21x User Manual 8.1.3.3.5). */
+            if (ret && !stop && req->cmd->cmd_code == READ_SINGLE_BLOCK &&
+                (aic_read32(RAW_STATUS) & START_BIT_ERR))
             {
-                ret = req->stop->err;
+                stop = &abort;
             }
         }
-        if (sdmc_reset(RESET_DMA | RESET_FIFO) != RT_EOK && !ret)
+        if (stop && !req->cmd->err)
+        {
+            stop->err = sdmc_command(stop, RT_NULL);
+            if (!ret)
+            {
+                ret = stop->err;
+            }
+        }
+        if (sdmc_reset(RESET_DMA | RESET_FIFO | (ret ? RESET_CORE : 0)) != RT_EOK && !ret)
         {
             ret = -RT_ETIMEOUT;
         }
