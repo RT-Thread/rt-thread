@@ -1199,7 +1199,7 @@ pid_t lwp_name2pid(const char *name)
 /**
  * @brief Get the process ID of the current lightweight process (LWP)
  *
- * @return pid_t Process ID of the current LWP
+ * @return The current LWP's process ID, or 1 if there is no current LWP.
  */
 int lwp_getpid(void)
 {
