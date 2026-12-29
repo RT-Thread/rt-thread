@@ -6,6 +6,36 @@ if any(GetDepend('BSP_USING_UART%d' % index) for index in range(8)):
     src += ['drivers/drv_uart.c']
 if GetDepend('BSP_USING_GPIO'):
     src += ['drivers/drv_gpio.c']
+if GetDepend('BSP_USING_WDT'):
+    src += ['drivers/drv_wdt.c']
+if GetDepend('BSP_USING_RTC') and not GetDepend('RT_USING_SOFT_RTC'):
+    src += ['drivers/drv_rtc.c']
+if GetDepend('BSP_USING_I2C'):
+    src += ['drivers/drv_i2c.c']
+if GetDepend(['BSP_USING_GPAI', 'RT_USING_ADC_V1']):
+    src += ['drivers/drv_gpai.c']
+if GetDepend('BSP_USING_PWM'):
+    src += ['drivers/drv_pwm.c']
+if GetDepend('BSP_USING_CAN'):
+    src += ['drivers/drv_can.c']
+if GetDepend('BSP_USING_SPI'):
+    src += ['drivers/drv_spi.c']
+if GetDepend('BSP_USING_SDMC1'):
+    src += ['drivers/drv_sdmc.c']
+if GetDepend('BSP_SPI_RX_DMA') or GetDepend('BSP_SPI_TX_DMA'):
+    src += ['drivers/spi_dma.c']
+if GetDepend('BSP_SPI_RX_DMA') or GetDepend('BSP_SPI_TX_DMA') or GetDepend('BSP_USING_AUDIO'):
+    src += ['drivers/gpdma.c']
+if GetDepend('BSP_USING_AUDIO'):
+    src += ['drivers/drv_audio.c']
+if GetDepend('BSP_USING_GMAC0'):
+    src += ['drivers/drv_gmac.c']
+if GetDepend('BSP_USING_GE'):
+    src += ['drivers/drv_ge.c']
+if GetDepend('BSP_USING_LVDS1'):
+    src += ['drivers/drv_lvds.c']
+if GetDepend('BSP_USING_USBH1'):
+    src += ['drivers/drv_usbh.c']
 
 group = DefineGroup('D21x', src, depend=['AIC_SOC_D21X'],
                     CPPPATH=[cwd + '/include', cwd + '/../../include'])

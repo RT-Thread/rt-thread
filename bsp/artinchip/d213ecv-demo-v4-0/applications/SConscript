@@ -1,4 +1,10 @@
 from building import *
 
-group = DefineGroup('Applications', ['main.c'], depend=[''])
+src = ['main.c']
+path = []
+if GetDepend('BSP_USING_LVGL'):
+    src += ['lv_port.c']
+    path += [GetCurrentDir()]
+
+group = DefineGroup('Applications', src, depend=[''], CPPPATH=path)
 Return('group')

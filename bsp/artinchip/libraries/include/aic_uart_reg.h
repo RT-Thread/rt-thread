@@ -21,11 +21,19 @@
 #define UART_DLL 0x00
 #define UART_DLH 0x04
 #define UART_IER 0x04
+#define UART_IIR 0x08
 #define UART_FCR 0x08
 #define UART_LCR 0x0C
 #define UART_MCR 0x10
 #define UART_LSR 0x14
 #define UART_USR 0x7C
+
+/* Interrupt enable register */
+#define UART_IER_RDA 0x01
+
+/* Interrupt identity register */
+#define UART_IIR_ID_MASK 0x0f
+#define UART_IIR_BUSY    0x07
 
 /* Line status register */
 #define UART_LSR_DR   0x01
@@ -47,8 +55,8 @@
 #define UART_FCR_RX_RESET 0x02
 #define UART_FCR_TX_RESET 0x04
 
-/* Vendor non-DMA FIFO thresholds: TX level 3, RX level 2. */
+/* RX trigger level 0 signals the first byte. */
 #define UART_FCR_TX_TRIGGER (3U << 4)
-#define UART_FCR_RX_TRIGGER (2U << 6)
+#define UART_FCR_RX_TRIGGER (0U << 6)
 
 #endif /* __AIC_UART_REG_H__ */

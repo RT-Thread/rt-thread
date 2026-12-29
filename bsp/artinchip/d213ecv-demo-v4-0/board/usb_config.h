@@ -1,0 +1,38 @@
+/*
+ * Copyright (c) 2026, RT-Thread Development Team
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#ifndef AIC_USB_CONFIG_H
+#define AIC_USB_CONFIG_H
+
+#include <rtthread.h>
+
+#define CONFIG_USB_PRINTF(...) rt_kprintf(__VA_ARGS__)
+#define CONFIG_USB_DBG_LEVEL   USB_DBG_INFO
+#define CONFIG_USB_DCACHE_ENABLE
+#define CONFIG_USB_ALIGN_SIZE 64
+#define USB_NOCACHE_RAM_SECTION
+
+#define CONFIG_USBHOST_MAX_BUS              1
+#define CONFIG_USBHOST_MAX_RHPORTS          1
+#define CONFIG_USBHOST_MAX_EXTHUBS          1
+#define CONFIG_USBHOST_MAX_EHPORTS          4
+#define CONFIG_USBHOST_MAX_INTERFACES       8
+#define CONFIG_USBHOST_MAX_INTF_ALTSETTINGS 2
+#define CONFIG_USBHOST_MAX_ENDPOINTS        4
+#define CONFIG_USBHOST_MAX_MSC_CLASS        2
+#define CONFIG_USBHOST_MAX_HID_CLASS        4
+#define CONFIG_USBHOST_MAX_SERIAL_CLASS     4
+#define CONFIG_USBHOST_DEV_NAMELEN          16
+#define CONFIG_USBHOST_MSC_TIMEOUT          5000
+
+#define CONFIG_USB_EHCI_HCCR_OFFSET     0
+#define CONFIG_USB_EHCI_FRAME_LIST_SIZE 1024
+#define CONFIG_USB_EHCI_QH_NUM          10
+#define CONFIG_USB_EHCI_QTD_NUM         (CONFIG_USB_EHCI_QH_NUM * 3)
+#define CONFIG_USB_EHCI_CONFIGFLAG
+#define CONFIG_USB_EHCI_DESC_DCACHE_ENABLE
+
+#endif

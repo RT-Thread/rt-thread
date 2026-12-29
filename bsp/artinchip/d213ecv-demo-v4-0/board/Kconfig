@@ -26,9 +26,8 @@ config BSP_USING_UART0
     depends on RT_USING_SERIAL_V1
     default y
     help
-        UART0 on PA.0/PA.1. Transmit is polled; a polling thread supplies
-        the serial-v1 receive FIFO. UART hardware interrupts and DMA are
-        not supported in this initial BSP.
+        UART0 on PA.0/PA.1. Transmit is polled. Receive interrupts
+        feed the serial-v1 FIFO when opened with RT_DEVICE_FLAG_INT_RX.
 
 config BSP_USING_UART1
     bool "Enable UART1"
@@ -36,7 +35,7 @@ config BSP_USING_UART1
     default n
 
 config BSP_USING_UART2
-    bool "Enable UART2"
+    bool "Enable UART2 controller (not routed on this board)"
     depends on RT_USING_SERIAL_V1
     default n
 
@@ -74,5 +73,232 @@ config BSP_CLINT_FREQ
     int "Bootloader-configured CLINT timebase (Hz)"
     range 1000000 100000000
     default 4000000
+
+config BSP_USING_WDT
+    bool "Enable watchdog and system reset"
+    select RT_USING_WDT
+    default y
+
+config BSP_USING_RTC
+    bool "Enable on-chip RTC"
+    select RT_USING_RTC
+    default y
+    help
+        Select the hardware RTC unless RT_USING_SOFT_RTC owns the rtc device.
+
+config BSP_USING_I2C
+    bool
+    select RT_USING_I2C
+    select RT_USING_MUTEX
+
+config BSP_USING_I2C0
+    bool "Enable I2C0 on PD.6 and PD.7"
+    select BSP_USING_I2C
+    default y
+
+config BSP_USING_I2C3
+    bool "Enable I2C3 on PA.10 and PA.11"
+    select BSP_USING_I2C
+    default y
+
+config BSP_USING_GT911
+    bool "Enable GT911 capacitive touch on I2C3"
+    depends on BSP_USING_I2C3 && BSP_USING_GPIO
+    select RT_USING_TOUCH
+    default n
+    help
+        Register a polled single-pointer touch device on PA.8-PA.11.
+        These pins are shared with the resistive touch interface.
+
+config BSP_USING_GPAI
+    bool "Enable KEYADC on PA.6 (ADC v1)"
+    select RT_USING_ADC
+    select RT_USING_MUTEX
+    default y
+    help
+        The KEYADC driver requires ADC v1. Selecting ADC v2 releases PA.6.
+
+config BSP_GPAI_CHANNEL
+    int
+    depends on BSP_USING_GPAI
+    default 6
+
+config BSP_USING_AUDIO
+    bool "Enable DSPK1 speaker playback on PE.11"
+    depends on BSP_USING_GPIO
+    select RT_USING_AUDIO
+    select RT_USING_MEMPOOL
+    select RT_USING_MUTEX
+    default n
+    help
+        Register sound0 for signed 16-bit stereo playback. The board
+        amplifier uses the left channel and active-low PA.7 enable.
+
+config BSP_AUDIO_PA_PIN
+    string
+    depends on BSP_USING_AUDIO
+    default "PA.7"
+
+config BSP_USING_PWM
+    bool "Enable PWM3_B on PC.7 (LCD backlight)"
+    select RT_USING_PWM
+    default n
+
+config BSP_USING_CAN
+    bool
+    select RT_USING_CAN
+    select RT_USING_MUTEX
+    select RT_USING_SEMAPHORE
+
+config BSP_USING_CAN0
+    bool "Enable CAN0 on PE.16 and PE.17"
+    select BSP_USING_CAN
+    default n
+
+config BSP_USING_CAN1
+    bool "Enable CAN1 on PE.18 and PE.19"
+    select BSP_USING_CAN
+    default n
+
+config BSP_USING_SPI
+    bool
+    select RT_USING_SPI
+    select RT_USING_PIN
+    select RT_USING_MUTEX
+
+config BSP_USING_SPI0
+    bool "Enable SPI0 on PB.0-PB.5 (boot NAND)"
+    select BSP_USING_SPI
+    default n
+
+config BSP_USING_W25N01GV
+    bool "Register the W25N01GV boot NAND as MTD"
+    depends on BSP_USING_SPI0
+    select RT_USING_MTD_NAND
+    default n
+
+config BSP_W25N01GV_FIRST_BLOCK
+    int "First reserved NAND block (0 keeps the device read-only)"
+    depends on BSP_USING_W25N01GV
+    range 0 1023
+    default 0
+    help
+        Reserve a dedicated range in the bootloader partition map before
+        enabling writes. Block indices are absolute, in units of 128 KiB.
+
+config BSP_W25N01GV_LAST_BLOCK
+    int "Last writable NAND block (inclusive)"
+    depends on BSP_USING_W25N01GV && BSP_W25N01GV_FIRST_BLOCK > 0
+    range BSP_W25N01GV_FIRST_BLOCK 1023
+    default BSP_W25N01GV_FIRST_BLOCK
+
+config BSP_W25N01GV_WRITE
+    bool "Allow erase and program in the reserved NAND range"
+    depends on BSP_USING_W25N01GV && BSP_W25N01GV_FIRST_BLOCK > 0
+    default n
+    help
+        Explicitly allow programming and erasing only the reserved blocks.
+        Selecting a block range alone leaves the MTD device read-only.
+
+config BSP_USING_SPI1
+    bool "Enable SPI1 on PB.8-PB.11"
+    depends on !BSP_USING_UART5 && !BSP_USING_UART6
+    select BSP_USING_SPI
+    default n
+
+config BSP_USING_SDMC1
+    bool "Enable SDMC1 TF card on PC.0-PC.5"
+    select RT_USING_SDIO
+    select RT_USING_SEMAPHORE
+    select RT_USING_MUTEX
+    default n
+    help
+        Insert the card before boot. The host uses its internal DMA engine
+        and supports standard-speed SD cards in 1-bit and 4-bit mode.
+
+config BSP_SPI_RX_DMA
+    bool "Use GPDMA for large SPI reads"
+    depends on BSP_USING_SPI
+    default n
+    help
+        Reserve GPDMA channel 0 for SPI0 and channel 1 for SPI1 when
+        the corresponding bus is enabled. Short transfers use the FIFO.
+
+config BSP_SPI_TX_DMA
+    bool "Use GPDMA for large SPI writes"
+    depends on BSP_USING_SPI
+    default n
+    help
+        Use the same per-bus DMA channel as RX for transmit-only messages.
+        Full-duplex exchanges and short tails use the FIFO.
+
+config BSP_USING_GMAC0
+    bool "Enable GMAC0 with RTL8201F (RMII)"
+    depends on BSP_USING_GPIO && RT_USING_LWIP && !LWIP_NO_RX_THREAD
+    default n
+
+config BSP_GMAC0_MAC_SUFFIX
+    hex "Last three bytes of the locally administered MAC address"
+    depends on BSP_USING_GMAC0
+    range 0x000000 0xffffff
+    default 0x000001
+    help
+        The demo address is 02:d2:13:00:00:01. Assign a unique suffix
+        to each board on the same network before deploying the image.
+
+config BSP_GMAC0_RESET_PIN
+    string
+    depends on BSP_USING_GMAC0
+    default "PE.6"
+
+config BSP_USING_GE
+    bool "Enable GE RGB565 fill and copy"
+    select RT_USING_MUTEX
+    default n
+    help
+        Synchronous operations on cache-line-aligned RGB565 surfaces.
+        Requires the bootloader to set PLL_INT1 to 1.2 GHz.
+
+config BSP_USING_LVDS1
+    bool "Enable 1024x600 VESA-24 LVDS1 display"
+    select RT_USING_LCD
+    select BSP_USING_PWM
+    default n
+    help
+        Use PD.8-PD.17 for single-link LVDS1 and PWM3_B on PC.7 for
+        the backlight. This option takes over PLL_FRA2 and reserves
+        1200 KiB of DDR for the RGB565 framebuffer.
+
+config BSP_LCD_DOUBLE_BUFFER
+    bool "Reserve two RGB565 frames for page flipping"
+    depends on BSP_USING_LVDS1
+    default n
+    help
+        Allocate a second 1200 KiB frame and enable RTGRAPHIC_CTRL_PAN_DISPLAY.
+
+config BSP_USING_LVGL
+    bool "Use the LVGL display and input port (9.x from 9.6)"
+    depends on PKG_USING_LVGL
+    depends on (PKG_LVGL_VER_NUM >= 0x090600 && PKG_LVGL_VER_NUM < 0x0a0000) || PKG_LVGL_USING_LATEST
+    select BSP_USING_LVDS1
+    select BSP_LCD_DOUBLE_BUFFER
+    select RT_USING_MUTEX
+    select RT_USING_SEMAPHORE
+    default y
+    help
+        Use the LVGL package thread and both LVDS frames in direct mode.
+        Implement lv_user_gui_init() in the application to create the UI.
+        When using latest, pin the sources to a supported 9.x release.
+        Tested with v9.6.1, optional GT911 input and GE frame copies.
+
+config BSP_USING_USBH1
+    bool "Enable USB1 high-speed host on PU.2/PU.3"
+    depends on RT_CHERRYUSB_HOST_EHCI_CUSTOM
+    select RT_USING_TIMER_SOFT
+    select RT_USING_CACHE
+    default y
+    help
+        Use CherryUSB's custom EHCI controller on the USB1 Type-A port.
+        Select the MSC class for high-speed USB storage.
 
 endmenu

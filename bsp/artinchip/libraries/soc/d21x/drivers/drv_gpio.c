@@ -8,6 +8,8 @@
 
 #include <rtdevice.h>
 #include <rthw.h>
+#include <interrupt.h>
+#include <drivers/misc.h>
 
 #include "aic_gpio_reg.h"
 #include "aic_soc.h"
@@ -188,9 +190,13 @@ static rt_base_t aic_gpio_pin_get(const char *name)
     while (*cursor >= '0' && *cursor <= '9')
     {
         pin = pin * 10 + (*cursor - '0');
+        if (pin >= AIC_GPIO_PINS_PER_GROUP)
+        {
+            return -RT_EINVAL;
+        }
         cursor++;
     }
-    if (*cursor != '\0' || pin >= AIC_GPIO_PINS_PER_GROUP)
+    if (*cursor != '\0')
     {
         return -RT_EINVAL;
     }
@@ -199,7 +205,125 @@ static rt_base_t aic_gpio_pin_get(const char *name)
     return group * AIC_GPIO_PINS_PER_GROUP + pin;
 }
 
+/* D21x User Manual 11.9.5. IRQ mode is part of PIN_CFG, independent
+ * of the group enable mask. Each group shares one level-sensitive IRQ. */
+struct aic_gpio_irq
+{
+    void (*handler)(void *);
+    void *args;
+};
+
+/* A callback may disable and reattach another pin from the same bank.
+ * Cancel its captured event before the replacement handler can run. */
+static rt_uint32_t dispatch_pending[AIC_GPIO_IRQ_GROUPS];
+static struct aic_gpio_irq pin_irqs[AIC_GPIO_IRQ_GROUPS * AIC_GPIO_PINS_PER_GROUP];
+
+static rt_err_t aic_gpio_attach(struct rt_device *device, rt_base_t pin, rt_uint8_t mode,
+                                void (*handler)(void *), void *args)
+{
+    static const rt_uint8_t modes[] = {
+        [PIN_IRQ_MODE_FALLING] = 0,
+        [PIN_IRQ_MODE_RISING] = 1,
+        [PIN_IRQ_MODE_LOW_LEVEL] = 2,
+        [PIN_IRQ_MODE_HIGH_LEVEL] = 3,
+        [PIN_IRQ_MODE_RISING_FALLING] = 4,
+    };
+    rt_base_t level;
+    rt_uint32_t cfg;
+
+    if ((rt_ubase_t)pin >= RT_ARRAY_SIZE(pin_irqs) || !handler || mode >= RT_ARRAY_SIZE(modes))
+    {
+        return -RT_EINVAL;
+    }
+    level = rt_hw_interrupt_disable();
+    if (pin_irqs[pin].handler)
+    {
+        rt_hw_interrupt_enable(level);
+        return -RT_EBUSY;
+    }
+    cfg = aic_read32(aic_gpio_pin_cfg(pin)) & ~AIC_GPIO_PIN_IRQ_MASK;
+    aic_write32(aic_gpio_pin_cfg(pin), cfg | (modes[mode] << AIC_GPIO_PIN_IRQ_SHIFT));
+    pin_irqs[pin].args = args;
+    pin_irqs[pin].handler = handler;
+    rt_hw_interrupt_enable(level);
+    return RT_EOK;
+}
+
+static rt_err_t aic_gpio_irq_enable(struct rt_device *device, rt_base_t pin, rt_uint8_t enabled)
+{
+    rt_ubase_t reg;
+    rt_uint32_t bit, mask;
+    rt_base_t level;
+
+    if ((rt_ubase_t)pin >= RT_ARRAY_SIZE(pin_irqs) || enabled > PIN_IRQ_ENABLE)
+    {
+        return -RT_EINVAL;
+    }
+    level = rt_hw_interrupt_disable();
+    if (enabled && !pin_irqs[pin].handler)
+    {
+        rt_hw_interrupt_enable(level);
+        return -RT_EINVAL;
+    }
+    reg = aic_gpio_group_reg(pin, AIC_GPIO_IRQ_EN_OFFSET);
+    bit = 1U << (pin % AIC_GPIO_PINS_PER_GROUP);
+    mask = aic_read32(reg);
+    if (enabled && !(mask & bit))
+    {
+        aic_write32(aic_gpio_group_reg(pin, AIC_GPIO_IRQ_STA_OFFSET), bit);
+        aic_write32(reg, mask | bit);
+    }
+    else if (!enabled)
+    {
+        aic_write32(reg, mask & ~bit);
+        dispatch_pending[pin / AIC_GPIO_PINS_PER_GROUP] &= ~bit;
+    }
+    rt_hw_interrupt_enable(level);
+    return RT_EOK;
+}
+
+static rt_err_t aic_gpio_detach(struct rt_device *device, rt_base_t pin)
+{
+    rt_base_t level;
+
+    if ((rt_ubase_t)pin >= RT_ARRAY_SIZE(pin_irqs))
+    {
+        return -RT_EINVAL;
+    }
+    level = rt_hw_interrupt_disable();
+    aic_gpio_irq_enable(device, pin, PIN_IRQ_DISABLE);
+    pin_irqs[pin].handler = RT_NULL;
+    pin_irqs[pin].args = RT_NULL;
+    rt_hw_interrupt_enable(level);
+    return RT_EOK;
+}
+
+static void aic_gpio_isr(int vector, void *param)
+{
+    rt_ubase_t group = (rt_ubase_t)param;
+    rt_ubase_t base = AIC_GPIO_BASE + group * AIC_GPIO_GROUP_STRIDE;
+    rt_uint32_t *pending = &dispatch_pending[group];
+
+    /* Clear the captured edges before callbacks can generate new ones. */
+    *pending = aic_read32(base + AIC_GPIO_IRQ_STA_OFFSET);
+    aic_write32(base + AIC_GPIO_IRQ_STA_OFFSET, *pending);
+    while (*pending)
+    {
+        unsigned int offset = __builtin_ctz(*pending);
+        struct aic_gpio_irq *irq = &pin_irqs[group * AIC_GPIO_PINS_PER_GROUP + offset];
+
+        *pending &= *pending - 1;
+        if (irq->handler && (aic_read32(base + AIC_GPIO_IRQ_EN_OFFSET) & (1U << offset)))
+        {
+            irq->handler(irq->args);
+        }
+    }
+}
+
 static const struct rt_pin_ops aic_gpio_ops = {
+    .pin_attach_irq = aic_gpio_attach,
+    .pin_detach_irq = aic_gpio_detach,
+    .pin_irq_enable = aic_gpio_irq_enable,
     .pin_mode = aic_gpio_mode,
     .pin_write = aic_gpio_write,
     .pin_read = aic_gpio_read,
@@ -208,6 +332,22 @@ static const struct rt_pin_ops aic_gpio_ops = {
 
 static int aic_gpio_init(void)
 {
-    return rt_device_pin_register("gpio", &aic_gpio_ops, RT_NULL);
+    rt_err_t err = rt_device_pin_register("gpio", &aic_gpio_ops, RT_NULL);
+
+    if (err != RT_EOK)
+    {
+        return err;
+    }
+    for (rt_ubase_t group = 0; group < AIC_GPIO_IRQ_GROUPS; group++)
+    {
+        rt_ubase_t base = AIC_GPIO_BASE + group * AIC_GPIO_GROUP_STRIDE;
+        int irq = IRQ_PLIC(AIC_GPIO_IRQ(group));
+
+        aic_write32(base + AIC_GPIO_IRQ_EN_OFFSET, 0);
+        aic_write32(base + AIC_GPIO_IRQ_STA_OFFSET, RT_UINT32_MAX);
+        rt_hw_interrupt_install(irq, aic_gpio_isr, (void *)group, "gpio");
+        rt_hw_interrupt_umask(irq);
+    }
+    return RT_EOK;
 }
 INIT_DEVICE_EXPORT(aic_gpio_init);

@@ -27,7 +27,7 @@ void rt_hw_board_init(void)
     aic_soc_init();
     aic_interrupt_init();
     aic_clock_init();
-    aic_pinmux_uart();
+    aic_pinmux_init();
 
 #ifdef RT_USING_HEAP
     rt_system_heap_init(__heap_start, __heap_end);
@@ -47,7 +47,7 @@ void rt_hw_board_init(void)
     rt_components_board_init();
 #endif
 
-#if defined(RT_USING_CONSOLE) && defined(BSP_USING_UART0)
+#if defined(RT_USING_CONSOLE) && defined(RT_USING_DEVICE)
     rt_console_set_device(RT_CONSOLE_DEVICE_NAME);
 #endif
 }
