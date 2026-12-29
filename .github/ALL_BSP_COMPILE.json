@@ -513,6 +513,13 @@
       ]
     },
     {
+      "RTT_BSP": "qemu-mps2-an386",
+      "RTT_TOOL_CHAIN": "sourcery-arm",
+      "SUB_RTT_BSP": [
+        "qemu-mps2-an386"
+      ]
+    },
+    {
       "RTT_BSP": "nordic(yml)",
       "RTT_TOOL_CHAIN": "sourcery-arm",
       "SUB_RTT_BSP": [

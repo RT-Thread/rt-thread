@@ -1,0 +1,12 @@
+from building import *
+
+cwd     = GetCurrentDir()
+src     = ['board.c', 'startup_mps2_an386.S']
+CPPPATH = [cwd]
+
+if GetDepend('BSP_USING_UART0'):
+    src += ['drv_uart.c']
+
+group = DefineGroup('Drivers', src, depend = [''], CPPPATH = CPPPATH)
+
+Return('group')

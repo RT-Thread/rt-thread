@@ -1496,6 +1496,12 @@ phytium/aarch64:
   gcc: aarch64-none-elf-gcc
   menuconfig: true
   rtconfig.h: true
+qemu-mps2-an386:
+  .config: true
+  README.md: true
+  gcc: arm-none-eabi-gcc
+  menuconfig: true
+  rtconfig.h: true
 qemu-vexpress-a9:
   .config: true
   README.md: true
