@@ -34,6 +34,17 @@ struct rt_watchdog_ops
     rt_err_t (*control)(rt_watchdog_t *wdt, int cmd, void *arg);
 };
 
+/**
+ * @brief Register a watchdog device with the device framework.
+ *
+ * @param[in,out] wdt Watchdog device with its operations table set.
+ * @param[in] name Name to register the device under.
+ * @param[in] flag Device capability flags.
+ * @param[in] data User data to store on the device. May be RT_NULL.
+ *
+ * @retval RT_EOK The watchdog device was registered.
+ * @retval -RT_ERROR A device with the same name is already registered.
+ */
 rt_err_t rt_hw_watchdog_register(rt_watchdog_t *wdt,
                                  const char    *name,
                                  rt_uint32_t    flag,
