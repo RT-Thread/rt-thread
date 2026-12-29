@@ -1,0 +1,74 @@
+# RT-Thread building script for component
+
+Import('RTT_ROOT')
+from building import *
+import os
+
+cwd = GetCurrentDir()
+objs = []
+dir_list = os.listdir(cwd)
+src = ['drv_common.c','drv_sys.c']
+CPPPATH = [cwd]
+
+driver_deps = [
+    ('drv_bpwm.c', 'BSP_USING_BPWM'),
+    ('drv_bpwm_capture.c', 'BSP_USING_BPWM_CAPTURE'),
+    ('drv_can.c', 'BSP_USING_CAN'),
+    ('drv_canfd.c', 'BSP_USING_CANFD'),
+    ('drv_ccap.c', 'BSP_USING_CCAP'),
+    ('drv_crc.c', 'BSP_USING_CRC'),
+    ('drv_crypto.c', ['BSP_USING_CRYPTO', 'RT_USING_HWCRYPTO']),
+    ('drv_dac.c', 'BSP_USING_DAC'),
+    ('drv_dfmc.c', 'BSP_USING_DFMC'),
+    ('drv_dmic.c', 'BSP_USING_DMIC'),
+    ('drv_eadc.c', 'BSP_USING_EADC'),
+    ('drv_ebi.c', 'BSP_USING_EBI'),
+    ('drv_ecap.c', 'BSP_USING_ECAP'),
+    ('drv_epwm.c', 'BSP_USING_EPWM'),
+    ('drv_epwm_capture.c', 'BSP_USING_EPWM_CAPTURE'),
+    ('drv_eqei.c', 'BSP_USING_EQEI'),
+    ('drv_fmc.c', 'BSP_USING_FMC'),
+    ('drv_gpio.c', ['BSP_USING_GPIO', 'RT_USING_PIN']),
+    ('drv_i2c.c', 'BSP_USING_I2C'),
+    ('drv_i2s.c', 'BSP_USING_I2S'),
+    ('drv_llsi.c', 'BSP_USING_LLSI'),
+    ('drv_lpsram.c', ['BSP_USING_LPSRAM', 'RT_USING_MEMHEAP']),
+    ('drv_lpi2c.c', ['BSP_USING_LPI2C', 'RT_USING_I2C']),
+    ('drv_lpspi.c', ['BSP_USING_LPSPI', 'RT_USING_SPI']),
+    ('drv_lpuart.c', ['BSP_USING_LPUART', 'RT_USING_SERIAL']),
+    ('drv_lptimer.c', ['BSP_USING_LPTMR', 'RT_USING_CLOCK_TIME']),
+    ('drv_pdma.c', 'BSP_USING_PDMA'),
+    ('drv_qei.c', 'BSP_USING_QEI'),
+    ('drv_qspi.c', 'BSP_USING_QSPI'),
+    ('drv_rmc.c', 'BSP_USING_RMC'),
+    ('drv_rtc.c', 'BSP_USING_RTC'),
+    ('drv_scuart.c', 'BSP_USING_SCUART'),
+    ('drv_sdio.c', 'BSP_USING_SDH'),
+    ('drv_slcd.c', 'BSP_USING_SLCD'),
+    ('drv_softi2c.c', ['BSP_USING_SOFT_I2C', 'RT_USING_I2C_BITOPS', 'RT_USING_I2C', 'RT_USING_PIN']),
+    ('drv_spi.c', 'BSP_USING_SPI'),
+    ('drv_spii2s.c', 'BSP_USING_SPII2S'),
+    ('drv_timer.c', ['BSP_USING_TIMER', 'RT_USING_CLOCK_TIME']),
+    ('drv_tpwm.c', 'BSP_USING_TPWM'),
+    ('drv_trng.c', ['BSP_USING_TRNG', 'RT_HWCRYPTO_USING_RNG']),
+    ('drv_uart.c', 'BSP_USING_UART'),
+    ('drv_ui2c.c', ['BSP_USING_UI2C', 'RT_USING_I2C']),
+    ('drv_uspi.c', 'BSP_USING_USPI'),
+    ('drv_uuart.c', 'BSP_USING_UUART'),
+    ('drv_wdt.c', 'BSP_USING_WDT'),
+]
+
+for file_name, depend in driver_deps:
+    if GetDepend(depend):
+        src.append(file_name)
+
+group = DefineGroup('Drivers', src, depend = [''], CPPPATH = CPPPATH)
+
+for d in dir_list:
+    path = os.path.join(cwd, d)
+    if os.path.isfile(os.path.join(path, 'SConscript')):
+        objs = objs + SConscript(os.path.join(d, 'SConscript'))
+
+objs += group
+
+Return('objs')

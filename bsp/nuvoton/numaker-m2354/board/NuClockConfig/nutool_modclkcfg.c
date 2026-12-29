@@ -171,14 +171,14 @@ void nutool_modclkcfg_deinit_crc(void)
 
 void nutool_modclkcfg_init_crpt(void)
 {
-    CLK_EnableModuleClock(CRPT_MODULE);
+    CLK_EnableModuleClock(CRYPTO_MODULE);
 
     return;
 }
 
 void nutool_modclkcfg_deinit_crpt(void)
 {
-    CLK_DisableModuleClock(CRPT_MODULE);
+    CLK_DisableModuleClock(CRYPTO_MODULE);
 
     return;
 }
@@ -1071,7 +1071,7 @@ void nutool_modclkcfg_deinit_uart5(void)
 void nutool_modclkcfg_init_usbd(void)
 {
     CLK_EnableModuleClock(USBD_MODULE);
-    CLK_SetModuleClock(USBD_MODULE, CLK_CLKSEL0_USBSEL_HIRC48, CLK_CLKDIV0_USB(1));
+    CLK_SetModuleClock(USBD_MODULE, CLK_CLKSEL0_USBSEL_PLL, CLK_CLKDIV0_USB(2));
 
     return;
 }
@@ -1086,7 +1086,7 @@ void nutool_modclkcfg_deinit_usbd(void)
 void nutool_modclkcfg_init_usbh(void)
 {
     CLK_EnableModuleClock(USBH_MODULE);
-    CLK_SetModuleClock(USBH_MODULE, CLK_CLKSEL0_USBSEL_HIRC48, CLK_CLKDIV0_USB(1));
+    CLK_SetModuleClock(USBH_MODULE, CLK_CLKSEL0_USBSEL_PLL, CLK_CLKDIV0_USB(2));
 
     return;
 }
@@ -1128,15 +1128,15 @@ void nutool_modclkcfg_deinit_usci1(void)
 
 void nutool_modclkcfg_init_wdt(void)
 {
-    CLK_EnableModuleClock(WDT_MODULE);
-    CLK_SetModuleClock(WDT_MODULE, CLK_CLKSEL1_WDTSEL_LXT, MODULE_NoMsk);
+    CLK_EnableModuleClock(WDT0_MODULE);
+    CLK_SetModuleClock(WDT0_MODULE, CLK_CLKSEL1_WDT0SEL_LXT, MODULE_NoMsk);
 
     return;
 }
 
 void nutool_modclkcfg_deinit_wdt(void)
 {
-    CLK_DisableModuleClock(WDT_MODULE);
+    CLK_DisableModuleClock(WDT0_MODULE);
 
     return;
 }
@@ -1207,9 +1207,6 @@ void nutool_modclkcfg_init(void)
     //CLK->APBCLK1 = (CLK->APBCLK1 & ~(0x1FCF1377UL)) | 0xFFFFFFFFUL;
     //CLK->CLKOCTL = (CLK->CLKOCTL & ~(0x0000007FUL)) | 0x00000000UL;
     //SysTick->CTRL = (SysTick->CTRL & ~(0x00000005UL)) | 0x00000005UL;
-
-    /* Unlock protected registers */
-    SYS_UnlockReg();
 
     /* Enable base clock */
     nutool_modclkcfg_init_base();
@@ -1399,9 +1396,6 @@ void nutool_modclkcfg_init(void)
     /* Update System Core Clock */
     /* User can use SystemCoreClockUpdate() to calculate SystemCoreClock. */
     SystemCoreClockUpdate();
-
-    /* Lock protected registers */
-    SYS_LockReg();
 
     return;
 }

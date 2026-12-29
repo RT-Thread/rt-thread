@@ -64,7 +64,7 @@ Export('SDK_LIB')
 # prepare building environment
 objs = PrepareBuilding(env, RTT_ROOT, has_libcpu=False)
 
-nuvoton_library = 'm2354'
+nuvoton_library = 'cortex-m'
 rtconfig.BSP_LIBRARY_TYPE = nuvoton_library
 
 # include libraries

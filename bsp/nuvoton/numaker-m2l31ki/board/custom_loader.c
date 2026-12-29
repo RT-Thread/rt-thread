@@ -1,0 +1,84 @@
+/*
+ * @copyright (C) 2026 Nuvoton Technology Corp. All rights reserved.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include "rtconfig.h"
+
+#if defined(BSP_USING_CUSTOM_LOADER)
+
+#include "NuMicro.h"
+#include <rtdef.h>
+
+#ifndef __CUSTOM_LOADER_INFO_ATTRIBUTE
+#define __CUSTOM_LOADER_INFO_ATTRIBUTE __attribute__((used, section("CLINFO")))
+#endif
+
+/* Use an unsigned integer number as version number. */
+#define DEF_FW_VER_NUM 0x20240328UL
+#define DEF_MAGIC_NUM  0xA5A5A5A5UL
+
+typedef struct
+{
+    rt_uint32_t magic_num1;
+    rt_uint32_t fw_ver;
+    rt_uint32_t reserved;
+    rt_uint32_t magic_num2;
+} custom_loader_info_t;
+
+static const custom_loader_info_t s_cl_info __CUSTOM_LOADER_INFO_ATTRIBUTE = {
+    .magic_num1 = DEF_MAGIC_NUM,
+    .fw_ver = DEF_FW_VER_NUM,
+    .reserved = sizeof(custom_loader_info_t),
+    .magic_num2 = ~DEF_MAGIC_NUM,
+};
+
+static rt_uint32_t custom_loader_swapbank(void)
+{
+    rt_uint32_t cur_bank;
+    rt_uint32_t next_bank;
+
+    cur_bank = RMC_GET_ISP_BANK_SELECTION();
+    next_bank = (~cur_bank) & 0x1UL;
+
+    RMC_ENABLE_ISP();
+    if (RMC_RemapBank(next_bank) != 0)
+    {
+        RMC_DISABLE_ISP();
+        return cur_bank;
+    }
+    RMC_DISABLE_ISP();
+
+    return RMC_GET_ISP_BANK_SELECTION();
+}
+
+rt_uint32_t custom_loader_exec_last(void)
+{
+    rt_uint32_t cur_bank_no = RMC_GET_ISP_BANK_SELECTION();
+    rt_ubase_t info_addr = (rt_ubase_t)&s_cl_info;
+
+    if (info_addr >= RMC_APROM_BANK0_END)
+    {
+        return cur_bank_no;
+    }
+
+    const custom_loader_info_t *bank1_info = (const custom_loader_info_t *)(info_addr + RMC_APROM_BANK0_END);
+
+    if ((bank1_info->magic_num1 == s_cl_info.magic_num1) &&
+        (bank1_info->magic_num2 == s_cl_info.magic_num2) &&
+        (bank1_info->fw_ver > s_cl_info.fw_ver))
+    {
+        /* Swap to Bank #1 */
+        cur_bank_no = custom_loader_swapbank();
+    }
+
+    return cur_bank_no;
+}
+
+const void *custom_loader_get_info(void)
+{
+    return (const void *)&s_cl_info;
+}
+
+#endif /* defined(BSP_USING_CUSTOM_LOADER) */
