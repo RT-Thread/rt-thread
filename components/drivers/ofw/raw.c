@@ -132,7 +132,23 @@ int fdt_io_size_cells(void *fdt, int nodeoffset)
 int fdt_install_initrd(void *fdt, char *os_name, size_t initrd_addr, size_t initrd_size)
 {
     int err = -FDT_ERR_NOTFOUND;
-    int chosen_offset = -1, root_off = fdt_path_offset(fdt, "/");
+    int chosen_offset = -1, root_off;
+    int name_len;
+    char initrd_name[64];
+
+    if (!os_name)
+    {
+        os_name = "rt-thread";
+    }
+
+    /* Validate the longest property name before modifying the FDT */
+    name_len = rt_snprintf(initrd_name, sizeof(initrd_name), "%s,initrd-start", os_name);
+    if (name_len < 0 || name_len >= (int)sizeof(initrd_name))
+    {
+        return -FDT_ERR_NOSPACE;
+    }
+
+    root_off = fdt_path_offset(fdt, "/");
 
     if (root_off >= 0)
     {
@@ -176,21 +192,15 @@ int fdt_install_initrd(void *fdt, char *os_name, size_t initrd_addr, size_t init
 
         if (!err)
         {
-            size_t name_len;
-            char initrd_name[64];
             bool is_u64 = (fdt_io_addr_cells(fdt, root_off) == 2);
 
-            if (!os_name)
-            {
-                os_name = "rt-thread";
-            }
-
-            name_len = strlen(initrd_name);
-
-            strncpy(&initrd_name[name_len], ",initrd-start", sizeof(initrd_name) - name_len);
             fdt_setprop_uxx(fdt, chosen_offset, initrd_name, initrd_addr, is_u64);
 
-            strncpy(&initrd_name[name_len], ",initrd-end", sizeof(initrd_name) - name_len);
+            name_len = rt_snprintf(initrd_name, sizeof(initrd_name), "%s,initrd-end", os_name);
+            if (name_len < 0 || name_len >= (int)sizeof(initrd_name))
+            {
+                return -FDT_ERR_NOSPACE;
+            }
             fdt_setprop_uxx(fdt, chosen_offset, initrd_name, initrd_addr + initrd_size, is_u64);
         }
     }
