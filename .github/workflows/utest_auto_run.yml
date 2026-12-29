@@ -105,6 +105,9 @@ jobs:
       - name: Test smoke router
         run: python3 -m unittest tools/ci/test_smoke_router.py
 
+      - name: Test dlmodule QEMU runner
+        run: python3 tools/ci/test_run_dlmodule_qemu.py
+
       - name: Compute changed files and route matrix
         id: route
         env:
@@ -123,7 +126,7 @@ jobs:
           TIER="${QEMU_COVER_TIER_INPUT:-auto}"
 
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            if ! git diff --name-only "$PR_BASE_SHA" "$PR_HEAD_SHA" > "$CHANGED_FILE" 2>/dev/null; then
+            if ! git diff --name-only "${PR_BASE_SHA}...${PR_HEAD_SHA}" > "$CHANGED_FILE" 2>/dev/null; then
               FORCE_FULL_ARG="--force-full"
             fi
           elif [[ "$EVENT_NAME" == "push" ]]; then
@@ -362,7 +365,6 @@ jobs:
           scons --pyconfig-silent -C $TEST_BSP_ROOT
           if [[ "$TEST_CONFIG_FILE" == "components/dlmodule.cfg" ]]; then
             grep -q '^#define RT_UTEST_DLMODULE' $TEST_BSP_ROOT/rtconfig.h
-            python3 tools/ci/test_run_dlmodule_qemu.py
           fi
           scons -j$(nproc) --strict -C $TEST_BSP_ROOT
 

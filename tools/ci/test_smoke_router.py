@@ -55,7 +55,12 @@ class SmokeRouterConfigTest(unittest.TestCase):
     def test_docs_and_test_only_skip(self):
         res = smoke_router.route_changes(
             self.config,
-            ["README.md", "documentation/foo/bar.md", "tools/ci/test_smoke_router.py"],
+            [
+                "README.md",
+                "documentation/foo/bar.md",
+                "tools/ci/test_smoke_router.py",
+                "tools/ci/test_run_dlmodule_qemu.py",
+            ],
             tier="auto",
         )
         self.assertEqual(res["tier_resolved"], "none")
