@@ -1,0 +1,18 @@
+// FMQL20 BOOT.bin 打包模板（bootgen 语法；与 Procise 的 Create Boot Image 等价）
+// 说明：
+//   1) 用 Procise GUI 打包时不必改本文件，按 boot/README.md 的表格逐项填写即可；
+//   2) 用命令行 bootgen 时，把下面三个路径换成实际文件，命令形如：
+//        bootgen -image BOOT.bif -arch zynq -o BOOT.bin -w on
+//      （-arch 与参数以 FMQL 自带 bootgen 的 -help 为准）
+//   3) offset 不写 = 顺序追加；要固定偏移时加 [offset = 0x...]，且必须与前序分区对齐、不重叠。
+
+the_ROM_image:
+{
+    [bootloader] ../prebuilt/FSBL.out
+
+    ../prebuilt/system.bit
+
+    // GCC 应用：load=链接基址，startup=向量表首地址
+    // 若 bootgen 不接受 .bin，可改成 rtthread.elf 并去掉 load/startup（由 ELF 自带）
+    [load = 0x00100000, startup = 0x00100000] ../prebuilt/rtthread.bin
+}

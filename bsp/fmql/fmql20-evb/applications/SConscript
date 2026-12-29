@@ -1,0 +1,12 @@
+import os
+from building import *
+
+Import('RTT_ROOT')
+
+cwd = GetCurrentDir()
+src = Glob('*.c')
+CPPPATH = [cwd, os.path.join(cwd, '../driver'),
+        os.path.join(RTT_ROOT, 'components/dfs/include'),
+        os.path.join(RTT_ROOT, 'components/legacy/dfs')]
+group = DefineGroup('Applications', src, depend = [''], CPPPATH = CPPPATH)
+Return('group')

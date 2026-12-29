@@ -1,0 +1,38 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "cortex-debug",
+      "request": "launch",
+      "name": "FMQL20 RT-Thread (J-Link, 不复位)",
+      "servertype": "jlink",
+      "serverpath": "D:/Program Files/SEGGER/JLink_V990/JLinkGDBServerCL.exe",
+      "device": "Cortex-A7",
+      "interface": "jtag",
+      "serverArgs": ["-speed", "4000"],
+      "executable": "${workspaceFolder}/rtthread.elf",
+      "gdbPath": "D:/rtthread/fmql20-gdb-win64/bin/arm-none-eabi-gdb.exe",
+      "breakAfterReset": false,
+      "overrideLaunchCommands": [
+        "load",
+        "set $pc = 0x00100000"
+      ],
+      "runToEntryPoint": "main",
+      "preLaunchCommands": ["set pagination off", "set confirm off"]
+    },
+    {
+      "type": "cortex-debug",
+      "request": "attach",
+      "name": "FMQL20 RT-Thread (attach 到已运行系统)",
+      "servertype": "jlink",
+      "serverpath": "D:/Program Files/SEGGER/JLink_V990/JLinkGDBServerCL.exe",
+      "device": "Cortex-A7",
+      "interface": "jtag",
+      "serverArgs": ["-speed", "4000"],
+      "executable": "${workspaceFolder}/rtthread.elf",
+      "gdbPath": "D:/rtthread/fmql20-gdb-win64/bin/arm-none-eabi-gdb.exe",
+      "preLaunchCommands": ["set pagination off"],
+      "postLaunchCommands": ["break control_thread", "continue"]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+import os
+import sys
+import rtconfig
+
+if os.getenv('RTT_ROOT'):
+    RTT_ROOT = os.getenv('RTT_ROOT')
+else:
+    RTT_ROOT = os.path.join(os.getcwd(), '..', '..', '..')
+
+sys.path = sys.path + [os.path.join(RTT_ROOT, 'tools')]
+from building import *
+
+TARGET = 'rtthread.' + rtconfig.TARGET_EXT
+
+DefaultEnvironment(tools=[])
+env = Environment(tools = ['mingw'],
+    AS   = rtconfig.AS, ASFLAGS = rtconfig.AFLAGS,
+    CC   = rtconfig.CC, CFLAGS = rtconfig.CFLAGS,
+    CXX  = rtconfig.CXX, CXXFLAGS = rtconfig.CXXFLAGS,
+    AR   = rtconfig.AR, ARFLAGS = '-rc',
+    LINK = rtconfig.LINK, LINKFLAGS = rtconfig.LFLAGS)
+env.PrependENVPath('PATH', rtconfig.EXEC_PATH)
+env['ASCOM'] = env['ASPPCOM']
+
+# 4.1.1 的部分必需宏不在 Kconfig 中（menuconfig 生成的 rtconfig.h 会丢失），
+# 统一用 -D 注入，保证 menuconfig 保存后仍可编译。
+env.Append(CPPDEFINES = [
+    'RT_USING_USER_MAIN',
+    'RT_USING_COMPONENTS_INIT',
+    'RT_USING_DEVICE_OPS',
+    'RT_USING_INTERRUPT_INFO',
+    'RT_USING_LIBC',
+    'RT_USING_NULL',
+    'RT_USING_ZERO',
+    'RT_USING_RANDOM',
+    'RT_USING_CACHE',
+    'ARCH_MM_MMU',
+    'ARCH_ARM_MMU',
+    'RT_CPUS_NR=1',
+    'RT_MAIN_THREAD_STACK_SIZE=8192',
+    'RT_MAIN_THREAD_PRIORITY=10',
+])
+
+Export('RTT_ROOT')
+Export('rtconfig')
+
+objs = PrepareBuilding(env, RTT_ROOT)
+DoBuilding(TARGET, objs)

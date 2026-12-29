@@ -1,0 +1,93 @@
+mainmenu "RT-Thread Project Configuration"
+
+config BSP_DIR
+    string
+    option env="BSP_ROOT"
+    default "."
+
+config RTT_DIR
+    string
+    option env="RTT_ROOT"
+    default "../../.."
+
+config PKGS_DIR
+    string
+    option env="PKGS_ROOT"
+    default "packages"
+
+config SOC_FMQL20
+    bool "FMQL20 series (Cortex-A7 + FPGA)"
+    default y
+    select ARCH_ARM_CORTEX_A7
+    select RT_USING_GIC_V2
+    select RT_USING_SERIAL
+    select RT_USING_LWIP
+    select RT_USING_NETDEV
+
+source "$RTT_DIR/Kconfig"
+
+# This BSP does not use software packages. The packages repository installed
+# by newer RT-Thread Env releases uses Kconfig `osource`/`rsource` statements,
+# which Env 1.3.5's kconfig-mconf cannot parse. Sourcing it here breaks
+# `menuconfig` before it reaches the BSP options. If packages are added later,
+# use `scons --pyconfig` or an Env release with a newer kconfig-frontends.
+# source "$PKGS_DIR/Kconfig"
+
+menu "Hardware Drivers Config"
+
+    menu "On-chip Peripheral Drivers"
+
+        config BSP_USING_UART0
+            bool "Enable PS UART0 (0xE0004000, IRQ55)"
+            default n
+
+        config BSP_USING_AXIUART
+            bool "Enable PL AXI UART with FIFO (0x43C00200)"
+            default y
+
+        config BSP_AXIUART_BASE
+            hex "AXI UART base address"
+            depends on BSP_USING_AXIUART
+            default 0x43C00200
+
+        config BSP_AXIUART_CLK
+            int "AXI UART reference clock (Hz)"
+            depends on BSP_USING_AXIUART
+            default 100000000
+
+        config BSP_AXIUART_POLL_MS
+            int "AXI UART RX poll interval (ms)"
+            depends on BSP_USING_AXIUART
+            default 5
+
+        config BSP_UART0_CLK
+            int "UART0 input clock (Hz)"
+            depends on BSP_USING_UART0
+            default 100000000
+
+        config BSP_USING_GEM0
+            bool "Enable GMAC0 (0xE0047000, IRQ51)"
+            default y
+
+        config BSP_GEM0_PHY_ADDR
+            int "GMAC0 PHY address (-1 = auto scan)"
+            depends on BSP_USING_GEM0
+            default -1
+
+        config BSP_GEM0_SPEED_100M
+            bool "Force 100M full-duplex (unset = 1G attempt)"
+            depends on BSP_USING_GEM0
+            default y
+
+        config BSP_USING_GPIO
+            bool "Enable PS GPIO (0xE0003000, MIO0..53)"
+            default y
+
+        config BSP_USING_MIO5_TOGGLE
+            bool "MIO5 1ms toggle demo thread"
+            depends on BSP_USING_GPIO
+            default y
+
+    endmenu
+
+endmenu
