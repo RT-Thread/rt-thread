@@ -69,36 +69,48 @@
 #include "rthw.h"
 
 #define UTEST_NAME "irq_tc"
-static volatile uint32_t irq_count = 0;
-static volatile uint32_t max_get_nest_count = 0;
+static volatile uint32_t irq_count[RT_CPUS_NR];
+static volatile uint32_t max_get_nest_count[RT_CPUS_NR];
 
-static void irq_callback()
+static void irq_callback(void)
 {
-    if (rt_interrupt_get_nest() > max_get_nest_count)
+    int cpu = rt_cpu_get_id();
+    uint32_t nest = rt_interrupt_get_nest();
+    if (nest > max_get_nest_count[cpu])
     {
-        max_get_nest_count = rt_interrupt_get_nest();
+        max_get_nest_count[cpu] = nest;
     }
-    irq_count++;
+    irq_count[cpu]++;
 }
 
 static void irq_test(void)
 {
-    irq_count = 0;
+    uint32_t count = 0, max_nest = 0;
     rt_interrupt_enter_sethook(irq_callback);
     rt_interrupt_leave_sethook(irq_callback);
     rt_thread_mdelay(2);
-    LOG_D("%s test irq_test! irq_count %d  max_get_nest_count %d\n", UTEST_NAME, irq_count, max_get_nest_count);
-    uassert_int_not_equal(0, irq_count);
-    uassert_int_not_equal(0, max_get_nest_count);
     rt_interrupt_enter_sethook(RT_NULL);
     rt_interrupt_leave_sethook(RT_NULL);
-    LOG_D("irq_test OK!\n");
+    for (int cpu = 0; cpu < RT_CPUS_NR; cpu++)
+    {
+        count += irq_count[cpu];
+        if (max_get_nest_count[cpu] > max_nest)
+        {
+            max_nest = max_get_nest_count[cpu];
+        }
+    }
+    LOG_D("%s irq_count %d max_get_nest_count %d", UTEST_NAME, count, max_nest);
+    uassert_int_not_equal(0, count);
+    uassert_int_not_equal(0, max_nest);
 }
 
 static rt_err_t utest_tc_init(void)
 {
-    irq_count = 0;
-    max_get_nest_count = 0;
+    for (int cpu = 0; cpu < RT_CPUS_NR; cpu++)
+    {
+        irq_count[cpu] = 0;
+        max_get_nest_count[cpu] = 0;
+    }
     return RT_EOK;
 }
 
@@ -110,20 +122,24 @@ static rt_err_t utest_tc_cleanup(void)
 static void interrupt_test(void)
 {
     rt_base_t level;
-    uint32_t i = 1000;
+    uint32_t before, after;
+    volatile uint32_t i = 1000;
+    int cpu;
 
     rt_interrupt_enter_sethook(irq_callback);
     rt_interrupt_leave_sethook(irq_callback);
-    irq_count = 0;
     level = rt_hw_interrupt_disable();
+    cpu = rt_cpu_get_id();
+    before = irq_count[cpu];
     while (i)
     {
         i--;
     }
-    uassert_int_equal(0, irq_count);
+    after = irq_count[cpu];
     rt_hw_interrupt_enable(level);
     rt_interrupt_enter_sethook(RT_NULL);
     rt_interrupt_leave_sethook(RT_NULL);
+    uassert_int_equal(before, after);
 }
 static void testcase(void)
 {

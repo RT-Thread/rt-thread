@@ -40,6 +40,17 @@ rt_hw_interrupt_disable:
     CPSID   I
     BX      LR
 
+    EXPORT rt_hw_interrupt_is_disabled
+rt_hw_interrupt_is_disabled:
+    MRS     R0, PRIMASK
+    MRS     R1, BASEPRI
+    ORRS    R0, R1
+    MRS     R1, FAULTMASK
+    ORRS    R0, R1
+    IT      NE
+    MOVNE   R0, #1
+    BX      LR
+
 ;/*
 ; * void rt_hw_interrupt_enable(rt_base_t level);
 ; */

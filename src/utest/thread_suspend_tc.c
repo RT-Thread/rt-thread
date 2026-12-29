@@ -36,6 +36,11 @@ static volatile rt_bool_t test_completed = RT_FALSE;
 static volatile rt_bool_t thread_started = RT_FALSE;
 static volatile rt_bool_t thread_should_exit = RT_FALSE;
 
+static struct rt_semaphore holder_progress;
+#ifdef RT_USING_SMP
+static rt_ubase_t control_cpu, previous_affinity;
+#endif
+
 /* Target work thread - the thread to be suspended */
 static void target_work_thread(void *parameter)
 {
@@ -106,6 +111,7 @@ static void mutex_holder_thread(void *parameter)
     if (rt_mutex_take(test_mutex, RT_WAITING_FOREVER) == RT_EOK)
     {
         holder_got_mutex = RT_TRUE;
+        rt_sem_release(&holder_progress);
 
         /* Simulate critical section work */
         for (int i = 0; i < 1000 && !test_completed; i++)
@@ -120,6 +126,7 @@ static void mutex_holder_thread(void *parameter)
         if (!test_completed)
         {
             rt_mutex_release(test_mutex);
+            rt_sem_release(&holder_progress);
         }
     }
     rt_kprintf("Holder thread exiting\n");
@@ -203,7 +210,13 @@ static void test_suspend_force_normal_usage(void)
     uassert_not_null(monitor_thread);
 
     /* Start threads */
+#ifdef RT_USING_SMP
+    rt_thread_control(target_thread, RT_THREAD_CTRL_BIND_CPU, (void *)control_cpu);
+#endif
     rt_thread_startup(target_thread);
+#ifdef RT_USING_SMP
+    rt_thread_control(monitor_thread, RT_THREAD_CTRL_BIND_CPU, (void *)control_cpu);
+#endif
     rt_thread_startup(monitor_thread);
 
     /* Wait for test completion */
@@ -257,6 +270,9 @@ static void test_suspend_force_api_basic(void)
 
     uassert_not_null(api_thread);
 
+#ifdef RT_USING_SMP
+    rt_thread_control(api_thread, RT_THREAD_CTRL_BIND_CPU, (void *)control_cpu);
+#endif
     rt_thread_startup(api_thread);
     rt_thread_mdelay(50); /* Wait for thread to start */
 
@@ -315,6 +331,9 @@ static void test_suspend_force_not_started_thread(void)
     uassert_true(resume_result == -RT_EINVAL);
 
     /* Now start the thread to see if it works normally */
+#ifdef RT_USING_SMP
+    rt_thread_control(not_started_thread, RT_THREAD_CTRL_BIND_CPU, (void *)control_cpu);
+#endif
     rt_err_t startup_result = rt_thread_startup(not_started_thread);
     uassert_true(startup_result == RT_EOK);
 
@@ -350,8 +369,11 @@ static void test_suspend_force_deadlock_risk(void)
 
     /* Create and start holder thread */
     holder_thread = rt_thread_create("holder", mutex_holder_thread, RT_NULL,
-                                     THREAD_STACK_SIZE, UTEST_THR_PRIORITY, THREAD_TIMESLICE);
+                                     THREAD_STACK_SIZE, UTEST_THR_PRIORITY + 1, THREAD_TIMESLICE);
     uassert_not_null(holder_thread);
+#ifdef RT_USING_SMP
+    rt_thread_control(holder_thread, RT_THREAD_CTRL_BIND_CPU, (void *)control_cpu);
+#endif
     rt_thread_startup(holder_thread);
 
     /* Create and start waiter thread */
@@ -361,13 +383,9 @@ static void test_suspend_force_deadlock_risk(void)
     /* Now start waiter thread, it will try to acquire mutex held by suspended thread */
     rt_thread_startup(waiter_thread);
 
-    /* Wait for holder to get mutex */
-    int timeout = 100; /* 1 second timeout */
-    while (!holder_got_mutex && timeout-- > 0)
-    {
-        rt_thread_mdelay(10);
-    }
-
+    /* Once the lower-priority holder signals us on this CPU, it cannot
+     * finish its critical section before we suspend it. */
+    uassert_int_equal(rt_sem_take(&holder_progress, rt_tick_from_millisecond(1000)), RT_EOK);
     uassert_true(holder_got_mutex);
 
     /* This is the critical test! Suspend thread that holds the mutex */
@@ -386,6 +404,7 @@ static void test_suspend_force_deadlock_risk(void)
     rt_err_t resume_result = rt_thread_resume(holder_thread);
     uassert_true(resume_result == RT_EOK);
     rt_kprintf("Resumed holder thread\n");
+    uassert_int_equal(rt_sem_take(&holder_progress, rt_tick_from_millisecond(1000)), RT_EOK);
 
     test_completed = RT_TRUE;
 
@@ -425,7 +444,16 @@ static void test_suspend_force_deadlock_risk(void)
 
 static rt_err_t utest_tc_init(void)
 {
-    return RT_EOK;
+#ifdef RT_USING_SMP
+    /* Suspending a thread running on another CPU is outside the API contract. */
+    rt_thread_t self = rt_thread_self();
+    rt_base_t level = rt_enter_critical();
+    previous_affinity = RT_SCHED_CTX(self).bind_cpu;
+    control_cpu = rt_cpu_get_id();
+    rt_exit_critical_safe(level);
+    rt_thread_control(self, RT_THREAD_CTRL_BIND_CPU, (void *)control_cpu);
+#endif
+    return rt_sem_init(&holder_progress, "susprdy", 0, RT_IPC_FLAG_PRIO);
 }
 
 static rt_err_t utest_tc_cleanup(void)
@@ -464,6 +492,10 @@ static rt_err_t utest_tc_cleanup(void)
     /* Give system time to complete cleanup */
     rt_thread_mdelay(50);
 
+    rt_sem_detach(&holder_progress);
+#ifdef RT_USING_SMP
+    rt_thread_control(rt_thread_self(), RT_THREAD_CTRL_BIND_CPU, (void *)previous_affinity);
+#endif
     return RT_EOK;
 }
 

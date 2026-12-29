@@ -159,10 +159,8 @@ static void object_find_test_thread_entry(void *parameter)
 {
     RT_UNUSED(parameter);
 
-    while (1)
-    {
-        rt_thread_mdelay(10);
-    }
+    rt_thread_suspend(rt_thread_self());
+    rt_schedule();
 }
 
 static void test_object_name_handling(void)
@@ -232,6 +230,23 @@ static void test_object_find_operations(void)
     uassert_not_null(found_thread);
     uassert_ptr_equal(found_thread, thread);
     uassert_str_equal(found_thread->parent.name, name);
+    /* Let the worker park before deleting it. On SMP it may still be
+     * executing its entry on another CPU immediately after startup. */
+    for (;;)
+    {
+        rt_sched_lock_level_t level;
+        rt_sched_lock(&level);
+        rt_bool_t parked = (RT_SCHED_CTX(thread).stat & RT_THREAD_SUSPEND_MASK) != 0;
+#ifdef RT_USING_SMP
+        parked = parked && RT_SCHED_CTX(thread).oncpu == RT_CPU_DETACHED;
+#endif
+        rt_sched_unlock(level);
+        if (parked)
+        {
+            break;
+        }
+        rt_thread_delay(1);
+    }
     ret = rt_thread_delete(thread);
     uassert_int_equal(ret, RT_EOK);
     for (int i = 0; i < 10 && rt_thread_find(name) != RT_NULL; i++)
@@ -241,7 +256,7 @@ static void test_object_find_operations(void)
     uassert_null(rt_thread_find(name));
 
 #ifdef RT_USING_DEVICE
-    struct rt_device device;
+    struct rt_device device = { 0 };
     rt_device_t found_device;
 
     uassert_true(generate_unique_name(name, sizeof(name), "dev", RT_Object_Class_Device) == RT_EOK);

@@ -14,6 +14,9 @@
 #include <string.h>
 #include <rthw.h>
 #include <rtdevice.h>
+#if defined(RT_USING_DFS_V2) && defined(RT_USING_DFS_DEVFS)
+#include <dfs_file.h>
+#endif
 
 #define DBG_TAG              "audio"
 #define DBG_LVL              DBG_INFO
@@ -228,14 +231,13 @@ static rt_err_t _audio_record_start(struct rt_audio_device *audio)
 
     if (audio->record->activated != RT_TRUE)
     {
-        /* open audio record pipe */
-        rt_device_open(RT_DEVICE(&audio->record->pipe), RT_DEVICE_OFLAG_RDONLY);
+        /* A driver may deliver the first sample synchronously from start. */
+        audio->record->activated = RT_TRUE;
 
         /* start record hardware device */
         if (audio->ops->start)
             result = audio->ops->start(audio, AUDIO_STREAM_RECORD);
 
-        audio->record->activated = RT_TRUE;
         LOG_D("start audio record device");
     }
 
@@ -259,9 +261,6 @@ static rt_err_t _audio_record_stop(struct rt_audio_device *audio)
         if (audio->ops->stop)
             result = audio->ops->stop(audio, AUDIO_STREAM_RECORD);
 
-        /* close audio record pipe */
-        rt_device_close(RT_DEVICE(&audio->record->pipe));
-
         audio->record->activated = RT_FALSE;
         LOG_D("stop audio record device");
     }
@@ -269,34 +268,74 @@ static rt_err_t _audio_record_stop(struct rt_audio_device *audio)
     return result;
 }
 
-/**
- * @brief Init audio pipe
- *
- * In kernel, this function will set replay or record function depending on device
- * flag. For replaying, it will malloc for managing audio replay struct meanwhile
- * creating mempool and dataqueue.For recording, it will creat audio pipe and
- * it's ringbuffer.
- * In driver, this function will only execute hardware driver initialization code
- * and get hardware buffer infomation.
- *
- * @param[in] dev pointer to audio device
- *
- * @return error code, RT_EOK is successful otherwise means failure
- */
-static rt_err_t _audio_dev_init(struct rt_device *dev)
+/* The public "record" alias is optional. Each capture device owns its pipe. */
+static rt_atomic_t record_in_use;
+
+static rt_err_t _audio_record_create(struct rt_audio_device *audio)
 {
-    rt_err_t result = RT_EOK;
-    struct rt_audio_device *audio;
+    struct rt_audio_record *record = rt_calloc(1, sizeof(*record));
+    rt_uint8_t *buffer;
 
-    RT_ASSERT(dev != RT_NULL);
-    audio = (struct rt_audio_device *) dev;
+    if (!record)
+    {
+        return -RT_ENOMEM;
+    }
+    buffer = rt_malloc(RT_AUDIO_RECORD_PIPE_SIZE);
+    if (!buffer)
+    {
+        rt_free(record);
+        return -RT_ENOMEM;
+    }
+    rt_audio_pipe_setup(&record->pipe, RT_PIPE_FLAG_FORCE_WR | RT_PIPE_FLAG_BLOCK_RD, buffer, RT_AUDIO_RECORD_PIPE_SIZE);
+    audio->record = record;
+    return RT_EOK;
+}
 
-    /* initialize replay & record */
+static void _audio_device_unregister(rt_device_t device)
+{
+#if defined(RT_USING_DFS_V2) && defined(RT_USING_DFS_DEVFS)
+    char path[sizeof("/dev/") + RT_NAME_MAX];
+    struct stat st;
+    rt_snprintf(path, sizeof(path), "/dev/%s", device->parent.name);
+    if (dfs_file_lstat(path, &st) == 0 && (S_ISCHR(st.st_mode) || S_ISFIFO(st.st_mode)))
+    {
+        dfs_file_unlink(path);
+    }
+#endif
+    rt_device_unregister(device);
+}
+
+static void _audio_streams_release(struct rt_audio_device *audio)
+{
+    if (audio->record)
+    {
+        if (audio->record->registered)
+        {
+            _audio_device_unregister(&audio->record->pipe.parent);
+            rt_atomic_store(&record_in_use, 0);
+        }
+        rt_free(audio->record->pipe.ringbuffer.buffer_ptr);
+        rt_free(audio->record);
+        audio->record = RT_NULL;
+    }
+    if (audio->replay)
+    {
+        rt_mutex_detach(&audio->replay->lock);
+        rt_data_queue_deinit(&audio->replay->queue);
+        rt_mp_delete(audio->replay->mp);
+        rt_free(audio->replay);
+        audio->replay = RT_NULL;
+    }
+}
+
+static rt_err_t _audio_streams_prepare(struct rt_audio_device *audio, rt_uint32_t flags)
+{
+    rt_err_t result;
     audio->replay = RT_NULL;
     audio->record = RT_NULL;
 
     /* initialize replay */
-    if (dev->flag & RT_DEVICE_FLAG_WRONLY)
+    if (flags & RT_DEVICE_FLAG_WRONLY)
     {
         struct rt_audio_replay *replay = (struct rt_audio_replay *) rt_malloc(sizeof(struct rt_audio_replay));
 
@@ -314,7 +353,13 @@ static rt_err_t _audio_dev_init(struct rt_device *dev)
         }
 
         /* init queue for audio replay */
-        rt_data_queue_init(&replay->queue, CFG_AUDIO_REPLAY_QUEUE_COUNT, 0, RT_NULL);
+        result = rt_data_queue_init(&replay->queue, CFG_AUDIO_REPLAY_QUEUE_COUNT, 0, RT_NULL);
+        if (result != RT_EOK)
+        {
+            rt_mp_delete(replay->mp);
+            rt_free(replay);
+            return result;
+        }
 
         /* init mutex lock for audio replay */
         rt_mutex_init(&replay->lock, "replay", RT_IPC_FLAG_PRIO);
@@ -323,42 +368,26 @@ static rt_err_t _audio_dev_init(struct rt_device *dev)
         audio->replay = replay;
     }
 
-    /* initialize record */
-    if (dev->flag & RT_DEVICE_FLAG_RDONLY)
+    if (flags & RT_DEVICE_FLAG_RDONLY)
     {
-        struct rt_audio_record *record = (struct rt_audio_record *) rt_malloc(sizeof(struct rt_audio_record));
-        rt_uint8_t *buffer;
-
-        if (record == RT_NULL)
-            return -RT_ENOMEM;
-        rt_memset(record, 0, sizeof(struct rt_audio_record));
-
-        /* init pipe for record*/
-        buffer = rt_malloc(RT_AUDIO_RECORD_PIPE_SIZE);
-        if (buffer == RT_NULL)
-        {
-            rt_free(record);
-            LOG_E("malloc memory for for record pipe failed");
-            return -RT_ENOMEM;
-        }
-        rt_audio_pipe_init(&record->pipe, "record",
-                           (rt_int32_t)(RT_PIPE_FLAG_FORCE_WR | RT_PIPE_FLAG_BLOCK_RD),
-                           buffer,
-                           RT_AUDIO_RECORD_PIPE_SIZE);
-
-        record->activated = RT_FALSE;
-        audio->record = record;
+        return _audio_record_create(audio);
     }
+    return RT_EOK;
+}
 
-    /* initialize hardware configuration */
+static rt_err_t _audio_dev_init(struct rt_device *dev)
+{
+    struct rt_audio_device *audio = (struct rt_audio_device *)dev;
+
     if (audio->ops->init)
         audio->ops->init(audio);
 
-    /* get replay buffer information */
-    if (audio->ops->buffer_info)
+    if (audio->replay && audio->ops->buffer_info)
+    {
         audio->ops->buffer_info(audio, &audio->replay->buf_info);
+    }
 
-    return result;
+    return RT_EOK;
 }
 
 /**
@@ -470,7 +499,7 @@ static rt_ssize_t _audio_dev_read(struct rt_device *dev, rt_off_t pos, void *buf
     if (!(dev->open_flag & RT_DEVICE_OFLAG_RDONLY) || (audio->record == RT_NULL))
         return 0;
 
-    return rt_device_read(RT_DEVICE(&audio->record->pipe), pos, buffer, size);
+    return rt_audio_pipe_read(&audio->record->pipe.parent, pos, buffer, size);
 }
 
 /**
@@ -663,6 +692,10 @@ rt_err_t rt_audio_register(struct rt_audio_device *audio, const char *name, rt_u
 
     RT_ASSERT(audio != RT_NULL);
     device = &(audio->parent);
+    if (rt_device_find(name) == device)
+    {
+        return -RT_EBUSY;
+    }
 
     device->type = RT_Device_Class_Sound;
     device->rx_indicate = RT_NULL;
@@ -680,14 +713,46 @@ rt_err_t rt_audio_register(struct rt_audio_device *audio, const char *name, rt_u
 #endif
     device->user_data = data;
 
-    /* register a character device */
-    result = rt_device_register(device, name, flag | RT_DEVICE_FLAG_REMOVABLE);
-
-    /* initialize audio device */
+    /* DevFS may open the parent synchronously during registration. */
+    result = _audio_streams_prepare(audio, flag);
     if (result == RT_EOK)
-        result = rt_device_init(device);
-
+    {
+        result = rt_device_register(device, name, flag | RT_DEVICE_FLAG_REMOVABLE);
+        if (result == RT_EOK)
+        {
+            result = rt_device_init(device);
+            if (result != RT_EOK)
+            {
+                _audio_device_unregister(device);
+            }
+        }
+    }
+    if (result != RT_EOK)
+    {
+        _audio_streams_release(audio);
+    }
+    else if (audio->record && rt_atomic_exchange(&record_in_use, 1) == 0)
+    {
+        /* The owner has finished every fallible registration step. Publish
+         * outside the parent callback, retaining the pipe until removal. */
+        if (rt_device_register(&audio->record->pipe.parent, "record", RT_DEVICE_FLAG_RDWR) == RT_EOK)
+        {
+            audio->record->registered = RT_TRUE;
+        }
+        else
+        {
+            rt_atomic_store(&record_in_use, 0);
+        }
+    }
     return result;
+}
+
+/* As for rt_device_unregister(), the caller must first quiesce all users. */
+rt_err_t rt_audio_unregister(struct rt_audio_device *audio)
+{
+    _audio_device_unregister(&audio->parent);
+    _audio_streams_release(audio);
+    return RT_EOK;
 }
 
 /**
@@ -770,7 +835,10 @@ void rt_audio_tx_complete(struct rt_audio_device *audio)
 void rt_audio_rx_done(struct rt_audio_device *audio, rt_uint8_t *pbuf, rt_size_t len)
 {
     /* save data to record pipe */
-    rt_device_write(RT_DEVICE(&audio->record->pipe), 0, pbuf, len);
+    if (audio->record->activated || audio->record->pipe.parent.ref_count)
+    {
+        rt_audio_pipe_write(&audio->record->pipe.parent, 0, pbuf, len);
+    }
 
     /* invoke callback */
     if (audio->parent.rx_indicate != RT_NULL)
