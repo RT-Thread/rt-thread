@@ -135,7 +135,8 @@ struct rt_device_pwm
  * @param name the name of PWM device
  * @param ops the operations of PWM device
  * @param user_data the user data of PWM device
- * @return rt_err_t error code
+ * @retval RT_EOK The PWM device was registered.
+ * @retval -RT_ERROR A device with the same name is already registered.
  */
 rt_err_t rt_device_pwm_register(struct rt_device_pwm *device, const char *name, const struct rt_pwm_ops *ops, const void *user_data);
 
