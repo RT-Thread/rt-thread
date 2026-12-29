@@ -24,6 +24,7 @@
 typedef enum
 {
     UART_RX_IDLE = 0,
+    UART_RX_POLL,
     UART_RX_ACTIVE,
     UART_RX_STOPPING
 } drv_uart_rx_state_t;
@@ -194,13 +195,22 @@ static rt_err_t _uart_apply_config_locked(drv_uart_cfg_t *instance, const nrfx_u
         else
         {
             _uart_rx_flush_events(instance);
-            if (instance->rx_int_enabled && _uart_rx_start_locked(instance, RT_FALSE) != RT_EOK)
+            if (instance->rx_int_enabled)
             {
-                nrfx_uart_uninit(&instance->uart);
-                result = -RT_ERROR;
+                if (_uart_rx_start_locked(instance, RT_FALSE) != RT_EOK)
+                {
+                    nrfx_uart_uninit(&instance->uart);
+                    result = -RT_ERROR;
+                }
+                else
+                {
+                    instance->enabled = RT_TRUE;
+                }
             }
             else
             {
+                nrf_uart_task_trigger(instance->uart.p_reg, NRF_UART_TASK_STARTRX);
+                instance->rx_state = UART_RX_POLL;
                 instance->enabled = RT_TRUE;
             }
         }
@@ -268,7 +278,7 @@ static rt_err_t _uart_ctrl(struct rt_serial_device *serial, int cmd, void *arg)
             rt_base_t level = rt_hw_interrupt_disable();
             rt_err_t result = RT_EOK;
 
-            if (instance->enabled && instance->rx_state == UART_RX_IDLE)
+            if (instance->enabled && (instance->rx_state == UART_RX_IDLE || instance->rx_state == UART_RX_POLL))
             {
                 result = _uart_rx_start_locked(instance, RT_TRUE);
             }
@@ -280,6 +290,29 @@ static rt_err_t _uart_ctrl(struct rt_serial_device *serial, int cmd, void *arg)
             return result;
         }
         break;
+
+    case RT_DEVICE_CTRL_CLOSE:
+    {
+        rt_base_t level = rt_hw_interrupt_disable();
+
+        instance->rx_int_enabled = RT_FALSE;
+        instance->rx_length = 0;
+        if (instance->enabled)
+        {
+            if (instance->rx_state == UART_RX_ACTIVE)
+            {
+                instance->rx_state = UART_RX_STOPPING;
+                nrfx_uart_rx_abort(&instance->uart);
+            }
+            else if (instance->rx_state == UART_RX_POLL)
+            {
+                nrf_uart_task_trigger(instance->uart.p_reg, NRF_UART_TASK_STOPRX);
+                instance->rx_state = UART_RX_IDLE;
+            }
+        }
+        rt_hw_interrupt_enable(level);
+        break;
+    }
 
     case RT_DEVICE_CTRL_CUSTOM:
     {
@@ -441,13 +474,33 @@ static int _uart_getc(struct rt_serial_device *serial)
 {
     int ch = -1;
     drv_uart_cfg_t *instance;
+    rt_base_t level;
+
     RT_ASSERT(serial != RT_NULL);
 
     instance = (drv_uart_cfg_t *)serial->parent.user_data;
-    if (instance != RT_NULL && instance->rx_length)
+    if (instance != RT_NULL)
     {
-        ch = instance->rx_byte;
-        instance->rx_length--;
+        level = rt_hw_interrupt_disable();
+        if (instance->rx_length)
+        {
+            ch = instance->rx_byte;
+            instance->rx_length--;
+        }
+        else if (instance->enabled && !instance->rx_int_enabled && instance->rx_state == UART_RX_POLL)
+        {
+            if (nrf_uart_event_check(instance->uart.p_reg, NRF_UART_EVENT_ERROR))
+            {
+                nrf_uart_event_clear(instance->uart.p_reg, NRF_UART_EVENT_ERROR);
+                (void)nrf_uart_errorsrc_get_and_clear(instance->uart.p_reg);
+            }
+            if (nrf_uart_event_check(instance->uart.p_reg, NRF_UART_EVENT_RXDRDY))
+            {
+                nrf_uart_event_clear(instance->uart.p_reg, NRF_UART_EVENT_RXDRDY);
+                ch = nrf_uart_rxd_get(instance->uart.p_reg);
+            }
+        }
+        rt_hw_interrupt_enable(level);
     }
 
     if (-1 != ch)
