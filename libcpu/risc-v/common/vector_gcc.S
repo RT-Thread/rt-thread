@@ -109,6 +109,11 @@ _interrupt_exit:
     csrw    CSR_SCRATCH, zero
 2:
 #endif
+    /* Restore xcause from the current exception frame before the scheduling
+     * branch. A thread resumed through RESTORE_CONTEXT executes xRET directly,
+     * which on CLIC restores the interrupt level from xcause.xpil. */
+    REG_L   t0, FRAME_OFF_XCAUSE(sp)
+    csrw    CSR_CAUSE, t0
 #ifdef RT_USING_SMP
     mv      a0, sp
     call    rt_scheduler_do_irq_switch
