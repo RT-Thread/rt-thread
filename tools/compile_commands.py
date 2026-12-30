@@ -21,6 +21,7 @@
 # Date           Author       Notes
 # 2025-03-02     ZhaoCake    Create compile_commands.json without bear.
 
+import ntpath
 import os
 import json
 import re
@@ -142,7 +143,7 @@ def _is_path_under(path, root):
 
 
 def _strip_argument_quotes(arg):
-    """Strip quotes kept by non-POSIX shlex parsing."""
+    """Strip surrounding quotes if present in an argument list."""
     if len(arg) >= 2 and arg[0] == arg[-1] and arg[0] in ('"', "'"):
         return arg[1:-1]
 
@@ -159,8 +160,23 @@ def _get_entry_arguments(entry):
     if not command:
         return []
 
+    # POSIX mode recognizes quotes inside a token (e.g. -isystem"vendor inc").
+    # Keep Windows path separators literal and do not treat '#' as a comment.
+    lexer = shlex.shlex(command, posix=True)
+    lexer.whitespace_split = True
+    lexer.escape = ''
+    lexer.commenters = ''
+    # Prefer the build directory to the host OS for cross-host databases.
+    directory = entry.get('directory') or ''
+    windows = bool(ntpath.splitdrive(directory)[0])
+    if not windows and not directory.startswith('/'):
+        # Entries without an absolute directory may still have a drive or UNC path.
+        windows = os.name == 'nt' or bool(re.search(r'[A-Za-z]:[\\/](?!/)|\\\\', command))
+    if windows:
+        # An apostrophe in a Windows path is literal, not a quote delimiter.
+        lexer.quotes = '"'
     try:
-        return shlex.split(command, posix=False)
+        return list(lexer)
     except ValueError:
         return command.split()
 
@@ -170,27 +186,22 @@ def _extract_include_paths(args):
     include_paths = []
     index = 0
 
-    separated_options = {
-        '-I',
-        '-isystem',
-        '-iquote',
-        '-idirafter',
-        '/I',
-    }
+    include_options = ('-I', '-isystem', '-iquote', '-idirafter', '/I')
 
     while index < len(args):
         arg = args[index]
 
-        if arg in separated_options:
+        # Clang's -isystem-after takes a separate path, not a joined '-after'.
+        if arg in include_options or arg == '-isystem-after':
             if index + 1 < len(args):
                 include_paths.append(_strip_argument_quotes(args[index + 1]))
-                index += 2
-                continue
+            index += 2
+            continue
 
-        if arg.startswith('-I') and len(arg) > 2:
-            include_paths.append(_strip_argument_quotes(arg[2:]))
-        elif arg.startswith('/I') and len(arg) > 2:
-            include_paths.append(_strip_argument_quotes(arg[2:]))
+        for option in include_options:
+            if arg.startswith(option) and len(arg) > len(option):
+                include_paths.append(_strip_argument_quotes(arg[len(option):]))
+                break
 
         index += 1
 
