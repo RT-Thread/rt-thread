@@ -23,6 +23,8 @@ struct ctrl_stat
 static struct ctrl_stat g_stat;
 static rt_thread_t g_ctrl_tid = RT_NULL;
 static volatile rt_bool_t g_ctrl_run = RT_FALSE;
+static struct rt_mutex g_ctrl_lock;
+static struct rt_semaphore g_ctrl_done;
 
 static float g_y = 0.0f;
 static float g_integral = 0.0f;
@@ -80,13 +82,19 @@ static void control_thread(void *param)
         }
         g_stat.loops++;
 
-        /* 5. 绝对周期等待 */
-        next += period;
+        /* 5. 绝对周期等待；rt_thread_delay_until 自己推进 next。 */
         if (rt_thread_delay_until(&next, period) != RT_EOK)
         {
             g_stat.overrun++;
         }
     }
+
+    /* 由控制线程自己清理状态并通知 stop，生命周期内不删除运行中的线程。 */
+    rt_mutex_take(&g_ctrl_lock, RT_WAITING_FOREVER);
+    g_ctrl_tid = RT_NULL;
+    g_ctrl_run = RT_FALSE;
+    rt_mutex_release(&g_ctrl_lock);
+    rt_sem_release(&g_ctrl_done);
 }
 
 static int ctrl(int argc, char **argv)
@@ -99,6 +107,7 @@ static int ctrl(int argc, char **argv)
 
     if (!rt_strcmp(argv[1], "start"))
     {
+        rt_mutex_take(&g_ctrl_lock, RT_WAITING_FOREVER);
         if (g_ctrl_tid == RT_NULL)
         {
             g_ctrl_run = RT_TRUE;
@@ -108,20 +117,27 @@ static int ctrl(int argc, char **argv)
             {
                 rt_kprintf("create ctrl thread failed\n");
                 g_ctrl_run = RT_FALSE;
+                rt_mutex_release(&g_ctrl_lock);
                 return -1;
             }
             rt_thread_startup(g_ctrl_tid);
         }
+        rt_mutex_release(&g_ctrl_lock);
         rt_kprintf("ctrl started (1kHz)\n");
     }
     else if (!rt_strcmp(argv[1], "stop"))
     {
+        rt_bool_t was_running;
+
+        rt_mutex_take(&g_ctrl_lock, RT_WAITING_FOREVER);
+        was_running = (g_ctrl_tid != RT_NULL);
         g_ctrl_run = RT_FALSE;
-        rt_thread_mdelay(20);
-        if (g_ctrl_tid != RT_NULL)
+        rt_mutex_release(&g_ctrl_lock);
+
+        if (was_running)
         {
-            rt_thread_delete(g_ctrl_tid);
-            g_ctrl_tid = RT_NULL;
+            /* 等线程退出等待点并完成自清理，不轮询也不强杀。 */
+            rt_sem_take(&g_ctrl_done, RT_WAITING_FOREVER);
         }
         rt_kprintf("ctrl stopped\n");
     }
@@ -144,3 +160,11 @@ static int ctrl(int argc, char **argv)
     return 0;
 }
 MSH_CMD_EXPORT(ctrl, control loop demo: ctrl start|stop|stat|set <value>);
+
+static int ctrl_init(void)
+{
+    rt_mutex_init(&g_ctrl_lock, "ctrl", RT_IPC_FLAG_PRIO);
+    rt_sem_init(&g_ctrl_done, "ctrl", 0, RT_IPC_FLAG_PRIO);
+    return 0;
+}
+INIT_APP_EXPORT(ctrl_init);

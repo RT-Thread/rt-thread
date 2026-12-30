@@ -18,6 +18,13 @@
       ]
     },
     {
+      "RTT_BSP": "fmql",
+      "RTT_TOOL_CHAIN": "sourcery-arm",
+      "SUB_RTT_BSP": [
+        "fmql/fmql20-evb"
+      ]
+    },
+    {
       "RTT_BSP": "RTduino_Arduino Libraries (Raspberry Pico)",
       "RTT_TOOL_CHAIN": "sourcery-arm",
       "SUB_RTT_BSP": [

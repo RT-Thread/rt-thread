@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-FMQL20 (FMQL20S, 4x Cortex-A7) BSP for RT-Thread 4.1.1
-Toolchain: arm-none-eabi-gcc (Env 1.3.5 自带 / xPack 13.2.1 均可)
+FMQL20 (FMQL20S, 4x Cortex-A7) BSP for RT-Thread master.
+Toolchain: arm-none-eabi-gcc (validated with GNU Arm Embedded 10.3-2021.10).
 """
 import glob
 import os

@@ -1,19 +1,10 @@
 mainmenu "RT-Thread Project Configuration"
 
-config BSP_DIR
-    string
-    option env="BSP_ROOT"
-    default "."
+BSP_DIR := .
 
-config RTT_DIR
-    string
-    option env="RTT_ROOT"
-    default "../../.."
+RTT_DIR := ../../..
 
-config PKGS_DIR
-    string
-    option env="PKGS_ROOT"
-    default "packages"
+PKGS_DIR := packages
 
 config SOC_FMQL20
     bool "FMQL20 series (Cortex-A7 + FPGA)"
@@ -23,15 +14,14 @@ config SOC_FMQL20
     select RT_USING_SERIAL
     select RT_USING_LWIP
     select RT_USING_NETDEV
+    select RT_USING_COMPONENTS_INIT
+    select RT_USING_USER_MAIN
 
-source "$RTT_DIR/Kconfig"
+source "$(RTT_DIR)/Kconfig"
 
-# This BSP does not use software packages. The packages repository installed
-# by newer RT-Thread Env releases uses Kconfig `osource`/`rsource` statements,
-# which Env 1.3.5's kconfig-mconf cannot parse. Sourcing it here breaks
-# `menuconfig` before it reaches the BSP options. If packages are added later,
-# use `scons --pyconfig` or an Env release with a newer kconfig-frontends.
-# source "$PKGS_DIR/Kconfig"
+# This BSP has no software packages. Keep the packages menu optional so the
+# board configuration does not depend on a separately installed packages tree.
+osource "$(PKGS_DIR)/Kconfig"
 
 menu "Hardware Drivers Config"
 
@@ -74,20 +64,33 @@ menu "Hardware Drivers Config"
             depends on BSP_USING_GEM0
             default -1
 
-        config BSP_GEM0_SPEED_100M
-            bool "Force 100M full-duplex (unset = 1G attempt)"
+        config BSP_GEM0_PHY_RESET_PIN
+            int "GMAC0 PHY reset GPIO number (-1 = no GPIO reset)"
             depends on BSP_USING_GEM0
-            default y
+            range -1 53
+            default -1
+            help
+                MIO number wired to the PHY reset input, as given in the board
+                schematic. The driver changes only this pin's GPIO direction
+                and output bit (active low); the pin must already be routed
+                to GPIO by the boot firmware or platform initialization.
+                -1 leaves all GPIOs untouched and uses the PHY software reset
+                only. Runtime link speed and duplex are auto-negotiated.
 
         config BSP_USING_GPIO
             bool "Enable PS GPIO (0xE0003000, MIO0..53)"
             default y
 
         config BSP_USING_MIO5_TOGGLE
-            bool "MIO5 1ms toggle demo thread"
+            bool "MIO5 1ms toggle demo (timer interrupt)"
             depends on BSP_USING_GPIO
-            default y
+            default n
 
     endmenu
+
+    config BSP_USING_TFTP_SERVER
+        bool "Enable read-only/read-write TFTP server on UDP port 69"
+        depends on RT_USING_LWIP && RT_USING_DFS
+        default y
 
 endmenu

@@ -1,64 +1,73 @@
-# FMQL20-EVB BSP 构建与配置
+# FMQL20-EVB BSP
 
-## 1. 先进入 RT-Thread Env 终端
+面向 RT-Thread `master` 的复旦微 FMQL20（FMQL20S，4×Cortex-A7 + FPGA）评估板 BSP。
+当前配置使用 master 的 Kconfig、通用 MMU 页表、串口和网络框架，不再依赖 RT-Thread 4.1.1 的旧接口或私有头文件。
 
-### fork / clone 的仓库必须是 RT-Thread 4.1.1
+## 已支持的板级功能
 
-本 BSP 面向 RT-Thread 4.1.1，配套 Env 1.3.5 的 Python 2.7 + SCons 3.1.2。直接 `git clone` 自己的 fork 默认得到的是上游 `master`（当前已是 RT-Thread 5.4.0）；它的构建脚本使用 Python 3 语法，用 Env 1.3.5 编译会在读取 `components/rust/SConscript` 时报 `SyntaxError`，不要靠改 BSP 路径解决。
+- Cortex-A7 启动、GICv2、ARM 通用定时器基准时钟。
+- 启动阶段先建立早期页表，再切换正式 MMU 页表，之后初始化 GIC 和外设映射。
+- 可选 PS UART0（8250 兼容）：未开启 `BSP_USING_UART0` 时不编译该驱动；启用后由串口框架在打开设备时申请 RX FIFO，再通过 `SET_INT` 开启接收中断。
+- 默认的 PL AXI UART 控制台、Cadence GEM0 以太网与 lwIP、PS GPIO。
+- 可选 MIO5 波形示例：默认关闭；启用后使用 ARM 虚拟定时器（CNTV，PPI 27）驱动翻转，不使用忙等延时。
+- 可选 TFTP 服务：使用当前 BSP 选择的 lwIP 上游 TFTP 实现，支持读写，RAMFS 可作为文件系统。
 
-fork 后请检出官方 `v4.1.1` 标签（提交 `aab2428d4177a02cd3b0fd020e47a88de379a6ab`），例如保留 `master` 并新建本地分支：
+BSP 的其余调试入口和原有诊断功能见 `applications/`、`driver/`。外设的寄存器基址和中断信息来自板卡资料；不同载板或 FSBL 的复用配置可能不同，应按实际硬件核对。
 
-```bat
-git switch -c fmql-rt-thread-4.1.1 v4.1.1
-```
+## 编译环境
 
-如果新克隆的仓库没有标签，先 `git fetch https://github.com/RT-Thread/rt-thread.git refs/tags/v4.1.1:refs/tags/v4.1.1`。BSP 放在 `<仓库>\bsp\fmql\fmql20-evb`；仓库放在哪个盘、嵌套多少层都可以，但必须与这里使用的 4.1.1 源码配套。
+需要 Python 3、SCons 和 ARM 裸机工具链。本 BSP 在 Arm GNU Toolchain
+10.3-2021.10 上完成交叉编译验证；仓库 CI 的 BSP 编译矩阵使用 Arm GNU Toolchain
+13.2.1（`arm-none-eabi-gcc`）。工具链需提供 Cortex-A7 硬浮点 newlib 多库，
+`rtconfig.py` 中已配置 `-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard`。
 
-`scons`、`menuconfig`、Python 和 ARM 工具链都由 RT-Thread Env 提供，**不会写入系统 PATH**。普通的 PowerShell / CMD / VS Code 终端直接输入 `scons` 或 `menuconfig` 会提示找不到命令，这不是 BSP 的问题。
+在 Linux/macOS 或已配置好工具链的终端中（以下路径为 CI 所用工具链的安装位置，
+本地请按实际工具链路径设置）：
 
-本机 Env 位于 `E:\RT-Thread\env_released_1.3.5\env-windows-v1.3.5`。运行其中的 `env.bat`（或 `env.exe`）打开 Env 终端，然后切换到 BSP 目录：
-
-```bat
-cd /d <你的 RT-Thread 仓库>\bsp\fmql\fmql20-evb
+```sh
+export RTT_EXEC_PATH=/opt/arm-gnu-toolchain-13.2.Rel1-x86_64-arm-none-eabi/bin
+cd bsp/fmql/fmql20-evb
 scons -j4
 ```
 
-编译输出为 `rtthread.elf` / `rtthread.bin`；清理用 `scons -c`。
+在 Windows 的 RT-Thread Env 终端中，从仓库根目录切换到本 BSP 后直接执行 `scons -j4`。
+`rtconfig.py` 优先使用包含编译器的 `RTT_EXEC_PATH`；Windows 下也可自动查找 Env 或 RT-Thread
+Studio 自带的工具链。若工具链不在默认位置，请把 `RTT_EXEC_PATH` 指向真正包含
+`arm-none-eabi-gcc` 的 `bin` 目录。清理构建产物用 `scons -c`。
 
-## 2. 工具链路径
+编译输出为 `rtthread.elf` 和 `rtthread.bin`（另有 `rtthread.map`）。仓库不包含预编译固件，也不包含 FSBL/bit 镜像；启动与烧录说明见 `boot/README.md`。
 
-Env 1.3.5 的编译器在：
+## 配置
 
-```
-<Env>\tools\gnu_gcc\arm_gcc\mingw\bin
-```
+`.config` 和 `rtconfig.h` 由目标分支 `master` 的 Kconfig 配套生成并随 BSP 提交。MMU、串口、
+lwIP、DFS、启动组件等宏由 Kconfig 写入 `rtconfig.h`，不要再通过 `SConstruct` 的
+`CPPDEFINES` 注入必需的架构或内核宏，否则 `SConscript` 的 `GetDepend()` 与编译器看到的配置可能不一致。
 
-不要设置到 `...\mingw\arm-none-eabi\bin`，该目录只有 binutils，没有 `arm-none-eabi-gcc.exe`。
+修改配置可选以下方式：
 
-`rtconfig.py` 会优先使用可用的 `RTT_EXEC_PATH`；未设置或设置错误时，会依次尝试 `ENV_ROOT` 下的 Env 工具链、RT-Thread Studio 默认位置以及 RT-Thread 仓库或其任意上级目录中的 `env_released_*` Env，并打印实际选用的路径，不依赖仓库目录深度。正常的 Env 终端已自动设置正确的 `RTT_EXEC_PATH`，不需要手工修改。
-
-## 3. menuconfig / pyconfig
-
-RT-Thread 4.1.1 的 `scons --menuconfig` 只对非 Windows 平台注册，因此 **Windows 下不要使用 `scons --menuconfig`**。在 Env 终端里使用：
-
-```bat
-menuconfig
-```
-
-这是 Env 自带的字符界面配置工具。也可以使用：
-
-```bat
-scons --pyconfig
+```sh
+scons --menuconfig        # 需要 curses；Windows 下优先使用 Env 的 menuconfig 命令
+scons --pyconfig-silent   # 按现有 .config 非交互生成 rtconfig.h
+scons --pyconfig          # 需要 Tk 的图形配置工具
 ```
 
-打开 Tk 图形配置界面（需要 Env 的 Python 带 Tk）。修改后保存 `.config`，脚本会自动生成 `rtconfig.h`，然后重新执行 `scons -j4`。非交互地从现有 `.config` 重新生成配置和头文件：
+修改保存后重新执行 `scons -j4`。若修改了 `.config`，应同时提交重新生成的 `rtconfig.h`。
 
-```bat
-scons --pyconfig-silent
-```
+主要板级选项（`Hardware Drivers Config`）：
 
-说明：
+| 选项 | 默认 | 说明 |
+| --- | --- | --- |
+| `BSP_USING_UART0` | `n` | 编译 PS UART0 驱动，默认不把它作为控制台 |
+| `BSP_USING_AXIUART` | `y` | PL AXI UART 控制台；其地址、时钟和轮询间隔可配置 |
+| `BSP_USING_GEM0` | `y` | Cadence GEM0 和 lwIP 网卡 |
+| `BSP_GEM0_PHY_ADDR` | `-1` | PHY 地址；`-1` 自动扫描 |
+| `BSP_GEM0_PHY_RESET_PIN` | `-1` | PHY 复位脚对应的 MIO 编号；`-1` 不动任何 GPIO，仅做 PHY 软件复位。配置后只改该脚的 GPIO 方向和输出位，引脚复用须由启动固件配置为 GPIO |
+| `BSP_USING_GPIO` | `y` | PS GPIO 的 RT-Thread PIN 接口 |
+| `BSP_USING_MIO5_TOGGLE` | `n` | 使用 CNTV 硬件定时器的 MIO5 1 kHz 波形示例；会改变 MIO5 的引脚复用，使用 QSPI 等复用外设时不要启用 |
+| `BSP_USING_TFTP_SERVER` | `y` | 依赖 lwIP 与 DFS，使用上游 TFTP 服务 |
 
-- 本 BSP 未使用软件包。`Kconfig` 不再 `source "$PKGS_DIR/Kconfig"`，因为新版 Env 自动更新的 packages 仓库使用了 `osource` / `rsource`，Env 1.3.5 自带的旧 `kconfig-mconf` 无法解析，会导致 `menuconfig` 加载失败或丢失 BSP 选项。以后若启用软件包，请升级 Env 的配置工具，或改用 `scons --pyconfig` 并恢复该 `source` 行。
-- `.config` 与 `rtconfig.h` 必须保持一致。`RT_USING_DFS_RAMFS`、`BSP_USING_GPIO`、`BSP_USING_MIO5_TOGGLE` 已写入 `.config`；前两个分别影响文件系统组件和 GPIO 驱动是否参与构建。
-- `SConstruct` 中通过 `CPPDEFINES` 注入了 4.1.1 部分未纳入 Kconfig 的必需宏，配置工具重新生成 `rtconfig.h` 后不会丢失它们。
+GEM0 的 MAC/PHY 时钟驱动保存 FSBL 建立的初始分频，在链路建立或速率变化时按目标速率更新，不随轮询反复叠加倍率。`ctrl`、`mio5` 等 shell 命令的可用性取决于对应组件是否启用。
+
+## 验证范围
+
+本 BSP 的配置生成与完整编译已在 Arm GNU Toolchain 10.3-2021.10 上验证，包括默认配置以及启用 PS UART0 和 MIO5 示例的配置；仓库 CI 的 `.github/ALL_BSP_COMPILE.json` 中也包含本板。上述验证仅覆盖交叉编译；MMU、时钟、复位脚、定时器中断及网络数据路径仍应结合具体板卡、FSBL 和 FPGA 工程做实机验证，编译通过不代表所有外设均已在实板确认。

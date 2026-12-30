@@ -6,16 +6,17 @@
  *   0x04 SWPORT_DDR  方向（1=输出）
  * bank0 = MIO0..31，bank1 = MIO32..53。
  *
- * 注意：MIO5 在 Procise 工程里默认是 qspi0_io[3]（ps_init.c: MIO_PIN_5 = 0x4702）。
- * 本驱动把 MIO_PIN_5 重新配置为 GPIO（功能 0），因此运行期间 QSPI0 的 IO3 不可用；
- * QSPI 启动已完成，若运行时要访问 QSPI Flash，请不要把 MIO5 改成 GPIO。
+ * 通用 rt_pin_mode 只设置 GPIO 方向，不改变 SLCR 中的引脚复用；使用某个
+ * 外设引脚作为 GPIO 前，应由启动固件完成复用配置。可选的 MIO5 示例会通过
+ * fmql20_mio5_as_gpio() 将 MIO5 切换为 GPIO 功能（0），因此启用该示例时，
+ * 运行期间不应再通过同一引脚访问 QSPI 等其他外设。
  */
 #include <rtthread.h>
 #include <rtdevice.h>
 #include "drv_gpio.h"
 
 #define SLCR_UNLOCK_KEY     0xDF0D767BUL
-#define MIO5_PIN_CFG        0x00004600UL   /* func=0(GPIO), LVCMOS33, slow, 无上拉 */
+#define MIO5_PIN_CFG        0x00004600UL   /* MIO_PIN_5: 功能 0（GPIO），板级电气配置 */
 
 rt_inline rt_uint32_t gpio_bank_base(rt_base_t pin)
 {
@@ -64,7 +65,7 @@ rt_int8_t fmql20_gpio_read(rt_base_t pin)
     return (*dr & (1UL << (pin % 32))) ? 1 : 0;
 }
 
-static void fmql20_pin_mode(struct rt_device *dev, rt_base_t pin, rt_base_t mode)
+static void fmql20_pin_mode(struct rt_device *dev, rt_base_t pin, rt_uint8_t mode)
 {
     volatile rt_uint32_t *ddr;
     rt_uint32_t bit;
@@ -89,13 +90,13 @@ static void fmql20_pin_mode(struct rt_device *dev, rt_base_t pin, rt_base_t mode
     }
 }
 
-static void fmql20_pin_write(struct rt_device *dev, rt_base_t pin, rt_base_t value)
+static void fmql20_pin_write(struct rt_device *dev, rt_base_t pin, rt_uint8_t value)
 {
     (void)dev;
     fmql20_gpio_write(pin, value);
 }
 
-static int fmql20_pin_read(struct rt_device *dev, rt_base_t pin)
+static rt_ssize_t fmql20_pin_read(struct rt_device *dev, rt_base_t pin)
 {
     (void)dev;
     return fmql20_gpio_read(pin);

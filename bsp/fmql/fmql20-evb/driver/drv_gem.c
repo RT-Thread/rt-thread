@@ -7,7 +7,7 @@
  *      SR 0x14 / OMR 0x18）；
  *   2. DMA 描述符是 4 个字（RDES0/RDES1/BUF1/BUF2），字段按大端存放；
  *   3. MDIO 用 GAR 的 PA[15:11]/GR[10:6]/CR[5:2]/GB[0]/GW[1]，不是 Zynq 的 MAN 布局；
- *   4. PHY 需要 GPIO 硬复位 + 页 0xd08 打开 RGMII TX delay；
+ *   4. PHY 复位脚由 BSP_GEM0_PHY_RESET_PIN 指定，不操作其他 GPIO；
  *   5. 链路/速度/双工从 GMAC_MII_STS 读取，再回写 MCR。
  *
  * SPDX-License-Identifier: Apache-2.0
@@ -100,6 +100,8 @@ struct fmql_gem
     rt_bool_t link_up;
     rt_uint32_t speed;
     rt_bool_t full_duplex;
+    rt_uint32_t txclk_base;
+    rt_uint32_t txclk_current;
 
     rt_uint32_t tx_ok;
     rt_uint32_t tx_timeout;
@@ -121,23 +123,18 @@ rt_inline rt_uint32_t gem_rd(struct fmql_gem *gem, rt_uint32_t reg)
     return HWREG32(gem->base + reg);
 }
 
-/* ---------------- GPIO：PHY 硬复位（与裸机一致） ---------------- */
-#define GPIO_BANK1_BASE   0xE0003100UL
-#define GPIO_SWPORT_DR    0x00
-#define GPIO_SWPORT_DDR   0x04
-
 static void gem_phy_hw_reset(void)
 {
-    volatile rt_uint32_t *dr  = (volatile rt_uint32_t *)(GPIO_BANK1_BASE + GPIO_SWPORT_DR);
-    volatile rt_uint32_t *ddr = (volatile rt_uint32_t *)(GPIO_BANK1_BASE + GPIO_SWPORT_DDR);
-
-    *ddr = 0xFFFFFFFFu;
-    *dr  = 0xFFFFFFFFu;
+#if BSP_GEM0_PHY_RESET_PIN >= 0
+    /* Set the latch high before enabling output; leave every other pin alone. */
+    rt_pin_write(BSP_GEM0_PHY_RESET_PIN, PIN_HIGH);
+    rt_pin_mode(BSP_GEM0_PHY_RESET_PIN, PIN_MODE_OUTPUT);
     rt_thread_mdelay(10);
-    *dr = 0x0u;
+    rt_pin_write(BSP_GEM0_PHY_RESET_PIN, PIN_LOW);
     rt_thread_mdelay(200);
-    *dr = 0xFFFFFFFFu;
+    rt_pin_write(BSP_GEM0_PHY_RESET_PIN, PIN_HIGH);
     rt_thread_mdelay(10);
+#endif
 }
 
 /* ---------------- MDIO（Cadence GEM GAR/GDR） ---------------- */
@@ -247,49 +244,72 @@ static void gem_phy_init(struct fmql_gem *gem)
     rt_kprintf("[gem] PHY link timeout\n");
 }
 
-/* GEM 发送时钟：1000M=125MHz（FSBL 已配），100M 需 /5，10M 需 /50 */
-static void gem_set_tx_clock(rt_uint32_t speed)
+/*
+ * GEM 发送时钟：1000M 使用 FSBL 留下的分频值，100M 乘 5，10M 乘 50。
+ * 以 FSBL 值为基准计算，不能每次从已经改过的寄存器重新取基准。
+ */
+static rt_err_t gem_set_tx_clock(struct fmql_gem *gem, rt_uint32_t speed)
 {
     volatile rt_uint32_t *slcr = (volatile rt_uint32_t *)FMQL20_SLCR_BASE;
-    rt_uint32_t v, div, target;
-
-    slcr[0x008 / 4] = 0xDF0D767B;
-    v = slcr[0x268 / 4];
-    div = (v >> 9) & 0x3F;
+    rt_uint32_t v, factor, target;
 
     if (speed == 1000)
     {
-        target = div;
+        factor = 1;
     }
     else if (speed == 100)
     {
-        target = div * 5;
+        factor = 5;
+    }
+    else if (speed == 10)
+    {
+        factor = 50;
     }
     else
     {
-        target = div * 50;
-    }
-    if (target > 0x3F)
-    {
-        target = 0x3F;
+        return -RT_EINVAL;
     }
 
+    target = gem->txclk_base * factor;
+    if (target == 0 || target > 0x3F)
+    {
+        return -RT_EINVAL;
+    }
+    if (target == gem->txclk_current)
+    {
+        return RT_EOK;
+    }
+
+    slcr[0x008 / 4] = 0xDF0D767B;
+    v = slcr[0x268 / 4];
     v = (v & ~(0x3Fu << 9)) | (target << 9);
     slcr[0x268 / 4] = v;
     slcr[0x004 / 4] = 0xDF0D767B;
+    gem->txclk_current = target;
+    return RT_EOK;
 }
 
 static void gem_update_link(struct fmql_gem *gem)
 {
     rt_uint32_t sts = gem_rd(gem, GEM_MII_STS);
-    rt_uint32_t mcr;
+    rt_uint32_t mcr, speed;
+    rt_bool_t full_duplex;
     rt_bool_t up = (sts & MII_LNKSTS) ? RT_TRUE : RT_FALSE;
 
     if (!up)
     {
         if (gem->link_up)
         {
+            mcr = gem_rd(gem, GEM_MCR);
+            gem_wr(gem, GEM_MCR, mcr & ~(MCR_RE | MCR_TE | MCR_DM | MCR_FES | MCR_PS));
+            DSB();
+            if (gem_set_tx_clock(gem, 1000) != RT_EOK)
+            {
+                rt_kprintf("[gem] failed to restore TX clock\n");
+            }
             gem->link_up = RT_FALSE;
+            gem->speed = 0;
+            gem->full_duplex = RT_FALSE;
             rt_kprintf("[gem] link down\n");
             eth_device_linkchange(&gem->parent, RT_FALSE);
         }
@@ -298,34 +318,49 @@ static void gem_update_link(struct fmql_gem *gem)
 
     switch ((sts & MII_LNKSPEED) >> 1)
     {
-    case 2:  gem->speed = 1000; break;
-    case 1:  gem->speed = 100;  break;
-    default: gem->speed = 10;   break;
+    case 2:  speed = 1000; break;
+    case 1:  speed = 100;  break;
+    default: speed = 10;   break;
     }
-    gem->full_duplex = (sts & MII_LNKMOD) ? RT_TRUE : RT_FALSE;
+    full_duplex = (sts & MII_LNKMOD) ? RT_TRUE : RT_FALSE;
+    if (gem->link_up && gem->speed == speed && gem->full_duplex == full_duplex)
+    {
+        return;
+    }
 
     /* 先停收发，按新速率调整 GEM 时钟，再重新配置 MCR */
     mcr = gem_rd(gem, GEM_MCR);
     gem_wr(gem, GEM_MCR, mcr & ~(MCR_RE | MCR_TE));
     DSB();
-    gem_set_tx_clock(gem->speed);
+    if (gem_set_tx_clock(gem, speed) != RT_EOK)
+    {
+        gem->link_up = RT_FALSE;
+        gem->speed = 0;
+        gem->full_duplex = RT_FALSE;
+        rt_kprintf("[gem] no valid TX clock divider for %uM (base=%u)\n",
+                   speed, gem->txclk_base);
+        eth_device_linkchange(&gem->parent, RT_FALSE);
+        return;
+    }
 
     mcr = gem_rd(gem, GEM_MCR);
     mcr &= ~(MCR_FES | MCR_PS | MCR_DM);
-    if (gem->speed == 100)
+    if (speed == 100)
     {
         mcr |= MCR_FES | MCR_PS;
     }
-    else if (gem->speed == 10)
+    else if (speed == 10)
     {
         mcr |= MCR_PS;
     }
-    if (gem->full_duplex)
+    if (full_duplex)
     {
         mcr |= MCR_DM;
     }
     mcr |= MCR_RE | MCR_TE | MCR_ACS;
     gem_wr(gem, GEM_MCR, mcr);
+    gem->speed = speed;
+    gem->full_duplex = full_duplex;
 
     if (!gem->link_up)
     {
@@ -632,6 +667,13 @@ int rt_hw_gem_init(void)
 
     gem->base = FMQL20_GMAC0_BASE;
     gem->irq  = FMQL20_GMAC0_IRQ;
+    {
+        volatile rt_uint32_t *slcr = (volatile rt_uint32_t *)FMQL20_SLCR_BASE;
+        slcr[0x008 / 4] = 0xDF0D767B;
+        gem->txclk_base = (slcr[0x268 / 4] >> 9) & 0x3F;
+        slcr[0x004 / 4] = 0xDF0D767B;
+        gem->txclk_current = gem->txclk_base;
+    }
 
     /* RX 描述符放 0x0F000000，TX 描述符放 4KB 对齐的 0x0F001000，
        避免 TX 描述符列表地址/对齐引起 DMA 取错 */
@@ -648,7 +690,15 @@ int rt_hw_gem_init(void)
 
     gem_phy_hw_reset();
 
-    gem->phy_addr = gem_phy_scan(gem);
+    if (BSP_GEM0_PHY_ADDR >= 0)
+    {
+        gem->phy_addr = BSP_GEM0_PHY_ADDR;
+        rt_kprintf("[gem] using configured PHY address %d\n", gem->phy_addr);
+    }
+    else
+    {
+        gem->phy_addr = gem_phy_scan(gem);
+    }
     if (gem->phy_addr < 0)
     {
         rt_kprintf("[gem] no PHY found (check MDIO/MDC)\n");
@@ -675,9 +725,10 @@ int rt_hw_gem_init(void)
     gem_wr(gem, GEM_DMA + DMA_OMR,
            OMR_OSF | OMR_RSF | OMR_TSF | OMR_RFA_2K | OMR_RFD_2K | OMR_SR);
 
-    gem_wr(gem, GEM_MCR, MCR_TE | MCR_RE | MCR_ACS | MCR_DM | MCR_FES | MCR_PS);
-    gem->speed = 100;
-    gem->full_duplex = RT_TRUE;
+    /* MAC 的速率/双工位等到第一次 link up 时按实际协商结果设置。 */
+    gem_wr(gem, GEM_MCR, MCR_ACS);
+    gem->speed = 0;
+    gem->full_duplex = RT_FALSE;
 
 #ifdef RT_USING_DEVICE_OPS
     gem->parent.parent.ops = &gem_dev_ops;

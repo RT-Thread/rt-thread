@@ -22,25 +22,6 @@ env = Environment(tools = ['mingw'],
 env.PrependENVPath('PATH', rtconfig.EXEC_PATH)
 env['ASCOM'] = env['ASPPCOM']
 
-# 4.1.1 的部分必需宏不在 Kconfig 中（menuconfig 生成的 rtconfig.h 会丢失），
-# 统一用 -D 注入，保证 menuconfig 保存后仍可编译。
-env.Append(CPPDEFINES = [
-    'RT_USING_USER_MAIN',
-    'RT_USING_COMPONENTS_INIT',
-    'RT_USING_DEVICE_OPS',
-    'RT_USING_INTERRUPT_INFO',
-    'RT_USING_LIBC',
-    'RT_USING_NULL',
-    'RT_USING_ZERO',
-    'RT_USING_RANDOM',
-    'RT_USING_CACHE',
-    'ARCH_MM_MMU',
-    'ARCH_ARM_MMU',
-    'RT_CPUS_NR=1',
-    'RT_MAIN_THREAD_STACK_SIZE=8192',
-    'RT_MAIN_THREAD_PRIORITY=10',
-])
-
 Export('RTT_ROOT')
 Export('rtconfig')
 

@@ -1,12 +1,4 @@
 /*
- * @Author: LiChangDong lichangdong@new.com
- * @Date: 2026-11-19 00:13:54
- * @LastEditors: LiChangDong lichangdong@new.com
- * @LastEditTime: 2026-11-24 16:52:47
- * @FilePath: \rt-thread\bsp\fmql\fmql20-evb\driver\board.h
- * @Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
- */
-/*
  * FMQL20 (Fudan Micro FMQL20S, 4x Cortex-A7) board definitions
  * 参数来源：DS101-FMQL 系列产品说明书 v1.11
  *   表 4-1 地址映射表、表 6-2 私有中断、表 6-3 SPI 中断 ID
@@ -87,11 +79,6 @@ extern unsigned char __dma_end;
 
 #define RT_HW_HEAP_BEGIN            ((void *)&__bss_end)
 #define RT_HW_HEAP_END              ((void *)((rt_ubase_t)RT_HW_HEAP_BEGIN + FMQL20_HEAP_SIZE))
-
-/* TTC0 timer1 = 系统 tick（与 Procise FreeRTOS 示例一致：IRQ 42，时钟 56.25 MHz） */
-#define FMQL20_TTC0_BASE            0xE0007000UL
-#define FMQL20_TTC0_CLK             56250000UL
-#define FMQL20_TICK_IRQ             42
 
 void rt_hw_board_init(void);
 void rt_hw_uart_init(void);

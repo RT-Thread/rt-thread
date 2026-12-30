@@ -32,12 +32,15 @@
 #define FCR_TX_RESET    (1 << 2)
 #define FCR_TRIG_14     (3 << 6)
 
+#define IER_RX_AVAIL    (1 << 0)
+
 struct fmql_uart
 {
     struct rt_serial_device serial;
     rt_ubase_t base;
     int irq;
     rt_uint32_t freq;
+    rt_uint32_t ier;
 };
 
 static struct fmql_uart uart0 =
@@ -92,15 +95,24 @@ static rt_err_t fmql_uart_configure(struct rt_serial_device *serial,
 static rt_err_t fmql_uart_control(struct rt_serial_device *serial, int cmd, void *arg)
 {
     struct fmql_uart *uart = (struct fmql_uart *)serial;
+    rt_ubase_t flags = (rt_ubase_t)arg;
 
     switch (cmd)
     {
     case RT_DEVICE_CTRL_CLR_INT:
-        uart_wr(uart->base, UART_IER, 0);
+        if (flags & RT_DEVICE_FLAG_INT_RX)
+        {
+            uart->ier &= ~IER_RX_AVAIL;
+            uart_wr(uart->base, UART_IER, uart->ier);
+        }
         break;
 
     case RT_DEVICE_CTRL_SET_INT:
-        uart_wr(uart->base, UART_IER, 0x01);
+        if (flags & RT_DEVICE_FLAG_INT_RX)
+        {
+            uart->ier |= IER_RX_AVAIL;
+            uart_wr(uart->base, UART_IER, uart->ier);
+        }
         break;
 
     case RT_DEVICE_CTRL_CONFIG:
@@ -161,6 +173,14 @@ static void fmql_uart_isr(int irqno, void *param)
     struct fmql_uart *uart = (struct fmql_uart *)param;
     rt_uint32_t iir = uart_rd(uart->base, UART_IIR);
 
+    (void)irqno;
+
+    /* SET_INT is called by the serial framework only after serial_rx exists. */
+    if (uart->serial.serial_rx == RT_NULL)
+    {
+        return;
+    }
+
     if (((iir & 0x0F) == 0x04) || ((iir & 0x0F) == 0x0C))
     {
         rt_hw_serial_isr(&uart->serial, RT_SERIAL_EVENT_RX_IND);
@@ -178,6 +198,15 @@ void rt_hw_uart_init(void)
 
     config.baud_rate = BAUD_RATE_115200;
 
+    /*
+     * Quiesce the UART before registering it.  When it is not the console,
+     * nobody has allocated serial_rx yet.  The serial framework calls SET_INT
+     * only after allocating the RX FIFO, and that is when RX interrupts may
+     * be enabled.
+     */
+    uart->ier = 0;
+    uart_wr(uart->base, UART_IER, 0);
+
     uart->serial.ops    = &fmql_uart_ops;
     uart->serial.config = config;
 
@@ -188,6 +217,4 @@ void rt_hw_uart_init(void)
 
     rt_hw_interrupt_install(uart->irq, fmql_uart_isr, uart, "uart0");
     rt_hw_interrupt_umask(uart->irq);
-
-    uart_wr(uart->base, UART_IER, 0x01);
 }
