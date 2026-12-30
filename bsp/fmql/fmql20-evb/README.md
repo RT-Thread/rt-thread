@@ -10,7 +10,7 @@
 - 可选 PS UART0（8250 兼容）：未开启 `BSP_USING_UART0` 时不编译该驱动；启用后由串口框架在打开设备时申请 RX FIFO，再通过 `SET_INT` 开启接收中断。
 - 默认的 PL AXI UART 控制台、Cadence GEM0 以太网与 lwIP、PS GPIO。
 - 可选 MIO5 波形示例：默认关闭；启用后使用 ARM 虚拟定时器（CNTV，PPI 27）驱动翻转，不使用忙等延时。
-- 可选 TFTP 服务：使用当前 BSP 选择的 lwIP 上游 TFTP 实现，支持读写，RAMFS 可作为文件系统。
+- 可选 TFTP 服务：使用仓库内置的 lwIP 2.1.2 上游 TFTP 实现，支持读写，RAMFS 可作为文件系统；仅接受期望块号写入，重传的上一块只重发 ACK。
 
 BSP 的其余调试入口和原有诊断功能见 `applications/`、`driver/`。外设的寄存器基址和中断信息来自板卡资料；不同载板或 FSBL 的复用配置可能不同，应按实际硬件核对。
 
@@ -64,7 +64,7 @@ scons --pyconfig          # 需要 Tk 的图形配置工具
 | `BSP_GEM0_PHY_RESET_PIN` | `-1` | PHY 复位脚对应的 MIO 编号；`-1` 不动任何 GPIO，仅做 PHY 软件复位。配置后只改该脚的 GPIO 方向和输出位，引脚复用须由启动固件配置为 GPIO |
 | `BSP_USING_GPIO` | `y` | PS GPIO 的 RT-Thread PIN 接口 |
 | `BSP_USING_MIO5_TOGGLE` | `n` | 使用 CNTV 硬件定时器的 MIO5 1 kHz 波形示例；会改变 MIO5 的引脚复用，使用 QSPI 等复用外设时不要启用 |
-| `BSP_USING_TFTP_SERVER` | `y` | 依赖 lwIP 与 DFS，使用上游 TFTP 服务 |
+| `BSP_USING_TFTP_SERVER` | `y` | 依赖 lwIP 2.1.2 与 DFS，使用带块号检查的上游 TFTP 服务；默认 lwIP 2.0.3 不满足此要求 |
 
 GEM0 的 MAC/PHY 时钟驱动保存 FSBL 建立的初始分频，在链路建立或速率变化时按目标速率更新，不随轮询反复叠加倍率。`ctrl`、`mio5` 等 shell 命令的可用性取决于对应组件是否启用。
 

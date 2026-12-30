@@ -90,7 +90,10 @@ menu "Hardware Drivers Config"
 
     config BSP_USING_TFTP_SERVER
         bool "Enable read-only/read-write TFTP server on UDP port 69"
-        depends on RT_USING_LWIP && RT_USING_DFS
+        depends on RT_USING_LWIP212 && RT_USING_DFS
         default y
+        help
+            Uses the bundled lwIP 2.1.2 TFTP server, which checks block
+            numbers before writing and only re-ACKs a retransmitted block.
 
 endmenu
