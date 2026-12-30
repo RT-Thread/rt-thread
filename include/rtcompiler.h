@@ -104,7 +104,7 @@
 #define rt_noreturn
 #define rt_inline                   static inline
 #define rt_always_inline            rt_inline
-#else                              /* Unkown Compiler */
+#else                              /* Unknown Compiler */
     #error not supported tool chain
 #endif /* __ARMCC_VERSION */
 
