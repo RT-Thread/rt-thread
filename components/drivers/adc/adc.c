@@ -210,7 +210,7 @@ _voltage_exit:
     return voltage;
 }
 
-#ifdef RT_USING_FINSH
+#if defined(RT_USING_FINSH) && !defined(RT_ADC_V1_DISABLE_MSH)
 
 static int adc(int argc, char **argv)
 {
@@ -313,4 +313,4 @@ static int adc(int argc, char **argv)
 }
 MSH_CMD_EXPORT(adc, adc [option]);
 
-#endif /* RT_USING_FINSH */
+#endif /* defined(RT_USING_FINSH) && !defined(RT_ADC_V1_DISABLE_MSH) */

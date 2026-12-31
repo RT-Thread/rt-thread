@@ -299,7 +299,7 @@ rt_err_t rt_pwm_get(struct rt_device_pwm *device, struct rt_pwm_configuration *c
     return result;
 }
 
-#ifdef RT_USING_FINSH
+#if defined(RT_USING_FINSH) && !defined(RT_PWM_DISABLE_MSH)
 #include <stdlib.h>
 #include <string.h>
 #include <finsh.h>
@@ -455,4 +455,4 @@ CMD_OPTIONS_NODE(PWM_LIST_DEAD_TIME, dead_time, set pwm dead time)
 CMD_OPTIONS_NODE_END
 MSH_CMD_EXPORT_ALIAS(pwm_list, pwm, control pwm device, optenable);
 
-#endif /* RT_USING_FINSH */
+#endif /* defined(RT_USING_FINSH) && !defined(RT_PWM_DISABLE_MSH) */

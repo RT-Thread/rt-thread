@@ -2,6 +2,13 @@ menuconfig RT_USING_PIN
     bool "Using Generic GPIO device drivers"
     default y
 
+config RT_PIN_DISABLE_MSH
+    bool "Disable the pin MSH command"
+    depends on RT_USING_PIN && RT_USING_FINSH
+    default n
+    help
+        Omit the pin shell command while keeping the GPIO driver APIs available.
+
 config RT_PIN_PL061
     bool "ARM PL061"
     depends on RT_USING_DM
