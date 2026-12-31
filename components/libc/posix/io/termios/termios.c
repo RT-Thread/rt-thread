@@ -23,15 +23,17 @@
  * @return  Upon successful completion, returns 0; otherwise, returns -1.
  *
  * @note    This function retrieves the current attributes of a terminal device specified by the file descriptor fd.
- *          It uses the ioctl system call with the TCGETA command to obtain the attributes and stores them in the
+ *          It uses the ioctl system call with the TCGETS command to obtain the attributes and stores them in the
  *          struct termios pointed to by tio.
  *          If the ioctl operation fails, the function returns -1 to indicate an error.
  */
 int tcgetattr(int fd, struct termios *tio)
 {
     /* Get the current serial port settings. */
-    if (ioctl(fd, TCGETA, tio))
+    if (ioctl(fd, TCGETS, tio))
+    {
         return -1;
+    }
 
     return 0;
 }
@@ -60,19 +62,19 @@ int tcsetattr(int fd, int act, const struct termios *tio)
     {
     case TCSANOW:
         /* make the change immediately */
-        return (ioctl(fd, TCSETA, (void*)tio));
+        return (ioctl(fd, TCSETS, (void *)tio));
     case TCSADRAIN:
         /*
          * Don't make the change until all currently written data
          * has been transmitted.
          */
-        return (ioctl(fd, TCSETAW, (void*)tio));
+        return (ioctl(fd, TCSETSW, (void *)tio));
     case TCSAFLUSH:
         /* Don't make the change until all currently written data
          * has been transmitted, at which point any received but
          * unread data is also discarded.
          */
-        return (ioctl(fd, TCSETAF, (void*)tio));
+        return (ioctl(fd, TCSETSF, (void *)tio));
     default:
         errno = EINVAL;
         return (-1);
