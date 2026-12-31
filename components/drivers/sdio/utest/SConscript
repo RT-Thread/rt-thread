@@ -6,7 +6,10 @@ src     = []
 CPPPATH = [cwd, cwd + '/../../include']
 
 if GetDepend('RT_UTEST_SDIO'):
-    src += Glob('*.c')
+    src += ['sdio_read_write_tc.c']
+
+if GetDepend('RT_UTEST_SDIO_REGULATOR'):
+    src += ['sdio_regulator_tc.c']
 
 group = DefineGroup('utestcases', src,
                     depend = ['RT_USING_UTESTCASES', 'RT_USING_SDIO'],

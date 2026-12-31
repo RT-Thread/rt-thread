@@ -81,9 +81,8 @@ static rt_bool_t regulator_gpio_is_enabled(struct rt_regulator_node *reg_np)
 
     if (rg->enable_pin >= 0)
     {
-        rt_uint8_t active_val = param->enable_active_high ? PIN_LOW : PIN_HIGH;
+        rt_uint8_t active_val = param->enable_active_high ? PIN_HIGH : PIN_LOW;
 
-        rt_pin_mode(rg->enable_pin, PIN_MODE_INPUT);
         return rt_pin_read(rg->enable_pin) == active_val;
     }
 

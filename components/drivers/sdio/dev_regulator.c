@@ -66,7 +66,7 @@ rt_err_t sdio_regulator_set_ocr(struct rt_mmcsd_host *host,
 
         err = rt_regulator_set_voltage(supply, min_uvolt, max_uvolt);
 
-        if (!err && host->supply.regulator_enabled)
+        if (!err && !host->supply.regulator_enabled)
         {
             err = rt_regulator_enable(supply);
 
