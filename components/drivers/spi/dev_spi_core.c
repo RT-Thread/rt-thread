@@ -27,6 +27,22 @@
 extern rt_err_t rt_spi_bus_device_init(struct rt_spi_bus *bus, const char *name);
 extern rt_err_t rt_spidev_device_init(struct rt_spi_device *dev, const char *name);
 
+rt_inline rt_bool_t spi_bus_is_ospi(struct rt_spi_device *device)
+{
+#ifdef RT_USING_OSPI
+    if (device->bus->mode & RT_SPI_BUS_MODE_OSPI)
+    {
+        LOG_E("Plain SPI transfer is not supported on OSPI device %s, please use rt_ospi_transfer_message().",
+              device->parent.parent.name);
+        return RT_TRUE;
+    }
+#else
+    RT_UNUSED(device);
+#endif
+
+    return RT_FALSE;
+}
+
 rt_err_t spi_bus_register(struct rt_spi_bus       *bus,
                           const char              *name,
                           const struct rt_spi_ops *ops)
@@ -302,6 +318,11 @@ rt_err_t rt_spi_send_then_send(struct rt_spi_device *device,
     RT_ASSERT(device != RT_NULL);
     RT_ASSERT(device->bus != RT_NULL);
 
+    if (spi_bus_is_ospi(device))
+    {
+        return -RT_ENOSYS;
+    }
+
     result = spi_lock(device->bus);
     if (result == RT_EOK)
     {
@@ -377,6 +398,11 @@ rt_err_t rt_spi_send_then_recv(struct rt_spi_device *device,
     RT_ASSERT(device != RT_NULL);
     RT_ASSERT(device->bus != RT_NULL);
 
+    if (spi_bus_is_ospi(device))
+    {
+        return -RT_ENOSYS;
+    }
+
     result = spi_lock(device->bus);
     if (result == RT_EOK)
     {
@@ -450,6 +476,11 @@ rt_ssize_t rt_spi_transfer(struct rt_spi_device *device,
 
     RT_ASSERT(device != RT_NULL);
     RT_ASSERT(device->bus != RT_NULL);
+
+    if (spi_bus_is_ospi(device))
+    {
+        return -RT_ENOSYS;
+    }
 
     result = spi_lock(device->bus);
     if (result == RT_EOK)
@@ -554,6 +585,11 @@ struct rt_spi_message *rt_spi_transfer_message(struct rt_spi_device  *device,
     if (index == RT_NULL)
         return index;
 
+    if (spi_bus_is_ospi(device))
+    {
+        return message;
+    }
+
     result = spi_lock(device->bus);
     if (result != RT_EOK)
     {
@@ -650,6 +686,11 @@ rt_err_t rt_spi_take(struct rt_spi_device *device)
     RT_ASSERT(device != RT_NULL);
     RT_ASSERT(device->bus != RT_NULL);
 
+    if (spi_bus_is_ospi(device))
+    {
+        return -RT_ENOSYS;
+    }
+
     rt_memset(&message, 0, sizeof(message));
     message.cs_take = 1;
 
@@ -669,6 +710,11 @@ rt_err_t rt_spi_release(struct rt_spi_device *device)
 
     RT_ASSERT(device != RT_NULL);
     RT_ASSERT(device->bus != RT_NULL);
+
+    if (spi_bus_is_ospi(device))
+    {
+        return -RT_ENOSYS;
+    }
 
     rt_memset(&message, 0, sizeof(message));
     message.cs_release = 1;
