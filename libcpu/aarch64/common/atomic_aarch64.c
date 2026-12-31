@@ -27,11 +27,12 @@ rt_atomic_t rt_hw_atomic_load(volatile rt_atomic_t *ptr)
 
 void rt_hw_atomic_store(volatile rt_atomic_t *ptr, rt_atomic_t val)
 {
-    __asm__ volatile (
+    __asm__ volatile(
+        "   dmb     ish\n"
         "   str     %1, %0\n"
         "   dmb     ish"
-        : "=Q" (*ptr)
-        : "r" (val)
+        : "=Q"(*ptr)
+        : "r"(val)
         : "memory");
 }
 
@@ -90,9 +91,9 @@ rt_atomic_t rt_hw_atomic_flag_test_and_set(volatile rt_atomic_t *ptr)
 rt_atomic_t rt_hw_atomic_compare_exchange_strong(volatile rt_atomic_t *ptr, rt_atomic_t *old, rt_atomic_t new)
 {
     rt_atomic_t tmp, oldval;
-    __asm__ volatile (
+    __asm__ volatile(
         "   prfm    pstl1strm, %2\n"
-        "1: ldxr    %0, %2\n"
+        "1: ldaxr   %0, %2\n"
         "   eor     %1, %0, %3\n"
         "   cbnz    %1, 2f\n"
         "   stlxr   %w1, %4, %2\n"
@@ -100,11 +101,13 @@ rt_atomic_t rt_hw_atomic_compare_exchange_strong(volatile rt_atomic_t *ptr, rt_a
         "   dmb     ish\n"
         "   mov     %w1, #1\n"
         "   b       3f\n"
-        "2: str     %0, [%5]\n"
+        "2: clrex\n"
+        "   str     %0, [%5]\n"
+        "   dmb     ish\n"
         "   mov     %w1, #0\n"
         "3:"
-        : "=&r" (oldval), "=&r" (tmp), "+Q" (*ptr)
-        : "Kr" (*old), "r" (new), "r" (old)
+        : "=&r"(oldval), "=&r"(tmp), "+Q"(*ptr)
+        : "Kr"(*old), "r"(new), "r"(old)
         : "memory");
 
     return tmp;
