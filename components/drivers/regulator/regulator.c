@@ -399,31 +399,33 @@ static rt_err_t regulator_enable(struct rt_regulator_node *reg_np)
 
 rt_err_t rt_regulator_enable(struct rt_regulator *reg)
 {
-    rt_err_t err;
-    int      enabled_cnt;
+    rt_err_t err = RT_EOK;
 
     if (!reg)
     {
         return -RT_EINVAL;
     }
 
-    if (rt_regulator_is_enabled(reg))
+    /*
+     * A rail that has a consumer is not switched off, so one more can be added
+     * without the lock. A count of zero needs it: a disable may be in progress.
+     */
+    if (rt_regulator_is_enabled(reg) && rt_atomic_inc_not_zero(&reg->reg_np->enabled_count))
     {
-        rt_atomic_add(&reg->reg_np->enabled_count, 1);
         return RT_EOK;
     }
 
     regulator_lock();
 
-    enabled_cnt = rt_atomic_load(&reg->reg_np->enabled_count);
-    if (enabled_cnt > 0)
+    if (!rt_regulator_is_enabled(reg))
     {
-        rt_atomic_add(&reg->reg_np->enabled_count, 1);
-        regulator_unlock();
-        return RT_EOK;
+        err = regulator_enable(reg->reg_np);
     }
 
-    err = regulator_enable(reg->reg_np);
+    if (!err)
+    {
+        rt_atomic_add(&reg->reg_np->enabled_count, 1);
+    }
 
     regulator_unlock();
 
@@ -487,9 +489,7 @@ rt_err_t rt_regulator_disable(struct rt_regulator *reg)
         return RT_EOK;
     }
 
-    rt_atomic_sub(&reg->reg_np->enabled_count, 1);
-
-    if (enabled_cnt == 1)
+    if (rt_atomic_dec_and_test(&reg->reg_np->enabled_count))
     {
         err = regulator_disable(reg->reg_np);
     }
