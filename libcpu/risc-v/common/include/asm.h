@@ -270,6 +270,11 @@
     REG_L   x1,   0 * SZREG(sp)
     csrw    CSR_EPC, x1
 
+    /* Restore xcause: CLIC uses xcause.xpil during xRET to restore the
+     * interrupt level, and a nested trap may have overwritten it. */
+    REG_L   x1, FRAME_OFF_XCAUSE(sp)
+    csrw    CSR_CAUSE, x1
+
     REG_L   x1,   2 * SZREG(sp)
     csrw    CSR_STATUS, x1
 
