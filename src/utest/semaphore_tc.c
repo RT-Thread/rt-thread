@@ -285,7 +285,7 @@ static void test_static_semaphore_release_isr(void)
                                      RT_NULL,
                                      100,
                                      RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
-    /* start tiemr */
+    /* start timer */
     if (hardware_timer)
     {
         rt_timer_start(hardware_timer);
@@ -552,7 +552,7 @@ static void test_dynamic_semaphore_release_isr(void)
                                      RT_NULL,
                                      100,
                                      RT_TIMER_FLAG_SOFT_TIMER | RT_TIMER_FLAG_ONE_SHOT);
-    /* start tiemr */
+    /* start timer */
     if (hardware_timer)
     {
         rt_timer_start(hardware_timer);
