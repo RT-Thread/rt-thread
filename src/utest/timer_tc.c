@@ -25,6 +25,7 @@
  * - Start and stop timers within their callback functions to test reentrancy and robustness
  * - Create, start, stop, and delete dynamic timers, verifying correct operation and resource management
  * - Perform stress testing by rapidly starting and stopping a large number of timers concurrently
+ * - Verify a 32-tick one-shot soft timer fires once at or after its wrapped deadline
  *
  * Verification Metrics:
  * - All uassert assertions pass without failure
@@ -35,6 +36,9 @@
  * Dependencies:
  * - Enable Timer Test (RT-Thread Utestcases -> Kernel Core -> Timer Test)
  * - Test on any RT-Thread supported platform (e.g., qemu-virt64-riscv)
+ * - For wraparound, define RT_UTEST_TIMER_WRAPAROUND with RT_USING_TIMER_SOFT
+ * - only on an isolated single-core test system. Changing the global tick
+ * - does not adjust other timers or thread timeouts.
  *
  * Expected Results:
  * - After executing this test in msh, the expected output should be:
@@ -42,6 +46,7 @@
  */
 
 #include <rtthread.h>
+#include <rthw.h>
 #include <stdlib.h>
 #include "utest.h"
 
@@ -122,6 +127,69 @@ static void timer_periodic(void *param)
         uassert_true(result == RT_EOK);
     }
 }
+
+#if defined(RT_UTEST_TIMER_WRAPAROUND) && defined(RT_USING_TIMER_SOFT) && !defined(RT_USING_SMP)
+static volatile rt_tick_t wrap_callback_tick;
+static volatile rt_ubase_t wrap_callbacks;
+
+static void timer_wraparound(void *parameter)
+{
+    RT_UNUSED(parameter);
+
+    wrap_callback_tick = rt_tick_get();
+    wrap_callbacks++;
+}
+
+static void test_soft_timer_wraparound(void)
+{
+    const rt_tick_t start_tick = RT_TICK_MAX - 15U;
+    const rt_tick_t period = 32;
+    rt_base_t level;
+    rt_tick_t saved_tick, elapsed, deadline, callback_elapsed;
+    rt_err_t result, detach_result;
+
+    wrap_callbacks = 0;
+    wrap_callback_tick = 0;
+
+    rt_timer_init(&timer.static_timer,
+                  "wrap",
+                  timer_wraparound,
+                  RT_NULL,
+                  period,
+                  RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
+
+    /* Start at 0xfffffff0 so the 32-tick deadline wraps to 0x00000010. */
+    level = rt_hw_interrupt_disable();
+    saved_tick = rt_tick_get();
+    rt_tick_set(start_tick);
+    result = rt_timer_start(&timer.static_timer);
+    deadline = timer.static_timer.timeout_tick;
+    rt_hw_interrupt_enable(level);
+
+    if (result == RT_EOK)
+    {
+        /* Allow the soft timer thread time to run after the deadline. */
+        result = rt_thread_delay(2 * period);
+    }
+
+    /* Restore the original time base before reporting any failures. */
+    level = rt_hw_interrupt_disable();
+    detach_result = rt_timer_detach(&timer.static_timer);
+    elapsed = rt_tick_get_delta(start_tick);
+    rt_tick_set(saved_tick + elapsed);
+    rt_hw_interrupt_enable(level);
+
+    uassert_true(result == RT_EOK);
+    uassert_true(detach_result == RT_EOK);
+    uassert_true(deadline == 0x10U);
+    uassert_true(wrap_callbacks == 1);
+
+    /* A pre-wrap callback has a large absolute tick but a small elapsed time. */
+    callback_elapsed = wrap_callback_tick - start_tick;
+    uassert_true(callback_elapsed >= period);
+    uassert_true(callback_elapsed <= elapsed);
+}
+#endif /* RT_UTEST_TIMER_WRAPAROUND && RT_USING_TIMER_SOFT && !RT_USING_SMP */
 
 static void test_static_timer(void)
 {
@@ -771,6 +839,11 @@ static rt_err_t utest_tc_cleanup(void)
 
 static void testcase(void)
 {
+#if defined(RT_UTEST_TIMER_WRAPAROUND) && defined(RT_USING_TIMER_SOFT) && !defined(RT_USING_SMP)
+    UTEST_UNIT_RUN(test_soft_timer_wraparound);
+    PRINT_PROGRESS(__LINE__);
+#endif
+
     UTEST_UNIT_RUN(test_static_timer);
     PRINT_PROGRESS(__LINE__);
     UTEST_UNIT_RUN(test_static_timer_control);
