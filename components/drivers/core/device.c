@@ -414,7 +414,8 @@ RTM_EXPORT(rt_device_write);
  *
  * @param arg is the argument of command.
  *
- * @return the result, -RT_ENOSYS for failed.
+ * @return The result of the device control callback, or -RT_ENOSYS if the
+ *         device has no control callback.
  */
 rt_err_t rt_device_control(rt_device_t dev, int cmd, void *arg)
 {
@@ -422,7 +423,7 @@ rt_err_t rt_device_control(rt_device_t dev, int cmd, void *arg)
     RT_ASSERT(dev != RT_NULL);
     RT_ASSERT(rt_object_get_type(&dev->parent) == RT_Object_Class_Device);
 
-    /* call device_write interface */
+    /* call device_control interface */
     if (device_control != RT_NULL)
     {
         return device_control(dev, cmd, arg);
