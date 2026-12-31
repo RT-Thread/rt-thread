@@ -691,11 +691,11 @@ rt_err_t rt_audio_register(struct rt_audio_device *audio, const char *name, rt_u
 }
 
 /**
- * @brief Set audio sample rate
+ * @brief Convert an audio sample rate constant to a frequency in Hz.
  *
- * @param[in] bitValue audio sample rate, it can be one of value in @ref group_audio_samp_rates
+ * @param[in] bitValue One of the sample rate constants in @ref group_audio_samp_rates.
  *
- * @return speed has been set
+ * @return The sample rate in Hz, or 0 for an unrecognized value.
  */
 int rt_audio_samplerate_to_speed(rt_uint32_t bitValue)
 {
