@@ -774,11 +774,13 @@ RTM_EXPORT(rt_timer_control);
  * @brief This function will check timer list, if a timeout event happens,
  *        the corresponding timeout function will be invoked.
  *
- * @note This function shall be invoked in operating system timer interrupt.
+ * @note This function shall be invoked in operating system timer interrupt
+ *       or within a scheduler-locked critical section (e.g., PM tickless
+ *       wake-up compensation).
  */
 void rt_timer_check(void)
 {
-    RT_ASSERT(rt_interrupt_get_nest() > 0);
+    RT_ASSERT((rt_interrupt_get_nest() > 0) || (rt_critical_level() > 0));
 
 #ifdef RT_USING_SMP
     /* Running on core 0 only */
