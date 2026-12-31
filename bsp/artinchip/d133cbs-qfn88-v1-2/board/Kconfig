@@ -1,0 +1,11 @@
+config SOC_D133
+    bool
+    default y
+    select AIC_SOC_D13X
+    select RT_USING_COMPONENTS_INIT
+    select RT_USING_USER_MAIN
+
+config BSP_USING_UART0
+    bool "Enable UART0 console"
+    depends on RT_USING_SERIAL_V1
+    default y

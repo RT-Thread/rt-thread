@@ -6,7 +6,7 @@
  *
  * ArtInChip UART register layout.
  *
- * Register offsets and fields used by the D213 UART controllers.
+ * Register offsets and fields used by D13x and D21x UART controllers.
  *
  * Derived from the ArtInChip Luban-Lite HAL
  * (bsp/artinchip/hal/uart/aic_hal_uart.c, Apache-2.0).

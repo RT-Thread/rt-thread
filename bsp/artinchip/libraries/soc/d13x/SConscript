@@ -1,0 +1,8 @@
+from building import *
+
+cwd = GetCurrentDir()
+src = ['port/clock.c']
+
+group = DefineGroup('D13x', src, depend=['AIC_SOC_D13X'],
+                    CPPPATH=[cwd + '/include', cwd + '/../../include'])
+Return('group')
