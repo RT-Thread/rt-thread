@@ -16,6 +16,40 @@
 
 #define INITIAL_SPSR_EL1 (PSTATE_EL1 | SP_ELx)
 
+#ifdef RT_USING_CPLUSPLUS
+#define AARCH64_TLS_TCB_SIZE 16
+
+extern char __tdata_start, __tdata_end, __tls_start, __tls_end;
+extern const rt_ubase_t __tls_align;
+
+static rt_size_t rt_hw_thread_tls_size(void)
+{
+    return (rt_ubase_t)&__tls_end - (rt_ubase_t)&__tls_start;
+}
+
+static rt_size_t rt_hw_thread_tls_offset(void)
+{
+    /* Local-exec TLS begins after the ABI TCB and any alignment padding. */
+    return RT_ALIGN(AARCH64_TLS_TCB_SIZE, __tls_align);
+}
+
+static rt_ubase_t rt_hw_thread_tls_tp(rt_ubase_t top, rt_size_t tls_size)
+{
+    return RT_ALIGN_DOWN(top - tls_size, __tls_align) - rt_hw_thread_tls_offset();
+}
+
+/*
+ * Recompute the same thread pointer used when building the initial stack.
+ */
+void *rt_hw_thread_tls_base(struct rt_thread *thread)
+{
+    rt_ubase_t top = (rt_ubase_t)thread->stack_addr + thread->stack_size -
+                     sizeof(rt_ubase_t);
+
+    return (void *)rt_hw_thread_tls_tp(top, rt_hw_thread_tls_size());
+}
+#endif /* RT_USING_CPLUSPLUS */
+
 /**
  * This function will initialize thread stack
  *
@@ -30,6 +64,16 @@ rt_uint8_t *rt_hw_stack_init(void *tentry, void *parameter,
                              rt_uint8_t *stack_addr, void *texit)
 {
     rt_ubase_t *stk;
+
+#ifdef RT_USING_CPLUSPLUS
+    rt_size_t tls_size = rt_hw_thread_tls_size();
+    rt_size_t tdata_size = (rt_ubase_t)&__tdata_end - (rt_ubase_t)&__tdata_start;
+    rt_size_t tls_offset = rt_hw_thread_tls_offset();
+
+    stack_addr = (rt_uint8_t *)rt_hw_thread_tls_tp((rt_ubase_t)stack_addr, tls_size);
+    rt_memset(stack_addr, 0, tls_offset + tls_size);
+    rt_memcpy(stack_addr + tls_offset, &__tdata_start, tdata_size);
+#endif
 
     /* The AAPCS64 requires 128-bit (16 byte) stack alignment */
     stk = (rt_ubase_t*)RT_ALIGN_DOWN((rt_ubase_t)stack_addr, 16);
