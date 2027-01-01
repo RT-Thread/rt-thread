@@ -129,8 +129,40 @@ static void timer_periodic(void *param)
 }
 
 #if defined(RT_UTEST_TIMER_WRAPAROUND) && defined(RT_USING_TIMER_SOFT) && !defined(RT_USING_SMP)
+#if !defined(RT_USING_HOOK) || !defined(RT_HOOK_USING_FUNC_PTR)
+#error "RT_UTEST_TIMER_WRAPAROUND requires RT_USING_HOOK and RT_HOOK_USING_FUNC_PTR"
+#endif
+
+extern void (*rt_object_put_hook)(struct rt_object *object);
+
+static const rt_tick_t wrap_start = RT_TICK_MAX - 15U;
+static const rt_tick_t wrap_period = 32;
+static rt_object_t wrap_sem;
+static void (*saved_put_hook)(struct rt_object *object);
+static volatile rt_ubase_t wrap_releases;
+static volatile rt_ubase_t wrap_early_releases;
 static volatile rt_tick_t wrap_callback_tick;
 static volatile rt_ubase_t wrap_callbacks;
+
+static void wrap_put_hook(struct rt_object *object)
+{
+    if (object == wrap_sem)
+    {
+        /* Count release attempts, even if the timer thread consumes the token. */
+        rt_tick_t elapsed = rt_tick_get() - wrap_start;
+
+        wrap_releases++;
+        if (elapsed < wrap_period)
+        {
+            wrap_early_releases++;
+        }
+    }
+
+    if (saved_put_hook != RT_NULL)
+    {
+        saved_put_hook(object);
+    }
+}
 
 static void timer_wraparound(void *parameter)
 {
@@ -142,12 +174,19 @@ static void timer_wraparound(void *parameter)
 
 static void test_soft_timer_wraparound(void)
 {
-    const rt_tick_t start_tick = RT_TICK_MAX - 15U;
-    const rt_tick_t period = 32;
     rt_base_t level;
     rt_tick_t saved_tick, elapsed, deadline, callback_elapsed;
     rt_err_t result, detach_result;
 
+    wrap_sem = rt_object_find("stimer", RT_Object_Class_Semaphore);
+    uassert_true(wrap_sem != RT_NULL);
+    if (wrap_sem == RT_NULL)
+    {
+        return;
+    }
+
+    wrap_releases = 0;
+    wrap_early_releases = 0;
     wrap_callbacks = 0;
     wrap_callback_tick = 0;
 
@@ -155,13 +194,15 @@ static void test_soft_timer_wraparound(void)
                   "wrap",
                   timer_wraparound,
                   RT_NULL,
-                  period,
+                  wrap_period,
                   RT_TIMER_FLAG_ONE_SHOT | RT_TIMER_FLAG_SOFT_TIMER);
 
     /* Start at 0xfffffff0 so the 32-tick deadline wraps to 0x00000010. */
     level = rt_hw_interrupt_disable();
     saved_tick = rt_tick_get();
-    rt_tick_set(start_tick);
+    rt_tick_set(wrap_start);
+    saved_put_hook = rt_object_put_hook;
+    rt_object_put_sethook(wrap_put_hook);
     result = rt_timer_start(&timer.static_timer);
     deadline = timer.static_timer.timeout_tick;
     rt_hw_interrupt_enable(level);
@@ -169,24 +210,27 @@ static void test_soft_timer_wraparound(void)
     if (result == RT_EOK)
     {
         /* Allow the soft timer thread time to run after the deadline. */
-        result = rt_thread_delay(2 * period);
+        result = rt_thread_delay(2 * wrap_period);
     }
 
     /* Restore the original time base before reporting any failures. */
     level = rt_hw_interrupt_disable();
+    rt_object_put_sethook(saved_put_hook);
     detach_result = rt_timer_detach(&timer.static_timer);
-    elapsed = rt_tick_get_delta(start_tick);
+    elapsed = rt_tick_get_delta(wrap_start);
     rt_tick_set(saved_tick + elapsed);
     rt_hw_interrupt_enable(level);
 
     uassert_true(result == RT_EOK);
     uassert_true(detach_result == RT_EOK);
     uassert_true(deadline == 0x10U);
+    uassert_true(wrap_early_releases == 0);
+    uassert_true(wrap_releases > 0);
     uassert_true(wrap_callbacks == 1);
 
     /* A pre-wrap callback has a large absolute tick but a small elapsed time. */
-    callback_elapsed = wrap_callback_tick - start_tick;
-    uassert_true(callback_elapsed >= period);
+    callback_elapsed = wrap_callback_tick - wrap_start;
+    uassert_true(callback_elapsed >= wrap_period);
     uassert_true(callback_elapsed <= elapsed);
 }
 #endif /* RT_UTEST_TIMER_WRAPAROUND && RT_USING_TIMER_SOFT && !RT_USING_SMP */
