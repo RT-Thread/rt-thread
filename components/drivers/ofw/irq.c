@@ -6,7 +6,7 @@
  * Change Logs:
  * Date           Author       Notes
  * 2022-08-25     GuEe-GUI     first version
- * 2027-01-01     boa-z        Apply parsed interrupt priorities after mapping
+ * 2027-01-01     boa-z        support raw PIC IRQ mapping
  */
 
 #include <rtthread.h>
@@ -540,7 +540,6 @@ static int ofw_map_irq(struct rt_ofw_cell_args *irq_args)
     /* args.data is "interrupt-controller" */
     if (pic)
     {
-        /* A priority of zero is valid. Most bindings omit the priority. */
         struct rt_pic_irq pirq = { .priority = RT_UINT32_MAX };
 
         if (!pic->ops->irq_parse)
@@ -549,9 +548,9 @@ static int ofw_map_irq(struct rt_ofw_cell_args *irq_args)
             RT_ASSERT(0);
         }
 
-        if (!pic->ops->irq_map)
+        if (!pic->ops->irq_map && !pic->ops->irq_map_raw)
         {
-            LOG_E("Master pic MUST implemented irq_map");
+            LOG_E("Master pic MUST implement irq_map or irq_map_raw");
             RT_ASSERT(0);
         }
 
@@ -559,15 +558,13 @@ static int ofw_map_irq(struct rt_ofw_cell_args *irq_args)
 
         if (!irq)
         {
-            irq = pic->ops->irq_map(pic, pirq.hwirq, pirq.mode);
-            if (irq >= 0 && pirq.priority != RT_UINT32_MAX)
+            if (pic->ops->irq_map_raw)
             {
-                rt_err_t err = rt_pic_irq_set_priority(irq, pirq.priority);
-
-                if (err && err != -RT_ENOSYS)
-                {
-                    irq = err;
-                }
+                irq = pic->ops->irq_map_raw(pic, &pirq);
+            }
+            else
+            {
+                irq = pic->ops->irq_map(pic, pirq.hwirq, pirq.mode);
             }
         }
     }

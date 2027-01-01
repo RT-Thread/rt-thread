@@ -436,19 +436,30 @@ static void riscv_clic_irq_send_ipi(struct rt_pic_irq *pirq, rt_bitmap_t *cpumas
     riscv_clic_irq_send_ipi_raw(clic, pirq->hwirq, cpumask);
 }
 
-static int riscv_clic_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
+static int riscv_clic_irq_map_raw(struct rt_pic *pic, struct rt_pic_irq *in_pirq)
 {
     int irq;
 
-    if (!riscv_clic_irq_valid(pic, hwirq) || !riscv_clic_mode_valid(mode))
+    if (!in_pirq || !riscv_clic_irq_valid(pic, in_pirq->hwirq) ||
+        !riscv_clic_mode_valid(in_pirq->mode))
     {
         return -RT_EINVAL;
     }
 
-    irq = rt_pic_config_irq(pic, hwirq, hwirq);
-    if (irq >= 0 && mode != RT_IRQ_MODE_NONE)
+    irq = rt_pic_config_irq(pic, in_pirq->hwirq, in_pirq->hwirq);
+    if (irq >= 0 && in_pirq->mode != RT_IRQ_MODE_NONE)
     {
-        rt_err_t err = rt_pic_irq_set_triger_mode(irq, mode);
+        rt_err_t err = rt_pic_irq_set_triger_mode(irq, in_pirq->mode);
+
+        if (err)
+        {
+            return err;
+        }
+    }
+
+    if (irq >= 0 && in_pirq->priority != RT_UINT32_MAX)
+    {
+        rt_err_t err = rt_pic_irq_set_priority(irq, in_pirq->priority);
 
         if (err)
         {
@@ -457,6 +468,17 @@ static int riscv_clic_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
     }
 
     return irq;
+}
+
+static int riscv_clic_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
+{
+    struct rt_pic_irq pirq = {
+        .hwirq = hwirq,
+        .mode = mode,
+        .priority = RT_UINT32_MAX,
+    };
+
+    return riscv_clic_irq_map_raw(pic, &pirq);
 }
 
 static rt_err_t riscv_clic_irq_parse(struct rt_pic *pic, struct rt_ofw_cell_args *args, struct rt_pic_irq *out_pirq)
@@ -484,8 +506,7 @@ static rt_err_t riscv_clic_irq_parse(struct rt_pic *pic, struct rt_ofw_cell_args
     return RT_EOK;
 }
 
-const static struct rt_pic_ops riscv_clic_ops =
-{
+const static struct rt_pic_ops riscv_clic_ops = {
     .name = "CLIC",
     .irq_init = riscv_clic_irq_init,
     .irq_ack = riscv_clic_irq_ack,
@@ -495,6 +516,7 @@ const static struct rt_pic_ops riscv_clic_ops =
     .irq_set_triger_mode = riscv_clic_irq_set_triger_mode,
     .irq_send_ipi = riscv_clic_irq_send_ipi,
     .irq_map = riscv_clic_irq_map,
+    .irq_map_raw = riscv_clic_irq_map_raw,
     .irq_parse = riscv_clic_irq_parse,
 };
 
@@ -577,8 +599,9 @@ static rt_err_t riscv_clic_ofw_init(struct rt_ofw_node *np, const struct rt_ofw_
 
 static rt_bitmap_t xtensa_clic_quirk = RT_BIT(CLIC_QUIRK_MODE_FIXED) | RT_BIT(CLIC_QUIRK_MINTTHRESH);
 
-/* E907 uses <hwirq priority> and has MINTTHRESH at CLIC offset 0x8. */
-static const rt_bitmap_t thead_e907_clic_quirk = RT_BIT(CLIC_QUIRK_MINTTHRESH);
+/* E907 uses <hwirq mode priority> and has MINTTHRESH at CLIC offset 0x8. */
+static const rt_bitmap_t thead_e907_clic_quirk =
+    RT_BIT(CLIC_QUIRK_MODE_FIXED) | RT_BIT(CLIC_QUIRK_MINTTHRESH);
 
 static const struct rt_ofw_node_id riscv_clic_ofw_ids[] = {
     { .compatible = "cdns,xtensa-core-intc", .data = &xtensa_clic_quirk },
