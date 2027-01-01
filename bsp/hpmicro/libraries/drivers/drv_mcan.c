@@ -1097,6 +1097,13 @@ static rt_ssize_t hpm_mcan_recvmsg(struct rt_can_device *can, void *buf, rt_uint
 
         /* Extract message length and data */
         can_msg->len = rx_buf.dlc;
+#ifndef RT_CAN_USING_CANFD
+        /* DLC 9..15 is valid on the bus and still means 8 data bytes */
+        if (can_msg->len > 8)
+        {
+            can_msg->len = 8;
+        }
+#endif
         uint32_t msg_len = mcan_get_message_size_from_dlc(can_msg->len);
         memset(can_msg->data, 0, sizeof(can_msg->data));
         for (uint32_t i = 0; i < msg_len; i++) {
