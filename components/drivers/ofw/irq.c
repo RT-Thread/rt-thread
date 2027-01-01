@@ -540,7 +540,7 @@ static int ofw_map_irq(struct rt_ofw_cell_args *irq_args)
     /* args.data is "interrupt-controller" */
     if (pic)
     {
-        struct rt_pic_irq pirq = { .priority = RT_UINT32_MAX };
+        struct rt_pic_irq pirq = { 0 };
 
         if (!pic->ops->irq_parse)
         {
