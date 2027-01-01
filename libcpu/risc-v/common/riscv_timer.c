@@ -23,6 +23,7 @@
 
 static rt_uint32_t timebase_frequency;
 static volatile rt_ubase_t tick_cycles;
+static rt_uint64_t tick_deadline[RT_CPUS_NR];
 
 #ifndef ARCH_RISCV_M_MODE
 static rt_bool_t riscv_sstc_available;
@@ -143,16 +144,35 @@ rt_weak void riscv_timer_set_compare(rt_uint64_t value)
 #endif /* !ARCH_RISCV_M_MODE */
 }
 
-static void riscv_timer_next_event(void)
+static void riscv_timer_set_deadline(int cpu_id, rt_uint64_t deadline)
 {
-    riscv_timer_set_compare(riscv_timer_rdtime() + tick_cycles);
+    tick_deadline[cpu_id] = deadline;
+    riscv_timer_set_compare(deadline);
 }
 
 void riscv_timer_isr(void)
 {
+    int cpu_id = rt_cpu_get_id();
+    rt_uint64_t deadline = tick_deadline[cpu_id];
+    rt_ubase_t period = tick_cycles;
+    rt_uint64_t now;
+
+    /* Re-arm an early interrupt to clear any pending SBI timer request. */
+    if ((rt_int64_t)(riscv_timer_rdtime() - deadline) < 0)
+    {
+        riscv_timer_set_compare(deadline);
+        return;
+    }
+
     rt_tick_increase();
 
-    riscv_timer_next_event();
+    /* Keep the tick phase unless the next deadline has already passed. */
+    now = riscv_timer_rdtime();
+    if (now - deadline >= period)
+    {
+        deadline = now;
+    }
+    riscv_timer_set_deadline(cpu_id, deadline + period);
 }
 
 int tick_isr(void)
@@ -211,7 +231,7 @@ void riscv_timer_init(void)
     csr_clear(CSR_IE, BIT(RV_IRQ_TIMER));
 
     /* Set timer */
-    riscv_timer_next_event();
+    riscv_timer_set_deadline(rt_cpu_get_id(), riscv_timer_rdtime() + tick_cycles);
 
     csr_set(CSR_IE, BIT(RV_IRQ_TIMER));
 }
