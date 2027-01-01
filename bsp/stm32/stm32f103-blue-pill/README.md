@@ -103,6 +103,17 @@ Before the compilation work, please open ENV and execute the following command (
 pkgs --update
 ```
 
+After that, we still need to run the following command to regenerate the MDK/IAR project so that it can link to the newly pulled libraries:
+
+```bash
+# if you are using IAR, then use the command below
+scons --target=iar
+# if using MDK4, use this
+scons --target=mdk4
+# if using MDK5, use this
+scons --target=mdk5
+```
+
 ### 3.1 Use ST-LINK Debugger to connect the Blue Pill Board
 
 ST-LINK driver: 

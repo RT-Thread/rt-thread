@@ -74,7 +74,10 @@ Compiled successfully:
 
 ![complied successfully](figures/scons_done.png)
 
-If you use mdk/iar for project development, you can use the project file in the BSP directly or use one of the following commands to regenerate the project and compile and download it.
+If you are using MDK/IAR for project development, please take note of the following before opening the project:
+
+- To reduce the size of the BSP repository, the vendor libraries (e.g. the HAL/CMSIS libraries) are not stored in the repository and need to be pulled as software packages with `pkgs --update` before building.
+- If you have run `menuconfig` or `pkgs --update`, please execute the following commands to regenerate the project; otherwise the compilation may fail because the checked-in project does not include the newly downloaded package sources.
 
 ``` shell
 scons --target=vsc
