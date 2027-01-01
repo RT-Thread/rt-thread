@@ -6,6 +6,8 @@
  * Change Logs:
  * Date           Author       Notes
  * 2025-01-01     RT-Thread    Clock time hrtimer
+ * 2026-12-30     flespark     share clock_time spinlock, add busy check, and use overflow-safe conversion
+ * 2027-01-01     flespark     refactor timer list dispatch and detach sync for SMP
  */
 
 #include <rtdevice.h>
@@ -20,14 +22,20 @@
 
 #define CLOCK_TIME_NSEC_PER_SEC (1000000000ULL)
 
+/* internal flag bit: detached timer cannot be started again until re-initialized */
+#define _HRTIMER_FLAG_DETACHED 0x80
+
 #ifdef ARCH_CPU_64BIT
 #define _HRTIMER_MAX_CNT UINT64_MAX
 #else
 #define _HRTIMER_MAX_CNT UINT32_MAX
 #endif
 
-static rt_list_t          _timer_list   = RT_LIST_OBJECT_INIT(_timer_list);
-static RT_DEFINE_SPINLOCK(_spinlock);
+/* _inflight_timer and _hrtimer_cpu are protected by rt_clock_time_lock; read/write only with lock held. */
+static rt_list_t _timer_list = RT_LIST_OBJECT_INIT(_timer_list);
+static rt_clock_hrtimer_t _inflight_timer = RT_NULL; /**< timer executing callback outside lock */
+static rt_int32_t _hrtimer_cpu = -1;                 /**< CPU draining _timer_list, or -1 when idle */
+extern struct rt_spinlock rt_clock_time_lock;
 
 rt_inline rt_clock_hrtimer_t _first_hrtimer(void)
 {
@@ -61,15 +69,16 @@ rt_weak unsigned long rt_clock_hrtimer_getfrq(void)
 
 static rt_tick_t _hrtimer_cnt_to_tick(unsigned long cnt)
 {
-    rt_uint64_t res = rt_clock_hrtimer_getres();
     rt_uint64_t ns;
+    rt_uint64_t freq;
 
-    if (res == 0)
+    freq = (rt_uint64_t)rt_clock_hrtimer_getfrq();
+    if (freq == 0)
     {
         return 0;
     }
 
-    ns = ((rt_uint64_t)cnt * res) / RT_CLOCK_TIME_RESMUL;
+    ns = rt_clock_time_cycles_to_ns((rt_uint64_t)cnt, freq);
     if (ns == 0)
     {
         return 1;
@@ -159,6 +168,9 @@ static void _insert_timer_to_list_locked(rt_clock_hrtimer_t timer)
 {
     rt_clock_hrtimer_t iter;
 
+    /* remove first so restart/update never links one node twice */
+    rt_list_remove(&timer->node);
+
     rt_list_for_each_entry(iter, &_timer_list, node)
     {
         if (_cnt_before(timer->timeout_cnt, iter->timeout_cnt))
@@ -171,72 +183,134 @@ static void _insert_timer_to_list_locked(rt_clock_hrtimer_t timer)
     timer->flag |= RT_TIMER_FLAG_ACTIVATED;
 }
 
-static void _hrtimer_process_locked(void)
+static void _hrtimer_process_locked(rt_base_t *level)
 {
-    rt_clock_hrtimer_t timer;
-
-    while ((timer = _first_hrtimer()) != RT_NULL)
+    while (1)
     {
-        unsigned long now = _clock_time_get_cnt();
+        rt_clock_hrtimer_t timer = _first_hrtimer();
+        unsigned long now;
+        rt_bool_t periodic;
+        void (*timeout_func)(void *parameter);
+        void *parameter;
 
+        if (timer == RT_NULL)
+        {
+            break;
+        }
+
+        now = _clock_time_get_cnt();
         if (_cnt_before(now, timer->timeout_cnt))
         {
             break;
         }
 
-        rt_list_remove(&(timer->node));
-
-        if (timer->flag & RT_TIMER_FLAG_PERIODIC)
-        {
-            timer->timeout_cnt = timer->delay_cnt + now;
-            _insert_timer_to_list_locked(timer);
-        }
-        else
+        /* Remove from pending list first; a periodic timer is re-queued only
+         * after its callback returns (like src/timer.c::_timer_check).
+         */
+        rt_list_remove(&timer->node);
+        periodic = (timer->flag & RT_TIMER_FLAG_PERIODIC) != 0;
+        if (!periodic)
         {
             timer->flag &= ~RT_TIMER_FLAG_ACTIVATED;
         }
 
-        if (timer->timeout_func)
+        timeout_func = timer->timeout_func;
+        parameter = timer->parameter;
+        _inflight_timer = timer;
+
+        if (timeout_func != RT_NULL)
         {
-            timer->timeout_func(timer->parameter);
+            rt_spin_unlock_irqrestore(&rt_clock_time_lock, *level);
+            timeout_func(parameter);
+            *level = rt_spin_lock_irqsave(&rt_clock_time_lock);
         }
+
+        /* A one-shot timer is never touched again once _inflight_timer is
+         * cleared below (a concurrent detach() may then free it). A periodic
+         * timer stays protected by _inflight_timer until handled here, and
+         * honors stop()/SET_ONESHOT()/detach() requests made during callback
+         * unless it has already been re-linked by a concurrent start().
+         */
+        if (periodic && rt_list_isempty(&timer->node))
+        {
+            if (!(timer->flag & _HRTIMER_FLAG_DETACHED) &&
+                (timer->flag & RT_TIMER_FLAG_PERIODIC) &&
+                (timer->flag & RT_TIMER_FLAG_ACTIVATED))
+            {
+                timer->timeout_cnt = timer->delay_cnt + _clock_time_get_cnt();
+                _insert_timer_to_list_locked(timer);
+            }
+            else
+            {
+                timer->flag &= ~RT_TIMER_FLAG_ACTIVATED;
+            }
+        }
+
+        _inflight_timer = RT_NULL;
     }
 }
 
 static void _set_next_timeout_locked(void)
 {
-    rt_clock_hrtimer_t timer;
+    rt_clock_hrtimer_t timer = _first_hrtimer();
     rt_ubase_t next_timeout_cnt;
-    rt_bool_t find_next;
 
-    do
+    if (timer == RT_NULL)
     {
-        find_next = RT_FALSE;
-        if ((timer = _first_hrtimer()) != RT_NULL)
-        {
-            next_timeout_cnt = _cnt_convert(timer->timeout_cnt);
-            if (next_timeout_cnt > 0)
-            {
-                rt_clock_hrtimer_settimeout(next_timeout_cnt);
-            }
-            else
-            {
-                _hrtimer_process_locked();
-                find_next = RT_TRUE;
-            }
-        }
+        return;
     }
-    while (find_next);
+
+    /* Only program the next hardware/software timeout here; callbacks run
+     * exclusively from rt_clock_hrtimer_process() (like rt_timer_start()).
+     */
+    next_timeout_cnt = _cnt_convert(timer->timeout_cnt);
+    if (next_timeout_cnt == 0)
+    {
+        next_timeout_cnt = 1;
+    }
+    rt_clock_hrtimer_settimeout(next_timeout_cnt);
 }
 
 void rt_clock_hrtimer_process(void)
 {
-    rt_base_t level = rt_spin_lock_irqsave(&_spinlock);
+    rt_base_t level = rt_spin_lock_irqsave(&rt_clock_time_lock);
+    rt_int32_t cpu = (rt_int32_t)rt_cpu_get_id();
 
-    _hrtimer_process_locked();
+    if (_hrtimer_cpu != -1)
+    {
+        /* Another CPU (or outer frame on this CPU) is already draining the
+         * list. It re-checks _timer_list under lock after every callback and
+         * before clearing _hrtimer_cpu, so queued timers are not lost.
+         */
+        rt_spin_unlock_irqrestore(&rt_clock_time_lock, level);
+        return;
+    }
+
+    _hrtimer_cpu = cpu;
+
+    _hrtimer_process_locked(&level);
     _set_next_timeout_locked();
 
-    rt_spin_unlock_irqrestore(&_spinlock, level);
+    _hrtimer_cpu = -1;
+
+    rt_spin_unlock_irqrestore(&rt_clock_time_lock, level);
+}
+
+rt_bool_t rt_clock_hrtimer_is_busy_locked(void)
+{
+    return !rt_list_isempty(&_timer_list);
+}
+
+rt_bool_t rt_clock_hrtimer_is_busy(void)
+{
+    rt_base_t level;
+    rt_bool_t busy;
+
+    level = rt_spin_lock_irqsave(&rt_clock_time_lock);
+    busy = rt_clock_hrtimer_is_busy_locked();
+    rt_spin_unlock_irqrestore(&rt_clock_time_lock, level);
+
+    return busy;
 }
 
 void rt_clock_hrtimer_init(rt_clock_hrtimer_t timer,
@@ -250,9 +324,9 @@ void rt_clock_hrtimer_init(rt_clock_hrtimer_t timer,
 
     rt_memset(timer, 0, sizeof(struct rt_clock_hrtimer));
 
-    timer->flag         = flag & ~RT_TIMER_FLAG_ACTIVATED;
+    timer->flag = flag & ~(RT_TIMER_FLAG_ACTIVATED | _HRTIMER_FLAG_DETACHED);
     timer->timeout_func = timeout;
-    timer->parameter    = parameter;
+    timer->parameter = parameter;
     rt_strncpy(timer->name, name, RT_NAME_MAX - 1);
     rt_list_init(&(timer->node));
     rt_completion_init(&timer->completion);
@@ -260,26 +334,26 @@ void rt_clock_hrtimer_init(rt_clock_hrtimer_t timer,
 
 rt_err_t rt_clock_hrtimer_start(rt_clock_hrtimer_t timer, unsigned long delay_cnt)
 {
-    rt_base_t  level;
+    rt_base_t level;
 
     RT_ASSERT(timer != RT_NULL);
     RT_ASSERT(delay_cnt < (_HRTIMER_MAX_CNT / 2));
 
-    timer->delay_cnt    = delay_cnt;
-    timer->timeout_cnt  = timer->delay_cnt + _clock_time_get_cnt();
+    level = rt_spin_lock_irqsave(&rt_clock_time_lock);
 
-    level = rt_spin_lock_irqsave(&_spinlock);
-
-    if (timer->flag & RT_TIMER_FLAG_ACTIVATED)
+    if (timer->flag & (RT_TIMER_FLAG_ACTIVATED | _HRTIMER_FLAG_DETACHED))
     {
-        rt_spin_unlock_irqrestore(&_spinlock, level);
+        rt_spin_unlock_irqrestore(&rt_clock_time_lock, level);
         return -RT_ERROR;
     }
+
+    timer->delay_cnt = delay_cnt;
+    timer->timeout_cnt = timer->delay_cnt + _clock_time_get_cnt();
 
     _insert_timer_to_list_locked(timer);
     _set_next_timeout_locked();
 
-    rt_spin_unlock_irqrestore(&_spinlock, level);
+    rt_spin_unlock_irqrestore(&rt_clock_time_lock, level);
 
     return RT_EOK;
 }
@@ -290,11 +364,11 @@ rt_err_t rt_clock_hrtimer_stop(rt_clock_hrtimer_t timer)
 
     RT_ASSERT(timer != RT_NULL);
 
-    level = rt_spin_lock_irqsave(&_spinlock);
+    level = rt_spin_lock_irqsave(&rt_clock_time_lock);
 
     if (!(timer->flag & RT_TIMER_FLAG_ACTIVATED))
     {
-        rt_spin_unlock_irqrestore(&_spinlock, level);
+        rt_spin_unlock_irqrestore(&rt_clock_time_lock, level);
         return -RT_ERROR;
     }
 
@@ -302,7 +376,7 @@ rt_err_t rt_clock_hrtimer_stop(rt_clock_hrtimer_t timer)
     timer->flag &= ~RT_TIMER_FLAG_ACTIVATED;
     _set_next_timeout_locked();
 
-    rt_spin_unlock_irqrestore(&_spinlock, level);
+    rt_spin_unlock_irqrestore(&rt_clock_time_lock, level);
 
     return RT_EOK;
 }
@@ -313,7 +387,7 @@ rt_err_t rt_clock_hrtimer_control(rt_clock_hrtimer_t timer, int cmd, void *arg)
 
     RT_ASSERT(timer != RT_NULL);
 
-    level = rt_spin_lock_irqsave(&_spinlock);
+    level = rt_spin_lock_irqsave(&rt_clock_time_lock);
     switch (cmd)
     {
     case RT_TIMER_CTRL_GET_TIME:
@@ -322,8 +396,13 @@ rt_err_t rt_clock_hrtimer_control(rt_clock_hrtimer_t timer, int cmd, void *arg)
 
     case RT_TIMER_CTRL_SET_TIME:
         RT_ASSERT((*(unsigned long *)arg) < (_HRTIMER_MAX_CNT / 2));
-        timer->delay_cnt    = *(unsigned long *)arg;
-        timer->timeout_cnt  = *(unsigned long *)arg + _clock_time_get_cnt();
+        timer->delay_cnt = *(unsigned long *)arg;
+        if (timer->flag & RT_TIMER_FLAG_ACTIVATED)
+        {
+            timer->timeout_cnt = timer->delay_cnt + _clock_time_get_cnt();
+            _insert_timer_to_list_locked(timer);
+            _set_next_timeout_locked();
+        }
         break;
 
     case RT_TIMER_CTRL_SET_ONESHOT:
@@ -370,7 +449,7 @@ rt_err_t rt_clock_hrtimer_control(rt_clock_hrtimer_t timer, int cmd, void *arg)
     default:
         break;
     }
-    rt_spin_unlock_irqrestore(&_spinlock, level);
+    rt_spin_unlock_irqrestore(&rt_clock_time_lock, level);
 
     return RT_EOK;
 }
@@ -383,16 +462,27 @@ rt_err_t rt_clock_hrtimer_detach(rt_clock_hrtimer_t timer)
 
     rt_completion_wakeup_by_errno(&timer->completion, RT_ERROR);
 
-    level = rt_spin_lock_irqsave(&_spinlock);
-
-    timer->flag &= ~RT_TIMER_FLAG_ACTIVATED;
-    if (timer->error == -RT_EINTR || timer->error == RT_EINTR)
+    while (1)
     {
+        level = rt_spin_lock_irqsave(&rt_clock_time_lock);
+
+        timer->flag |= _HRTIMER_FLAG_DETACHED;
+        timer->flag &= ~RT_TIMER_FLAG_ACTIVATED;
         rt_list_remove(&timer->node);
-        _set_next_timeout_locked();
+
+        if (_inflight_timer != timer || _hrtimer_cpu == (rt_int32_t)rt_cpu_get_id())
+        {
+            break;
+        }
+
+        /* Callback is running on another CPU: release the lock (restoring IRQ
+         * level) and retry until it exits before the caller frees the timer.
+         */
+        rt_spin_unlock_irqrestore(&rt_clock_time_lock, level);
     }
 
-    rt_spin_unlock_irqrestore(&_spinlock, level);
+    _set_next_timeout_locked();
+    rt_spin_unlock_irqrestore(&rt_clock_time_lock, level);
 
     return RT_EOK;
 }

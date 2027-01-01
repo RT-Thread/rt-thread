@@ -6,6 +6,7 @@
  * Change Logs:
  * Date           Author       Notes
  * 2025-01-01     RT-Thread    Clock time subsystem
+ * 2026-12-30     flespark     extend continuous source/event contract and ownership APIs
  */
 #ifndef __CLOCK_TIME_H__
 #define __CLOCK_TIME_H__
@@ -21,8 +22,9 @@ extern "C" {
 
 #define RT_CLOCK_TIME_RESMUL (1000000ULL)
 
-#define RT_CLOCK_TIME_CAP_SOURCE (1U << 0)
-#define RT_CLOCK_TIME_CAP_EVENT  (1U << 1)
+#define RT_CLOCK_TIME_CAP_SOURCE     (1U << 0) /**< Provides a monotonic counter (get_counter + get_freq). */
+#define RT_CLOCK_TIME_CAP_EVENT      (1U << 1) /**< Supports programmable timeout interrupts (set_timeout); does not imply low-power wake-up. */
+#define RT_CLOCK_TIME_CAP_CONTINUOUS (1U << 2) /**< Modifies SOURCE: free-running, not stopped or reset by set_timeout/cancel_timeout; not limited to RTC and does not imply deep-sleep survival. */
 
 struct rt_clock_time_device;
 
@@ -31,6 +33,7 @@ struct rt_clock_time_ops
     rt_uint64_t (*get_freq)(struct rt_clock_time_device *dev);
     rt_uint64_t (*get_counter)(struct rt_clock_time_device *dev);
     rt_err_t (*set_timeout)(struct rt_clock_time_device *dev, rt_uint64_t delta);
+    rt_err_t (*cancel_timeout)(struct rt_clock_time_device *dev);
 };
 
 struct rt_clock_time_device
@@ -38,7 +41,11 @@ struct rt_clock_time_device
     struct rt_device parent;
     const struct rt_clock_time_ops *ops;
     rt_uint64_t res_scale;
-    rt_uint8_t caps;
+    rt_uint64_t max_delta;       /**< Max valid delta for a single set_timeout in counter units (0 means unlimited; narrow counters typically use half range). */
+    rt_uint8_t caps;             /**< Bitmask of RT_CLOCK_TIME_CAP_* capabilities. */
+    rt_uint8_t sleep_alive_mask; /**< Bitmask indexed by PM_SLEEP_MODE_* (1U << mode) for sleep modes where the counter keeps running. */
+    rt_uint8_t wakeup_mask;      /**< Bitmask indexed by PM_SLEEP_MODE_* (1U << mode) for sleep modes where the event interrupt can wake the CPU. */
+    rt_bool_t event_claimed;     /**< RT_TRUE when an exclusive consumer owns this device's event channel. */
 };
 
 /* Clock time timer device (replacement for legacy hardware timer device) */
@@ -156,6 +163,8 @@ rt_err_t rt_clock_time_device_register(struct rt_clock_time_device *dev, const c
 
 void rt_clock_time_set_default_source(struct rt_clock_time_device *dev);
 void rt_clock_time_set_default_event(struct rt_clock_time_device *dev);
+rt_err_t rt_clock_time_event_claim(struct rt_clock_time_device *dev);
+void rt_clock_time_event_release(struct rt_clock_time_device *dev);
 struct rt_clock_time_device *rt_clock_time_get_default_source(void);
 struct rt_clock_time_device *rt_clock_time_get_default_event(void);
 
@@ -167,10 +176,13 @@ rt_uint64_t rt_clock_time_get_res_scaled(void);
 rt_uint64_t rt_clock_time_get_event_freq(void);
 rt_uint64_t rt_clock_time_get_event_res_scaled(void);
 
+rt_uint64_t rt_clock_time_cycles_to_ns(rt_uint64_t cycles, rt_uint64_t freq);
+rt_uint64_t rt_clock_time_ns_to_cycles(rt_uint64_t ns, rt_uint64_t freq);
 rt_uint64_t rt_clock_time_counter_to_ns(rt_uint64_t cnt);
 rt_uint64_t rt_clock_time_ns_to_counter(rt_uint64_t ns);
 
 rt_err_t rt_clock_time_set_timeout(rt_uint64_t delta);
+rt_err_t rt_clock_time_cancel_timeout(void);
 void rt_clock_time_event_isr(void);
 
 rt_err_t rt_clock_boottime_get_us(struct timeval *tv);
@@ -181,6 +193,7 @@ rt_uint64_t rt_clock_hrtimer_getres(void);
 unsigned long rt_clock_hrtimer_getfrq(void);
 rt_err_t rt_clock_hrtimer_settimeout(unsigned long cnt);
 void     rt_clock_hrtimer_process(void);
+rt_bool_t rt_clock_hrtimer_is_busy(void);
 
 void     rt_clock_hrtimer_init(rt_clock_hrtimer_t timer,
                                     const char        *name,

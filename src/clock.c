@@ -173,11 +173,12 @@ void rt_tick_increase(void)
 
 /**
  * @brief    This function will notify kernel there is n tick passed.
- *           Normally, this function is invoked by clock ISR.
+ *           It may be invoked from clock ISR or within a scheduler-locked
+ *           critical section (e.g., PM tickless wake-up compensation).
  */
 void rt_tick_increase_tick(rt_tick_t tick)
 {
-    RT_ASSERT(rt_interrupt_get_nest() > 0);
+    RT_ASSERT((rt_interrupt_get_nest() > 0) || (rt_critical_level() > 0));
 
     RT_OBJECT_HOOK_CALL(rt_tick_hook, ());
 
