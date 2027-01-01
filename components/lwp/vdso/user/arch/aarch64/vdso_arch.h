@@ -24,7 +24,8 @@ static inline uint64_t rt_vdso_arch_read_counter(void)
     uint64_t value;
     uint64_t tmp;
 
-    __asm__ volatile("mrs %0, CNTVCT_EL0" : "=r"(value));
+    __asm__ volatile("isb\n"
+                     "mrs %0, CNTVCT_EL0" : "=r"(value));
     __asm__ volatile(
         "eor %0, %1, %1\n"
         "add %0, sp, %0\n"
