@@ -91,13 +91,21 @@
 #define SUNXI_CLK_UART3 CLK_BUS_UART3;
 #define SUNXI_RST_UART3 RST_BUS_UART3;
 
+#if defined(CONFIG_ARCH_SUN8IW20) /* T113: GIC id = 32 + SPI number */
+#define SUNXI_IRQ_UART0 (32 + 2)
+#define SUNXI_IRQ_UART1 (32 + 3)
+#define SUNXI_IRQ_UART2 (32 + 4)
+#define SUNXI_IRQ_UART3 (32 + 5)
+#define SUNXI_IRQ_UART4 (32 + 6)
+#define SUNXI_IRQ_UART5 (32 + 7)
+#else
 #define SUNXI_IRQ_UART0     (18)
 #define SUNXI_IRQ_UART1     (19)
 #define SUNXI_IRQ_UART2     (20)
 #define SUNXI_IRQ_UART3     (21)
 #define SUNXI_IRQ_UART4     (22)
 #define SUNXI_IRQ_UART5     (23)
-
+#endif
 
 #define SUNXI_UART0_BASE    (0x02500000)
 #define SUNXI_UART1_BASE    (0x02500400)
@@ -109,6 +117,21 @@
 //TODO:UART1~5 FIFO:256
 #define UART_FIFO_SIZE      (64)
 
+#if defined(CONFIG_ARCH_SUN8IW20) /* T113: the pins of the datasheet */
+#define UART0_GPIO_FUNCTION (3)
+#define UART1_GPIO_FUNCTION (3)
+#define UART2_GPIO_FUNCTION (3)
+#define UART3_GPIO_FUNCTION (7)
+
+#define UART0_TX GPIOF(2)
+#define UART0_RX GPIOF(4)
+#define UART1_TX GPIOE(10)
+#define UART1_RX GPIOE(11)
+#define UART2_TX GPIOE(2)
+#define UART2_RX GPIOE(3)
+#define UART3_TX GPIOB(6)
+#define UART3_RX GPIOB(7)
+#else
 #define UART0_GPIO_FUNCTION (6)
 #define UART1_GPIO_FUNCTION (6)
 #define UART2_GPIO_FUNCTION (6)
@@ -131,6 +154,7 @@
 #define UART3_TX        GPIOL(8)
 #define UART3_RX        GPIOL(9)
 
+#endif
 #endif /* CONFIG_CORE_DSP0 */
 
 #endif /*__UART_SUN8IW20_H__  */

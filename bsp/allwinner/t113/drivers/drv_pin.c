@@ -15,9 +15,23 @@
 #include <rtdevice.h>
 #include <hal_gpio.h>
 
-#define T113_PIN_MAX 256
+#define BANK(name) ((name) - 'A')
 
-static rt_uint32_t pin_od[T113_PIN_MAX / 32];
+/* the pins that exist in each bank, from the pin table of the T113-S3 datasheet */
+#define PINS(first, last) ((0xffffffffU >> (31 - (last))) & (0xffffffffU << (first)))
+
+static const rt_uint32_t t113_bank_pins[] = {
+    [BANK('B')] = PINS(2, 7),
+    [BANK('C')] = PINS(2, 7),
+    [BANK('D')] = PINS(0, 22),
+    [BANK('E')] = PINS(0, 13),
+    [BANK('F')] = PINS(0, 6),
+    [BANK('G')] = PINS(0, 15),
+};
+
+#define T113_PIN_MAX (sizeof(t113_bank_pins) / sizeof(t113_bank_pins[0]) * PINS_PER_BANK)
+
+static rt_uint32_t pin_od[T113_PIN_MAX / PINS_PER_BANK];
 
 #define PIN_OD_MASK(pin) (1U << ((pin) % 32))
 #define PIN_OD_SET(pin)  (pin_od[(pin) / 32] |= PIN_OD_MASK(pin))
@@ -26,7 +40,12 @@ static rt_uint32_t pin_od[T113_PIN_MAX / 32];
 
 static rt_bool_t t113_pin_valid(rt_base_t pin)
 {
-    return pin >= 0 && pin < T113_PIN_MAX;
+    if (pin < 0 || pin >= (rt_base_t)T113_PIN_MAX)
+    {
+        return RT_FALSE;
+    }
+
+    return (t113_bank_pins[pin / PINS_PER_BANK] >> (pin % PINS_PER_BANK)) & 1;
 }
 
 static void t113_pin_mode(struct rt_device *device, rt_base_t pin, rt_uint8_t mode)
@@ -112,7 +131,7 @@ static rt_ssize_t t113_pin_read(struct rt_device *device, rt_base_t pin)
 
 static rt_base_t t113_pin_get(const char *name)
 {
-    rt_base_t bank, num = 0;
+    rt_base_t bank, num, pin;
     const char *p;
 
     if (name == RT_NULL || name[0] != 'P' || name[1] < 'A' || name[1] > 'Z')
@@ -130,16 +149,21 @@ static rt_base_t t113_pin_get(const char *name)
     {
         return -RT_EINVAL;
     }
-    for (; *p >= '0' && *p <= '9'; p++)
+
+    /* one or two digits */
+    num = *p++ - '0';
+    if (*p >= '0' && *p <= '9')
     {
-        num = num * 10 + (*p - '0');
+        num = num * 10 + (*p++ - '0');
     }
-    if (*p != '\0' || num > 31)
+    if (*p != '\0' || num >= PINS_PER_BANK)
     {
         return -RT_EINVAL;
     }
 
-    return bank * 32 + num;
+    pin = bank * PINS_PER_BANK + num;
+
+    return t113_pin_valid(pin) ? pin : -RT_EINVAL;
 }
 
 static const struct rt_pin_ops t113_pin_ops = {

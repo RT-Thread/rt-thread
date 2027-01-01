@@ -282,6 +282,18 @@ static void uart_set_baudrate(uart_port_t uart_port, uart_baudrate_t baudrate)
 
     uart_clk = 24000000; /* FIXME: fixed to 24MHz */
 
+#ifdef CONFIG_ARCH_SUN8IW20
+    {
+        /* the uarts run from the APB1 clock */
+        uint32_t apb1_clk = hal_clk_get_rate(hal_clock_get(HAL_SUNXI_CCU, CLK_APB1));
+
+        if (apb1_clk)
+        {
+            uart_clk = apb1_clk;
+        }
+    }
+#endif
+
     quot = (uart_clk + 8 * actual_baudrate) / (16 * actual_baudrate);
 
     UART_INFO("baudrate: %d, quot = %d\r\n", actual_baudrate, quot);
