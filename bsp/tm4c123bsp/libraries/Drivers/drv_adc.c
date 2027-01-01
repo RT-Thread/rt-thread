@@ -41,10 +41,15 @@ struct tm4c123_adc
 
 static struct tm4c123_adc   adc_obj[sizeof(adc_config) / sizeof(adc_config[0])] = {0};
 
-static rt_err_t tm4c123_adc_enabled(struct rt_adc_device *device, rt_uint32_t channel, rt_bool_t enabled)
+static rt_err_t tm4c123_adc_enabled(struct rt_adc_device *device, rt_int8_t channel, rt_bool_t enabled)
 {
     RT_ASSERT(device != RT_NULL);
     struct tm4c123_adc_config   *config = (struct tm4c123_adc_config *)device->parent.user_data;
+
+    if (channel < 0 || channel >= 4)
+    {
+        return -RT_EINVAL;
+    }
 
     if (enabled)
     {
@@ -58,7 +63,7 @@ static rt_err_t tm4c123_adc_enabled(struct rt_adc_device *device, rt_uint32_t ch
     return RT_EOK;
 }
 
-static rt_err_t tm4c123_get_adc_value(struct rt_adc_device *device, rt_uint32_t channel, rt_uint32_t *value)
+static rt_err_t tm4c123_get_adc_value(struct rt_adc_device *device, rt_int8_t channel, rt_uint32_t *value)
 {
 
     RT_ASSERT(device != RT_NULL);
@@ -66,6 +71,11 @@ static rt_err_t tm4c123_get_adc_value(struct rt_adc_device *device, rt_uint32_t 
 
     uint32_t    pui32ADC0Value[4] = {0};
     struct tm4c123_adc_config   *config = (struct tm4c123_adc_config *)device->parent.user_data;
+
+    if (channel < 0 || (rt_size_t)channel >= (sizeof(pui32ADC0Value) / sizeof(pui32ADC0Value[0])))
+    {
+        return -RT_EINVAL;
+    }
 
     /* Trigger the ADC conversion. */
     ADCProcessorTrigger(config->adcbase, config->sequence);
