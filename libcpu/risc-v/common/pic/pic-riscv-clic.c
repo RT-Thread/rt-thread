@@ -6,6 +6,7 @@
  * Change Logs:
  * Date           Author       Notes
  * 2025-04-20     GuEe-GUI     The first version
+ * 2027-01-01     boa-z        Support the E907 CLIC in OFW and validate IRQ mappings
  */
 
 #include <rthw.h>
@@ -356,18 +357,44 @@ static void riscv_clic_irq_unmask(struct rt_pic_irq *pirq)
     riscv_clic_irq_unmask_raw(clic, pirq->hwirq);
 }
 
+rt_inline rt_bool_t riscv_clic_irq_valid(struct rt_pic *pic, rt_uint32_t hwirq)
+{
+#ifdef RT_USING_SMP
+    struct riscv_clic *clic = pic->priv_data;
+
+    /* The SMP domain ends with software IPI slots. */
+    return hwirq < pic->irq_nr && hwirq < clic->ipi_base;
+#else
+    return hwirq < pic->irq_nr;
+#endif
+}
+
+rt_inline rt_bool_t riscv_clic_mode_valid(rt_uint32_t mode)
+{
+    return mode == RT_IRQ_MODE_NONE || mode == RT_IRQ_MODE_EDGE_RISING || mode == RT_IRQ_MODE_LEVEL_HIGH;
+}
+
+rt_inline rt_uint32_t riscv_clic_priority_bits(struct riscv_clic *clic)
+{
+    return rt_min_t(rt_uint32_t, clic->int_ctl_bits, CLIC_INT_CTL_BITS_MAX);
+}
+
 static rt_err_t riscv_clic_irq_set_priority(struct rt_pic_irq *pirq, rt_uint32_t priority)
 {
     struct riscv_clic *clic = pirq->pic->priv_data;
-    rt_uint32_t int_ctl_bits = rt_min_t(rt_uint32_t, clic->int_ctl_bits,
-            CLIC_INT_CTL_BITS_MAX);
+    rt_uint32_t int_ctl_bits = riscv_clic_priority_bits(clic);
 
     if (!int_ctl_bits)
     {
         return -RT_ENOSYS;
     }
 
-    priority = rt_min_t(rt_uint32_t, priority, BIT(int_ctl_bits) - 1);
+    /* The PIC records the requested value on success, so never clamp it. */
+    if (!riscv_clic_irq_valid(pirq->pic, pirq->hwirq) || priority >= BIT(int_ctl_bits))
+    {
+        return -RT_EINVAL;
+    }
+
     HWREG8(clic->regs + CLIC_INT_CTL + pirq->hwirq * 4) =
             priority << (CLIC_INT_CTL_BITS_MAX - int_ctl_bits);
 
@@ -378,6 +405,11 @@ static rt_err_t riscv_clic_irq_set_triger_mode(struct rt_pic_irq *pirq, rt_uint3
 {
     int hwirq = pirq->hwirq;
     struct riscv_clic *clic = pirq->pic->priv_data;
+
+    if (!riscv_clic_irq_valid(pirq->pic, hwirq))
+    {
+        return -RT_EINVAL;
+    }
 
     if (mode == RT_IRQ_MODE_EDGE_RISING)
     {
@@ -406,25 +438,48 @@ static void riscv_clic_irq_send_ipi(struct rt_pic_irq *pirq, rt_bitmap_t *cpumas
 
 static int riscv_clic_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
 {
-    return rt_pic_config_irq(pic, hwirq, hwirq);
+    int irq;
+
+    if (!riscv_clic_irq_valid(pic, hwirq) || !riscv_clic_mode_valid(mode))
+    {
+        return -RT_EINVAL;
+    }
+
+    irq = rt_pic_config_irq(pic, hwirq, hwirq);
+    if (irq >= 0 && mode != RT_IRQ_MODE_NONE)
+    {
+        rt_err_t err = rt_pic_irq_set_triger_mode(irq, mode);
+
+        if (err)
+        {
+            return err;
+        }
+    }
+
+    return irq;
 }
 
 static rt_err_t riscv_clic_irq_parse(struct rt_pic *pic, struct rt_ofw_cell_args *args, struct rt_pic_irq *out_pirq)
 {
     struct riscv_clic *clic = pic->priv_data;
+    rt_bool_t has_mode = rt_bitmap_test_bit(&clic->quirks, CLIC_QUIRK_MODE_FIXED);
+    rt_uint32_t mode, priority;
+
+    if (args->args_count != (has_mode ? 3 : 2) || !riscv_clic_irq_valid(pic, args->args[0]))
+    {
+        return -RT_EINVAL;
+    }
+
+    mode = has_mode ? args->args[1] : RT_IRQ_MODE_LEVEL_HIGH;
+    priority = args->args[has_mode ? 2 : 1];
+    if (!riscv_clic_mode_valid(mode) || priority >= BIT(riscv_clic_priority_bits(clic)))
+    {
+        return -RT_EINVAL;
+    }
 
     out_pirq->hwirq = args->args[0];
-
-    if (rt_bitmap_test_bit(&clic->quirks, CLIC_QUIRK_MODE_FIXED))
-    {
-        out_pirq->mode = args->args[1];
-        out_pirq->priority = args->args[2];
-    }
-    else
-    {
-        out_pirq->mode = RT_IRQ_MODE_LEVEL_HIGH;
-        out_pirq->priority = args->args[1];
-    }
+    out_pirq->mode = mode;
+    out_pirq->priority = priority;
 
     return RT_EOK;
 }
@@ -487,7 +542,7 @@ static rt_err_t riscv_clic_ofw_init(struct rt_ofw_node *np, const struct rt_ofw_
         return err;
     }
 
-    quirks = id->data ? *(rt_ubase_t *)id->data : 0;
+    quirks = id->data ? *(const rt_bitmap_t *)id->data : 0;
 
     if (!(clic = riscv_clic_common_init(clic_base, clic_size, quirks)))
     {
@@ -522,9 +577,12 @@ static rt_err_t riscv_clic_ofw_init(struct rt_ofw_node *np, const struct rt_ofw_
 
 static rt_bitmap_t xtensa_clic_quirk = RT_BIT(CLIC_QUIRK_MODE_FIXED) | RT_BIT(CLIC_QUIRK_MINTTHRESH);
 
-static const struct rt_ofw_node_id riscv_clic_ofw_ids[] =
-{
+/* E907 uses <hwirq priority> and has MINTTHRESH at CLIC offset 0x8. */
+static const rt_bitmap_t thead_e907_clic_quirk = RT_BIT(CLIC_QUIRK_MINTTHRESH);
+
+static const struct rt_ofw_node_id riscv_clic_ofw_ids[] = {
     { .compatible = "cdns,xtensa-core-intc", .data = &xtensa_clic_quirk },
+    { .compatible = "thead,e907-clic", .data = &thead_e907_clic_quirk },
     { .compatible = "nuclei,eclic" },
     { .compatible = "nordic,nrf-clic" },
     { /* sentinel */ }
