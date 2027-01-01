@@ -1783,6 +1783,9 @@ void ulog_async_output(void)
  * the log will be output directly when mode is disabled
  *
  * @param enabled RT_TRUE: enabled, RT_FALSE: disabled
+ *
+ * @note call ulog_flush() to drain the queue before disabling the asynchronous output,
+ *       or the logs which were already queued will remain stuck in it
  */
 void ulog_async_output_enabled(rt_bool_t enabled)
 {
@@ -1801,6 +1804,7 @@ rt_err_t ulog_async_waiting_log(rt_int32_t time)
     return rt_sem_take(&ulog.async_notice, time);
 }
 
+#ifdef ULOG_ASYNC_OUTPUT_BY_THREAD
 static void async_output_thread_entry(void *param)
 {
     ulog_async_output();
@@ -1826,6 +1830,7 @@ static void async_output_thread_entry(void *param)
         }
     }
 }
+#endif /* ULOG_ASYNC_OUTPUT_BY_THREAD */
 #endif /* ULOG_USING_ASYNC_OUTPUT */
 
 /**
@@ -1912,6 +1917,7 @@ INIT_BOARD_EXPORT(ulog_init);
 #ifdef ULOG_USING_ASYNC_OUTPUT
 int ulog_async_init(void)
 {
+#ifdef ULOG_ASYNC_OUTPUT_BY_THREAD
     if (ulog.async_th == RT_NULL)
     {
         /* async output thread */
@@ -1925,6 +1931,10 @@ int ulog_async_init(void)
         /* async output thread startup */
         rt_thread_startup(ulog.async_th);
     }
+#else
+    /* without the dedicated thread, the queued logs stay in the buffer until
+     * the user calls ulog_async_output() or ulog_flush() */
+#endif /* ULOG_ASYNC_OUTPUT_BY_THREAD */
     return 0;
 }
 INIT_PREV_EXPORT(ulog_async_init);
@@ -1971,7 +1981,10 @@ void ulog_deinit(void)
 
 #ifdef ULOG_USING_ASYNC_OUTPUT
     rt_rbb_destroy(ulog.async_rbb);
+#ifdef ULOG_ASYNC_OUTPUT_BY_THREAD
+    /* the async output thread only exists when it is created by ulog_async_init() */
     rt_thread_delete(ulog.async_th);
+#endif /* ULOG_ASYNC_OUTPUT_BY_THREAD */
     if (ulog.async_rb)
     {
         rt_ringbuffer_destroy(ulog.async_rb);

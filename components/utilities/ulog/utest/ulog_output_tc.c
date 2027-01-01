@@ -829,7 +829,7 @@ static void _ulog_output_ctx_edge_test(void)
 static void _utest_out_macro_verify(rt_uint32_t level, int source_line)
 {
     static struct rt_utest_out_line line;
-    char expected[96];
+    char expected[96] = { 0 };
     rt_size_t len = 0;
 
     if (!_utest_out_line_take(&line, level, LOG_TAG))
@@ -1382,15 +1382,19 @@ static void _ulog_output_filter_test(void)
 /*
  * The asynchronous thread is kept from the queue through the priority of the test thread. It
  * can not be done on more than one core, where the thread runs on another core, nor when the
- * asynchronous thread has the top priority.
+ * asynchronous thread has the top priority. Without the dedicated thread there is no consumer
+ * which could take the lines out of the queue, so the queue holds them on its own.
  */
-#if !defined(RT_USING_SMP) && defined(ULOG_ASYNC_OUTPUT_THREAD_PRIORITY) && (ULOG_ASYNC_OUTPUT_THREAD_PRIORITY > 0)
+#if !defined(RT_USING_SMP) && (!defined(ULOG_ASYNC_OUTPUT_BY_THREAD) || \
+                               (defined(ULOG_ASYNC_OUTPUT_THREAD_PRIORITY) && (ULOG_ASYNC_OUTPUT_THREAD_PRIORITY > 0)))
 #define UTEST_OUT_ASYNC_ISOLATE
 #endif
 
 #ifdef UTEST_OUT_ASYNC_ISOLATE
+#ifdef ULOG_ASYNC_OUTPUT_BY_THREAD
 /* The priority the test thread takes to run above the asynchronous thread. */
 #define UTEST_OUT_ASYNC_HOLD_PRIO ((rt_uint8_t)(ULOG_ASYNC_OUTPUT_THREAD_PRIORITY - 1))
+#endif
 
 /*
  * Keep the asynchronous thread from the queue while the test thread runs: the test thread
@@ -1404,6 +1408,7 @@ static void _ulog_output_filter_test(void)
  */
 static rt_err_t _utest_out_async_thread_hold(rt_uint8_t *prio_old)
 {
+#ifdef ULOG_ASYNC_OUTPUT_BY_THREAD
     rt_thread_t self = rt_thread_self();
     rt_uint8_t prio_new = UTEST_OUT_ASYNC_HOLD_PRIO;
 
@@ -1417,16 +1422,25 @@ static rt_err_t _utest_out_async_thread_hold(rt_uint8_t *prio_old)
     }
 
     return rt_thread_control(self, RT_THREAD_CTRL_CHANGE_PRIORITY, &prio_new);
+#else
+    /* Without the dedicated thread there is no consumer to hold off the queue. */
+    *prio_old = 0;
+    return RT_EOK;
+#endif
 }
 
 /* Let the asynchronous thread run again: the test thread takes its priority from before back. */
 static void _utest_out_async_thread_release(rt_uint8_t prio_old)
 {
+#ifdef ULOG_ASYNC_OUTPUT_BY_THREAD
     /* the priority was changed only when the test thread was below the asynchronous thread */
     if (UTEST_OUT_ASYNC_HOLD_PRIO < prio_old)
     {
         (void)rt_thread_control(rt_thread_self(), RT_THREAD_CTRL_CHANGE_PRIORITY, &prio_old);
     }
+#else
+    RT_UNUSED(prio_old);
+#endif
 }
 #endif /* UTEST_OUT_ASYNC_ISOLATE */
 
