@@ -47,6 +47,7 @@ struct dfs_vnode
     rt_list_t list;              /* The node of vnode hash table */
 
     struct dfs_filesystem *fs;
+    rt_uint8_t fs_ref_held; /* Whether this vnode holds a reference on fs */
     const struct dfs_file_ops *fops;
     uint32_t flags;              /* self flags, is dir etc.. */
 
@@ -81,6 +82,7 @@ struct dfs_mmap2_args
 
 void dfs_vnode_mgr_init(void);
 int dfs_vnode_init(struct dfs_vnode *vnode, int type, const struct dfs_file_ops *fops);
+void dfs_vnode_put(struct dfs_vnode *vnode);
 
 int dfs_file_is_open(const char *pathname);
 int dfs_file_open(struct dfs_file *fd, const char *path, int flags);

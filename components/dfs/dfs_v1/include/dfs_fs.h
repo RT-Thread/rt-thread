@@ -54,6 +54,10 @@ struct dfs_filesystem
     const struct dfs_filesystem_ops *ops; /* Operations for file system type */
 
     void *data;             /* Specific file system data */
+
+    rt_atomic_t ref_count; /* Number of live vnodes referencing this file system */
+
+    rt_uint8_t mounting; /* Entry published by dfs_mount() but ops->mount() has not finished yet, only ever set without an underlying device */
 };
 
 /* file system partition table */
@@ -77,6 +81,8 @@ struct dfs_mount_tbl
 
 int dfs_register(const struct dfs_filesystem_ops *ops);
 struct dfs_filesystem *dfs_filesystem_lookup(const char *path);
+struct dfs_filesystem *dfs_filesystem_lookup_ref(const char *path, rt_bool_t *ref_held);
+void dfs_filesystem_put(struct dfs_filesystem *fs);
 const char *dfs_filesystem_get_mounted_path(struct rt_device *device);
 
 int dfs_filesystem_get_partition(struct dfs_partition *part,

@@ -382,6 +382,7 @@ struct dfs_file *fd_get(int fd)
 void fdt_fd_release(struct dfs_fdtable* fdt, int fd)
 {
     struct dfs_file *fd_slot = NULL;
+    struct dfs_vnode *vnode = NULL;
 
     RT_ASSERT(fdt != NULL);
 
@@ -409,22 +410,23 @@ void fdt_fd_release(struct dfs_fdtable* fdt, int fd)
     /* clear this fd entry */
     if (fd_slot->ref_count == 0)
     {
-        struct dfs_vnode *vnode = fd_slot->vnode;
+        /* detach the vnode while the fd table lock is held, the vnode itself
+         * is released below, after the fd table lock has been dropped */
+        vnode = fd_slot->vnode;
         fd_slot->vnode = RT_NULL;
-        if (vnode)
-        {
-            if (vnode->ref_count > 0)
-            {
-                vnode->ref_count--;
-            }
-            if(vnode->ref_count == 0)
-            {
-                rt_free(vnode);
-            }
-        }
         rt_free(fd_slot);
     }
     dfs_file_unlock();
+
+    if (vnode != RT_NULL)
+    {
+        /* the vnode manager lock is taken only after the fd table lock has
+         * been released, which keeps the fdlock -> dfs_fm_lock order used by
+         * dfs_file_close() and avoids an ABBA deadlock */
+        dfs_fm_lock();
+        dfs_vnode_put(vnode);
+        dfs_fm_unlock();
+    }
 }
 
 void fd_release(int fd)
