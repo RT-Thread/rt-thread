@@ -1230,6 +1230,12 @@ static rt_ssize_t _can_recvmsg(struct rt_can_device *can, void *buf, rt_uint32_t
 
     can_message_receive(can_x, fifo, &receive_message);
 
+    /* DLC 9..15 is valid on the bus and still means 8 data bytes */
+    if (receive_message.rx_dlen > 8)
+    {
+        receive_message.rx_dlen = 8;
+    }
+
     if (receive_message.rx_ff == CAN_FF_STANDARD)
     {
         pmsg->ide = RT_CAN_STDID;
