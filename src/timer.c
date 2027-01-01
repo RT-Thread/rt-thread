@@ -793,7 +793,7 @@ void rt_timer_check(void)
     rt_tick_t next_timeout;
 
     ret = _timer_list_next_timeout(_soft_timer_list, &next_timeout);
-    if ((ret == RT_EOK) && (next_timeout <= rt_tick_get()))
+    if ((ret == RT_EOK) && (rt_tick_get_delta(next_timeout) < RT_TICK_MAX / 2))
     {
         rt_sem_release(&_soft_timer_sem);
     }
