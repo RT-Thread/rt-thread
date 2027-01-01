@@ -170,6 +170,14 @@ struct rt_mmcsd_host
     struct rt_mutex  bus_lock;
     struct rt_semaphore  sem_ack;
 
+    /* mmcsd_change() queues this host pointer for the global detection
+     * thread, so the pointer outlives the submission. detect_stopped makes
+     * mmcsd_change() refuse new detections while the host is being removed,
+     * and detect_pending accounts for every queued or in-flight detection so
+     * that mmcsd_stop_detect() can wait until all of them are done. */
+    rt_uint32_t detect_pending;
+    rt_bool_t detect_stopped;
+
     rt_uint32_t       sdio_irq_num;
     struct rt_semaphore    *sdio_irq_sem;
     struct rt_thread     *sdio_irq_thread;

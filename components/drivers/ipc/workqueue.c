@@ -18,38 +18,32 @@
 
 #ifdef RT_USING_HEAP
 
-rt_inline rt_err_t _workqueue_work_completion(struct rt_workqueue *queue)
-{
-    rt_err_t result;
+/* Lock order: owner lock, then at most one queue lock. Keep running
+ * ownership separate: a callback may requeue or even free its work item. */
+static RT_DEFINE_SPINLOCK(_workqueue_owner_lock);
+static rt_list_t _running_queues = RT_LIST_OBJECT_INIT(_running_queues);
 
-    while (1)
+static rt_bool_t _workqueue_running_elsewhere(struct rt_workqueue *queue, struct rt_work *work)
+{
+    rt_list_t *node;
+
+    rt_list_for_each(node, &_running_queues)
     {
-        /* try to take condition semaphore */
-        result = rt_sem_trytake(&(queue->sem));
-        if (result == -RT_ETIMEOUT)
+        struct rt_workqueue *other = rt_list_entry(node, struct rt_workqueue, running_node);
+
+        if (other != queue && other->work_current == work)
         {
-            /* it's timeout, release this semaphore */
-            rt_sem_release(&(queue->sem));
-        }
-        else if (result == RT_EOK)
-        {
-            /* keep the sem value = 0 */
-            result = RT_EOK;
-            break;
-        }
-        else
-        {
-            result = -RT_ERROR;
-            break;
+            return RT_TRUE;
         }
     }
-
-    return result;
+    return RT_FALSE;
 }
+
+static rt_err_t _workqueue_cancel_work_locked(struct rt_workqueue *queue, struct rt_work *work);
 
 static void _workqueue_thread_entry(void *parameter)
 {
-    rt_base_t            level;
+    rt_base_t level, owner_level;
     struct rt_work      *work;
     struct rt_workqueue *queue;
     rt_tick_t            current_tick;
@@ -62,7 +56,16 @@ static void _workqueue_thread_entry(void *parameter)
 
     while (1)
     {
+        owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
         level = rt_spin_lock_irqsave(&(queue->spinlock));
+
+        if (queue->stopping)
+        {
+            rt_spin_unlock_irqrestore(&queue->spinlock, level);
+            rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+            rt_completion_done(&queue->stopped);
+            return;
+        }
 
         /* timer check */
         current_tick = rt_tick_get();
@@ -87,6 +90,7 @@ static void _workqueue_thread_entry(void *parameter)
         if (rt_list_isempty(&(queue->work_list)))
         {
             rt_spin_unlock_irqrestore(&(queue->spinlock), level);
+            rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
             /* wait for work completion */
             rt_completion_wait(&(queue->wakeup_completion), delay_tick);
             continue;
@@ -95,32 +99,74 @@ static void _workqueue_thread_entry(void *parameter)
         /* we have work to do with. */
         work = rt_list_entry(queue->work_list.next, struct rt_work, list);
         rt_list_remove(&(work->list));
+        rt_list_insert_before(&_running_queues, &queue->running_node);
         queue->work_current  = work;
         work->flags         &= ~RT_WORK_STATE_PENDING;
         work->workqueue      = RT_NULL;
         work_func            = work->work_func;
         work_data            = work->work_data;
         rt_spin_unlock_irqrestore(&(queue->spinlock), level);
+        rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
 
         /* do work */
         work_func(work, work_data);
-        /* clean current work */
-        queue->work_current = RT_NULL;
 
-        /* ack work completion */
-        _workqueue_work_completion(queue);
+        /* Publish completion under the same lock as waiter registration. */
+        owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+        level = rt_spin_lock_irqsave(&queue->spinlock);
+        rt_list_remove(&queue->running_node);
+        queue->work_current = RT_NULL;
+        if (!rt_list_isempty(&queue->cancel_waiters))
+        {
+            /* Sync callers keep work alive. Drop a local requeue before
+             * a higher-priority worker can immediately run it again. */
+            if (work->workqueue == queue)
+            {
+                _workqueue_cancel_work_locked(queue, work);
+            }
+            rt_susp_list_resume_all(&queue->cancel_waiters, RT_EOK);
+            rt_spin_unlock_irqrestore(&queue->spinlock, level);
+            rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+            rt_schedule();
+        }
+        else
+        {
+            rt_spin_unlock_irqrestore(&queue->spinlock, level);
+            rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+        }
     }
 }
 
 static rt_err_t _workqueue_submit_work(struct rt_workqueue *queue,
                                        struct rt_work *work, rt_tick_t ticks)
 {
-    rt_base_t       level;
-    rt_err_t        err = RT_EOK;
+    rt_base_t level, owner_level;
     struct rt_work *work_tmp;
     rt_list_t      *list_tmp;
+    struct rt_workqueue *owner;
 
-    level = rt_spin_lock_irqsave(&(queue->spinlock));
+    if (ticks >= RT_TICK_MAX / 2)
+    {
+        return -RT_ERROR;
+    }
+
+    owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+
+    if (queue->stopping)
+    {
+        rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+        return -RT_EBUSY;
+    }
+
+    owner = work->workqueue;
+    if (owner != RT_NULL && owner != queue)
+    {
+        level = rt_spin_lock_irqsave(&owner->spinlock);
+        _workqueue_cancel_work_locked(owner, work);
+        rt_spin_unlock_irqrestore(&owner->spinlock, level);
+    }
+
+    level = rt_spin_lock_irqsave(&queue->spinlock);
     /* remove list */
     rt_list_remove(&(work->list));
     work->flags = 0;
@@ -129,12 +175,9 @@ static rt_err_t _workqueue_submit_work(struct rt_workqueue *queue,
     {
         rt_list_insert_after(queue->work_list.prev, &(work->list));
         work->flags     |= RT_WORK_STATE_PENDING;
-        work->workqueue  = queue;
-
-        rt_completion_done(&(queue->wakeup_completion));
-        err = RT_EOK;
+        work->workqueue = queue;
     }
-    else if (ticks < RT_TICK_MAX / 2)
+    else
     {
         /* insert delay work list */
         work->flags        |= RT_WORK_STATE_SUBMITTING;
@@ -153,29 +196,22 @@ static rt_err_t _workqueue_submit_work(struct rt_workqueue *queue,
             }
         }
         rt_list_insert_before(list_tmp, &(work->list));
-
-        rt_completion_done(&(queue->wakeup_completion));
-        err = RT_EOK;
     }
-    else
-    {
-        err = -RT_ERROR;
-    }
+    rt_completion_done(&queue->wakeup_completion);
     rt_spin_unlock_irqrestore(&(queue->spinlock), level);
-    return err;
+    rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+
+    return RT_EOK;
 }
 
-static rt_err_t _workqueue_cancel_work(struct rt_workqueue *queue, struct rt_work *work)
+static rt_err_t _workqueue_cancel_work_locked(struct rt_workqueue *queue, struct rt_work *work)
 {
-    rt_base_t level;
-    rt_err_t  err;
+    rt_err_t err;
 
-    level = rt_spin_lock_irqsave(&(queue->spinlock));
     rt_list_remove(&(work->list));
-    work->flags     = 0;
-    err             = queue->work_current != work ? RT_EOK : -RT_EBUSY;
+    work->flags = 0;
+    err = queue->work_current != work ? RT_EOK : -RT_EBUSY;
     work->workqueue = RT_NULL;
-    rt_spin_unlock_irqrestore(&(queue->spinlock), level);
     return err;
 }
 
@@ -225,14 +261,17 @@ struct rt_workqueue *rt_workqueue_create(const char *name, rt_uint16_t stack_siz
         rt_list_init(&(queue->work_list));
         rt_list_init(&(queue->delayed_list));
         queue->work_current = RT_NULL;
-        rt_sem_init(&(queue->sem), "wqueue", 0, RT_IPC_FLAG_FIFO);
+        rt_list_init(&queue->cancel_waiters);
+        rt_list_init(&queue->running_node);
         rt_completion_init(&(queue->wakeup_completion));
+        rt_completion_init(&queue->stopped);
+        queue->stopping = RT_FALSE;
+        queue->shutdown_waiter = RT_FALSE;
 
         /* create the work thread */
         queue->work_thread = rt_thread_create(name, _workqueue_thread_entry, queue, stack_size, priority, 10);
         if (queue->work_thread == RT_NULL)
         {
-            rt_sem_detach(&(queue->sem));
             RT_KERNEL_FREE(queue);
             return RT_NULL;
         }
@@ -247,17 +286,49 @@ struct rt_workqueue *rt_workqueue_create(const char *name, rt_uint16_t stack_siz
 /**
  * @brief Destroy a work queue.
  *
+ * @note Stop external submissions and finish cancellation before destroying
+ *       the queue. Call from thread context and wait for the worker to exit.
+ *
  * @param queue is a pointer to the workqueue object.
  *
- * @return RT_EOK     Success.
+ * @return RT_EOK on success, -RT_EBUSY if unable to wait or a callback or
+ *         shutdown is in progress, -RT_ERROR if waiting for shutdown failed.
+ *         After a wait error only retry destruction, submissions stay disabled.
  */
 rt_err_t rt_workqueue_destroy(struct rt_workqueue *queue)
 {
+    rt_base_t level;
+
     RT_ASSERT(queue != RT_NULL);
 
+    if (!rt_scheduler_is_available())
+    {
+        return -RT_EBUSY;
+    }
+
+    /* Serialize shutdown with dequeue. A worker between iterations may
+     * still be using wakeup_completion on another CPU. */
+    level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+    if (queue->work_current != RT_NULL || queue->shutdown_waiter)
+    {
+        rt_spin_unlock_irqrestore(&_workqueue_owner_lock, level);
+        return -RT_EBUSY;
+    }
+    queue->shutdown_waiter = RT_TRUE;
+    queue->stopping = RT_TRUE;
+    rt_spin_unlock_irqrestore(&_workqueue_owner_lock, level);
+
+    rt_completion_done(&queue->wakeup_completion);
+    if (rt_completion_wait(&queue->stopped, RT_WAITING_FOREVER) != RT_EOK)
+    {
+        /* The worker may already have exited. Allow another waiter without
+         * reopening the queue or losing the pending stop notification. */
+        level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+        queue->shutdown_waiter = RT_FALSE;
+        rt_spin_unlock_irqrestore(&_workqueue_owner_lock, level);
+        return -RT_ERROR;
+    }
     rt_workqueue_cancel_all_work(queue);
-    rt_thread_delete(queue->work_thread);
-    rt_sem_detach(&(queue->sem));
     RT_KERNEL_FREE(queue);
 
     return RT_EOK;
@@ -315,17 +386,38 @@ rt_err_t rt_workqueue_submit_work(struct rt_workqueue *queue, struct rt_work *wo
 rt_err_t rt_workqueue_urgent_work(struct rt_workqueue *queue, struct rt_work *work)
 {
     rt_base_t level;
+    rt_base_t owner_level;
+    struct rt_workqueue *owner;
 
     RT_ASSERT(queue != RT_NULL);
     RT_ASSERT(work != RT_NULL);
+
+    owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+
+    if (queue->stopping)
+    {
+        rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+        return -RT_EBUSY;
+    }
+
+    owner = work->workqueue;
+    if (owner != RT_NULL && owner != queue)
+    {
+        level = rt_spin_lock_irqsave(&(owner->spinlock));
+        _workqueue_cancel_work_locked(owner, work);
+        rt_spin_unlock_irqrestore(&(owner->spinlock), level);
+    }
 
     level = rt_spin_lock_irqsave(&(queue->spinlock));
     /* NOTE: the work MUST be initialized firstly */
     rt_list_remove(&(work->list));
     rt_list_insert_after(&queue->work_list, &(work->list));
+    work->flags = RT_WORK_STATE_PENDING;
+    work->workqueue = queue;
 
     rt_completion_done(&(queue->wakeup_completion));
     rt_spin_unlock_irqrestore(&(queue->spinlock), level);
+    rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
 
     return RT_EOK;
 }
@@ -338,42 +430,99 @@ rt_err_t rt_workqueue_urgent_work(struct rt_workqueue *queue, struct rt_work *wo
  * @param work is a pointer to the work item object.
  *
  * @return RT_EOK       Success.
- *         -RT_EBUSY    This work item is executing.
+ *         -RT_EBUSY    This work item is executing, or it is owned by another
+ *                      work queue and was therefore not cancelled.
  */
 rt_err_t rt_workqueue_cancel_work(struct rt_workqueue *queue, struct rt_work *work)
 {
+    rt_base_t level, owner_level;
+    rt_err_t err = -RT_EBUSY;
+
     RT_ASSERT(work != RT_NULL);
     RT_ASSERT(queue != RT_NULL);
 
-    return _workqueue_cancel_work(queue, work);
+    owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+    if ((work->workqueue == RT_NULL || work->workqueue == queue) &&
+        !_workqueue_running_elsewhere(queue, work))
+    {
+        level = rt_spin_lock_irqsave(&queue->spinlock);
+        err = _workqueue_cancel_work_locked(queue, work);
+        rt_spin_unlock_irqrestore(&queue->spinlock, level);
+    }
+    rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+    return err;
 }
 
 /**
- * @brief Cancel a work item in the work queue. If the work item is executing, this function will block until it is done.
+ * @brief Cancel a work item and wait for its current execution to finish.
+ *
+ * @note Keep work and queue alive until this function returns.
  *
  * @param queue is a pointer to the workqueue object.
  *
  * @param work is a pointer to the work item object.
  *
  * @return RT_EOK       Success.
+ *         -RT_EBUSY    Another queue owns the work, or a worker would block on a callback.
  */
 rt_err_t rt_workqueue_cancel_work_sync(struct rt_workqueue *queue, struct rt_work *work)
 {
+    rt_base_t level, owner_level;
+    rt_thread_t thread;
+    rt_list_t *node;
+    rt_err_t err;
+
     RT_ASSERT(queue != RT_NULL);
     RT_ASSERT(work != RT_NULL);
 
-    if (queue->work_current == work) /* it's current work in the queue */
+    owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+    if ((work->workqueue != RT_NULL && work->workqueue != queue) ||
+        _workqueue_running_elsewhere(queue, work))
     {
-        /* wait for work completion */
-        rt_sem_take(&(queue->sem), RT_WAITING_FOREVER);
-        /* Note that because work items are automatically deleted after execution, they do not need to be deleted again */
-    }
-    else
-    {
-        _workqueue_cancel_work(queue, work);
+        rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+        return -RT_EBUSY;
     }
 
-    return RT_EOK;
+    level = rt_spin_lock_irqsave(&queue->spinlock);
+    err = _workqueue_cancel_work_locked(queue, work);
+    if (err == RT_EOK)
+    {
+        goto unlock;
+    }
+
+    /* A callback must never wait for another worker that may in turn
+     * synchronously cancel this callback. */
+    thread = rt_thread_self();
+    rt_list_for_each(node, &_running_queues)
+    {
+        if (rt_list_entry(node, struct rt_workqueue, running_node)->work_thread == thread)
+        {
+            goto unlock;
+        }
+    }
+
+    err = rt_thread_suspend_to_list(thread, &queue->cancel_waiters,
+                                    RT_IPC_FLAG_FIFO, RT_UNINTERRUPTIBLE);
+    if (err != RT_EOK)
+    {
+        goto unlock;
+    }
+    thread->error = -RT_EINTR;
+    rt_spin_unlock_irqrestore(&queue->spinlock, level);
+    rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+    rt_schedule();
+    if (thread->error != RT_EOK)
+    {
+        return thread->error > 0 ? -thread->error : thread->error;
+    }
+
+    /* Recheck once. A new execution or migration is a separate owner. */
+    return rt_workqueue_cancel_work(queue, work);
+
+unlock:
+    rt_spin_unlock_irqrestore(&queue->spinlock, level);
+    rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
+    return err;
 }
 
 /**
@@ -386,23 +535,26 @@ rt_err_t rt_workqueue_cancel_work_sync(struct rt_workqueue *queue, struct rt_wor
 rt_err_t rt_workqueue_cancel_all_work(struct rt_workqueue *queue)
 {
     struct rt_work *work;
+    rt_base_t level, owner_level;
 
     RT_ASSERT(queue != RT_NULL);
 
     /* cancel work */
-    rt_enter_critical();
+    owner_level = rt_spin_lock_irqsave(&_workqueue_owner_lock);
+    level = rt_spin_lock_irqsave(&queue->spinlock);
     while (rt_list_isempty(&queue->work_list) == RT_FALSE)
     {
         work = rt_list_first_entry(&queue->work_list, struct rt_work, list);
-        _workqueue_cancel_work(queue, work);
+        _workqueue_cancel_work_locked(queue, work);
     }
     /* cancel delay work */
     while (rt_list_isempty(&queue->delayed_list) == RT_FALSE)
     {
         work = rt_list_first_entry(&queue->delayed_list, struct rt_work, list);
-        _workqueue_cancel_work(queue, work);
+        _workqueue_cancel_work_locked(queue, work);
     }
-    rt_exit_critical();
+    rt_spin_unlock_irqrestore(&queue->spinlock, level);
+    rt_spin_unlock_irqrestore(&_workqueue_owner_lock, owner_level);
 
     return RT_EOK;
 }

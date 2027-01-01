@@ -207,6 +207,14 @@ rt_err_t mmcsd_set_uhs_voltage(struct rt_mmcsd_host *host, rt_uint32_t ocr);
 rt_err_t mmcsd_send_tuning(struct rt_mmcsd_host *host, rt_uint32_t opcode, rt_err_t *cmd_error);
 rt_err_t mmcsd_send_abort_tuning(struct rt_mmcsd_host *host, rt_uint32_t opcode);
 void mmcsd_change(struct rt_mmcsd_host *host);
+/* mmcsd_change() queues the raw host pointer, so mmcsd_stop_detect() is not a
+ * lifetime barrier for a caller that already holds that pointer: the caller
+ * must own a valid reference, withdraw and synchronize its own producers
+ * (interrupt handler or thread) before calling it, and serialize registration
+ * against release. mmcsd_stop_detect() only refuses new submissions and waits
+ * until every detection it has accounted for has been taken and finished. */
+void mmcsd_stop_detect(struct rt_mmcsd_host *host);
+void mmcsd_resume_detect(struct rt_mmcsd_host *host);
 void mmcsd_detect(void *param);
 void mmcsd_host_init(struct rt_mmcsd_host *host);
 struct rt_mmcsd_host *mmcsd_alloc_host(void);

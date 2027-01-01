@@ -37,10 +37,17 @@
 //static struct rt_semaphore mmcsd_sem;
 static struct rt_thread mmcsd_detect_thread;
 static rt_uint8_t mmcsd_stack[RT_MMCSD_STACK_SIZE];
+/* rt_mb_init() casts the pool to rt_ubase_t *, so every slot must be an
+ * rt_ubase_t. A rt_uint32_t pool only provides half of the declared slots on
+ * a 64-bit target and the third message already writes past its end. */
 static struct rt_mailbox mmcsd_detect_mb;
-static rt_uint32_t mmcsd_detect_mb_pool[4];
+static rt_ubase_t mmcsd_detect_mb_pool[4];
 static struct rt_mailbox mmcsd_hotpluge_mb;
-static rt_uint32_t mmcsd_hotpluge_mb_pool[4];
+static rt_ubase_t mmcsd_hotpluge_mb_pool[4];
+
+/* Serializes the detection bookkeeping of every host: mmcsd_change(),
+ * mmcsd_stop_detect(), mmcsd_resume_detect() and the detection thread. */
+static RT_DEFINE_SPINLOCK(mmcsd_detect_lock);
 
 void mmcsd_host_lock(struct rt_mmcsd_host *host)
 {
@@ -1096,87 +1103,168 @@ RTM_EXPORT(mmcsd_wait_cd_changed);
 
 void mmcsd_change(struct rt_mmcsd_host *host)
 {
-    rt_mb_send(&mmcsd_detect_mb, (rt_ubase_t)host);
+    rt_base_t level;
+
+    /* The detection thread dereferences the queued host pointer, so a host
+     * that is being removed must not be queued any more. The submission is
+     * accounted for under the lock, otherwise mmcsd_stop_detect() could
+     * return while this detection is still queued. */
+    level = rt_spin_lock_irqsave(&mmcsd_detect_lock);
+    if (host->detect_stopped)
+    {
+        rt_spin_unlock_irqrestore(&mmcsd_detect_lock, level);
+        return;
+    }
+    host->detect_pending++;
+    rt_spin_unlock_irqrestore(&mmcsd_detect_lock, level);
+
+    if (rt_mb_send(&mmcsd_detect_mb, (rt_ubase_t)host) != RT_EOK)
+    {
+        /* Nothing was queued, so nothing will ever consume this reference. */
+        level = rt_spin_lock_irqsave(&mmcsd_detect_lock);
+        host->detect_pending--;
+        rt_spin_unlock_irqrestore(&mmcsd_detect_lock, level);
+    }
+}
+
+void mmcsd_stop_detect(struct rt_mmcsd_host *host)
+{
+    rt_base_t level;
+    rt_uint32_t pending;
+
+    /* Refuse new detections first, then wait for the queued ones to be taken
+     * and for the in-flight ones to finish. The lock is never held while
+     * waiting: the detection thread needs it to account for its own work. */
+    level = rt_spin_lock_irqsave(&mmcsd_detect_lock);
+    host->detect_stopped = RT_TRUE;
+    rt_spin_unlock_irqrestore(&mmcsd_detect_lock, level);
+
+    for (;;)
+    {
+        level = rt_spin_lock_irqsave(&mmcsd_detect_lock);
+        pending = host->detect_pending;
+        rt_spin_unlock_irqrestore(&mmcsd_detect_lock, level);
+
+        if (pending == 0)
+        {
+            break;
+        }
+
+        rt_thread_mdelay(1);
+    }
+}
+
+void mmcsd_resume_detect(struct rt_mmcsd_host *host)
+{
+    rt_base_t level;
+
+    level = rt_spin_lock_irqsave(&mmcsd_detect_lock);
+    host->detect_stopped = RT_FALSE;
+    rt_spin_unlock_irqrestore(&mmcsd_detect_lock, level);
+}
+
+static void mmcsd_detect_host(struct rt_mmcsd_host *host)
+{
+    rt_uint32_t ocr;
+    rt_int32_t err;
+
+    if (host->card == RT_NULL)
+    {
+        mmcsd_host_lock(host);
+        mmcsd_power_up(host);
+        mmcsd_go_idle(host);
+
+        mmcsd_send_if_cond(host, host->valid_ocr);
+
+        err = sdio_io_send_op_cond(host, 0, &ocr);
+        if (!err)
+        {
+            if (init_sdio(host, ocr))
+            {
+                mmcsd_power_off(host);
+            }
+            mmcsd_host_unlock(host);
+            return;
+        }
+
+        /*
+         * detect SD card
+         */
+        err = mmcsd_send_app_op_cond(host, 0, &ocr);
+        if (!err)
+        {
+            if (init_sd(host, ocr))
+            {
+                mmcsd_power_off(host);
+            }
+            mmcsd_host_unlock(host);
+            rt_mb_send(&mmcsd_hotpluge_mb, (rt_ubase_t)host);
+            return;
+        }
+
+        /*
+         * detect mmc card
+         */
+        err = mmc_send_op_cond(host, 0, &ocr);
+        if (!err)
+        {
+            if (init_mmc(host, ocr))
+            {
+                mmcsd_power_off(host);
+            }
+            mmcsd_host_unlock(host);
+            rt_mb_send(&mmcsd_hotpluge_mb, (rt_ubase_t)host);
+            return;
+        }
+        mmcsd_host_unlock(host);
+    }
+    else
+    {
+        /* card removed */
+        mmcsd_host_lock(host);
+        if (host->card->sdio_function_num != 0)
+        {
+            LOG_W("unsupport sdio card plug out!");
+        }
+        else
+        {
+            rt_mmcsd_blk_remove(host->card);
+            rt_free(host->card);
+
+            host->card = RT_NULL;
+        }
+        mmcsd_host_unlock(host);
+        rt_mb_send(&mmcsd_hotpluge_mb, (rt_ubase_t)host);
+    }
 }
 
 void mmcsd_detect(void *param)
 {
     struct rt_mmcsd_host *host;
-    rt_uint32_t ocr;
-    rt_int32_t err;
+    rt_base_t level;
 
     while (1)
     {
         if (rt_mb_recv(&mmcsd_detect_mb, (rt_ubase_t *)&host, RT_WAITING_FOREVER) == RT_EOK)
         {
-            if (host->card == RT_NULL)
+            level = rt_spin_lock_irqsave(&mmcsd_detect_lock);
+            if (host->detect_stopped)
             {
-                mmcsd_host_lock(host);
-                mmcsd_power_up(host);
-                mmcsd_go_idle(host);
-
-                mmcsd_send_if_cond(host, host->valid_ocr);
-
-                err = sdio_io_send_op_cond(host, 0, &ocr);
-                if (!err)
-                {
-                    if (init_sdio(host, ocr))
-                    {
-                        mmcsd_power_off(host);
-                    }
-                    mmcsd_host_unlock(host);
-                    continue;
-                }
-
-                /*
-                 * detect SD card
-                 */
-                err = mmcsd_send_app_op_cond(host, 0, &ocr);
-                if (!err)
-                {
-                    if (init_sd(host, ocr))
-                    {
-                        mmcsd_power_off(host);
-                    }
-                    mmcsd_host_unlock(host);
-                    rt_mb_send(&mmcsd_hotpluge_mb, (rt_ubase_t)host);
-                    continue;
-                }
-
-                /*
-                 * detect mmc card
-                 */
-                err = mmc_send_op_cond(host, 0, &ocr);
-                if (!err)
-                {
-                    if (init_mmc(host, ocr))
-                    {
-                        mmcsd_power_off(host);
-                    }
-                    mmcsd_host_unlock(host);
-                    rt_mb_send(&mmcsd_hotpluge_mb, (rt_ubase_t)host);
-                    continue;
-                }
-                mmcsd_host_unlock(host);
+                /* Queued before mmcsd_stop_detect(): drop it without touching
+                 * the bus or the embedded IPC objects. */
+                host->detect_pending--;
+                rt_spin_unlock_irqrestore(&mmcsd_detect_lock, level);
+                continue;
             }
-            else
-            {
-                /* card removed */
-                mmcsd_host_lock(host);
-                if (host->card->sdio_function_num != 0)
-                {
-                    LOG_W("unsupport sdio card plug out!");
-                }
-                else
-                {
-                    rt_mmcsd_blk_remove(host->card);
-                    rt_free(host->card);
+            rt_spin_unlock_irqrestore(&mmcsd_detect_lock, level);
 
-                    host->card = RT_NULL;
-                }
-                mmcsd_host_unlock(host);
-                rt_mb_send(&mmcsd_hotpluge_mb, (rt_ubase_t)host);
-            }
+            mmcsd_detect_host(host);
+
+            /* This must be the last access to the host: mmcsd_stop_detect()
+             * may release it as soon as the reference is dropped. */
+            level = rt_spin_lock_irqsave(&mmcsd_detect_lock);
+            host->detect_pending--;
+            rt_spin_unlock_irqrestore(&mmcsd_detect_lock, level);
         }
     }
 }
