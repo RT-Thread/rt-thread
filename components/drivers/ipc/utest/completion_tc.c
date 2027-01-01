@@ -42,9 +42,18 @@
  * - No assertions triggered.
  */
 
+#include <rtconfig.h>
+
 #define TEST_LATENCY_TICK (1)
 #define TEST_LOOP_TIMES   (60 * RT_TICK_PER_SECOND)
 #define TEST_PROGRESS_ON  (RT_TICK_PER_SECOND)
+
+#if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
+static void _hook_testcase(void);
+#define __RT_IPC_SOURCE__
+#include <rtsched.h>
+#undef __RT_IPC_SOURCE__
+#endif
 
 #include "utest.h"
 
@@ -196,7 +205,150 @@ static void testcase(void)
     {
         rt_sem_take(&_thr_exit_sem, RT_WAITING_FOREVER);
     }
+
+#if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
+    _UTEST_UNIT_RUN(_hook_testcase);
+#endif
 }
+
+#if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
+static struct rt_completion _hook_completion;
+static rt_thread_t _hook_waiter;
+static void (*_old_suspend_hook)(rt_thread_t thread);
+static void (*_old_resume_hook)(rt_thread_t thread);
+static rt_atomic_t _hook_suspend_calls;
+static rt_atomic_t _hook_resume_calls;
+static rt_atomic_t _hook_wait_result;
+
+static void _count_suspend_hook(rt_thread_t thread)
+{
+    if (thread == _hook_waiter)
+    {
+        rt_atomic_add(&_hook_suspend_calls, 1);
+    }
+}
+
+static void _count_resume_hook(rt_thread_t thread)
+{
+    if (thread == _hook_waiter)
+    {
+        rt_atomic_add(&_hook_resume_calls, 1);
+    }
+}
+
+static void _hook_waiter_entry(void *parameter)
+{
+    rt_err_t error;
+
+    (void)parameter;
+    error = rt_completion_wait_flags(&_hook_completion,
+                                     rt_tick_from_millisecond(1000),
+                                     RT_INTERRUPTIBLE);
+    rt_atomic_store(&_hook_wait_result, error);
+    rt_sem_release(&_thr_exit_sem);
+}
+
+static void _hook_restore(void)
+{
+    /* Do not overwrite a hook installed concurrently after our check. */
+    if (rt_thread_suspend_hook == _count_suspend_hook)
+    {
+        rt_thread_suspend_sethook(_old_suspend_hook);
+    }
+    if (rt_thread_resume_hook == _count_resume_hook)
+    {
+        rt_thread_resume_sethook(_old_resume_hook);
+    }
+}
+
+static void _hook_testcase(void)
+{
+    rt_thread_t waiter;
+    rt_err_t wakeup_result = -RT_ERROR;
+    rt_err_t wait_result = -RT_ERROR;
+    rt_err_t exit_err;
+    rt_tick_t start_tick;
+    rt_tick_t timeout_ticks = rt_tick_from_millisecond(500);
+
+    /* These hooks are process-wide; leave any external registration intact. */
+    if (rt_thread_suspend_hook != RT_NULL ||
+        rt_thread_resume_hook != RT_NULL)
+    {
+        LOG_I("completion hook test skipped: hooks already registered");
+        return;
+    }
+
+    rt_completion_init(&_hook_completion);
+    _hook_waiter = RT_NULL;
+    rt_atomic_store(&_hook_suspend_calls, 0);
+    rt_atomic_store(&_hook_resume_calls, 0);
+    rt_atomic_store(&_hook_wait_result, -RT_ERROR);
+
+    _old_suspend_hook = rt_thread_suspend_hook;
+    _old_resume_hook = rt_thread_resume_hook;
+    rt_thread_suspend_sethook(_count_suspend_hook);
+    rt_thread_resume_sethook(_count_resume_hook);
+
+    waiter = rt_thread_create("comp_hook", _hook_waiter_entry, RT_NULL,
+                              UTEST_THR_STACK_SIZE, UTEST_THR_PRIORITY, 100);
+    _hook_waiter = waiter;
+    if (waiter == RT_NULL)
+    {
+        _hook_restore();
+        _hook_waiter = RT_NULL;
+        uassert_not_null(waiter);
+        return;
+    }
+
+    rt_thread_startup(waiter);
+
+    /* startup() resumes the waiter; exclude that notification from the test. */
+    rt_atomic_store(&_hook_resume_calls, 0);
+
+    start_tick = rt_tick_get();
+    while (rt_atomic_load(&_hook_suspend_calls) != 1 &&
+           (rt_uint32_t)(rt_tick_get() - start_tick) < timeout_ticks)
+    {
+        rt_thread_mdelay(1);
+    }
+
+    if (rt_atomic_load(&_hook_suspend_calls) == 1)
+    {
+        wakeup_result = rt_completion_wakeup(&_hook_completion);
+    }
+
+    /* Release a waiter that did not suspend in time before joining it. */
+    if (wakeup_result != RT_EOK)
+    {
+        rt_completion_wakeup(&_hook_completion);
+    }
+
+    exit_err = rt_sem_take(&_thr_exit_sem, rt_tick_from_millisecond(2000));
+    if (exit_err == RT_EOK)
+    {
+        /* Let the natural return path finish before the semaphore is detached. */
+        rt_thread_mdelay(1);
+    }
+    else
+    {
+        /*
+         * Join the waiter before cleanup detaches the shared semaphore. Its
+         * finite completion wait guarantees the final release.
+         */
+        rt_sem_take(&_thr_exit_sem, RT_WAITING_FOREVER);
+    }
+    wait_result = rt_atomic_load(&_hook_wait_result);
+
+    _hook_restore();
+    _hook_waiter = RT_NULL;
+
+    uassert_int_equal(wakeup_result, RT_EOK);
+    uassert_int_equal(wait_result, RT_EOK);
+    uassert_int_equal(exit_err, RT_EOK);
+    uassert_int_equal(rt_atomic_load(&_hook_suspend_calls), 1);
+    uassert_int_equal(rt_atomic_load(&_hook_resume_calls), 1);
+}
+#endif /* RT_USING_HOOK && RT_HOOK_USING_FUNC_PTR */
 
 static rt_err_t utest_tc_init(void)
 {

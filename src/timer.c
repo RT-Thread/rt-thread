@@ -111,6 +111,35 @@ rt_inline struct rt_spinlock *_timerlock_idx(struct rt_timer *timer)
 }
 
 /**
+ * @brief [internal] Resolve the timer list and the lock that own a timer.
+ *
+ * @param timer is the timer object.
+ * @param ptimer_list is where the owning timer list is stored.
+ * @param pspinlock is where the lock of that timer list is stored.
+ */
+static void _timer_list_n_lock(struct rt_timer *timer, rt_list_t **ptimer_list,
+                               struct rt_spinlock **pspinlock)
+{
+#ifdef RT_USING_TIMER_ALL_SOFT
+    *ptimer_list = _soft_timer_list;
+    *pspinlock = &_stimer_lock;
+#else
+#ifdef RT_USING_TIMER_SOFT
+    if (timer->parent.flag & RT_TIMER_FLAG_SOFT_TIMER)
+    {
+        *ptimer_list = _soft_timer_list;
+        *pspinlock = &_stimer_lock;
+    }
+    else
+#endif /* RT_USING_TIMER_SOFT */
+    {
+        *ptimer_list = _timer_list;
+        *pspinlock = &_htimer_lock;
+    }
+#endif
+}
+
+/**
  * @brief [internal] The init funtion of timer
  *
  *        The internal called function of rt_timer_init
@@ -582,23 +611,7 @@ rt_err_t rt_timer_start(rt_timer_t timer)
     RT_ASSERT(timer != RT_NULL);
     RT_ASSERT(rt_object_get_type(&timer->parent) == RT_Object_Class_Timer);
 
-#ifdef RT_USING_TIMER_ALL_SOFT
-    timer_list = _soft_timer_list;
-    spinlock = &_stimer_lock;
-#else
-#ifdef RT_USING_TIMER_SOFT
-    if (timer->parent.flag & RT_TIMER_FLAG_SOFT_TIMER)
-    {
-        timer_list = _soft_timer_list;
-        spinlock = &_stimer_lock;
-    }
-    else
-#endif /* RT_USING_TIMER_SOFT */
-    {
-        timer_list = _timer_list;
-        spinlock = &_htimer_lock;
-    }
-#endif
+    _timer_list_n_lock(timer, &timer_list, &spinlock);
 
     if (timer->parent.flag & RT_TIMER_FLAG_THREAD_TIMER)
     {
@@ -625,6 +638,56 @@ rt_err_t rt_timer_start(rt_timer_t timer)
     return err;
 }
 RTM_EXPORT(rt_timer_start);
+
+/**
+ * @brief This function will start a thread timer while the caller already
+ *        holds the scheduler lock.
+ *
+ * rt_timer_start() takes the scheduler lock on its own for a thread timer, so
+ * it can never be called from a synchronized region that already owns it. An
+ * IPC that has to arm the built-in thread timer before it publishes the
+ * waiting state, and therefore before a producer can claim the waiter, needs
+ * this primitive instead.
+ *
+ * The lock order is the very same one rt_timer_start() uses, scheduler lock
+ * first and timer lock second, so it never introduces a new ordering.
+ *
+ * @param timer is the thread timer, i.e. &thread->thread_timer.
+ *
+ * @return the operation status, RT_EOK on OK, -RT_ERROR on error
+ *
+ * @note The caller must hold the scheduler lock. Only thread timers are
+ *       accepted, every other timer must go through rt_timer_start().
+ */
+rt_err_t rt_timer_start_sched_locked(rt_timer_t timer)
+{
+    struct rt_spinlock *spinlock;
+    rt_list_t *timer_list;
+    rt_thread_t thread;
+    rt_base_t level;
+    rt_err_t err;
+
+    /* parameter check */
+    RT_ASSERT(timer != RT_NULL);
+    RT_ASSERT(rt_object_get_type(&timer->parent) == RT_Object_Class_Timer);
+    /* a timer that is not bound to a thread must never be armed here */
+    RT_ASSERT(timer->parent.flag & RT_TIMER_FLAG_THREAD_TIMER);
+
+    thread = rt_container_of(timer, struct rt_thread, thread_timer);
+    RT_ASSERT(rt_object_get_type(&thread->parent) == RT_Object_Class_Thread);
+
+    _timer_list_n_lock(timer, &timer_list, &spinlock);
+
+    /* mark the thread timer as armed, the caller owns the scheduler lock */
+    rt_sched_thread_timer_start(thread);
+
+    /* and insert it into the timer list before the region is left */
+    level = rt_spin_lock_irqsave(spinlock);
+    err = _timer_start(timer_list, timer);
+    rt_spin_unlock_irqrestore(spinlock, level);
+
+    return err;
+}
 
 /**
  * @brief This function will stop the timer

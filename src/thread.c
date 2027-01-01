@@ -41,13 +41,25 @@
 #include <rtthread.h>
 #include <stddef.h>
 
+#ifdef RT_USING_DEVICE_IPC
+/**
+ * Provided by components/drivers/ipc. Drops the completion reference cached for
+ * a thread, so that a later wakeup can never touch a reclaimed thread object.
+ *
+ * The implementation never yields, sleeps or spins on the peer, so it is safe
+ * to call it while the scheduler lock is held, which is what rt_thread_close()
+ * does.
+ */
+extern void rt_completion_detach_thread(rt_thread_t thread);
+#endif
+
 #define DBG_TAG "kernel.thread"
 #define DBG_LVL DBG_INFO
 #include <rtdbg.h>
 
 #if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
-static void (*rt_thread_suspend_hook)(rt_thread_t thread);
-static void (*rt_thread_resume_hook)(rt_thread_t thread);
+void (*rt_thread_suspend_hook)(rt_thread_t thread);
+void (*rt_thread_resume_hook)(rt_thread_t thread);
 
 /**
  * @brief   This function sets a hook function when the system suspend a thread.
@@ -242,6 +254,12 @@ static rt_err_t _thread_init(struct rt_thread *thread,
     /* initialize cleanup function and user data */
     thread->cleanup = 0;
     thread->user_data = 0;
+
+#ifdef RT_USING_DEVICE_IPC
+    /* no completion is cached for a freshly initialized thread */
+    thread->pending_completion = RT_NULL;
+    thread->completion_wait_state = RT_COMPLETION_WAIT_NONE;
+#endif /* RT_USING_DEVICE_IPC */
 
     /* initialize thread timer */
     rt_timer_init(&(thread->thread_timer),
@@ -472,6 +490,16 @@ rt_err_t rt_thread_close(rt_thread_t thread)
 
         /* change stat */
         rt_sched_thread_close(thread);
+
+#ifdef RT_USING_DEVICE_IPC
+        /**
+         * Drop the completion reference cached for this thread before the
+         * object may be reclaimed. The whole operation is done inside this
+         * scheduler lock and never yields, so a later wakeup can never touch
+         * or resurrect a thread that no longer exists.
+         */
+        rt_completion_detach_thread(thread);
+#endif
     }
 
     /* scheduler works are done */
@@ -1142,13 +1170,13 @@ rt_err_t rt_thread_resume(rt_thread_t thread)
         {
             error = RT_EOK;
         }
+
+        RT_OBJECT_HOOK_CALL(rt_thread_resume_hook, (thread));
     }
     else
     {
         rt_sched_unlock(slvl);
     }
-
-    RT_OBJECT_HOOK_CALL(rt_thread_resume_hook, (thread));
 
     return error;
 }
