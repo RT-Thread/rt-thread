@@ -28,6 +28,7 @@ struct virtio_9p
     struct rt_virtqueue *vqs[1];
     struct rt_completion done;
     struct rt_spinlock lock;
+    rt_size_t rx_len; /* bytes the device really wrote into the inbuf */
 };
 
 static rt_err_t virtio_9p_transport(struct p9_protocol *p9p,
@@ -36,6 +37,8 @@ static rt_err_t virtio_9p_transport(struct p9_protocol *p9p,
 {
     rt_err_t err;
     rt_ubase_t level;
+    rt_size_t rx_len;
+    rt_uint32_t capacity, declared;
     struct rt_virtqueue *vq;
     struct virtio_9p *v9p = rt_container_of(p9p, struct virtio_9p, parent);
 
@@ -46,6 +49,7 @@ static rt_err_t virtio_9p_transport(struct p9_protocol *p9p,
 
     rt_virtqueue_add_outbuf(vq, tx_data, tx_size);
     rt_virtqueue_add_inbuf(vq, rx_data, *ref_rx_size);
+    v9p->rx_len = 0;
 
     rt_virtqueue_kick(vq);
 
@@ -53,8 +57,41 @@ static rt_err_t virtio_9p_transport(struct p9_protocol *p9p,
 
     if (!(err = rt_completion_wait(&v9p->done, rt_tick_from_millisecond(1000))))
     {
-        *ref_rx_size = rt_min_t(rt_uint32_t,
-                *ref_rx_size, rt_le32_to_cpu(*(rt_uint32_t*)(&rx_data[0])));
+        /* The buffer offered to the device is the only capacity this reply
+         * may use, and rx_buffer still holds the previous frame, so nothing
+         * beyond the bytes the device really wrote may be parsed. */
+        capacity = *ref_rx_size;
+
+        level = rt_spin_lock_irqsave(&v9p->lock);
+        rx_len = v9p->rx_len;
+        rt_spin_unlock_irqrestore(&v9p->lock, level);
+
+        /* Neither the offered buffer nor the received reply may be shorter
+         * than the basic header, and a device can never report more bytes
+         * than it was given. Reject all of that before the declared size is
+         * read, so a short or oversized frame is never parsed as a reply. */
+        if (capacity < P9_MSG_TAG + sizeof(rt_uint16_t) ||
+            rx_len < P9_MSG_TAG + sizeof(rt_uint16_t) ||
+            rx_len > (rt_size_t)capacity)
+        {
+            return -RT_EIO;
+        }
+
+        declared = rt_le32_to_cpu(*(rt_uint32_t *)(&rx_data[0]));
+
+        /* A declared size below the header, beyond the bytes really received
+         * or beyond the offered buffer describes a truncated or forged frame:
+         * clamping it would silently expose the previous frame as if it were
+         * part of this reply. A device is allowed to pad a reply, so a
+         * declared size smaller than the received length stays legal and is
+         * the length handed back to the caller. */
+        if (declared < P9_MSG_TAG + sizeof(rt_uint16_t) ||
+            declared > (rt_uint32_t)rx_len || declared > capacity)
+        {
+            return -RT_EIO;
+        }
+
+        *ref_rx_size = declared;
     }
 
     return err;
@@ -63,11 +100,13 @@ static rt_err_t virtio_9p_transport(struct p9_protocol *p9p,
 static void virtio_9p_done(struct rt_virtqueue *vq)
 {
     rt_ubase_t level;
+    rt_size_t len = 0;
     struct virtio_9p *v9p = vq->vdev->priv;
 
     level = rt_spin_lock_irqsave(&v9p->lock);
 
-    rt_virtqueue_read_buf(vq, RT_NULL);
+    rt_virtqueue_read_buf(vq, &len);
+    v9p->rx_len = len;
     rt_completion_done(&v9p->done);
 
     rt_spin_unlock_irqrestore(&v9p->lock, level);
