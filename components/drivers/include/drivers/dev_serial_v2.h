@@ -6,6 +6,7 @@
  * Change Logs:
  * Date           Author           Notes
  * 2021-06-01     KyleChan     first version
+ * 2026-12-28     meng-plus    record RX event for rx_indicate callback
  */
 
 #ifndef __DEV_SERIAL_V2_H__
@@ -119,7 +120,6 @@
  * @endcode
  */
 
-
 /*!
  * @addtogroup group_drivers_serial_v2
  * @{
@@ -203,6 +203,7 @@ typedef enum rt_hw_serial_ctrl_cmd
 #define RT_SERIAL_EVENT_TX_DONE         0x02    /* Tx complete   */
 #define RT_SERIAL_EVENT_RX_DMADONE      0x03    /* Rx DMA transfer done */
 #define RT_SERIAL_EVENT_TX_DMADONE      0x04    /* Tx DMA transfer done */
+#define RT_SERIAL_EVENT_RX_TIMEOUT      0x05    /* Rx idle/timeout. DMA idle packs length in event >> 8 */
 
 /**
  * device commands
@@ -361,6 +362,7 @@ struct rt_serial_device
 #endif
 
     struct rt_device_notify rx_notify;
+    rt_uint8_t rx_indicate_event; /**< RX event that triggered rx_indicate */
 
 #ifdef RT_USING_POSIX_STDIO
     rt_bool_t is_posix_mode;
@@ -401,6 +403,13 @@ struct rt_uart_ops
  * @ingroup group_drivers_serial_v2
  */
 void rt_hw_serial_isr(struct rt_serial_device *serial, int event);
+
+/**
+ * @brief Get the RX event of the last rx_indicate
+ * @param dev serial device
+ * @return RX event, such as RT_SERIAL_EVENT_RX_TIMEOUT
+ */
+rt_uint8_t rt_serial_get_rx_event(rt_device_t dev);
 
 rt_err_t rt_hw_serial_control_isr(struct rt_serial_device *serial, int cmd, void *args);
 

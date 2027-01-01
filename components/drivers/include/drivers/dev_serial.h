@@ -9,6 +9,7 @@
  * 2012-05-28     bernard      change interfaces
  * 2013-02-20     bernard      use RT_SERIAL_RB_BUFSZ to define
  *                             the size of ring buffer.
+ * 2026-12-28     meng-plus    record RX event for rx_indicate callback
  */
 
 #ifndef __DEV_SERIAL_H__
@@ -106,7 +107,6 @@
  * @endcode
  */
 
-
 /*!
  * @addtogroup group_drivers_serial
  * @{
@@ -165,7 +165,7 @@
 #define RT_SERIAL_EVENT_TX_DONE         0x02    /* Tx complete   */
 #define RT_SERIAL_EVENT_RX_DMADONE      0x03    /* Rx DMA transfer done */
 #define RT_SERIAL_EVENT_TX_DMADONE      0x04    /* Tx DMA transfer done */
-#define RT_SERIAL_EVENT_RX_TIMEOUT      0x05    /* Rx timeout    */
+#define RT_SERIAL_EVENT_RX_TIMEOUT      0x05    /* Rx idle/timeout. DMA idle packs length in event >> 8 */
 
 #define RT_SERIAL_DMA_RX                0x01
 #define RT_SERIAL_DMA_TX                0x02
@@ -265,6 +265,7 @@ struct rt_serial_device
     struct rt_serial_bypass* bypass;
 #endif
     struct rt_device_notify rx_notify;
+    rt_uint8_t rx_indicate_event; /**< RX event that triggered rx_indicate */
 
 #ifdef RT_USING_SMART
     /* tty registered by rt_hw_serial_register_tty(), cleared on unregister */
@@ -294,6 +295,13 @@ struct rt_uart_ops
  * @ingroup group_drivers_serial
  */
 void rt_hw_serial_isr(struct rt_serial_device *serial, int event);
+
+/**
+ * @brief Get the RX event of the last rx_indicate
+ * @param dev serial device
+ * @return RX event, such as RT_SERIAL_EVENT_RX_TIMEOUT
+ */
+rt_uint8_t rt_serial_get_rx_event(rt_device_t dev);
 
 /**
  * @brief Register a serial device to device list

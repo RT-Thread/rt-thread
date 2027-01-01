@@ -11,6 +11,7 @@
  * 2020-05-02     whj4674672   support stm32h7 uart dma
  * 2020-09-09     forest-rain  support stm32wl uart
  * 2020-10-14     PeakRacing   Porting for stm32wbxx
+ * 2026-12-28     meng-plus    report UART idle as RX timeout event
  */
 
 #include "board.h"
@@ -260,12 +261,14 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         {
             /* disable interrupt */
             __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_RXNE);
+            __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_IDLE);
         }
 
 #ifdef RT_SERIAL_USING_DMA
         /* disable DMA */
         if (ctrl_arg == RT_DEVICE_FLAG_DMA_RX)
         {
+            __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_IDLE);
             if (stm32_dma_deinit(&(uart->dma_rx.handle), uart->config->dma_rx, RT_TRUE) != RT_EOK)
             {
                 LOG_E("%s dma rx deinit failed", uart->config->name);
@@ -293,6 +296,8 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
         {
             /* enable interrupt */
             __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_RXNE);
+            __HAL_UART_CLEAR_IDLEFLAG(&(uart->handle));
+            __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_IDLE);
         }
         break;
     }
@@ -442,7 +447,15 @@ static void dma_recv_isr(struct rt_serial_device *serial, rt_uint8_t isr_flag)
     if (recv_len)
     {
         uart->dma_rx.remaining_cnt = counter;
-        rt_hw_serial_isr(serial, RT_SERIAL_EVENT_RX_DMADONE | (recv_len << 8));
+        if (isr_flag != UART_RX_DMA_IT_IDLE_FLAG)
+        {
+            rt_hw_serial_isr(serial, RT_SERIAL_EVENT_RX_DMADONE | (recv_len << 8));
+        }
+    }
+    /* HT/TC may already consume the DMA count; still report idle as frame end. */
+    if (isr_flag == UART_RX_DMA_IT_IDLE_FLAG)
+    {
+        rt_hw_serial_isr(serial, RT_SERIAL_EVENT_RX_TIMEOUT | (recv_len << 8));
     }
     rt_hw_interrupt_enable(level);
 }
@@ -482,13 +495,21 @@ static void uart_isr(struct rt_serial_device *serial)
         }
         UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_TC);
     }
-#ifdef RT_SERIAL_USING_DMA
-    else if ((uart->uart_dma_flag) && (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_IDLE) != RESET) && (__HAL_UART_GET_IT_SOURCE(&(uart->handle), UART_IT_IDLE) != RESET))
+    else if ((__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_IDLE) != RESET) &&
+             (__HAL_UART_GET_IT_SOURCE(&(uart->handle), UART_IT_IDLE) != RESET))
     {
-        dma_recv_isr(serial, UART_RX_DMA_IT_IDLE_FLAG);
+#ifdef RT_SERIAL_USING_DMA
+        if (serial->parent.open_flag & RT_DEVICE_FLAG_DMA_RX)
+        {
+            dma_recv_isr(serial, UART_RX_DMA_IT_IDLE_FLAG);
+        }
+        else
+#endif
+        {
+            rt_hw_serial_isr(serial, RT_SERIAL_EVENT_RX_TIMEOUT);
+        }
         __HAL_UART_CLEAR_IDLEFLAG(&uart->handle);
     }
-#endif
     else
     {
         if (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_ORE) != RESET)
