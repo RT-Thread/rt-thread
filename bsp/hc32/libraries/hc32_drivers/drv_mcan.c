@@ -820,6 +820,13 @@ static rt_ssize_t mcan_recvmsg(struct rt_can_device *device, void *buf, rt_uint3
     rx_msg->ide = ll_rx_msg.IDE;
     rx_msg->rtr = ll_rx_msg.RTR;
     rx_msg->len = ll_rx_msg.DLC;
+#if !defined(RT_CAN_USING_CANFD)
+    /* DLC 9..15 is valid on the bus and still means 8 data bytes */
+    if (rx_msg->len > 8)
+    {
+        rx_msg->len = 8;
+    }
+#endif
     rx_msg->priv = 0;
 #if defined(RT_CAN_USING_HDR)
     /* Hardware filter messages are valid */
@@ -834,7 +841,7 @@ static rt_ssize_t mcan_recvmsg(struct rt_can_device *device, void *buf, rt_uint3
 
     if (rx_msg->len > 0)
     {
-        rt_memcpy(&rx_msg->data[0], &ll_rx_msg.au8Data[0], m_mcan_data_size[ll_rx_msg.DLC]);
+        rt_memcpy(&rx_msg->data[0], &ll_rx_msg.au8Data[0], m_mcan_data_size[rx_msg->len]);
     }
 
     return RT_EOK;
