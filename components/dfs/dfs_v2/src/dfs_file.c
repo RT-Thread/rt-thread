@@ -969,38 +969,63 @@ int dfs_file_close(struct dfs_file *file)
         {
             rt_atomic_t ref_count = rt_atomic_load(&(file->ref_count));
 
-            if (ref_count == 1 && file->fops && file->fops->close)
+            if (ref_count != 1)
             {
-                DLOG(msg, "dfs_file", file->dentry->mnt->fs_ops->name, DLOG_MSG, "fops->close(file)");
+                ret = 0;
+            }
+            else if (rt_atomic_load(&file->active_count) != 0)
+            {
+                /* In-flight I/O owns the file and its filesystem resources
+                 * until it returns. The descriptor can be released now.
+                 */
+                file->close_pending = RT_TRUE;
+                ret = 0;
+            }
+            else
+            {
+                ret = 0;
+                if (file->fops && file->fops->close)
+                {
 #ifdef RT_USING_PAGECACHE
-                if (file->vnode->aspace)
-                {
-                    dfs_aspace_flush(file->vnode->aspace);
-                }
+                    if (file->vnode->aspace)
+                    {
+                        dfs_aspace_flush(file->vnode->aspace);
+                    }
 #endif
-                ret = file->fops->close(file);
+                    ret = file->fops->close(file);
+                }
 
-                if (ret == 0) /* close file sucessfully */
+                if (ret == 0)
                 {
-                    DLOG(msg, "dfs_file", "dfs_file", DLOG_MSG, "dfs_file_unref(file)");
                     dfs_file_unref(file);
                 }
                 else
                 {
-                    LOG_W("close file:%s failed on low level file system", file->dentry->pathname);
+                    LOG_W("close file %p failed: %d", file, ret);
                 }
-            }
-            else
-            {
-                DLOG(msg, "dfs_file", "dfs_file", DLOG_MSG, "dfs_file_unref(file)");
-                dfs_file_unref(file);
-                ret = 0;
             }
             dfs_file_unlock();
         }
     }
 
     return ret;
+}
+
+/**
+ * @brief Release a file after the last active operation has returned.
+ *
+ * The caller holds the DFS file lock.
+ */
+void dfs_file_release(struct dfs_file *file)
+{
+    if (file->close_pending && dfs_file_close(file) != 0)
+    {
+        /* The descriptor has already been released. Drop its DFS resources
+         * even when the filesystem reports a deferred close error.
+         */
+        dfs_file_unref(file);
+    }
+    dfs_file_destroy(file);
 }
 
 /**

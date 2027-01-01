@@ -21,6 +21,142 @@
 #include <lwp.h>
 #endif
 
+/* Keep an active file reference tied to the thread that is using it, so a
+ * thread deleted while blocked in a filesystem operation still returns it.
+ */
+struct dfs_active_guard
+{
+    rt_list_t list;
+    rt_thread_t thread;
+    struct dfs_file *file;
+    rt_thread_cleanup_t prev_cleanup;
+    rt_bool_t registered;
+};
+
+static rt_list_t _dfs_active_list = RT_LIST_OBJECT_INIT(_dfs_active_list);
+static struct rt_spinlock _dfs_active_lock = RT_SPINLOCK_INIT;
+
+static void dfs_active_cleanup(struct rt_thread *tid)
+{
+    rt_list_t *node;
+    rt_list_t *next;
+    struct dfs_file *file = RT_NULL;
+    rt_thread_cleanup_t prev_cleanup = RT_NULL;
+    rt_base_t level;
+
+    level = rt_spin_lock_irqsave(&_dfs_active_lock);
+    rt_list_for_each_safe(node, next, &_dfs_active_list)
+    {
+        struct dfs_active_guard *guard = rt_list_entry(node, struct dfs_active_guard, list);
+
+        if (guard->thread == tid && guard->registered)
+        {
+            guard->registered = RT_FALSE;
+            file = guard->file;
+            guard->file = RT_NULL;
+            prev_cleanup = guard->prev_cleanup;
+            rt_list_remove(&guard->list);
+            if (tid->cleanup == dfs_active_cleanup)
+            {
+                tid->cleanup = prev_cleanup;
+            }
+            break;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_dfs_active_lock, level);
+
+    if (file != RT_NULL)
+    {
+        dfs_file_put_active(file);
+    }
+    if (prev_cleanup != RT_NULL)
+    {
+        prev_cleanup(tid);
+    }
+}
+
+static struct dfs_file *dfs_active_begin(struct dfs_active_guard *guard, int fd)
+{
+    rt_thread_t self = rt_thread_self();
+    struct dfs_file *file;
+    rt_base_t level;
+
+    rt_list_init(&guard->list);
+    guard->thread = self;
+    guard->file = RT_NULL;
+    guard->prev_cleanup = RT_NULL;
+    guard->registered = RT_FALSE;
+
+    /* fdlock can block: acquire it before disabling preemption/interrupts. */
+    if (dfs_file_lock() != RT_EOK)
+    {
+        return RT_NULL;
+    }
+    level = rt_spin_lock_irqsave(&_dfs_active_lock);
+    file = fd_get(fd);
+    if (file != RT_NULL && !file->release_pending)
+    {
+        rt_atomic_add(&file->active_count, 1);
+        guard->file = file;
+        if (self != RT_NULL && rt_interrupt_get_nest() == 0)
+        {
+            guard->prev_cleanup = self->cleanup;
+            rt_list_insert_after(&_dfs_active_list, &guard->list);
+            self->cleanup = dfs_active_cleanup;
+            guard->registered = RT_TRUE;
+        }
+    }
+    else
+    {
+        file = RT_NULL;
+    }
+    rt_spin_unlock_irqrestore(&_dfs_active_lock, level);
+    dfs_file_unlock();
+    return file;
+}
+
+static void dfs_active_end(struct dfs_active_guard *guard)
+{
+    rt_thread_t self = rt_thread_self();
+    struct dfs_file *file;
+    rt_base_t level;
+    rt_bool_t release = RT_FALSE;
+
+    /* Keep cleanup armed across every wait/retry for the mutex. Returning
+     * with a live guard would leave a pointer to this caller's stack behind.
+     */
+    while (dfs_file_lock() != RT_EOK)
+    {
+        rt_thread_yield();
+    }
+    level = rt_spin_lock_irqsave(&_dfs_active_lock);
+    file = guard->file;
+    if (guard->registered)
+    {
+        guard->registered = RT_FALSE;
+        rt_list_remove(&guard->list);
+        if (self != RT_NULL && self->cleanup == dfs_active_cleanup)
+        {
+            self->cleanup = guard->prev_cleanup;
+        }
+    }
+    guard->file = RT_NULL;
+    if (file != RT_NULL)
+    {
+        release = rt_atomic_sub(&file->active_count, 1) == 1 && file->release_pending;
+    }
+    rt_spin_unlock_irqrestore(&_dfs_active_lock, level);
+
+    /* Filesystem close and heap teardown may block. Keep fdlock, but do not
+     * hold the guard spinlock while releasing the last active reference.
+     */
+    if (release)
+    {
+        dfs_file_release(file);
+    }
+    dfs_file_unlock();
+}
+
 /**
  * @addtogroup group_fs_posix_api
  * @{
@@ -319,8 +455,9 @@ ssize_t read(int fd, void *buf, size_t len)
 {
     ssize_t result;
     struct dfs_file *file;
+    struct dfs_active_guard guard;
 
-    file = fd_get(fd);
+    file = dfs_active_begin(&guard, fd);
     if (file == NULL)
     {
         rt_set_errno(-EBADF);
@@ -330,16 +467,19 @@ ssize_t read(int fd, void *buf, size_t len)
 
     if (len == 0)
     {
+        dfs_active_end(&guard);
         return 0;
     }
 
     if (buf == NULL)
     {
+        dfs_active_end(&guard);
         rt_set_errno(-EFAULT);
         return -1;
     }
 
     result = dfs_file_read(file, buf, len);
+    dfs_active_end(&guard);
     if (result < 0)
     {
         rt_set_errno(result);
@@ -369,8 +509,9 @@ ssize_t write(int fd, const void *buf, size_t len)
 {
     ssize_t result;
     struct dfs_file *file;
+    struct dfs_active_guard guard;
 
-    file = fd_get(fd);
+    file = dfs_active_begin(&guard, fd);
     if (file == NULL)
     {
         rt_set_errno(-EBADF);
@@ -380,16 +521,19 @@ ssize_t write(int fd, const void *buf, size_t len)
 
     if (len == 0)
     {
+        dfs_active_end(&guard);
         return 0;
     }
 
     if (buf == NULL)
     {
+        dfs_active_end(&guard);
         rt_set_errno(-EFAULT);
         return -1;
     }
 
     result = dfs_file_write(file, buf, len);
+    dfs_active_end(&guard);
     if (result < 0)
     {
         rt_set_errno(result);
@@ -1215,7 +1359,6 @@ RTM_EXPORT(rewinddir);
 int closedir(DIR *d)
 {
     int result;
-    struct dfs_file *file;
 
     if (d == NULL)
     {
@@ -1223,14 +1366,7 @@ int closedir(DIR *d)
         return -1;
     }
 
-    file = fd_get(d->fd);
-    if (file == NULL)
-    {
-        rt_set_errno(-EBADF);
-        return -1;
-    }
-
-    result = dfs_file_close(file);
+    result = dfs_fdtable_drop_fd(dfs_fdtable_get(), d->fd);
     if (result < 0)
     {
         rt_set_errno(result);
@@ -1239,7 +1375,6 @@ int closedir(DIR *d)
     }
     else
     {
-        fd_release(d->fd);
         rt_free(d);
     }
 
@@ -1459,6 +1594,7 @@ ssize_t pread(int fd, void *buf, size_t len, off_t offset)
     ssize_t result;
     off_t fpos;
     struct dfs_file *file;
+    struct dfs_active_guard guard;
 
     if (buf == NULL)
     {
@@ -1466,7 +1602,7 @@ ssize_t pread(int fd, void *buf, size_t len, off_t offset)
         return -1;
     }
 
-    file = fd_get(fd);
+    file = dfs_active_begin(&guard, fd);
     if (file == NULL)
     {
         rt_set_errno(-EBADF);
@@ -1479,6 +1615,7 @@ ssize_t pread(int fd, void *buf, size_t len, off_t offset)
     result = dfs_file_pread(file, buf, len, offset);
     /* fpos unlock */
     dfs_file_set_fpos(file, fpos);
+    dfs_active_end(&guard);
     if (result < 0)
     {
         rt_set_errno(result);
@@ -1506,6 +1643,7 @@ ssize_t pwrite(int fd, const void *buf, size_t len, off_t offset)
     ssize_t result;
     off_t fpos;
     struct dfs_file *file;
+    struct dfs_active_guard guard;
 
     if (buf == NULL)
     {
@@ -1513,7 +1651,7 @@ ssize_t pwrite(int fd, const void *buf, size_t len, off_t offset)
         return -1;
     }
 
-    file = fd_get(fd);
+    file = dfs_active_begin(&guard, fd);
     if (file == NULL)
     {
         rt_set_errno(-EBADF);
@@ -1525,6 +1663,7 @@ ssize_t pwrite(int fd, const void *buf, size_t len, off_t offset)
     result = dfs_file_pwrite(file, buf, len, offset);
     /* fpos unlock */
     dfs_file_set_fpos(file, fpos);
+    dfs_active_end(&guard);
     if (result < 0)
     {
         rt_set_errno(result);
