@@ -6,6 +6,7 @@
  * Change Logs:
  * Date           Author       Notes
  * 2022-08-25     GuEe-GUI     first version
+ * 2027-01-01     boa-z        Apply parsed interrupt priorities after mapping
  */
 
 #include <rtthread.h>
@@ -539,7 +540,8 @@ static int ofw_map_irq(struct rt_ofw_cell_args *irq_args)
     /* args.data is "interrupt-controller" */
     if (pic)
     {
-        struct rt_pic_irq pirq;
+        /* A priority of zero is valid. Most bindings omit the priority. */
+        struct rt_pic_irq pirq = { .priority = RT_UINT32_MAX };
 
         if (!pic->ops->irq_parse)
         {
@@ -558,6 +560,15 @@ static int ofw_map_irq(struct rt_ofw_cell_args *irq_args)
         if (!irq)
         {
             irq = pic->ops->irq_map(pic, pirq.hwirq, pirq.mode);
+            if (irq >= 0 && pirq.priority != RT_UINT32_MAX)
+            {
+                rt_err_t err = rt_pic_irq_set_priority(irq, pirq.priority);
+
+                if (err && err != -RT_ENOSYS)
+                {
+                    irq = err;
+                }
+            }
         }
     }
     else
