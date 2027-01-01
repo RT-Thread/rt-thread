@@ -284,8 +284,68 @@ _get_max_irq:
         _gic.lpi_nr = 1UL << GICD_TYPER_ID_BITS(_gic.gicd_typer);
     }
 
-    /* SPI + eSPI + LPIs */
-    _gic.irq_nr = _gic.line_nr - 32 + _gic.espi_nr;
+    /* Detect implemented Extended PPIs across redistributors */
+    _gic.eppi_nr = 0;
+    for (int r = 0; r < _gic.redist_regions_nr; ++r)
+    {
+        rt_uint8_t *rbase = (rt_uint8_t *)_gic.redist_regions[r].base;
+        rt_size_t rsize = _gic.redist_regions[r].size;
+        rt_size_t offset = 0;
+        rt_uint64_t gicr_typer;
+
+        if (!rbase || rsize < GICR_TYPER + sizeof(rt_uint64_t))
+        {
+            continue;
+        }
+
+        do
+        {
+            rt_size_t typer_nr_ppis;
+            rt_size_t step;
+
+            if (offset > rsize - (GICR_TYPER + sizeof(rt_uint64_t)))
+            {
+                break;
+            }
+
+            gicr_typer = HWREG64(rbase + offset + GICR_TYPER);
+            typer_nr_ppis = GICR_TYPER_NR_PPIS(gicr_typer);
+
+            if (typer_nr_ppis > 16)
+            {
+                rt_size_t eppi_cnt = typer_nr_ppis - 16;
+
+                if (eppi_cnt > _gic.eppi_nr)
+                {
+                    _gic.eppi_nr = eppi_cnt;
+                }
+            }
+
+            if (_gic.redist_stride)
+            {
+                step = _gic.redist_stride;
+            }
+            else
+            {
+                step = GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE;
+
+                if (gicr_typer & GICR_TYPER_VLPIS)
+                {
+                    step += GICR_VLPI_BASE_SIZE + GICR_RESERVED_SIZE;
+                }
+            }
+
+            if (step == 0 || step > rsize - offset)
+            {
+                break;
+            }
+
+            offset += step;
+        } while (!(gicr_typer & GICR_TYPER_LAST));
+    }
+
+    /* SGI + PPI + SPI + ePPI + eSPI (+ LPIs when ITS is enabled) */
+    _gic.irq_nr = _gic.line_nr + _gic.eppi_nr + _gic.espi_nr;
 #ifdef RT_PIC_ARM_GIC_V3_ITS
     /* ITS will allocate  the same number of lpi PIRQs */
     _gic.lpi_nr = rt_min_t(rt_size_t, RT_PIC_ARM_GIC_V3_ITS_IRQ_MAX, _gic.lpi_nr);
@@ -333,12 +393,12 @@ static void gicv3_redist_enable(rt_bool_t enable)
     } while (0);
 }
 
-static void gicv3_redist_init(void)
+static rt_err_t gicv3_redist_init(void)
 {
     void *base;
     rt_uint32_t affinity;
     int cpu_id = rt_hw_cpu_id();
-    rt_bool_t find_ok = RT_TRUE;
+    rt_bool_t find_ok = RT_FALSE;
     rt_uint64_t mpidr = rt_cpu_mpidr_table[cpu_id], gicr_typer;
 
     affinity = (MPIDR_AFFINITY_LEVEL(mpidr, 3) << 24 |
@@ -348,18 +408,31 @@ static void gicv3_redist_init(void)
 
     for (int i = 0; i < _gic.redist_regions_nr; ++i)
     {
+        rt_size_t rsize = _gic.redist_regions[i].size;
+        rt_size_t offset = 0;
+
         base = _gic.redist_regions[i].base;
+        if (!base || rsize < GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE)
+        {
+            continue;
+        }
 
         do {
-            gicr_typer = HWREG64(base + GICR_TYPER);
+            rt_size_t step;
+
+            if (offset > rsize - (GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE))
+            {
+                break;
+            }
+
+            gicr_typer = HWREG64((rt_uint8_t *)base + offset + GICR_TYPER);
 
             if ((gicr_typer >> 32) == affinity)
             {
-                rt_size_t ppi_nr = _gic.percpu_ppi_nr[cpu_id];
                 rt_size_t typer_nr_ppis = GICR_TYPER_NR_PPIS(gicr_typer);
 
-                _gic.percpu_ppi_nr[cpu_id] = rt_min(typer_nr_ppis, ppi_nr);
-                _gic.redist_percpu_base[cpu_id] = base;
+                _gic.percpu_ppi_nr[cpu_id] = typer_nr_ppis;
+                _gic.redist_percpu_base[cpu_id] = (rt_uint8_t *)base + offset;
 
                 find_ok = RT_TRUE;
                 break;
@@ -367,17 +440,24 @@ static void gicv3_redist_init(void)
 
             if (_gic.redist_stride)
             {
-                base += _gic.redist_stride;
+                step = _gic.redist_stride;
             }
             else
             {
-                base += GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE;
+                step = GICR_RD_BASE_SIZE + GICR_SGI_BASE_SIZE;
 
                 if (gicr_typer & GICR_TYPER_VLPIS)
                 {
-                    base += GICR_VLPI_BASE_SIZE + GICR_RESERVED_SIZE;
+                    step += GICR_VLPI_BASE_SIZE + GICR_RESERVED_SIZE;
                 }
             }
+
+            if (step == 0 || step > rsize - offset)
+            {
+                break;
+            }
+
+            offset += step;
         } while (!(gicr_typer & GICR_TYPER_LAST));
 
         if (find_ok)
@@ -386,10 +466,14 @@ static void gicv3_redist_init(void)
         }
     }
 
-    if (find_ok)
+    if (!find_ok)
     {
-        gicv3_redist_enable(RT_TRUE);
+        LOG_E("GICv3 redistributor not found for cpu %d (affinity 0x%08x)", cpu_id, affinity);
+        return -RT_ERROR;
     }
+
+    gicv3_redist_enable(RT_TRUE);
+    return RT_EOK;
 }
 
 static void gicv3_cpu_init(void)
@@ -441,7 +525,13 @@ static void gicv3_cpu_init(void)
 
 static rt_err_t gicv3_irq_init(struct rt_pic *pic)
 {
-    gicv3_redist_init();
+    rt_err_t err = gicv3_redist_init();
+
+    if (err != RT_EOK)
+    {
+        return err;
+    }
+
     gicv3_cpu_init();
 
     return RT_EOK;
@@ -477,6 +567,18 @@ static void gicv3_irq_unmask(struct rt_pic_irq *pirq)
     int hwirq = pirq->hwirq;
 
     gicv3_hwirq_poke(hwirq, GICD_ISENABLER);
+}
+
+static void gicv3_complete_hwirq(int hwirq)
+{
+    write_gicreg(ICC_EOIR1_SYS, hwirq);
+    rt_hw_isb();
+
+    if (_gicv3_eoi_mode_ns && hwirq < 8192 && !_gicv3_arm64_2941627_erratum)
+    {
+        write_gicreg(ICC_DIR_SYS, hwirq);
+        rt_hw_isb();
+    }
 }
 
 static void gicv3_irq_eoi(struct rt_pic_irq *pirq)
@@ -694,23 +796,75 @@ static rt_err_t gicv3_irq_get_state(struct rt_pic *pic, int hwirq, int type, rt_
     return err;
 }
 
+static int gicv3_hwirq_to_index(const struct gicv3 *gic, int hwirq)
+{
+    rt_size_t spi_ppi_nr = 0;
+    int irq_index = -1;
+
+    if (gic->line_nr > GIC_SGI_NR)
+    {
+        spi_ppi_nr = gic->line_nr - GIC_SGI_NR;
+    }
+
+    switch (gicv3_hwirq_type(hwirq))
+    {
+    case PPI_TYPE:
+    case SPI_TYPE:
+        if (hwirq >= GIC_SGI_NR && (rt_size_t)hwirq < gic->line_nr)
+        {
+            irq_index = hwirq - GIC_SGI_NR;
+        }
+        break;
+
+    case EPPI_TYPE:
+        if (gic->eppi_nr > 0 && (rt_size_t)(hwirq - GIC_EPPI_BASE_INTID) < gic->eppi_nr)
+        {
+            irq_index = (int)spi_ppi_nr + (hwirq - GIC_EPPI_BASE_INTID);
+        }
+        break;
+
+    case ESPI_TYPE:
+        if (gic->espi_nr > 0 && (rt_size_t)(hwirq - GIC_ESPI_BASE_INTID) < gic->espi_nr)
+        {
+            irq_index = (int)(spi_ppi_nr + gic->eppi_nr) + (hwirq - GIC_ESPI_BASE_INTID);
+        }
+        break;
+
+    case LPI_TYPE:
+#ifdef RT_PIC_ARM_GIC_V3_ITS
+        if (gic->lpi_nr > 0 && hwirq >= 8192 && (rt_size_t)(hwirq - 8192) < gic->lpi_nr)
+        {
+            irq_index = (int)(spi_ppi_nr + gic->eppi_nr + gic->espi_nr) + (hwirq - 8192);
+        }
+#endif
+        break;
+
+    default:
+        break;
+    }
+
+    if (irq_index < 0 || (rt_size_t)irq_index >= gic->parent.irq_nr)
+    {
+        return -1;
+    }
+
+    return irq_index;
+}
+
 static int gicv3_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
 {
     struct rt_pic_irq *pirq;
-    int irq, hwirq_type, irq_index;
+    int irq, irq_index;
 
-    hwirq_type = gicv3_hwirq_type(hwirq);
-    if (hwirq_type != LPI_TYPE)
+    irq_index = gicv3_hwirq_to_index(&_gic, hwirq);
+    if (irq_index < 0)
     {
-        irq_index = hwirq - GIC_SGI_NR;
+        return -1;
     }
-    else
-    {
-        irq_index = _gic.irq_nr - _gic.lpi_nr + hwirq - 8192;
-    }
+
     pirq = rt_pic_find_irq(pic, irq_index);
 
-    if (pirq && hwirq >= GIC_SGI_NR)
+    if (pirq)
     {
         pirq->mode = mode;
         pirq->priority = GICD_INT_DEF_PRI;
@@ -718,6 +872,7 @@ static int gicv3_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
         switch (gicv3_hwirq_type(hwirq))
         {
         case PPI_TYPE:
+        case EPPI_TYPE:
             gic_fill_ppi_affinity(pirq->affinity);
             break;
         case SPI_TYPE:
@@ -833,21 +988,28 @@ static rt_bool_t gicv3_handler(void *data)
             rt_hw_rmb();
 
             pirq = rt_pic_find_ipi(&gic->parent, hwirq);
+            if (!pirq || pirq->pic != &gic->parent || pirq->hwirq != hwirq)
+            {
+                gicv3_complete_hwirq(hwirq);
+                return RT_FALSE;
+            }
         }
         else
         {
-            int irq_index;
+            int irq_index = gicv3_hwirq_to_index(gic, hwirq);
 
-            if (hwirq < 8192)
+            if (irq_index < 0)
             {
-                irq_index = hwirq - GIC_SGI_NR;
-            }
-            else
-            {
-                irq_index = gic->irq_nr - gic->lpi_nr + hwirq - 8192;
+                gicv3_complete_hwirq(hwirq);
+                return RT_FALSE;
             }
 
             pirq = rt_pic_find_irq(&gic->parent, irq_index);
+            if (!pirq || pirq->pic != &gic->parent || pirq->hwirq != hwirq)
+            {
+                gicv3_complete_hwirq(hwirq);
+                return RT_FALSE;
+            }
         }
 
         gicv3_irq_ack(pirq);
