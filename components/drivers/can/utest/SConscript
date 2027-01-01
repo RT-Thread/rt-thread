@@ -6,7 +6,10 @@ src     = []
 CPPPATH = [cwd, cwd + '/../../include']
 
 if GetDepend(['RT_UTEST_CAN']):
-    src += Glob('*.c')
+    src += ['can_send_recv_tc.c']
+
+if GetDepend(['RT_UTEST_CAN_VIRT_DEV']):
+    src += ['can_virt_dev.c']
 
 group = DefineGroup('utestcases', src, depend = ['RT_USING_UTESTCASES', 'RT_USING_CAN'], CPPPATH = CPPPATH)
 
