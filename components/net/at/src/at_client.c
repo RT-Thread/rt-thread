@@ -37,6 +37,7 @@
 #define at_client_deInit_event      (1 << 2)
 #define at_client_deInit_over_event (1 << 3)
 
+static rt_slist_t g_at_initializing = RT_SLIST_OBJECT_INIT(g_at_initializing);
 static rt_slist_t g_at_client_list = RT_SLIST_OBJECT_INIT(g_at_client_list);
 
 extern rt_size_t at_utils_send(rt_device_t dev,
@@ -952,6 +953,21 @@ static int at_client_para_init(at_client_t client)
     unsigned int at_client_num = rt_slist_len(&g_at_client_list);
     rt_hw_interrupt_enable(level);
 
+    rt_snprintf(name, RT_NAME_MAX, "%s%d", AT_CLIENT_LOCK_NAME, at_client_num);
+    result = rt_mutex_init(&client->lock, name, RT_IPC_FLAG_PRIO);
+    if (result != RT_EOK)
+    {
+        return result;
+    }
+
+    rt_snprintf(name, RT_NAME_MAX, "%s%d", AT_CLIENT_EVENT_NAME, at_client_num);
+    result = rt_event_init(&client->event, name, RT_IPC_FLAG_FIFO);
+    if (result != RT_EOK)
+    {
+        rt_mutex_detach(&client->lock);
+        return result;
+    }
+
     rt_snprintf(name, RT_NAME_MAX, "%s%d", AT_CLIENT_THREAD_NAME, at_client_num);
     client->parser = rt_thread_create(name,
                                       (void (*)(void *parameter))client_parser,
@@ -961,18 +977,12 @@ static int at_client_para_init(at_client_t client)
                                       5);
     if (client->parser == RT_NULL)
     {
-        result = -RT_ENOMEM;
-        goto __exit;
+        rt_event_detach(&client->event);
+        rt_mutex_detach(&client->lock);
+        return -RT_ENOMEM;
     }
 
-    rt_snprintf(name, RT_NAME_MAX, "%s%d", AT_CLIENT_LOCK_NAME, at_client_num);
-    rt_mutex_init(&client->lock, name, RT_IPC_FLAG_PRIO);
-
-    rt_snprintf(name, RT_NAME_MAX, "%s%d", AT_CLIENT_EVENT_NAME, at_client_num);
-    rt_event_init(&client->event, name, RT_IPC_FLAG_FIFO);
-
-__exit:
-    return result;
+    return RT_EOK;
 }
 
 /**
@@ -991,10 +1001,19 @@ int at_client_init(const char *dev_name, rt_size_t recv_bufsz, rt_size_t send_bu
     int         result      = RT_EOK;
     rt_err_t    open_result = RT_EOK;
     at_client_t client      = RT_NULL;
+    rt_base_t level;
+    rt_slist_t *node;
 
     RT_ASSERT(dev_name);
     RT_ASSERT(recv_bufsz > 0);
     RT_ASSERT(send_bufsz > 0);
+
+    if (!dev_name || !recv_bufsz || !send_bufsz ||
+        recv_bufsz > RT_SIZE_MAX - sizeof(*client) ||
+        send_bufsz > RT_SIZE_MAX - sizeof(*client) - recv_bufsz)
+    {
+        return -RT_EINVAL;
+    }
 
     if (at_client_get(dev_name) != RT_NULL)
     {
@@ -1026,7 +1045,32 @@ int at_client_init(const char *dev_name, rt_size_t recv_bufsz, rt_size_t send_bu
     client->device = rt_device_find(dev_name);
     if (client->device)
     {
-        RT_ASSERT(client->device->type == RT_Device_Class_Char);
+        if (client->device->type != RT_Device_Class_Char)
+        {
+            result = -RT_EINVAL;
+            goto __exit;
+        }
+
+        /* Reserve the device without exposing a partially initialized client. */
+        level = rt_hw_interrupt_disable();
+        if (at_client_get(dev_name) != RT_NULL)
+        {
+            rt_hw_interrupt_enable(level);
+            result = -RT_EBUSY;
+            goto __exit;
+        }
+        rt_slist_for_each(node, &g_at_initializing)
+        {
+            if (rt_slist_entry(node, struct at_client, list)->device == client->device)
+            {
+                rt_hw_interrupt_enable(level);
+                result = -RT_EBUSY;
+                goto __exit;
+            }
+        }
+        rt_slist_insert(&g_at_initializing, &client->list);
+        rt_hw_interrupt_enable(level);
+
 #ifndef RT_USING_SERIAL_V2
         /* using DMA mode first */
         open_result = rt_device_open(client->device, RT_DEVICE_OFLAG_RDWR | RT_DEVICE_FLAG_DMA_RX);
@@ -1035,12 +1079,27 @@ int at_client_init(const char *dev_name, rt_size_t recv_bufsz, rt_size_t send_bu
         {
             open_result = rt_device_open(client->device, RT_DEVICE_OFLAG_RDWR | RT_DEVICE_FLAG_INT_RX);
         }
-        RT_ASSERT(open_result == RT_EOK);
 #else
         open_result = rt_device_open(client->device, RT_DEVICE_OFLAG_RDWR | RT_DEVICE_FLAG_RX_BLOCKING | RT_DEVICE_FLAG_TX_BLOCKING);
-        RT_ASSERT(open_result == RT_EOK);
+#endif
+        if (open_result != RT_EOK)
+        {
+            /* The device core also takes a reference for an unimplemented open. */
+            if (open_result == -RT_ENOSYS && (client->device->flag & RT_DEVICE_FLAG_ACTIVATED))
+            {
+                rt_device_close(client->device);
+            }
+            result = open_result;
+            goto __exit;
+        }
+#ifdef RT_USING_SERIAL_V2
         rt_int32_t rx_timeout = RT_WAITING_NO;
-        rt_device_control(client->device, RT_SERIAL_CTRL_SET_RX_TIMEOUT, (void *)&rx_timeout);
+        result = rt_device_control(client->device, RT_SERIAL_CTRL_SET_RX_TIMEOUT, &rx_timeout);
+        if (result != RT_EOK)
+        {
+            rt_device_close(client->device);
+            goto __exit;
+        }
 #endif
     }
     else
@@ -1052,27 +1111,32 @@ int at_client_init(const char *dev_name, rt_size_t recv_bufsz, rt_size_t send_bu
 __exit:
     if (result == RT_EOK)
     {
+        level = rt_hw_interrupt_disable();
+        rt_slist_remove(&g_at_initializing, &client->list);
         rt_slist_init(&client->list);
-        rt_base_t level = rt_hw_interrupt_disable();
+        rt_device_set_rx_indicate(client->device, at_client_rx_ind);
+        client->status = AT_STATUS_INITIALIZED;
         rt_slist_append(&g_at_client_list, &client->list);
         rt_hw_interrupt_enable(level);
 
-        rt_device_set_rx_indicate(client->device, at_client_rx_ind);
-
-        client->status = AT_STATUS_INITIALIZED;
         rt_thread_startup(client->parser);
 
         LOG_I("AT client(V%s) on device %s initialize success.", AT_SW_VERSION, dev_name);
     }
     else
     {
-        if (RT_NULL != client->parser)
+        if (client != RT_NULL)
         {
-            rt_thread_delete(client->parser);
-        }
-
-        if (RT_NULL != client)
-        {
+            /* A created parser means both IPC objects were initialized. */
+            if (client->parser != RT_NULL)
+            {
+                level = rt_hw_interrupt_disable();
+                rt_slist_remove(&g_at_initializing, &client->list);
+                rt_hw_interrupt_enable(level);
+                rt_thread_delete(client->parser);
+                rt_event_detach(&client->event);
+                rt_mutex_detach(&client->lock);
+            }
             rt_free(client);
         }
         LOG_E("AT client(V%s) on device %s initialize failed(%d).", AT_SW_VERSION, dev_name, result);
@@ -1096,6 +1160,10 @@ int at_client_deInit(const char *dev_name)
 
     rt_base_t level = rt_hw_interrupt_disable();
     rt_slist_remove(&g_at_client_list, &client->list);
+    if (client->device->rx_indicate == at_client_rx_ind)
+    {
+        rt_device_set_rx_indicate(client->device, RT_NULL);
+    }
     rt_hw_interrupt_enable(level);
 
     rt_event_send(&client->event, at_client_deInit_event);
