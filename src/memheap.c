@@ -984,9 +984,9 @@ static int memheaptrace(int argc, char *argv[])
         rt_kprintf("\nmemory heap address:\n");
         rt_kprintf("name    : %s\n", mh->parent.name);
         rt_kprintf("heap_ptr: 0x%p\n", mh->start_addr);
-        rt_kprintf("free    : 0x%08x\n", mh->available_size);
-        rt_kprintf("max_used: 0x%08x\n", mh->max_used_size);
-        rt_kprintf("size    : 0x%08x\n", mh->pool_size);
+        rt_kprintf("free    : 0x%08lx\n", (unsigned long)mh->available_size);
+        rt_kprintf("max_used: 0x%08lx\n", (unsigned long)mh->max_used_size);
+        rt_kprintf("size    : 0x%08lx\n", (unsigned long)mh->pool_size);
         rt_kprintf("\n--memory used information --\n");
         /* memheap item */
         for (header_ptr = mh->block_list;
