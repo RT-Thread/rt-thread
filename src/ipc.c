@@ -87,6 +87,255 @@ rt_inline rt_err_t _ipc_object_init(struct rt_ipc_object *ipc)
     return RT_EOK;
 }
 
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+static void _ipc_lifetime_init(struct rt_ipc_lifetime *lifetime)
+{
+    rt_atomic_store(&lifetime->ref_count, 1);
+    lifetime->deleting = RT_FALSE;
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    rt_atomic_store(&lifetime->irq_users, 0);
+#endif
+}
+
+#ifdef RT_USING_HEAP
+static void _ipc_object_destroy(struct rt_ipc_object *ipc)
+{
+    switch (ipc->parent.type)
+    {
+#ifdef RT_USING_MAILBOX
+    case RT_Object_Class_MailBox:
+        RT_KERNEL_FREE(((rt_mailbox_t)ipc)->msg_pool);
+        break;
+#endif
+#ifdef RT_USING_MESSAGEQUEUE
+    case RT_Object_Class_MessageQueue:
+        RT_KERNEL_FREE(((rt_mq_t)ipc)->msg_pool);
+        break;
+#endif
+    default:
+        break;
+    }
+
+    rt_object_delete(&(ipc->parent));
+}
+#endif /* RT_USING_HEAP */
+
+static void _ipc_object_put(struct rt_ipc_object *ipc, struct rt_ipc_lifetime *lifetime)
+{
+#ifdef RT_USING_HEAP
+    if (rt_atomic_sub(&lifetime->ref_count, 1) == 1)
+    {
+        _ipc_object_destroy(ipc);
+    }
+#else
+    RT_UNUSED(ipc);
+    rt_atomic_sub(&lifetime->ref_count, 1);
+#endif
+}
+
+static void _ipc_object_leave(struct rt_ipc_object *ipc, struct rt_ipc_lifetime *lifetime)
+{
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    if (rt_interrupt_get_nest() != 0)
+    {
+        /* The delete caller holds its reference until IRQ users have left. */
+        rt_atomic_sub(&lifetime->ref_count, 1);
+        rt_atomic_sub(&lifetime->irq_users, 1);
+        return;
+    }
+#endif
+    _ipc_object_put(ipc, lifetime);
+}
+
+#ifdef RT_USING_HEAP
+static void _ipc_object_drop_owner(struct rt_ipc_object *ipc, struct rt_ipc_lifetime *lifetime)
+{
+#ifdef RT_USING_SMP
+    /* Admission is closed. Let active handlers on other CPUs leave before
+     * dropping the owner reference so an IRQ cannot run the heap destructor.
+     */
+    while (rt_atomic_load(&lifetime->irq_users) != 0)
+    {
+        rt_thread_yield();
+    }
+#endif
+    _ipc_object_put(ipc, lifetime);
+}
+#endif
+
+struct _ipc_thread_guard
+{
+    rt_list_t list;
+    rt_thread_t thread;
+    struct rt_ipc_object *ipc;
+    struct rt_ipc_lifetime *lifetime;
+    rt_thread_cleanup_t prev_cleanup;
+    rt_bool_t registered;
+};
+
+static rt_list_t _ipc_thread_guard_list = RT_LIST_OBJECT_INIT(_ipc_thread_guard_list);
+static struct rt_spinlock _ipc_thread_guard_lock = RT_SPINLOCK_INIT;
+
+static void _ipc_thread_cleanup(struct rt_thread *tid)
+{
+    rt_list_t *node;
+    rt_list_t *next;
+    struct rt_ipc_object *ipc = RT_NULL;
+    struct rt_ipc_lifetime *lifetime = RT_NULL;
+    rt_thread_cleanup_t prev_cleanup = RT_NULL;
+    rt_base_t level;
+
+    level = rt_spin_lock_irqsave(&_ipc_thread_guard_lock);
+    rt_list_for_each_safe(node, next, &_ipc_thread_guard_list)
+    {
+        struct _ipc_thread_guard *guard = rt_list_entry(node, struct _ipc_thread_guard, list);
+
+        if (guard->thread == tid && guard->registered)
+        {
+            guard->registered = RT_FALSE;
+            ipc = guard->ipc;
+            lifetime = guard->lifetime;
+            guard->ipc = RT_NULL;
+            prev_cleanup = guard->prev_cleanup;
+            rt_list_remove(&guard->list);
+            if (tid->cleanup == _ipc_thread_cleanup)
+            {
+                tid->cleanup = prev_cleanup;
+            }
+            break;
+        }
+    }
+    rt_spin_unlock_irqrestore(&_ipc_thread_guard_lock, level);
+
+    if (ipc != RT_NULL)
+    {
+        _ipc_object_leave(ipc, lifetime);
+    }
+    if (prev_cleanup != RT_NULL)
+    {
+        prev_cleanup(tid);
+    }
+}
+
+/* The caller must synchronize handle publication/withdrawal with deletion.
+ * The object lock orders admission and cleanup publication against delete.
+ */
+static rt_bool_t _ipc_thread_guard_begin(struct _ipc_thread_guard *guard,
+                                         struct rt_ipc_object *ipc,
+                                         struct rt_ipc_lifetime *lifetime,
+                                         struct rt_spinlock *lock)
+{
+    rt_thread_t self = rt_thread_self();
+    rt_base_t level;
+    rt_base_t object_level;
+
+    rt_list_init(&guard->list);
+    guard->thread = self;
+    guard->ipc = ipc;
+    guard->lifetime = lifetime;
+    guard->prev_cleanup = RT_NULL;
+    guard->registered = RT_FALSE;
+
+    /* Keep admission and cleanup publication in one IRQ-disabled interval. */
+    object_level = rt_spin_lock_irqsave(lock);
+    if (lifetime->deleting)
+    {
+        guard->ipc = RT_NULL;
+        rt_spin_unlock_irqrestore(lock, object_level);
+        return RT_FALSE;
+    }
+    rt_atomic_add(&lifetime->ref_count, 1);
+#if defined(RT_USING_HEAP) && defined(RT_USING_SMP)
+    if (rt_interrupt_get_nest() != 0)
+    {
+        rt_atomic_add(&lifetime->irq_users, 1);
+    }
+#endif
+
+    if (self == RT_NULL || rt_interrupt_get_nest() != 0)
+    {
+        rt_spin_unlock_irqrestore(lock, object_level);
+        return RT_TRUE;
+    }
+
+    level = rt_spin_lock_irqsave(&_ipc_thread_guard_lock);
+    guard->prev_cleanup = self->cleanup;
+    rt_list_insert_after(&_ipc_thread_guard_list, &guard->list);
+    self->cleanup = _ipc_thread_cleanup;
+    guard->registered = RT_TRUE;
+    rt_spin_unlock_irqrestore(&_ipc_thread_guard_lock, level);
+    rt_spin_unlock_irqrestore(lock, object_level);
+    return RT_TRUE;
+}
+
+static void _ipc_thread_guard_end(struct _ipc_thread_guard *guard)
+{
+    rt_thread_t self = rt_thread_self();
+    struct rt_ipc_object *ipc = RT_NULL;
+    struct rt_ipc_lifetime *lifetime = RT_NULL;
+    rt_base_t level;
+    rt_bool_t destroy = RT_FALSE;
+
+    if (!guard->registered)
+    {
+        if (guard->ipc != RT_NULL)
+        {
+            _ipc_object_leave(guard->ipc, guard->lifetime);
+            guard->ipc = RT_NULL;
+        }
+        return;
+    }
+
+    level = rt_spin_lock_irqsave(&_ipc_thread_guard_lock);
+    if (guard->registered)
+    {
+        guard->registered = RT_FALSE;
+        ipc = guard->ipc;
+        lifetime = guard->lifetime;
+        guard->ipc = RT_NULL;
+        rt_list_remove(&guard->list);
+        if (self != RT_NULL && self->cleanup == _ipc_thread_cleanup)
+        {
+            self->cleanup = guard->prev_cleanup;
+        }
+    }
+    if (ipc != RT_NULL)
+    {
+        destroy = rt_atomic_sub(&lifetime->ref_count, 1) == 1;
+    }
+    rt_spin_unlock_irqrestore(&_ipc_thread_guard_lock, level);
+
+#ifdef RT_USING_HEAP
+    /* Heap teardown can take a mutex; never run it under the guard lock. */
+    if (destroy)
+    {
+        _ipc_object_destroy(ipc);
+    }
+#else
+    RT_UNUSED(destroy);
+#endif
+}
+
+#define _IPC_OBJECT_ENTER(ipc)                                            \
+    struct _ipc_thread_guard _ipc_guard;                                  \
+    do                                                                    \
+    {                                                                     \
+        RT_ASSERT((ipc) != RT_NULL);                                      \
+        if (!_ipc_thread_guard_begin(&_ipc_guard, &(ipc)->parent,         \
+                                     &(ipc)->lifetime, &(ipc)->spinlock)) \
+        {                                                                 \
+            return -RT_EINVAL;                                            \
+        }                                                                 \
+    } while (0)
+
+#define _IPC_OBJECT_EXIT(ipc)               \
+    do                                      \
+    {                                       \
+        RT_UNUSED(ipc);                     \
+        _ipc_thread_guard_end(&_ipc_guard); \
+    } while (0)
+#endif /* RT_USING_MAILBOX || RT_USING_MESSAGEQUEUE */
+
 /**
  * @brief   Dequeue a thread from suspended list and set it to ready. The 2 are
  *          taken as an atomic operation, so if a thread is returned, it's
@@ -2399,6 +2648,7 @@ rt_err_t rt_mb_init(rt_mailbox_t mb,
 
     /* initialize ipc object */
     _ipc_object_init(&(mb->parent));
+    _ipc_lifetime_init(&mb->lifetime);
 
     /* initialize mailbox */
     mb->msg_pool = (rt_ubase_t *)msgpool;
@@ -2508,6 +2758,7 @@ rt_mailbox_t rt_mb_create(const char *name, rt_size_t size, rt_uint8_t flag)
 
     /* initialize ipc object */
     _ipc_object_init(&(mb->parent));
+    _ipc_lifetime_init(&mb->lifetime);
 
     /* initialize mailbox */
     mb->size = (rt_uint16_t)size;
@@ -2545,19 +2796,32 @@ RTM_EXPORT(rt_mb_create);
  * @return   Return the operation status. When the return value is RT_EOK, the operation is successful.
  *           If the return value is any other values, it means that the mailbox detach failed.
  *
+ * @note     Synchronize withdrawal of the handle with callers entering the API.
+ *           The delete operation wakes waiters and protects admitted operations until they leave.
+ *
  * @warning  This function can only delete mailbox created by the rt_mb_create() function.
  *           If the mailbox is initialized by the rt_mb_init() function, you MUST NOT USE this function to delete it,
  *           ONLY USE the rt_mb_detach() function to complete the detachment.
  */
 rt_err_t rt_mb_delete(rt_mailbox_t mb)
 {
+    rt_base_t level;
+
     /* parameter check */
     RT_ASSERT(mb != RT_NULL);
     RT_ASSERT(rt_object_get_type(&mb->parent.parent) == RT_Object_Class_MailBox);
     RT_ASSERT(rt_object_is_systemobject(&mb->parent.parent) == RT_FALSE);
 
     RT_DEBUG_NOT_IN_INTERRUPT;
-    rt_spin_lock(&(mb->spinlock));
+
+    level = rt_spin_lock_irqsave(&(mb->spinlock));
+    if (mb->lifetime.deleting)
+    {
+        rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+        return -RT_EINVAL;
+    }
+
+    mb->lifetime.deleting = RT_TRUE;
 
     /* resume all suspended thread */
     rt_susp_list_resume_all(&(mb->parent.suspend_thread), RT_ERROR);
@@ -2565,13 +2829,11 @@ rt_err_t rt_mb_delete(rt_mailbox_t mb)
     /* also resume all mailbox private suspended thread */
     rt_susp_list_resume_all(&(mb->suspend_sender_thread), RT_ERROR);
 
-    rt_spin_unlock(&(mb->spinlock));
+    rt_spin_unlock_irqrestore(&(mb->spinlock), level);
 
-    /* free mailbox pool */
-    RT_KERNEL_FREE(mb->msg_pool);
-
-    /* delete mailbox object */
-    rt_object_delete(&(mb->parent.parent));
+    /* Drop the owner reference.  In-flight operations keep the object and
+     * its message pool alive until they have left the mailbox API. */
+    _ipc_object_drop_owner(&mb->parent, &mb->lifetime);
 
     return RT_EOK;
 }
@@ -2627,6 +2889,11 @@ static rt_err_t _rt_mb_send_wait(rt_mailbox_t mb,
 
     /* disable interrupt */
     level = rt_spin_lock_irqsave(&(mb->spinlock));
+    if (mb->lifetime.deleting)
+    {
+        rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+        return -RT_ERROR;
+    }
 
     /* for non-blocking call */
     if (mb->entry == mb->size && timeout == 0)
@@ -2688,6 +2955,11 @@ static rt_err_t _rt_mb_send_wait(rt_mailbox_t mb,
         }
 
         level = rt_spin_lock_irqsave(&(mb->spinlock));
+        if (mb->lifetime.deleting)
+        {
+            rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+            return -RT_ERROR;
+        }
 
         /* if it's not waiting forever and then re-calculate timeout tick */
         if (timeout > 0)
@@ -2737,11 +3009,25 @@ static rt_err_t _rt_mb_send_wait(rt_mailbox_t mb,
     return RT_EOK;
 }
 
+static rt_err_t _mb_send_wait_checked(rt_mailbox_t mb,
+                                      rt_ubase_t value,
+                                      rt_int32_t timeout,
+                                      int suspend_flag)
+{
+    rt_err_t ret;
+
+    _IPC_OBJECT_ENTER(mb);
+    ret = _rt_mb_send_wait(mb, value, timeout, suspend_flag);
+    _IPC_OBJECT_EXIT(mb);
+
+    return ret;
+}
+
 rt_err_t rt_mb_send_wait(rt_mailbox_t mb,
                          rt_ubase_t value,
                          rt_int32_t timeout)
 {
-    return _rt_mb_send_wait(mb, value, timeout, RT_UNINTERRUPTIBLE);
+    return _mb_send_wait_checked(mb, value, timeout, RT_UNINTERRUPTIBLE);
 }
 RTM_EXPORT(rt_mb_send_wait);
 
@@ -2749,7 +3035,7 @@ rt_err_t rt_mb_send_wait_interruptible(rt_mailbox_t mb,
                                        rt_ubase_t value,
                                        rt_int32_t timeout)
 {
-    return _rt_mb_send_wait(mb, value, timeout, RT_INTERRUPTIBLE);
+    return _mb_send_wait_checked(mb, value, timeout, RT_INTERRUPTIBLE);
 }
 RTM_EXPORT(rt_mb_send_wait_interruptible);
 
@@ -2757,7 +3043,7 @@ rt_err_t rt_mb_send_wait_killable(rt_mailbox_t mb,
                                   rt_ubase_t value,
                                   rt_int32_t timeout)
 {
-    return _rt_mb_send_wait(mb, value, timeout, RT_KILLABLE);
+    return _mb_send_wait_checked(mb, value, timeout, RT_KILLABLE);
 }
 RTM_EXPORT(rt_mb_send_wait_killable);
 /**
@@ -2811,7 +3097,7 @@ RTM_EXPORT(rt_mb_send_killable);
  * @return   Return the operation status. When the return value is RT_EOK, the operation is successful.
  *           If the return value is any other values, it means that the mailbox detach failed.
  */
-rt_err_t rt_mb_urgent(rt_mailbox_t mb, rt_ubase_t value)
+static rt_err_t _rt_mb_urgent(rt_mailbox_t mb, rt_ubase_t value)
 {
     rt_base_t level;
 
@@ -2822,6 +3108,11 @@ rt_err_t rt_mb_urgent(rt_mailbox_t mb, rt_ubase_t value)
     RT_OBJECT_HOOK_CALL(rt_object_put_hook, (&(mb->parent.parent)));
 
     level = rt_spin_lock_irqsave(&(mb->spinlock));
+    if (mb->lifetime.deleting)
+    {
+        rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+        return -RT_ERROR;
+    }
 
     if (mb->entry == mb->size)
     {
@@ -2859,6 +3150,17 @@ rt_err_t rt_mb_urgent(rt_mailbox_t mb, rt_ubase_t value)
     rt_spin_unlock_irqrestore(&(mb->spinlock), level);
 
     return RT_EOK;
+}
+
+rt_err_t rt_mb_urgent(rt_mailbox_t mb, rt_ubase_t value)
+{
+    rt_err_t ret;
+
+    _IPC_OBJECT_ENTER(mb);
+    ret = _rt_mb_urgent(mb, value);
+    _IPC_OBJECT_EXIT(mb);
+
+    return ret;
 }
 RTM_EXPORT(rt_mb_urgent);
 
@@ -2909,6 +3211,11 @@ static rt_err_t _rt_mb_recv(rt_mailbox_t mb, rt_ubase_t *value, rt_int32_t timeo
     RT_OBJECT_HOOK_CALL(rt_object_trytake_hook, (&(mb->parent.parent)));
 
     level = rt_spin_lock_irqsave(&(mb->spinlock));
+    if (mb->lifetime.deleting)
+    {
+        rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+        return -RT_ERROR;
+    }
 
     /* for non-blocking call */
     if (mb->entry == 0 && timeout == 0)
@@ -2972,6 +3279,11 @@ static rt_err_t _rt_mb_recv(rt_mailbox_t mb, rt_ubase_t *value, rt_int32_t timeo
             return thread->error;
         }
         level = rt_spin_lock_irqsave(&(mb->spinlock));
+        if (mb->lifetime.deleting)
+        {
+            rt_spin_unlock_irqrestore(&(mb->spinlock), level);
+            return -RT_ERROR;
+        }
 
         /* if it's not waiting forever and then re-calculate timeout tick */
         if (timeout > 0)
@@ -3021,39 +3333,37 @@ static rt_err_t _rt_mb_recv(rt_mailbox_t mb, rt_ubase_t *value, rt_int32_t timeo
     return RT_EOK;
 }
 
+static rt_err_t _mb_recv_checked(rt_mailbox_t mb, rt_ubase_t *value,
+                                 rt_int32_t timeout, int suspend_flag)
+{
+    rt_err_t ret;
+
+    _IPC_OBJECT_ENTER(mb);
+    ret = _rt_mb_recv(mb, value, timeout, suspend_flag);
+    _IPC_OBJECT_EXIT(mb);
+
+    return ret;
+}
+
 rt_err_t rt_mb_recv(rt_mailbox_t mb, rt_ubase_t *value, rt_int32_t timeout)
 {
-    return _rt_mb_recv(mb, value, timeout, RT_UNINTERRUPTIBLE);
+    return _mb_recv_checked(mb, value, timeout, RT_UNINTERRUPTIBLE);
 }
 RTM_EXPORT(rt_mb_recv);
 
 rt_err_t rt_mb_recv_interruptible(rt_mailbox_t mb, rt_ubase_t *value, rt_int32_t timeout)
 {
-    return _rt_mb_recv(mb, value, timeout, RT_INTERRUPTIBLE);
+    return _mb_recv_checked(mb, value, timeout, RT_INTERRUPTIBLE);
 }
 RTM_EXPORT(rt_mb_recv_interruptible);
 
 rt_err_t rt_mb_recv_killable(rt_mailbox_t mb, rt_ubase_t *value, rt_int32_t timeout)
 {
-    return _rt_mb_recv(mb, value, timeout, RT_KILLABLE);
+    return _mb_recv_checked(mb, value, timeout, RT_KILLABLE);
 }
 RTM_EXPORT(rt_mb_recv_killable);
 
-/**
- * @brief    This function will set some extra attributions of a mailbox object.
- *
- * @note     Currently this function only supports the RT_IPC_CMD_RESET command to reset the mailbox.
- *
- * @param    mb is a pointer to a mailbox object.
- *
- * @param    cmd is a command used to configure some attributions of the mailbox.
- *
- * @param    arg is the argument of the function to execute the command.
- *
- * @return   Return the operation status. When the return value is RT_EOK, the operation is successful.
- *           If the return value is any other values, it means that this function failed to execute.
- */
-rt_err_t rt_mb_control(rt_mailbox_t mb, int cmd, void *arg)
+static rt_err_t _rt_mb_control(rt_mailbox_t mb, int cmd, void *arg)
 {
     rt_base_t level;
 
@@ -3066,6 +3376,11 @@ rt_err_t rt_mb_control(rt_mailbox_t mb, int cmd, void *arg)
     if (cmd == RT_IPC_CMD_RESET)
     {
         level = rt_spin_lock_irqsave(&(mb->spinlock));
+        if (mb->lifetime.deleting)
+        {
+            rt_spin_unlock_irqrestore(&mb->spinlock, level);
+            return -RT_ERROR;
+        }
 
         /* resume all waiting thread */
         rt_susp_list_resume_all(&(mb->parent.suspend_thread), RT_ERROR);
@@ -3085,6 +3400,30 @@ rt_err_t rt_mb_control(rt_mailbox_t mb, int cmd, void *arg)
     }
 
     return -RT_ERROR;
+}
+
+/**
+ * @brief    This function will set some extra attributions of a mailbox object.
+ *
+ * @note     Currently this function only supports the RT_IPC_CMD_RESET command to reset the mailbox.
+ *
+ * @param    mb is a pointer to a mailbox object.
+ *
+ * @param    cmd is a command used to configure some attributions of the mailbox.
+ *
+ * @param    arg is the argument of the function to execute the command.
+ *
+ * @return   Return the operation status. When the return value is RT_EOK, the operation is successful.
+ *           If the return value is any other values, it means that this function failed to execute.
+ */
+rt_err_t rt_mb_control(rt_mailbox_t mb, int cmd, void *arg)
+{
+    rt_err_t ret;
+
+    _IPC_OBJECT_ENTER(mb);
+    ret = _rt_mb_control(mb, cmd, arg);
+    _IPC_OBJECT_EXIT(mb);
+    return ret;
 }
 RTM_EXPORT(rt_mb_control);
 
@@ -3162,6 +3501,7 @@ rt_err_t rt_mq_init(rt_mq_t mq,
 
     /* initialize ipc object */
     _ipc_object_init(&(mq->parent));
+    _ipc_lifetime_init(&mq->lifetime);
 
     /* set message pool */
     mq->msg_pool = msgpool;
@@ -3301,6 +3641,7 @@ rt_mq_t rt_mq_create(const char *name,
 
     /* initialize ipc object */
     _ipc_object_init(&(mq->parent));
+    _ipc_lifetime_init(&mq->lifetime);
 
     /* initialize message queue */
 
@@ -3357,6 +3698,9 @@ RTM_EXPORT(rt_mq_create);
  * @return   Return the operation status. When the return value is RT_EOK, the operation is successful.
  *           If the return value is any other values, it means that the messagequeue detach failed.
  *
+ * @note     Synchronize withdrawal of the handle with callers entering the API.
+ *           The delete operation wakes waiters and protects admitted operations until they leave.
+ *
  * @warning  This function can ONLY delete a messagequeue initialized by the rt_mq_create() function.
  *           If the messagequeue is initialized by the rt_mq_init() function, you MUST NOT USE this function to delete it,
  *           ONLY USE the rt_mq_detach() function to complete the detachment.
@@ -3364,6 +3708,8 @@ RTM_EXPORT(rt_mq_create);
  */
 rt_err_t rt_mq_delete(rt_mq_t mq)
 {
+    rt_base_t level;
+
     /* parameter check */
     RT_ASSERT(mq != RT_NULL);
     RT_ASSERT(rt_object_get_type(&mq->parent.parent) == RT_Object_Class_MessageQueue);
@@ -3371,19 +3717,25 @@ rt_err_t rt_mq_delete(rt_mq_t mq)
 
     RT_DEBUG_NOT_IN_INTERRUPT;
 
-    rt_spin_lock(&(mq->spinlock));
+    level = rt_spin_lock_irqsave(&(mq->spinlock));
+    if (mq->lifetime.deleting)
+    {
+        rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+        return -RT_EINVAL;
+    }
+
+    mq->lifetime.deleting = RT_TRUE;
+
     /* resume all suspended thread */
     rt_susp_list_resume_all(&(mq->parent.suspend_thread), RT_ERROR);
     /* also resume all message queue private suspended thread */
     rt_susp_list_resume_all(&(mq->suspend_sender_thread), RT_ERROR);
 
-    rt_spin_unlock(&(mq->spinlock));
+    rt_spin_unlock_irqrestore(&(mq->spinlock), level);
 
-    /* free message queue pool */
-    RT_KERNEL_FREE(mq->msg_pool);
-
-    /* delete message queue object */
-    rt_object_delete(&(mq->parent.parent));
+    /* Drop the owner reference.  In-flight operations keep the object and
+     * its message pool alive until they have left the message queue API. */
+    _ipc_object_drop_owner(&mq->parent, &mq->lifetime);
 
     return RT_EOK;
 }
@@ -3461,6 +3813,11 @@ static rt_err_t _rt_mq_send_wait(rt_mq_t mq,
     RT_OBJECT_HOOK_CALL(rt_object_put_hook, (&(mq->parent.parent)));
 
     level = rt_spin_lock_irqsave(&(mq->spinlock));
+    if (mq->lifetime.deleting)
+    {
+        rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+        return -RT_ERROR;
+    }
 
     /* get a free list, there must be an empty item */
     msg = (struct rt_mq_message *)mq->msg_queue_free;
@@ -3524,6 +3881,11 @@ static rt_err_t _rt_mq_send_wait(rt_mq_t mq,
             return thread->error;
         }
         level = rt_spin_lock_irqsave(&(mq->spinlock));
+        if (mq->lifetime.deleting)
+        {
+            rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+            return -RT_ERROR;
+        }
 
         /* if it's not waiting forever and then re-calculate timeout tick */
         if (timeout > 0)
@@ -3552,6 +3914,14 @@ static rt_err_t _rt_mq_send_wait(rt_mq_t mq,
 
     /* disable interrupt */
     level = rt_spin_lock_irqsave(&(mq->spinlock));
+    if (mq->lifetime.deleting)
+    {
+        msg->next = (struct rt_mq_message *)mq->msg_queue_free;
+        mq->msg_queue_free = msg;
+        rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+        return -RT_ERROR;
+    }
+
 #ifdef RT_USING_MESSAGEQUEUE_PRIORITY
     msg->prio = prio;
     if (mq->msg_queue_head == RT_NULL)
@@ -3630,12 +4000,27 @@ static rt_err_t _rt_mq_send_wait(rt_mq_t mq,
     return RT_EOK;
 }
 
+static rt_err_t _mq_send_wait_checked(rt_mq_t mq,
+                                      const void *buffer,
+                                      rt_size_t size,
+                                      rt_int32_t timeout,
+                                      int suspend_flag)
+{
+    rt_err_t ret;
+
+    _IPC_OBJECT_ENTER(mq);
+    ret = _rt_mq_send_wait(mq, buffer, size, 0, timeout, suspend_flag);
+    _IPC_OBJECT_EXIT(mq);
+
+    return ret;
+}
+
 rt_err_t rt_mq_send_wait(rt_mq_t mq,
                          const void *buffer,
                          rt_size_t size,
                          rt_int32_t timeout)
 {
-    return _rt_mq_send_wait(mq, buffer, size, 0, timeout, RT_UNINTERRUPTIBLE);
+    return _mq_send_wait_checked(mq, buffer, size, timeout, RT_UNINTERRUPTIBLE);
 }
 RTM_EXPORT(rt_mq_send_wait);
 
@@ -3644,7 +4029,7 @@ rt_err_t rt_mq_send_wait_interruptible(rt_mq_t mq,
                                        rt_size_t size,
                                        rt_int32_t timeout)
 {
-    return _rt_mq_send_wait(mq, buffer, size, 0, timeout, RT_INTERRUPTIBLE);
+    return _mq_send_wait_checked(mq, buffer, size, timeout, RT_INTERRUPTIBLE);
 }
 RTM_EXPORT(rt_mq_send_wait_interruptible);
 
@@ -3653,7 +4038,7 @@ rt_err_t rt_mq_send_wait_killable(rt_mq_t mq,
                                   rt_size_t size,
                                   rt_int32_t timeout)
 {
-    return _rt_mq_send_wait(mq, buffer, size, 0, timeout, RT_KILLABLE);
+    return _mq_send_wait_checked(mq, buffer, size, timeout, RT_KILLABLE);
 }
 RTM_EXPORT(rt_mq_send_wait_killable);
 /**
@@ -3713,7 +4098,7 @@ RTM_EXPORT(rt_mq_send_killable);
  * @return   Return the operation status. When the return value is RT_EOK, the operation is successful.
  *           If the return value is any other values, it means that the mailbox detach failed.
  */
-rt_err_t rt_mq_urgent(rt_mq_t mq, const void *buffer, rt_size_t size)
+static rt_err_t _rt_mq_urgent(rt_mq_t mq, const void *buffer, rt_size_t size)
 {
     rt_base_t level;
     struct rt_mq_message *msg;
@@ -3733,6 +4118,11 @@ rt_err_t rt_mq_urgent(rt_mq_t mq, const void *buffer, rt_size_t size)
     RT_OBJECT_HOOK_CALL(rt_object_put_hook, (&(mq->parent.parent)));
 
     level = rt_spin_lock_irqsave(&(mq->spinlock));
+    if (mq->lifetime.deleting)
+    {
+        rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+        return -RT_ERROR;
+    }
 
     /* get a free list, there must be an empty item */
     msg = (struct rt_mq_message *)mq->msg_queue_free;
@@ -3754,6 +4144,13 @@ rt_err_t rt_mq_urgent(rt_mq_t mq, const void *buffer, rt_size_t size)
     rt_memcpy(GET_MESSAGEBYTE_ADDR(msg), buffer, size);
 
     level = rt_spin_lock_irqsave(&(mq->spinlock));
+    if (mq->lifetime.deleting)
+    {
+        msg->next = (struct rt_mq_message *)mq->msg_queue_free;
+        mq->msg_queue_free = msg;
+        rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+        return -RT_ERROR;
+    }
 
     /* link msg to the beginning of message queue */
     msg->next = (struct rt_mq_message *)mq->msg_queue_head;
@@ -3791,6 +4188,17 @@ rt_err_t rt_mq_urgent(rt_mq_t mq, const void *buffer, rt_size_t size)
     rt_spin_unlock_irqrestore(&(mq->spinlock), level);
 
     return RT_EOK;
+}
+
+rt_err_t rt_mq_urgent(rt_mq_t mq, const void *buffer, rt_size_t size)
+{
+    rt_err_t ret;
+
+    _IPC_OBJECT_ENTER(mq);
+    ret = _rt_mq_urgent(mq, buffer, size);
+    _IPC_OBJECT_EXIT(mq);
+
+    return ret;
 }
 RTM_EXPORT(rt_mq_urgent);
 
@@ -3856,6 +4264,11 @@ static rt_ssize_t _rt_mq_recv(rt_mq_t mq,
     RT_OBJECT_HOOK_CALL(rt_object_trytake_hook, (&(mq->parent.parent)));
 
     level = rt_spin_lock_irqsave(&(mq->spinlock));
+    if (mq->lifetime.deleting)
+    {
+        rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+        return -RT_ERROR;
+    }
 
     /* for non-blocking call */
     if (mq->entry == 0 && timeout == 0)
@@ -3921,6 +4334,11 @@ static rt_ssize_t _rt_mq_recv(rt_mq_t mq,
         }
 
         level = rt_spin_lock_irqsave(&(mq->spinlock));
+        if (mq->lifetime.deleting)
+        {
+            rt_spin_unlock_irqrestore(&(mq->spinlock), level);
+            return -RT_ERROR;
+        }
 
         /* if it's not waiting forever and then re-calculate timeout tick */
         if (timeout > 0)
@@ -3995,12 +4413,25 @@ static rt_ssize_t _rt_mq_recv(rt_mq_t mq,
     return len;
 }
 
+static rt_ssize_t _mq_recv_checked(rt_mq_t mq, void *buffer, rt_size_t size,
+                                   rt_int32_t *prio, rt_int32_t timeout,
+                                   int suspend_flag)
+{
+    rt_ssize_t ret;
+
+    _IPC_OBJECT_ENTER(mq);
+    ret = _rt_mq_recv(mq, buffer, size, prio, timeout, suspend_flag);
+    _IPC_OBJECT_EXIT(mq);
+
+    return ret;
+}
+
 rt_ssize_t rt_mq_recv(rt_mq_t mq,
                       void *buffer,
                       rt_size_t size,
                       rt_int32_t timeout)
 {
-    return _rt_mq_recv(mq, buffer, size, 0, timeout, RT_UNINTERRUPTIBLE);
+    return _mq_recv_checked(mq, buffer, size, RT_NULL, timeout, RT_UNINTERRUPTIBLE);
 }
 RTM_EXPORT(rt_mq_recv);
 
@@ -4009,7 +4440,7 @@ rt_ssize_t rt_mq_recv_interruptible(rt_mq_t mq,
                                     rt_size_t size,
                                     rt_int32_t timeout)
 {
-    return _rt_mq_recv(mq, buffer, size, 0, timeout, RT_INTERRUPTIBLE);
+    return _mq_recv_checked(mq, buffer, size, RT_NULL, timeout, RT_INTERRUPTIBLE);
 }
 RTM_EXPORT(rt_mq_recv_interruptible);
 
@@ -4018,9 +4449,22 @@ rt_ssize_t rt_mq_recv_killable(rt_mq_t mq,
                                rt_size_t size,
                                rt_int32_t timeout)
 {
-    return _rt_mq_recv(mq, buffer, size, 0, timeout, RT_KILLABLE);
+    return _mq_recv_checked(mq, buffer, size, RT_NULL, timeout, RT_KILLABLE);
 }
 #ifdef RT_USING_MESSAGEQUEUE_PRIORITY
+static rt_err_t _mq_send_wait_prio_checked(rt_mq_t mq, const void *buffer,
+                                           rt_size_t size, rt_int32_t prio,
+                                           rt_int32_t timeout, int suspend_flag)
+{
+    rt_err_t ret;
+
+    _IPC_OBJECT_ENTER(mq);
+    ret = _rt_mq_send_wait(mq, buffer, size, prio, timeout, suspend_flag);
+    _IPC_OBJECT_EXIT(mq);
+
+    return ret;
+}
+
 rt_err_t rt_mq_send_wait_prio(rt_mq_t mq,
                               const void *buffer,
                               rt_size_t size,
@@ -4028,7 +4472,7 @@ rt_err_t rt_mq_send_wait_prio(rt_mq_t mq,
                               rt_int32_t timeout,
                               int suspend_flag)
 {
-    return _rt_mq_send_wait(mq, buffer, size, prio, timeout, suspend_flag);
+    return _mq_send_wait_prio_checked(mq, buffer, size, prio, timeout, suspend_flag);
 }
 rt_ssize_t rt_mq_recv_prio(rt_mq_t mq,
                            void *buffer,
@@ -4037,25 +4481,11 @@ rt_ssize_t rt_mq_recv_prio(rt_mq_t mq,
                            rt_int32_t timeout,
                            int suspend_flag)
 {
-    return _rt_mq_recv(mq, buffer, size, prio, timeout, suspend_flag);
+    return _mq_recv_checked(mq, buffer, size, prio, timeout, suspend_flag);
 }
 #endif
 RTM_EXPORT(rt_mq_recv_killable);
-/**
- * @brief    This function will set some extra attributions of a messagequeue object.
- *
- * @note     Currently this function only supports the RT_IPC_CMD_RESET command to reset the messagequeue.
- *
- * @param    mq is a pointer to a messagequeue object.
- *
- * @param    cmd is a command used to configure some attributions of the messagequeue.
- *
- * @param    arg is the argument of the function to execute the command.
- *
- * @return   Return the operation status. When the return value is RT_EOK, the operation is successful.
- *           If the return value is any other values, it means that this function failed to execute.
- */
-rt_err_t rt_mq_control(rt_mq_t mq, int cmd, void *arg)
+static rt_err_t _rt_mq_control(rt_mq_t mq, int cmd, void *arg)
 {
     rt_base_t level;
     struct rt_mq_message *msg;
@@ -4069,6 +4499,11 @@ rt_err_t rt_mq_control(rt_mq_t mq, int cmd, void *arg)
     if (cmd == RT_IPC_CMD_RESET)
     {
         level = rt_spin_lock_irqsave(&(mq->spinlock));
+        if (mq->lifetime.deleting)
+        {
+            rt_spin_unlock_irqrestore(&mq->spinlock, level);
+            return -RT_ERROR;
+        }
 
         /* resume all waiting thread */
         rt_susp_list_resume_all(&mq->parent.suspend_thread, RT_ERROR);
@@ -4105,6 +4540,30 @@ rt_err_t rt_mq_control(rt_mq_t mq, int cmd, void *arg)
     }
 
     return -RT_ERROR;
+}
+
+/**
+ * @brief    This function will set some extra attributions of a messagequeue object.
+ *
+ * @note     Currently this function only supports the RT_IPC_CMD_RESET command to reset the messagequeue.
+ *
+ * @param    mq is a pointer to a messagequeue object.
+ *
+ * @param    cmd is a command used to configure some attributions of the messagequeue.
+ *
+ * @param    arg is the argument of the function to execute the command.
+ *
+ * @return   Return the operation status. When the return value is RT_EOK, the operation is successful.
+ *           If the return value is any other values, it means that this function failed to execute.
+ */
+rt_err_t rt_mq_control(rt_mq_t mq, int cmd, void *arg)
+{
+    rt_err_t ret;
+
+    _IPC_OBJECT_ENTER(mq);
+    ret = _rt_mq_control(mq, cmd, arg);
+    _IPC_OBJECT_EXIT(mq);
+    return ret;
 }
 RTM_EXPORT(rt_mq_control);
 
