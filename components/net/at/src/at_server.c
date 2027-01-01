@@ -376,15 +376,20 @@ static at_result_t at_cmd_process(at_cmd_t cmd, const char *cmd_args)
     return AT_RESULT_FAILE;
 }
 
-static at_cmd_t at_find_cmd(const char *cmd)
+static at_cmd_t at_find_cmd(const char *name, rt_size_t name_len)
 {
     rt_size_t i = 0;
 
     RT_ASSERT(cmd_table);
 
+    if (name_len >= AT_CMD_NAME_LEN)
+    {
+        return RT_NULL;
+    }
+
     for (i = 0; i < cmd_num; i++)
     {
-        if (!strcasecmp(cmd, cmd_table[i].name))
+        if (cmd_table[i].name[name_len] == '\0' && !strncasecmp(name, cmd_table[i].name, name_len))
         {
             return &cmd_table[i];
         }
@@ -392,28 +397,42 @@ static at_cmd_t at_find_cmd(const char *cmd)
     return RT_NULL;
 }
 
-static rt_err_t at_cmd_get_name(const char *cmd_buffer, char *cmd_name)
+static at_result_t at_cmd_dispatch(const char *cmd_buffer)
 {
-    rt_size_t cmd_name_len = 0, i = 0;
+    rt_size_t name_len = 0;
+    at_cmd_t cmd;
+    char delimiter;
 
-    RT_ASSERT(cmd_name);
-    RT_ASSERT(cmd_buffer);
-
-    for (i = 0; i < strlen(cmd_buffer) && i < AT_CMD_NAME_LEN; i++)
+    while (name_len <= AT_CMD_NAME_LEN && !strchr("?=\r\n", cmd_buffer[name_len]))
     {
-        if (*(cmd_buffer + i) == AT_CMD_QUESTION_MARK || *(cmd_buffer + i) == AT_CMD_EQUAL_MARK
-                || *(cmd_buffer + i) == AT_CMD_CR || *(cmd_buffer + i) == AT_CMD_LF
-                || (*(cmd_buffer + i) >= AT_CMD_CHAR_0 && *(cmd_buffer + i) <= AT_CMD_CHAR_9))
-        {
-            cmd_name_len = i;
-            rt_memcpy(cmd_name, cmd_buffer, cmd_name_len);
-            *(cmd_name + cmd_name_len) = '\0';
+        name_len++;
+    }
 
-            return RT_EOK;
+    if (name_len > AT_CMD_NAME_LEN)
+    {
+        return AT_RESULT_FAILE;
+    }
+
+    delimiter = cmd_buffer[name_len];
+    if (delimiter == '\0')
+    {
+        return AT_RESULT_FAILE;
+    }
+
+    cmd = at_find_cmd(cmd_buffer, name_len);
+    /* Try the single-digit setup form (e.g. ATE1) after an exact match. */
+    if (cmd == RT_NULL && name_len > 0 && (delimiter == AT_CMD_CR || delimiter == AT_CMD_LF))
+    {
+        char suffix = cmd_buffer[name_len - 1];
+
+        if (suffix >= AT_CMD_CHAR_0 && suffix <= AT_CMD_CHAR_9)
+        {
+            name_len--;
+            cmd = at_find_cmd(cmd_buffer, name_len);
         }
     }
 
-    return -RT_ERROR;
+    return cmd ? at_cmd_process(cmd, cmd_buffer + name_len) : AT_RESULT_FAILE;
 }
 
 static rt_err_t at_server_getchar(at_server_t server, char *ch, rt_int32_t timeout)
@@ -451,10 +470,7 @@ static void server_parser(at_server_t server)
 #define BACKSPACE_KEY           0x08
 #define DELECT_KEY              0x7F
 
-    char cur_cmd_name[AT_CMD_NAME_LEN] = { 0 };
-    at_cmd_t cur_cmd = RT_NULL;
-    char *cur_cmd_args = RT_NULL, ch, last_ch;
-    at_result_t result;
+    char ch, last_ch;
 
     RT_ASSERT(server);
     RT_ASSERT(server->status != AT_STATUS_UNINITIALIZED);
@@ -488,18 +504,7 @@ static void server_parser(at_server_t server)
                     if (server->echo_mode)
                         at_server_printf("%c%c", AT_CMD_CR, AT_CMD_LF);
                     server->recv_buffer[server->cur_recv_len] = '\0';
-                    result = AT_RESULT_FAILE;
-                    if (at_cmd_get_name(server->recv_buffer, cur_cmd_name) == RT_EOK)
-                    {
-                        cur_cmd = at_find_cmd(cur_cmd_name);
-                        if (cur_cmd)
-                        {
-                            cur_cmd_args = server->recv_buffer + strlen(cur_cmd_name);
-                            result = at_cmd_process(cur_cmd, cur_cmd_args);
-                        }
-                    }
-
-                    at_server_print_result(result);
+                    at_server_print_result(at_cmd_dispatch(server->recv_buffer));
                     server->cur_recv_len = 0;
                 }
                 else
