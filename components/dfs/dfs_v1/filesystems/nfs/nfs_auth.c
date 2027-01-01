@@ -99,7 +99,7 @@ AUTH *authnone_create(void)
         *auth_buf++ = htonl(_credentia.auxi_count);
         while (tmp_cnt < _credentia.auxi_count)
         {
-            *auth_buf++ = htonl(_credentia.auxi[tmp_cnt]);
+            *auth_buf++ = htonl(_credentia.auxi[tmp_cnt++]);
         }
     }
     else
