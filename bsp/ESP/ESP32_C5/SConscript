@@ -1,0 +1,10 @@
+from pathlib import Path
+
+root = Path(Dir('#').abspath)
+objs = []
+# idf_port selects the C5 sources. Load all other Env packages normally.
+for script in sorted(root.glob('*/SConscript')) + sorted(root.glob('packages/*/SConscript')):
+    if script.parent.name not in ('packages', 'ESP-IDF-latest'):
+        objs += SConscript(str(script.relative_to(root)))
+
+Return('objs')

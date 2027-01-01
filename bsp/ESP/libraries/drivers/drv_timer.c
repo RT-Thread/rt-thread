@@ -38,9 +38,19 @@ static bool mcu_clock_timer_intr_handler(gptimer_handle_t gptimer, const gptimer
 static void mcu_clock_timer_init(rt_clock_timer_t *timer, rt_uint32_t state)
 {
     gptimer_handle_t gptimer = (gptimer_handle_t)timer->parent.user_data;
-
-    // let the gptimer into enable status
-    ESP_ERROR_CHECK(gptimer_enable(gptimer));
+    if (state)
+    {
+        esp_err_t err = gptimer_enable(gptimer);
+        if (err != ESP_ERR_INVALID_STATE)
+        {
+            ESP_ERROR_CHECK(err);
+        }
+    }
+    else
+    {
+        ESP_ERROR_CHECK(gptimer_stop(gptimer));
+        ESP_ERROR_CHECK(gptimer_disable(gptimer));
+    }
 }
 
 /**
@@ -52,19 +62,14 @@ static rt_err_t mcu_clock_timer_start(rt_clock_timer_t *timer, rt_uint32_t cnt, 
     gptimer_alarm_config_t alarm_config = {
         .alarm_count = cnt,
     };
-    if (mode == CLOCK_TIMER_MODE_ONESHOT)
+    alarm_config.flags.auto_reload_on_alarm = (mode == CLOCK_TIMER_MODE_PERIOD);
+    /* RT-Thread supplies a relative timeout; a stopped GPTimer retains its count. */
+    if (gptimer_set_raw_count(gptimer, 0) != ESP_OK ||
+        gptimer_set_alarm_action(gptimer, &alarm_config) != ESP_OK)
     {
-
+        return -RT_ERROR;
     }
-    else
-    {
-        alarm_config.reload_count = 0;
-        alarm_config.flags.auto_reload_on_alarm = true;
-    }
-    ESP_ERROR_CHECK(gptimer_set_alarm_action(gptimer, &alarm_config));
-    ESP_ERROR_CHECK(gptimer_start(gptimer));
-
-    return RT_EOK;
+    return gptimer_start(gptimer) == ESP_OK ? RT_EOK : -RT_ERROR;
 }
 
 /**
@@ -94,13 +99,15 @@ static rt_uint32_t mcu_clock_timer_count_get(rt_clock_timer_t *timer)
 */
 static rt_err_t mcu_clock_timer_control(rt_clock_timer_t *timer, rt_uint32_t cmd, void *args)
 {
-
     rt_err_t err = RT_EOK;
 
     switch (cmd)
     {
     case CLOCK_TIMER_CTRL_FREQ_SET:
-        err = -RT_ERROR;
+        if (args == RT_NULL || *(rt_int32_t *)args != timer->info->maxfreq)
+        {
+            err = -RT_EINVAL;
+        }
         break;
 
     case CLOCK_TIMER_CTRL_INFO_GET:
@@ -120,25 +127,24 @@ static rt_err_t mcu_clock_timer_control(rt_clock_timer_t *timer, rt_uint32_t cmd
 }
 
 static struct rt_clock_timer_device _clock_timer;
-static const struct rt_clock_timer_ops _clock_timer_ops =
-    {
-        .init = mcu_clock_timer_init,
-        .start = mcu_clock_timer_start,
-        .stop = mcu_clock_timer_stop,
-        .count_get = mcu_clock_timer_count_get,
-        .control = mcu_clock_timer_control};
+static const struct rt_clock_timer_ops _clock_timer_ops = {
+    .init = mcu_clock_timer_init,
+    .start = mcu_clock_timer_start,
+    .stop = mcu_clock_timer_stop,
+    .count_get = mcu_clock_timer_count_get,
+    .control = mcu_clock_timer_control
+};
 
-static const struct rt_clock_timer_info _clock_timer_info =
-    {
-        // TODO:what is the true max and  min?
-        .maxfreq = 1000000UL,
-        .minfreq = 1000000UL,
-        .maxcnt = 0xFFFF,
-        .cntmode = CLOCK_TIMER_MODE_ONESHOT};
+static const struct rt_clock_timer_info _clock_timer_info = {
+    /* The driver uses a fixed 1 MHz timer resolution. */
+    .maxfreq = 1000000UL,
+    .minfreq = 1000000UL,
+    .maxcnt = 0xFFFF,
+    .cntmode = CLOCK_TIMER_CNTMODE_UP
+};
 
 int rt_hw_clock_timer_init(void)
 {
-
     char *name = "timer0";
 
     gptimer_handle_t gptimer = NULL;
@@ -159,7 +165,6 @@ int rt_hw_clock_timer_init(void)
     _clock_timer.ops = &_clock_timer_ops;
 
     return rt_clock_timer_register(&_clock_timer, name, (void *)gptimer);
-
 }
 
 INIT_DEVICE_EXPORT(rt_hw_clock_timer_init);

@@ -1,9 +1,19 @@
+/*
+ * Copyright (c) 2026, RT-Thread Development Team
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Change Logs:
+ * Date           Author       Notes
+ * 2026-12-16     RT-Thread    add header guard and change logs
+ */
 /* ESP32-C6 configuration.
  * Non-SOC options follow the shared C3 header, with the target set to
  * esp32c6 and flash size set to 8MB (this DevKitC-1 module).
  * SOC options are the ESP-IDF v5.1.4 soc_caps.h macros.
  */
-#pragma once
+#ifndef __SDKCONFIG_C6_H__
+#define __SDKCONFIG_C6_H__
 
 #define CONFIG_IDF_CMAKE                             1
 #define CONFIG_IDF_TARGET_ARCH_RISCV                 1
@@ -938,3 +948,5 @@
 #define CONFIG_ESP_SYSTEM_MEMPROT_PMS 1
 #define CONFIG_ESP_SYSTEM_MEMPROT CONFIG_ESP_SYSTEM_MEMPROT_FEATURE
 #define CONFIG_ESPTOOLPY_FLASHMODE_VAL 3
+
+#endif /* __SDKCONFIG_C6_H__ */

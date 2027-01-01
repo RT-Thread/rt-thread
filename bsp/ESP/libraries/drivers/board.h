@@ -16,7 +16,8 @@
 #include "rttypes.h"
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 void rt_hw_board_init(void);
 void rt_hw_us_delay(rt_uint32_t us);

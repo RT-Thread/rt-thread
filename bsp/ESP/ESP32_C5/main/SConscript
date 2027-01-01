@@ -1,0 +1,5 @@
+from building import *
+
+group = DefineGroup('Main', Glob('*.c'), depend = [''])
+
+Return('group')

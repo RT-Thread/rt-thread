@@ -16,5 +16,4 @@
 int rt_hw_clock_timer_init(void);
 #endif
 
-
 #endif /* __DRV_CLOCK_TIMER_H__ */
