@@ -44,6 +44,8 @@ struct rt_wlan_prot_ops
     rt_err_t (*prot_recv)(struct rt_wlan_device *wlan, void *buff, int len);
     struct rt_wlan_prot *(*dev_reg_callback)(struct rt_wlan_prot *prot, struct rt_wlan_device *wlan);
     void (*dev_unreg_callback)(struct rt_wlan_prot *prot, struct rt_wlan_device *wlan);
+    /* Optional: a failure leaves the protocol and its handlers attached. */
+    rt_err_t (*dev_unreg_prepare)(struct rt_wlan_prot *prot, struct rt_wlan_device *wlan);
 };
 
 struct rt_wlan_prot

@@ -39,12 +39,14 @@
 #ifndef DHCPV4_SERVER_H__
 #define DHCPV4_SERVER_H__
 
+#include <lwip/err.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 void dhcpd_start(const char *netif_name);
-void dhcpd_stop(const char *netif_name);
+err_t dhcpd_stop(const char *netif_name);
 
 #ifdef __cplusplus
 }
