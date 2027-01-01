@@ -22,7 +22,9 @@ struct mqueue_file {
     rt_size_t size;   /* file size */
 };
 
+struct dfs_file;
 struct mqueue_file *dfs_mqueue_lookup(const char *path, rt_size_t *size);
+rt_bool_t dfs_mqueue_is_mqueue(struct dfs_file *file);
 void dfs_mqueue_insert_after(rt_list_t *n);
 
 #endif

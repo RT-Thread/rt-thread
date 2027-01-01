@@ -531,6 +531,37 @@ static void test_posix_chdir_getcwd(void)
     rmdir(TEST_CHDIR_DIR);
 }
 
+#if defined(RT_USING_DFS_V1) && defined(RT_USING_POSIX_MESSAGE_QUEUE)
+#include <mqueue.h>
+
+static void test_posix_mqueue_fd_type(void)
+{
+    int regular_fd = open(TEST_FILE, O_RDONLY);
+    struct mq_attr attr;
+    struct timespec timeout = { 0, 0 };
+    char byte = 0;
+
+    uassert_true(regular_fd >= 0);
+    if (regular_fd < 0)
+    {
+        return;
+    }
+    uassert_int_equal(mq_getattr(regular_fd, &attr), -1);
+    uassert_int_equal(rt_get_errno(), EBADF);
+    uassert_int_equal(mq_send(regular_fd, &byte, 1, 0), -1);
+    uassert_int_equal(rt_get_errno(), EBADF);
+    uassert_int_equal(mq_receive(regular_fd, &byte, 1, RT_NULL), -1);
+    uassert_int_equal(rt_get_errno(), EBADF);
+    uassert_int_equal(mq_timedsend(regular_fd, &byte, 1, 0, &timeout), -1);
+    uassert_int_equal(rt_get_errno(), EBADF);
+    uassert_int_equal(mq_timedreceive(regular_fd, &byte, 1, RT_NULL, &timeout), -1);
+    uassert_int_equal(rt_get_errno(), EBADF);
+    uassert_int_equal(mq_notify(regular_fd, RT_NULL), -1);
+    uassert_int_equal(rt_get_errno(), EBADF);
+    uassert_int_equal(close(regular_fd), 0);
+}
+#endif
+
 static rt_err_t utest_tc_init(void)
 {
     /* Clean up any leftover files from previous runs */
@@ -572,6 +603,9 @@ static void testcase(void)
     UTEST_UNIT_RUN(test_posix_write);
     UTEST_UNIT_RUN(test_posix_read);
     UTEST_UNIT_RUN(test_posix_close);
+#if defined(RT_USING_DFS_V1) && defined(RT_USING_POSIX_MESSAGE_QUEUE)
+    UTEST_UNIT_RUN(test_posix_mqueue_fd_type);
+#endif
     UTEST_UNIT_RUN(test_posix_open_full);
     UTEST_UNIT_RUN(test_posix_stat);
     UTEST_UNIT_RUN(test_posix_unlink);
