@@ -120,6 +120,11 @@ static void _thread_exit(void)
 {
     struct rt_thread *thread;
     rt_base_t critical_level;
+#ifdef RT_USING_SMART
+    rt_object_t syscall_ref[2] = { RT_NULL, RT_NULL };
+    extern void lwp_user_object_take_refs(struct rt_thread * thread, rt_object_t * refs);
+    extern void lwp_user_object_put_refs(rt_object_t * refs);
+#endif
 
     /* get current thread */
     thread = rt_thread_self();
@@ -130,10 +135,22 @@ static void _thread_exit(void)
 
     _thread_detach_from_mutex(thread);
 
+#ifdef RT_USING_SMART
+    /* Detach the in-flight syscall references from the thread here, but
+     * release them after leaving the critical section: the last put may
+     * destroy the object and take the heap lock, which is not allowed while
+     * scheduling is disabled. */
+    lwp_user_object_take_refs(thread, syscall_ref);
+#endif
+
     /* insert to defunct thread list */
     rt_thread_defunct_enqueue(thread);
 
     rt_exit_critical_safe(critical_level);
+
+#ifdef RT_USING_SMART
+    lwp_user_object_put_refs(syscall_ref);
+#endif
 
     /* switch to next task */
     rt_schedule();
@@ -224,6 +241,13 @@ static rt_err_t _thread_init(struct rt_thread *thread,
 #ifdef RT_USING_MUTEX
     rt_list_init(&thread->taken_object_list);
     thread->pending_object = RT_NULL;
+#endif
+
+#ifdef RT_USING_SMART
+    /* LWP references held by an in-flight blocking syscall; kept separate from
+     * pending_object which tracks the mutex being waited on. */
+    thread->lwp_syscall_ref[0] = RT_NULL;
+    thread->lwp_syscall_ref[1] = RT_NULL;
 #endif
 
 #ifdef RT_USING_EVENT
@@ -467,8 +491,11 @@ rt_err_t rt_thread_close(rt_thread_t thread)
             rt_sched_remove_thread(thread);
         }
 
-        /* release thread timer */
-        rt_timer_detach(&(thread->thread_timer));
+        /* release thread timer: waiting for an in-flight dispatch is not
+         * allowed under the scheduler lock, so only mark it here. The thread
+         * object is released later by rt_defunct_execute(), which waits
+         * before freeing the object that embeds this timer. */
+        rt_timer_detach_nowait(&(thread->thread_timer));
 
         /* change stat */
         rt_sched_thread_close(thread);
@@ -524,6 +551,7 @@ static rt_err_t _thread_detach(rt_thread_t thread)
     rt_thread_defunct_enqueue(thread);
 
     rt_exit_critical_safe(critical_level);
+
     return error;
 }
 

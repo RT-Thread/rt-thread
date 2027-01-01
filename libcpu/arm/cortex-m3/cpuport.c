@@ -352,6 +352,16 @@ void rt_hw_cpu_reset(void)
     SCB_AIRCR = SCB_RESET_VALUE;
 }
 
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(__CC_ARM) && !defined(__IAR_SYSTEMS_ICC__)
+rt_bool_t rt_hw_interrupt_is_disabled(void)
+{
+    rt_uint32_t primask;
+
+    __asm volatile("MRS %0, primask" : "=r"(primask) : : "memory");
+    return (primask & 1U) ? RT_TRUE : RT_FALSE;
+}
+#endif
+
 #ifdef RT_USING_CPU_FFS
 /**
  * This function finds the first bit set (beginning with the least significant bit)
