@@ -162,8 +162,8 @@ void rt_show_version(void)
 #else
     rt_kprintf("- RT -     Thread Operating System\n");
 #endif
-    rt_kprintf(" / | \\     %d.%d.%d build %s %s\n",
-               (rt_int32_t)RT_VERSION_MAJOR, (rt_int32_t)RT_VERSION_MINOR, (rt_int32_t)RT_VERSION_PATCH, __DATE__, __TIME__);
+    rt_kprintf(" / | \\     %ld.%ld.%ld build %s %s\n",
+               (long)RT_VERSION_MAJOR, (long)RT_VERSION_MINOR, (long)RT_VERSION_PATCH, __DATE__, __TIME__);
     rt_kprintf(" 2006 - 2026 Copyright by RT-Thread team\n");
 }
 RTM_EXPORT(rt_show_version);
