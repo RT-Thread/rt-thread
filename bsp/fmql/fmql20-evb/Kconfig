@@ -1,0 +1,99 @@
+mainmenu "RT-Thread Project Configuration"
+
+BSP_DIR := .
+
+RTT_DIR := ../../..
+
+PKGS_DIR := packages
+
+config SOC_FMQL20
+    bool "FMQL20 series (Cortex-A7 + FPGA)"
+    default y
+    select ARCH_ARM_CORTEX_A7
+    select RT_USING_GIC_V2
+    select RT_USING_SERIAL
+    select RT_USING_LWIP
+    select RT_USING_NETDEV
+    select RT_USING_COMPONENTS_INIT
+    select RT_USING_USER_MAIN
+
+source "$(RTT_DIR)/Kconfig"
+
+# This BSP has no software packages. Keep the packages menu optional so the
+# board configuration does not depend on a separately installed packages tree.
+osource "$(PKGS_DIR)/Kconfig"
+
+menu "Hardware Drivers Config"
+
+    menu "On-chip Peripheral Drivers"
+
+        config BSP_USING_UART0
+            bool "Enable PS UART0 (0xE0004000, IRQ55)"
+            default n
+
+        config BSP_USING_AXIUART
+            bool "Enable PL AXI UART with FIFO (0x43C00200)"
+            default y
+
+        config BSP_AXIUART_BASE
+            hex "AXI UART base address"
+            depends on BSP_USING_AXIUART
+            default 0x43C00200
+
+        config BSP_AXIUART_CLK
+            int "AXI UART reference clock (Hz)"
+            depends on BSP_USING_AXIUART
+            default 100000000
+
+        config BSP_AXIUART_POLL_MS
+            int "AXI UART RX poll interval (ms)"
+            depends on BSP_USING_AXIUART
+            default 5
+
+        config BSP_UART0_CLK
+            int "UART0 input clock (Hz)"
+            depends on BSP_USING_UART0
+            default 100000000
+
+        config BSP_USING_GEM0
+            bool "Enable GMAC0 (0xE0047000, IRQ51)"
+            default y
+
+        config BSP_GEM0_PHY_ADDR
+            int "GMAC0 PHY address (-1 = auto scan)"
+            depends on BSP_USING_GEM0
+            default -1
+
+        config BSP_GEM0_PHY_RESET_PIN
+            int "GMAC0 PHY reset GPIO number (-1 = no GPIO reset)"
+            depends on BSP_USING_GEM0
+            range -1 53
+            default -1
+            help
+                MIO number wired to the PHY reset input, as given in the board
+                schematic. The driver changes only this pin's GPIO direction
+                and output bit (active low); the pin must already be routed
+                to GPIO by the boot firmware or platform initialization.
+                -1 leaves all GPIOs untouched and uses the PHY software reset
+                only. Runtime link speed and duplex are auto-negotiated.
+
+        config BSP_USING_GPIO
+            bool "Enable PS GPIO (0xE0003000, MIO0..53)"
+            default y
+
+        config BSP_USING_MIO5_TOGGLE
+            bool "MIO5 1ms toggle demo (timer interrupt)"
+            depends on BSP_USING_GPIO
+            default n
+
+    endmenu
+
+    config BSP_USING_TFTP_SERVER
+        bool "Enable read-only/read-write TFTP server on UDP port 69"
+        depends on RT_USING_LWIP212 && RT_USING_DFS
+        default y
+        help
+            Uses the bundled lwIP 2.1.2 TFTP server, which checks block
+            numbers before writing and only re-ACKs a retransmitted block.
+
+endmenu
