@@ -10,4 +10,9 @@ config RT_UTEST_LIBC_PTHREAD_MUTEX
     default n
     depends on RT_USING_PTHREADS && RT_USING_EVENT
 
+config RT_UTEST_LIBC_TIMER
+    bool "timer_gettime() remaining time Test"
+    default n
+    depends on RT_USING_POSIX_TIMER
+
 endmenu
