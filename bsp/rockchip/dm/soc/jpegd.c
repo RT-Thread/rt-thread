@@ -149,21 +149,21 @@ static rt_err_t rockchip_jpegd_submit(struct rockchip_jpegd *jpegd, struct jpegd
     }
 #endif
 
-    rt_hw_dsb();
-
     jpegd->done = RT_FALSE;
     jpegd->error = RT_EOK;
     jpegd->irq_status = 0;
+    rt_hw_dsb();
 
     rockchip_jpegd_write(jpegd, JPGDEC_REG_INT_EN_INDEX,
             req->reg[JPGDEC_REG_INT_EN_INDEX] | JPGDEC_START_EN);
 
-    while (!jpegd->done && rt_tick_get() < deadline)
+    while (!__atomic_load_n(&jpegd->done, __ATOMIC_ACQUIRE) &&
+           rt_tick_get() < deadline)
     {
         rt_hw_cpu_relax();
     }
 
-    if (!jpegd->done)
+    if (!__atomic_load_n(&jpegd->done, __ATOMIC_ACQUIRE))
     {
         LOG_E("JPEG decode timeout");
         rockchip_jpegd_hard_reset(jpegd);
@@ -262,7 +262,7 @@ static void rockchip_jpegd_isr(int irqno, void *param)
         jpegd->error = -RT_EIO;
     }
 
-    jpegd->done = RT_TRUE;
+    __atomic_store_n(&jpegd->done, RT_TRUE, __ATOMIC_RELEASE);
 }
 
 static void rockchip_jpegd_free(struct rockchip_jpegd *jpegd)
