@@ -9,4 +9,8 @@
 
 int rt_hw_uart_init(void);
 
+#ifdef BSP_USING_UART0
+void uart0_rx_isr(void);
+#endif
+
 #endif /* __DRV_UART_H__ */

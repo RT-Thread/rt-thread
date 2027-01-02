@@ -3,8 +3,11 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Startup code for ARM MPS3-AN547 (Corstone-300 / Cortex-M55/M85) on QEMU (GCC)
+ * Startup code and vector table for the Cortex-M3 target
+ * (ARM MPS2-AN385) on QEMU.
  */
+
+#include <rtconfig.h>
 
 .syntax unified
 .thumb
@@ -12,8 +15,6 @@
 .eabi_attribute 25, 1   /* Tag_ABI_align_preserved = 8-byte */
 
 .equ SCB_VTOR,  0xE000ED08
-.equ SCB_CPACR, 0xE000ED88
-.equ FPU_FPCCR, 0xE000EF34
 
 .section .isr_vector, "a", %progbits
 .align 7
@@ -26,7 +27,7 @@ g_pfnVectors:
     .word MemManage_Handler
     .word BusFault_Handler
     .word UsageFault_Handler
-    .word SecureFault_Handler
+    .word 0
     .word 0
     .word 0
     .word 0
@@ -37,12 +38,8 @@ g_pfnVectors:
     .word SysTick_Handler
 
     /* External Interrupts (IRQ 0..63) */
-    .rept 34
-    .word Default_Handler
-    .endr
-    .word UART0_RX_IRQHandler      /* IRQ 34: CMSDK UART0 RX */
-    .word Default_Handler          /* IRQ 35: CMSDK UART0 TX */
-    .rept 28
+    .word UART0_RX_IRQHandler      /* IRQ 0: CMSDK UART0 RX */
+    .rept 63
     .word Default_Handler
     .endr
 
@@ -56,21 +53,7 @@ Reset_Handler:
     ldr r1, =g_pfnVectors
     str r1, [r0]
 
-    /* Enable FPU and MVE (Helium): CP10 & CP11 full access */
-    ldr r0, =SCB_CPACR
-    ldr r1, [r0]
-    orr r1, r1, #(0xF << 20)
-    str r1, [r0]
-
-    /* Enable automatic & lazy FP/MVE context preservation (ASPEN | LSPEN) */
-    ldr r0, =FPU_FPCCR
-    ldr r1, [r0]
-    orr r1, r1, #(0x3 << 30)
-    str r1, [r0]
-    dsb
-    isb
-
-    /* Copy .data from ITCM to DTCM */
+    /* Copy .data from FLASH to RAM */
     ldr r0, =_sdata
     ldr r1, =_edata
     ldr r2, =_sidata
@@ -101,6 +84,12 @@ NMI_Handler:
     b .
 
 .thumb_func
+.weak HardFault_Handler
+.type HardFault_Handler, %function
+HardFault_Handler:
+    b .
+
+.thumb_func
 .weak MemManage_Handler
 .type MemManage_Handler, %function
 MemManage_Handler:
@@ -119,9 +108,9 @@ UsageFault_Handler:
     b .
 
 .thumb_func
-.weak SecureFault_Handler
-.type SecureFault_Handler, %function
-SecureFault_Handler:
+.weak SVC_Handler
+.type SVC_Handler, %function
+SVC_Handler:
     b .
 
 .thumb_func

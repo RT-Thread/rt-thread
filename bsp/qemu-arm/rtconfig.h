@@ -114,6 +114,7 @@
 #define ARCH_USING_HW_ATOMIC_16
 #define ARCH_ARM
 #define ARCH_ARM_CORTEX_M
+#define ARCH_ARM_CORTEX_FPU
 #define ARCH_ARM_CORTEX_SECURE
 #define ARCH_ARM_ARMV8M
 #define RT_USING_CPU_FFS
@@ -433,10 +434,17 @@
 /* end of Arduino libraries */
 /* end of RT-Thread online packages */
 
-/* Hardware Drivers Config */
+/* Board and CPU Configuration */
+
+/* QEMU ARM Machine */
 
 #define BSP_QEMU_MPS3_AN547
 #define SOC_QEMU_ARM
+#define RT_USING_FPU
+/* end of QEMU ARM Machine */
+/* end of Board and CPU Configuration */
+
+/* Hardware Drivers Config */
 
 /* On-chip Peripheral Drivers */
 

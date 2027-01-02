@@ -1,27 +1,69 @@
-menu "Hardware Drivers Config"
+menu "Board and CPU Configuration"
+
+menu "QEMU ARM Machine"
 
 choice
     prompt "QEMU ARM Machine"
     default BSP_QEMU_MPS3_AN547
+
+    config BSP_QEMU_MPS2_AN385
+        bool "ARM MPS2-AN385 (Cortex-M3 / Armv7-M)"
+        select ARCH_ARM_CORTEX_M3
+        select ARCH_ARM_CORTEX_FPU
+
+    config BSP_QEMU_MPS2_AN386
+        bool "ARM MPS2-AN386 (Cortex-M4 / Armv7E-M + FPU)"
+        select ARCH_ARM_CORTEX_M4
+        select ARCH_ARM_CORTEX_FPU
+
+    config BSP_QEMU_MPS2_AN500
+        bool "ARM MPS2-AN500 (Cortex-M7 / Armv7E-M + FPU)"
+        select ARCH_ARM_CORTEX_M7
+        select ARCH_ARM_CORTEX_FPU
 
     config BSP_QEMU_MPS2_AN505
         bool "ARM MPS2-AN505 (Cortex-M33 / Armv8-M Mainline)"
         select ARCH_ARM_ARMV8M
         select RT_USING_CPU_FFS
         select ARCH_ARM_CORTEX_SECURE
+        select ARCH_ARM_CORTEX_FPU
+
+    config BSP_QEMU_MPS2_AN521
+        bool "ARM MPS2-AN521 (Dual Cortex-M33 / Armv8-M Mainline)"
+        select ARCH_ARM_ARMV8M
+        select RT_USING_CPU_FFS
+        select ARCH_ARM_CORTEX_SECURE
+
+    config BSP_QEMU_MPS3_AN536
+        bool "ARM MPS3-AN536 (Cortex-R52 / Armv8-R)"
+        select ARCH_ARM_CORTEX_R52
+        select ARCH_ARM_CORTEX_FPU
 
     config BSP_QEMU_MPS3_AN547
         bool "ARM MPS3-AN547 (Cortex-M55 / Armv8.1-M + Helium MVE)"
         select ARCH_ARM_ARMV8M
         select RT_USING_CPU_FFS
         select ARCH_ARM_CORTEX_SECURE
+        select ARCH_ARM_CORTEX_FPU
 
     config BSP_QEMU_MPS3_AN547_M85
         bool "ARM MPS3-AN547 (Cortex-M85 / Armv8.1-M + Helium MVE)"
         select ARCH_ARM_ARMV8M
         select RT_USING_CPU_FFS
         select ARCH_ARM_CORTEX_SECURE
+        select ARCH_ARM_CORTEX_FPU
+
+    config BSP_QEMU_MPS3_AN555
+        bool "ARM MPS3-AN555 (Cortex-M85 / Armv8.1-M + Helium MVE)"
+        select ARCH_ARM_ARMV8M
+        select RT_USING_CPU_FFS
+        select ARCH_ARM_CORTEX_SECURE
+        select ARCH_ARM_CORTEX_FPU
 endchoice
+
+config BSP_QEMU_DUAL_CORE
+    bool
+    default y if BSP_QEMU_MPS2_AN521 || BSP_QEMU_MPS3_AN536
 
 config SOC_QEMU_ARM
     bool
@@ -29,10 +71,24 @@ config SOC_QEMU_ARM
     select RT_USING_USER_MAIN
     default y
 
+config RT_USING_FPU
+    bool
+    default y if ARCH_ARM_CORTEX_FPU
+    help
+        Save and restore the FPU/VFP registers across context switches.
+        Automatically enabled on machine configurations that build with
+        the hard-float ABI.
+
+endmenu
+
+endmenu
+
+menu "Hardware Drivers Config"
+
 menu "On-chip Peripheral Drivers"
 
     config BSP_USING_UART0
-        bool "Enable UART0"
+        bool "Enable UART0 (CMSDK APB)"
         depends on RT_USING_SERIAL_V1
         default y
 

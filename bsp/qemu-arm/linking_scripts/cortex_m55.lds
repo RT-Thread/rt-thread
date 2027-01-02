@@ -3,18 +3,18 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Linker script for ARM MPS2-AN505 (Cortex-M33) on QEMU
+ * Linker script for Cortex-M55 (ARM MPS3-AN547) on QEMU
  */
 
 MEMORY
 {
-    FLASH (rx) : ORIGIN = 0x10000000, LENGTH = 4M
-    RAM (rwx)  : ORIGIN = 0x38000000, LENGTH = 2M
+    ITCM (rx)  : ORIGIN = 0x00000000, LENGTH = 512K
+    DTCM (rwx) : ORIGIN = 0x20000000, LENGTH = 512K
 }
 
 ENTRY(Reset_Handler)
 
-_system_stack_size = 0x1000;
+_system_stack_size = 0x2000;
 
 SECTIONS
 {
@@ -55,18 +55,18 @@ SECTIONS
 
         . = ALIGN(4);
         _etext = .;
-    } > FLASH
+    } > ITCM
 
     .ARM.extab :
     {
         *(.ARM.extab* .gnu.linkonce.armextab.*)
-    } > FLASH
+    } > ITCM
 
     __exidx_start = .;
     .ARM.exidx :
     {
         *(.ARM.exidx* .gnu.linkonce.armexidx.*)
-    } > FLASH
+    } > ITCM
     __exidx_end = .;
 
     _sidata = LOADADDR(.data);
@@ -80,7 +80,7 @@ SECTIONS
         *(.gnu.linkonce.d*)
         . = ALIGN(4);
         _edata = .;
-    } > RAM AT > FLASH
+    } > DTCM AT > ITCM
 
     .stack :
     {
@@ -89,7 +89,7 @@ SECTIONS
         . = . + _system_stack_size;
         . = ALIGN(8);
         _estack = .;
-    } > RAM
+    } > DTCM
 
     .bss :
     {
@@ -100,9 +100,9 @@ SECTIONS
         *(COMMON)
         . = ALIGN(4);
         __bss_end = .;
-    } > RAM
+    } > DTCM
 
     . = ALIGN(8);
     _end = .;
-    _heap_end = ORIGIN(RAM) + LENGTH(RAM);
+    _heap_end = ORIGIN(DTCM) + LENGTH(DTCM);
 }

@@ -8,6 +8,8 @@
  * 2024-03-01     Wangyuqiang  first version
  */
 
+#include "rtconfig.h"
+
 .syntax unified
 .text
 
@@ -58,7 +60,9 @@ rt_hw_context_switch:
     tst  r6, #(1<<30)
     beq __no_vfp_frame1
     vstmdb sp!, {d0-d15}
+#ifndef RT_ARMV8R_FPU_D16
     vstmdb sp!, {d16-d31}
+#endif
     vmrs r5, fpscr
     stmfd sp!, {r5}
 __no_vfp_frame1:
@@ -75,7 +79,9 @@ __no_vfp_frame1:
     beq __no_vfp_frame2
     ldmfd sp!, {r5}
     vmsr fpscr, r5
+#ifndef RT_ARMV8R_FPU_D16
     vldmia sp!, {d16-d31}
+#endif
     vldmia sp!, {d0-d15}
 __no_vfp_frame2:
 #endif

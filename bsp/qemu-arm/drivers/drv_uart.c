@@ -30,10 +30,12 @@
 
 #define CMSDK_UART_INT_RX (1UL << 1)
 
-#define NVIC_ISER(n) (*(volatile rt_uint32_t *)(0xE000E100UL + ((n) * 4UL)))
-#define NVIC_ICER(n) (*(volatile rt_uint32_t *)(0xE000E180UL + ((n) * 4UL)))
-
 static struct rt_serial_device uart0_serial;
+
+#if !defined(ARCH_ARM_CORTEX_R52)
+#define QEMU_ARM_NVIC_ISER(n) (*(volatile rt_uint32_t *)(0xE000E100UL + ((n) * 4UL)))
+#define QEMU_ARM_NVIC_ICER(n) (*(volatile rt_uint32_t *)(0xE000E180UL + ((n) * 4UL)))
+#endif
 
 static rt_err_t cmsdk_uart_configure(struct rt_serial_device *serial,
                                      struct serial_configure *cfg)
@@ -59,20 +61,54 @@ static rt_err_t cmsdk_uart_configure(struct rt_serial_device *serial,
     return RT_EOK;
 }
 
+static void cmsdk_uart_irq_enable(rt_bool_t enable)
+{
+#if defined(ARCH_ARM_CORTEX_R52)
+    if (enable)
+    {
+        rt_hw_interrupt_umask(QEMU_ARM_UART0_RX_IRQn);
+        rt_hw_interrupt_umask(QEMU_ARM_UART0_RX_IRQn_ALT);
+    }
+    else
+    {
+        rt_hw_interrupt_mask(QEMU_ARM_UART0_RX_IRQn);
+        rt_hw_interrupt_mask(QEMU_ARM_UART0_RX_IRQn_ALT);
+    }
+#else
+    if (enable)
+    {
+        QEMU_ARM_NVIC_ISER(QEMU_ARM_UART0_RX_IRQn >> 5) = (1UL << (QEMU_ARM_UART0_RX_IRQn & 0x1FU));
+        if (QEMU_ARM_UART0_RX_IRQn_ALT != QEMU_ARM_UART0_RX_IRQn)
+        {
+            QEMU_ARM_NVIC_ISER(QEMU_ARM_UART0_RX_IRQn_ALT >> 5) = (1UL << (QEMU_ARM_UART0_RX_IRQn_ALT & 0x1FU));
+        }
+    }
+    else
+    {
+        QEMU_ARM_NVIC_ICER(QEMU_ARM_UART0_RX_IRQn >> 5) = (1UL << (QEMU_ARM_UART0_RX_IRQn & 0x1FU));
+        if (QEMU_ARM_UART0_RX_IRQn_ALT != QEMU_ARM_UART0_RX_IRQn)
+        {
+            QEMU_ARM_NVIC_ICER(QEMU_ARM_UART0_RX_IRQn_ALT >> 5) = (1UL << (QEMU_ARM_UART0_RX_IRQn_ALT & 0x1FU));
+        }
+    }
+#endif
+}
+
 static rt_err_t cmsdk_uart_control(struct rt_serial_device *serial, int cmd, void *arg)
 {
     RT_ASSERT(serial != RT_NULL);
+    RT_UNUSED(arg);
 
     switch (cmd)
     {
     case RT_DEVICE_CTRL_CLR_INT:
         CMSDK_UART_CTRL &= ~CMSDK_UART_CTRL_RXINTEN;
-        NVIC_ICER(QEMU_ARM_UART0_RX_IRQn >> 5) = (1UL << (QEMU_ARM_UART0_RX_IRQn & 0x1FU));
+        cmsdk_uart_irq_enable(RT_FALSE);
         break;
 
     case RT_DEVICE_CTRL_SET_INT:
         CMSDK_UART_CTRL |= CMSDK_UART_CTRL_RXINTEN;
-        NVIC_ISER(QEMU_ARM_UART0_RX_IRQn >> 5) = (1UL << (QEMU_ARM_UART0_RX_IRQn & 0x1FU));
+        cmsdk_uart_irq_enable(RT_TRUE);
         break;
 
     default:
@@ -84,6 +120,8 @@ static rt_err_t cmsdk_uart_control(struct rt_serial_device *serial, int cmd, voi
 
 static int cmsdk_uart_putc(struct rt_serial_device *serial, char c)
 {
+    RT_UNUSED(serial);
+
     while (CMSDK_UART_STATE & CMSDK_UART_STATE_TXFULL)
     {
     }
@@ -93,6 +131,8 @@ static int cmsdk_uart_putc(struct rt_serial_device *serial, char c)
 
 static int cmsdk_uart_getc(struct rt_serial_device *serial)
 {
+    RT_UNUSED(serial);
+
     if (CMSDK_UART_STATE & CMSDK_UART_STATE_RXFULL)
     {
         return (int)(CMSDK_UART_DATA & 0xFFU);
@@ -100,7 +140,7 @@ static int cmsdk_uart_getc(struct rt_serial_device *serial)
     return -1;
 }
 
-void UART0_RX_IRQHandler(void)
+void uart0_rx_isr(void)
 {
     rt_interrupt_enter();
 
@@ -112,6 +152,13 @@ void UART0_RX_IRQHandler(void)
 
     rt_interrupt_leave();
 }
+
+#if !defined(ARCH_ARM_CORTEX_R52)
+void UART0_RX_IRQHandler(void)
+{
+    uart0_rx_isr();
+}
+#endif
 
 static const struct rt_uart_ops cmsdk_uart_ops = {
     .configure = cmsdk_uart_configure,

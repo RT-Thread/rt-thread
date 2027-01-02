@@ -3,7 +3,8 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  *
- * Startup code for ARM MPS2-AN505 (Cortex-M33) on QEMU (GCC)
+ * Startup code for the Cortex-M85 target (ARM MPS3-AN547 M85 / AN555)
+ * on QEMU (GCC)
  */
 
 .syntax unified
@@ -40,8 +41,9 @@ g_pfnVectors:
     .rept 33
     .word Default_Handler
     .endr
-    .word UART0_RX_IRQHandler      /* IRQ 33: CMSDK UART0 RX */
-    .rept 30
+    .word UART0_RX_IRQHandler      /* IRQ 33: CMSDK UART0 (RX on QEMU >= 9.1) */
+    .word UART0_RX_IRQHandler      /* IRQ 34: CMSDK UART0 (RX on QEMU <= 9.0) */
+    .rept 28
     .word Default_Handler
     .endr
 
@@ -55,13 +57,13 @@ Reset_Handler:
     ldr r1, =g_pfnVectors
     str r1, [r0]
 
-    /* Enable FPU: CP10 & CP11 full access */
+    /* Enable FPU and MVE (Helium): CP10 & CP11 full access */
     ldr r0, =SCB_CPACR
     ldr r1, [r0]
     orr r1, r1, #(0xF << 20)
     str r1, [r0]
 
-    /* Enable automatic & lazy FP context preservation (ASPEN | LSPEN) */
+    /* Enable automatic & lazy FP/MVE context preservation (ASPEN | LSPEN) */
     ldr r0, =FPU_FPCCR
     ldr r1, [r0]
     orr r1, r1, #(0x3 << 30)
@@ -69,7 +71,7 @@ Reset_Handler:
     dsb
     isb
 
-    /* Copy .data from FLASH to RAM */
+    /* Copy .data from ITCM to DTCM */
     ldr r0, =_sdata
     ldr r1, =_edata
     ldr r2, =_sidata
