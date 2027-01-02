@@ -111,6 +111,82 @@ static struct stm32_uart_config uart_config[] = {
 
 static struct stm32_uart uart_obj[sizeof(uart_config) / sizeof(uart_config[0])] = { 0 };
 
+#if defined(BSP_RS485_DE_ENABLE)
+#if !defined(RT_USING_PIN)
+#error "BSP_RS485_DE_ENABLE requires RT_USING_PIN"
+#endif
+static rt_bool_t stm32_uart_rs485_enabled(const struct stm32_uart *uart)
+{
+    return (uart != RT_NULL) && (uart->config != RT_NULL) &&
+           (uart->config->rs485_pin != PIN_NONE);
+}
+
+static void stm32_uart_rs485_set_dir(struct stm32_uart *uart, rt_bool_t tx_enable)
+{
+    rt_uint8_t level;
+
+    if (!stm32_uart_rs485_enabled(uart))
+    {
+        return;
+    }
+
+    if (tx_enable)
+    {
+        level = uart->config->rs485_tx_level ? PIN_HIGH : PIN_LOW;
+    }
+    else
+    {
+        level = uart->config->rs485_tx_level ? PIN_LOW : PIN_HIGH;
+    }
+    rt_pin_write(uart->config->rs485_pin, level);
+}
+
+static void stm32_uart_rs485_pin_init(struct stm32_uart *uart)
+{
+    if (!stm32_uart_rs485_enabled(uart))
+    {
+        return;
+    }
+
+    rt_pin_mode(uart->config->rs485_pin, PIN_MODE_OUTPUT);
+    stm32_uart_rs485_set_dir(uart, RT_FALSE);
+}
+
+static rt_bool_t stm32_uart_tx_busy(struct stm32_uart *uart)
+{
+#if defined(HAL_VERSION_MAIN) && (HAL_VERSION_MAIN == 2U)
+    return (HAL_UART_GetTxState(&uart->handle) != HAL_UART_TX_STATE_IDLE) ? RT_TRUE : RT_FALSE;
+#else
+    if ((uart->handle.gState == HAL_UART_STATE_BUSY_TX) ||
+        (uart->handle.gState == HAL_UART_STATE_BUSY_TX_RX))
+    {
+        return RT_TRUE;
+    }
+    if ((__HAL_UART_GET_IT_SOURCE(&(uart->handle), UART_IT_TXE) != RESET) ||
+        (__HAL_UART_GET_IT_SOURCE(&(uart->handle), UART_IT_TC) != RESET))
+    {
+        return RT_TRUE;
+    }
+
+    return RT_FALSE;
+#endif /* HAL_VERSION_MAIN == 2U */
+}
+
+static void stm32_uart_rs485_try_rx(struct stm32_uart *uart)
+{
+    if (!stm32_uart_rs485_enabled(uart) || stm32_uart_tx_busy(uart))
+    {
+        return;
+    }
+
+    stm32_uart_rs485_set_dir(uart, RT_FALSE);
+}
+#else
+#define stm32_uart_rs485_set_dir(uart, tx_enable) ((void)0)
+#define stm32_uart_rs485_pin_init(uart)           ((void)0)
+#define stm32_uart_rs485_try_rx(uart)             ((void)0)
+#endif /* BSP_RS485_DE_ENABLE */
+
 #if defined(HAL_VERSION_MAIN) && (HAL_VERSION_MAIN == 2U)
 static rt_err_t uart_start_rx(struct stm32_uart *uart)
 {
@@ -141,6 +217,7 @@ static void uart_tx_complete(hal_uart_handle_t *handle)
 
     /* Serial V2 starts the next byte or wakes the writer when the FIFO is empty. */
     rt_hw_serial_isr(&uart->serial, RT_SERIAL_EVENT_TX_DONE);
+    stm32_uart_rs485_try_rx(uart);
 }
 #endif
 
@@ -283,6 +360,7 @@ static rt_err_t stm32_configure(struct rt_serial_device *serial, struct serial_c
     }
 #endif /* HAL_VERSION_MAIN == 2U */
 
+    stm32_uart_rs485_pin_init(uart);
     return RT_EOK;
 }
 
@@ -380,10 +458,14 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
                 return -RT_EBUSY;
             }
             /* HAL keeps the data pointer until TC. An empty FIFO needs no transfer. */
-            if (rt_hw_serial_control_isr(serial, RT_HW_SERIAL_CTRL_GETC, &uart->tx_byte) == RT_EOK &&
-                HAL_UART_Transmit_IT(&uart->handle, &uart->tx_byte, 1) != HAL_OK)
+            if (rt_hw_serial_control_isr(serial, RT_HW_SERIAL_CTRL_GETC, &uart->tx_byte) == RT_EOK)
             {
-                return -RT_EIO;
+                stm32_uart_rs485_set_dir(uart, RT_TRUE);
+                if (HAL_UART_Transmit_IT(&uart->handle, &uart->tx_byte, 1) != HAL_OK)
+                {
+                    stm32_uart_rs485_try_rx(uart);
+                    return -RT_EIO;
+                }
             }
         }
 #else
@@ -431,6 +513,7 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
     case RT_DEVICE_CTRL_CLOSE:
     {
         uart->error_indicate = RT_NULL;
+        stm32_uart_rs485_set_dir(uart, RT_FALSE);
 #if defined(HAL_VERSION_MAIN) && (HAL_VERSION_MAIN == 2U)
         HAL_CORTEX_NVIC_DisableIRQ(uart->config->irq_type);
         uart->rx_enabled = RT_FALSE;
@@ -465,11 +548,14 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
     RT_ASSERT(serial != RT_NULL);
 
     uart = rt_container_of(serial, struct stm32_uart, serial);
+    stm32_uart_rs485_set_dir(uart, RT_TRUE);
 #if defined(HAL_VERSION_MAIN) && (HAL_VERSION_MAIN == 2U)
     /* Serial V2 also uses synchronous output for the console and early boot. */
     if (HAL_UART_GetState(&uart->handle) != HAL_UART_STATE_CONFIGURED ||
         HAL_UART_Transmit(&uart->handle, &c, 1, 100) != HAL_OK)
     {
+        /* Do not drop DE if a previous DMA/IT TX is still in progress. */
+        stm32_uart_rs485_try_rx(uart);
         return -RT_EIO;
     }
 #else
@@ -477,6 +563,7 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
     UART_SET_TDR(&uart->handle, c);
     while (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_TC) == RESET);
 #endif /* HAL_VERSION_MAIN == 2U */
+    stm32_uart_rs485_set_dir(uart, RT_FALSE);
 
     return 1;
 }
@@ -560,16 +647,20 @@ static rt_ssize_t stm32_transmit(struct rt_serial_device *serial,
                                  rt_size_t size,
                                  rt_uint32_t tx_flag)
 {
+    struct stm32_uart *uart;
+
     RT_ASSERT(serial != RT_NULL);
     RT_ASSERT(buf != RT_NULL);
+    uart = rt_container_of(serial, struct stm32_uart, serial);
+    stm32_uart_rs485_set_dir(uart, RT_TRUE);
 
 #if defined(RT_SERIAL_USING_DMA) && !defined(STM32_UART_NO_DMA)
-    struct stm32_uart *uart = rt_container_of(serial, struct stm32_uart, serial);
-
     if (uart->uart_dma_flag & RT_DEVICE_FLAG_DMA_TX)
     {
         if (HAL_UART_Transmit_DMA(&uart->handle, buf, size) != HAL_OK)
         {
+            /* Start failed (e.g. HAL_BUSY while the previous TX is still running). */
+            stm32_uart_rs485_try_rx(uart);
             return -RT_EIO;
         }
 
@@ -580,8 +671,12 @@ static rt_ssize_t stm32_transmit(struct rt_serial_device *serial,
     /* NOLINTNEXTLINE(performance-no-int-to-ptr) */
     if (stm32_control(serial, RT_DEVICE_CTRL_SET_INT, (void *)tx_flag) != RT_EOK)
     {
+        /* Start failed (e.g. -RT_EBUSY while the previous TX is still running). */
+        stm32_uart_rs485_try_rx(uart);
         return -RT_EIO;
     }
+
+    stm32_uart_rs485_try_rx(uart);
 
     return size;
 }
@@ -781,6 +876,7 @@ static void uart_isr(struct rt_serial_device *serial)
             /* Clear Transmission complete interrupt flag ( ISR Register ) */
             UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_TC);
         }
+        stm32_uart_rs485_try_rx(uart);
     }
 
 #ifdef RT_SERIAL_USING_DMA
@@ -1495,6 +1591,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
     {
         uart->error_indicate(&uart->serial.parent, huart->ErrorCode);
     }
+    stm32_uart_rs485_try_rx(uart);
 }
 
 /**
@@ -1556,6 +1653,7 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
     }
 
     rt_hw_serial_isr(serial, RT_SERIAL_EVENT_TX_DMADONE);
+    stm32_uart_rs485_try_rx(uart);
 }
 #endif /* RT_SERIAL_USING_DMA */
 
@@ -1578,6 +1676,7 @@ int rt_hw_usart_init(void)
         /* init UART object */
         uart_obj[i].config = &uart_config[i];
         uart_obj[i].serial.ops = &stm32_uart_ops;
+        stm32_uart_rs485_pin_init(&uart_obj[i]);
         /* register UART device */
         result = rt_hw_serial_register(&uart_obj[i].serial,
                                        uart_obj[i].config->name,

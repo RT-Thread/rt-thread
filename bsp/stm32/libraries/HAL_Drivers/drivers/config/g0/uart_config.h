@@ -18,14 +18,31 @@
 extern "C" {
 #endif
 
+#ifdef BSP_RS485_DE_ENABLE
+#define STM32_UART_CFG_RS485(uart)          \
+    .rs485_pin = BSP_##uart##_RS485_DE_PIN, \
+    .rs485_tx_level = BSP_##uart##_RS485_TX_LEVEL,
+#else
+#define STM32_UART_CFG_RS485(uart)
+#endif
+
 #if defined(BSP_USING_LPUART1)
 #ifndef LPUART1_CONFIG
+#ifdef BSP_RS485_DE_ENABLE
+#ifndef BSP_LPUART1_RS485_DE_PIN
+#define BSP_LPUART1_RS485_DE_PIN PIN_NONE
+#endif
+#ifndef BSP_LPUART1_RS485_TX_LEVEL
+#define BSP_LPUART1_RS485_TX_LEVEL PIN_HIGH
+#endif
+#endif
 #if defined(STM32G071xx) || defined(STM32G081xx)
 #define LPUART1_CONFIG                     \
     {                                      \
         .name = "lpuart1",                 \
         .Instance = LPUART1,               \
         .irq_type = USART3_4_LPUART1_IRQn, \
+        STM32_UART_CFG_RS485(LPUART1)      \
     }
 #elif defined(STM32G0B1xx) || defined(STM32G0C1xx)
 #define LPUART1_CONFIG                         \
@@ -33,6 +50,7 @@ extern "C" {
         .name = "lpuart1",                     \
         .Instance = LPUART1,                   \
         .irq_type = USART3_4_5_6_LPUART1_IRQn, \
+        STM32_UART_CFG_RS485(LPUART1)          \
     }
 #endif /* defined(STM32G071xx) || defined(STM32G081xx) */
 #endif /* LPUART1_CONFIG */
@@ -66,11 +84,20 @@ extern "C" {
 
 #if defined(BSP_USING_UART1)
 #ifndef UART1_CONFIG
-#define UART1_CONFIG             \
-    {                            \
-        .name = "uart1",         \
-        .Instance = USART1,      \
-        .irq_type = USART1_IRQn, \
+#ifdef BSP_RS485_DE_ENABLE
+#ifndef BSP_UART1_RS485_DE_PIN
+#define BSP_UART1_RS485_DE_PIN PIN_NONE
+#endif
+#ifndef BSP_UART1_RS485_TX_LEVEL
+#define BSP_UART1_RS485_TX_LEVEL PIN_HIGH
+#endif
+#endif
+#define UART1_CONFIG                \
+    {                               \
+        .name = "uart1",            \
+        .Instance = USART1,         \
+        .irq_type = USART1_IRQn,    \
+        STM32_UART_CFG_RS485(UART1) \
     }
 #endif /* UART1_CONFIG */
 #endif /* BSP_USING_UART1 */
@@ -131,19 +158,29 @@ extern "C" {
 
 #if defined(BSP_USING_UART2)
 #ifndef UART2_CONFIG
+#ifdef BSP_RS485_DE_ENABLE
+#ifndef BSP_UART2_RS485_DE_PIN
+#define BSP_UART2_RS485_DE_PIN PIN_NONE
+#endif
+#ifndef BSP_UART2_RS485_TX_LEVEL
+#define BSP_UART2_RS485_TX_LEVEL PIN_HIGH
+#endif
+#endif
 #if defined(STM32G0B1xx) || defined(STM32G0C1xx)
-#define UART2_CONFIG                      \
-    {                                     \
-        .name = "uart2",                  \
-        .Instance = USART2,               \
-        .irq_type = USART2_LPUART2_IRQn , \
+#define UART2_CONFIG                     \
+    {                                    \
+        .name = "uart2",                 \
+        .Instance = USART2,              \
+        .irq_type = USART2_LPUART2_IRQn, \
+        STM32_UART_CFG_RS485(UART2)      \
     }
 #else
-#define UART2_CONFIG             \
-    {                            \
-        .name = "uart2",         \
-        .Instance = USART2,      \
-        .irq_type = USART2_IRQn, \
+#define UART2_CONFIG                \
+    {                               \
+        .name = "uart2",            \
+        .Instance = USART2,         \
+        .irq_type = USART2_IRQn,    \
+        STM32_UART_CFG_RS485(UART2) \
     }
 #endif /* defined(STM32G0B1xx) || defined(STM32G0C1xx) */
 #endif /* UART2_CONFIG */
@@ -205,19 +242,29 @@ extern "C" {
 
 #if defined(BSP_USING_UART3)
 #ifndef UART3_CONFIG
+#ifdef BSP_RS485_DE_ENABLE
+#ifndef BSP_UART3_RS485_DE_PIN
+#define BSP_UART3_RS485_DE_PIN PIN_NONE
+#endif
+#ifndef BSP_UART3_RS485_TX_LEVEL
+#define BSP_UART3_RS485_TX_LEVEL PIN_HIGH
+#endif
+#endif
 #if defined(STM32G0B1xx) || defined(STM32G0C1xx)
 #define UART3_CONFIG                           \
     {                                          \
         .name = "uart3",                       \
         .Instance = USART3,                    \
         .irq_type = USART3_4_5_6_LPUART1_IRQn, \
+        STM32_UART_CFG_RS485(UART3)            \
     }
 #elif defined(STM32G070xx)
-#define UART3_CONFIG               \
-    {                              \
-        .name = "uart3",           \
-        .Instance = USART3,        \
-        .irq_type = USART3_4_IRQn, \
+#define UART3_CONFIG                \
+    {                               \
+        .name = "uart3",            \
+        .Instance = USART3,         \
+        .irq_type = USART3_4_IRQn,  \
+        STM32_UART_CFG_RS485(UART3) \
     }
 #elif defined(STM32G071xx) || defined(STM32G081xx)
 #define UART3_CONFIG                       \
@@ -225,6 +272,7 @@ extern "C" {
         .name = "uart3",                   \
         .Instance = USART3,                \
         .irq_type = USART3_4_LPUART1_IRQn, \
+        STM32_UART_CFG_RS485(UART3)        \
     }
 #elif defined(STM32G0B0xx)
 #define UART3_CONFIG                   \
@@ -232,13 +280,15 @@ extern "C" {
         .name = "uart3",               \
         .Instance = USART3,            \
         .irq_type = USART3_4_5_6_IRQn, \
+        STM32_UART_CFG_RS485(UART3)    \
     }
 #else
-#define UART3_CONFIG             \
-    {                            \
-        .name = "uart3",         \
-        .Instance = USART3,      \
-        .irq_type = USART3_IRQn, \
+#define UART3_CONFIG                \
+    {                               \
+        .name = "uart3",            \
+        .Instance = USART3,         \
+        .irq_type = USART3_IRQn,    \
+        STM32_UART_CFG_RS485(UART3) \
     }
 #endif /* defined(STM32G0B1xx) || defined(STM32G0C1xx) */
 #endif /* UART3_CONFIG */
@@ -273,19 +323,29 @@ extern "C" {
 
 #if defined(BSP_USING_UART4)
 #ifndef UART4_CONFIG
+#ifdef BSP_RS485_DE_ENABLE
+#ifndef BSP_UART4_RS485_DE_PIN
+#define BSP_UART4_RS485_DE_PIN PIN_NONE
+#endif
+#ifndef BSP_UART4_RS485_TX_LEVEL
+#define BSP_UART4_RS485_TX_LEVEL PIN_HIGH
+#endif
+#endif
 #if defined(STM32G0B1xx) || defined(STM32G0C1xx)
 #define UART4_CONFIG                           \
     {                                          \
         .name = "uart4",                       \
         .Instance = USART4,                    \
         .irq_type = USART3_4_5_6_LPUART1_IRQn, \
+        STM32_UART_CFG_RS485(UART4)            \
     }
 #elif defined(STM32G070xx)
-#define UART4_CONFIG               \
-    {                              \
-        .name = "uart4",           \
-        .Instance = USART4,        \
-        .irq_type = USART3_4_IRQn, \
+#define UART4_CONFIG                \
+    {                               \
+        .name = "uart4",            \
+        .Instance = USART4,         \
+        .irq_type = USART3_4_IRQn,  \
+        STM32_UART_CFG_RS485(UART4) \
     }
 #elif defined(STM32G071xx) || defined(STM32G081xx)
 #define UART4_CONFIG                       \
@@ -293,6 +353,7 @@ extern "C" {
         .name = "uart4",                   \
         .Instance = USART4,                \
         .irq_type = USART3_4_LPUART1_IRQn, \
+        STM32_UART_CFG_RS485(UART4)        \
     }
 #elif defined(STM32G0B0xx)
 #define UART4_CONFIG                   \
@@ -300,13 +361,15 @@ extern "C" {
         .name = "uart4",               \
         .Instance = USART4,            \
         .irq_type = USART3_4_5_6_IRQn, \
+        STM32_UART_CFG_RS485(UART4)    \
     }
 #else
-#define UART4_CONFIG             \
-    {                            \
-        .name = "uart4",         \
-        .Instance = USART4,      \
-        .irq_type = USART4_IRQn, \
+#define UART4_CONFIG                \
+    {                               \
+        .name = "uart4",            \
+        .Instance = USART4,         \
+        .irq_type = USART4_IRQn,    \
+        STM32_UART_CFG_RS485(UART4) \
     }
 #endif /* defined(STM32G0B1xx) || defined(STM32G0C1xx) */
 #endif /* UART4_CONFIG */
@@ -341,12 +404,21 @@ extern "C" {
 
 #if defined(BSP_USING_UART5)
 #ifndef UART5_CONFIG
+#ifdef BSP_RS485_DE_ENABLE
+#ifndef BSP_UART5_RS485_DE_PIN
+#define BSP_UART5_RS485_DE_PIN PIN_NONE
+#endif
+#ifndef BSP_UART5_RS485_TX_LEVEL
+#define BSP_UART5_RS485_TX_LEVEL PIN_HIGH
+#endif
+#endif
 #if defined(STM32G0B1xx) || defined(STM32G0C1xx)
 #define UART5_CONFIG                           \
     {                                          \
         .name = "uart5",                       \
         .Instance = UART5,                     \
         .irq_type = USART3_4_5_6_LPUART1_IRQn, \
+        STM32_UART_CFG_RS485(UART5)            \
     }
 #elif defined(STM32G0B0xx)
 #define UART5_CONFIG                   \
@@ -354,13 +426,15 @@ extern "C" {
         .name = "uart5",               \
         .Instance = UART5,             \
         .irq_type = USART3_4_5_6_IRQn, \
+        STM32_UART_CFG_RS485(UART5)    \
     }
 #else
-#define UART5_CONFIG            \
-    {                           \
-        .name = "uart5",        \
-        .Instance = UART5,      \
-        .irq_type = UART5_IRQn, \
+#define UART5_CONFIG                \
+    {                               \
+        .name = "uart5",            \
+        .Instance = UART5,          \
+        .irq_type = UART5_IRQn,     \
+        STM32_UART_CFG_RS485(UART5) \
     }
 #endif /* defined(STM32G0B1xx) || defined(STM32G0C1xx) */
 #endif /* UART5_CONFIG */
