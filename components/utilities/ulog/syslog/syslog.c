@@ -121,11 +121,16 @@ void syslog(int priority, const char *format, ...)
 
 /**
  * close the syslog
+ *
+ * Only the syslog handle state is cleared here. ulog keeps running:
+ * ulog_deinit() would deinit every registered backend and destroy the async
+ * output thread and buffers, so every later LOG_* call would silently drop its
+ * output, and a later openlog() could not bring the backends back - it calls
+ * ulog_init(), which only reinitialises the list head, it does not re-register
+ * the backends that platform init did.
  */
 void closelog(void)
 {
-    ulog_deinit();
-
     is_open = RT_FALSE;
 }
 
@@ -141,9 +146,13 @@ int setlogmask(int mask)
     static int old_mask = 0;
     int return_mask = old_mask;
 
-    ulog_tag_lvl_filter_set(local_ident, mask);
+    /* POSIX: a mask of 0 does not change the current mask, it only queries it */
+    if (mask != 0)
+    {
+        ulog_tag_lvl_filter_set(local_ident, mask);
 
-    old_mask = mask;
+        old_mask = mask;
+    }
 
     return return_mask;
 }
