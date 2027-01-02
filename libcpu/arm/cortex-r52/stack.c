@@ -61,10 +61,10 @@ rt_uint8_t *rt_hw_stack_init(void *tentry, void *parameter,
          */
         for (i = 0; i < 32; i++)
         {
-            *(--stk) = 0;               /* D0-D15 (16 x 64-bit registers) */
+            *(--stk) = 0; /* D0-D15 (16 x 64-bit registers) */
         }
-        *(--stk) = 0;                   /* FPSCR */
-        *(--stk) = 0x40000000;          /* FPEXC: enable FPU */
+        *(--stk) = 0;          /* FPSCR */
+        *(--stk) = 0x40000000; /* FPEXC: enable FPU */
     }
 #endif
 
