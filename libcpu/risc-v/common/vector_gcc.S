@@ -114,6 +114,12 @@ _interrupt_exit:
      * which on CLIC restores the interrupt level from xcause.xpil. */
     REG_L   t0, FRAME_OFF_XCAUSE(sp)
     csrw    CSR_CAUSE, t0
+#ifdef ARCH_RISCV_USING_IRQ_STACK
+    /* The nested frame is on the shared IRQ stack. Leave pending switches
+     * for the outermost IRQ, whose frame is on the interrupted thread stack.
+     */
+    beqz    s1, _resume_execution
+#endif
 #ifdef RT_USING_SMP
     mv      a0, sp
     call    rt_scheduler_do_irq_switch
