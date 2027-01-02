@@ -340,7 +340,9 @@ static rt_err_t rt_usbh_hid_enable(void* arg)
         uep_desc_t ep_desc;
 
         /* get endpoint descriptor */
-        rt_usbh_get_endpoint_descriptor(intf->intf_desc, i, &ep_desc);
+        rt_usbh_get_endpoint_descriptor(intf->intf_desc,
+                                        (rt_uintptr_t)intf->device->cfg_desc + intf->device->cfg_desc->wTotalLength,
+                                        i, &ep_desc);
         if(ep_desc == RT_NULL)
         {
             rt_kprintf("rt_usbh_get_endpoint_descriptor error\n");
