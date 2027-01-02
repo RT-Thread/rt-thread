@@ -457,7 +457,7 @@ static int riscv_clic_irq_map_raw(struct rt_pic *pic, struct rt_pic_irq *in_pirq
         }
     }
 
-    if (irq >= 0 && in_pirq->priority != RT_UINT32_MAX)
+    if (irq >= 0)
     {
         rt_err_t err = rt_pic_irq_set_priority(irq, in_pirq->priority);
 
@@ -468,17 +468,6 @@ static int riscv_clic_irq_map_raw(struct rt_pic *pic, struct rt_pic_irq *in_pirq
     }
 
     return irq;
-}
-
-static int riscv_clic_irq_map(struct rt_pic *pic, int hwirq, rt_uint32_t mode)
-{
-    struct rt_pic_irq pirq = {
-        .hwirq = hwirq,
-        .mode = mode,
-        .priority = RT_UINT32_MAX,
-    };
-
-    return riscv_clic_irq_map_raw(pic, &pirq);
 }
 
 static rt_err_t riscv_clic_irq_parse(struct rt_pic *pic, struct rt_ofw_cell_args *args, struct rt_pic_irq *out_pirq)
@@ -515,7 +504,6 @@ const static struct rt_pic_ops riscv_clic_ops = {
     .irq_set_priority = riscv_clic_irq_set_priority,
     .irq_set_triger_mode = riscv_clic_irq_set_triger_mode,
     .irq_send_ipi = riscv_clic_irq_send_ipi,
-    .irq_map = riscv_clic_irq_map,
     .irq_map_raw = riscv_clic_irq_map_raw,
     .irq_parse = riscv_clic_irq_parse,
 };

@@ -558,13 +558,13 @@ static int ofw_map_irq(struct rt_ofw_cell_args *irq_args)
 
         if (!irq)
         {
-            if (pic->ops->irq_map_raw)
+            if (pic->ops->irq_map)
             {
-                irq = pic->ops->irq_map_raw(pic, &pirq);
+                irq = pic->ops->irq_map(pic, pirq.hwirq, pirq.mode);
             }
             else
             {
-                irq = pic->ops->irq_map(pic, pirq.hwirq, pirq.mode);
+                irq = pic->ops->irq_map_raw(pic, &pirq);
             }
         }
     }
