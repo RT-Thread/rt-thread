@@ -3,10 +3,27 @@ from building import *
 cwd = GetCurrentDir()
 src = Glob('*.c')
 
-if GetDepend('BSP_QEMU_MPS2_AN505'):
-    src += ['startup_mps2_an505.S']
-else:
-    src += ['startup_mps3_an547.S']
+# Cortex-M3 (MPS2-AN385)
+if GetDepend('BSP_QEMU_MPS2_AN385'):
+    src += ['startup_m3.S']
+# Cortex-M4 (MPS2-AN386)
+elif GetDepend('BSP_QEMU_MPS2_AN386'):
+    src += ['startup_m4.S']
+# Cortex-M7 (MPS2-AN500)
+elif GetDepend('BSP_QEMU_MPS2_AN500'):
+    src += ['startup_m7.S']
+# Cortex-M33 (MPS2-AN505 / AN521)
+elif GetDepend('BSP_QEMU_MPS2_AN505') or GetDepend('BSP_QEMU_MPS2_AN521'):
+    src += ['startup_m33.S']
+# Cortex-M55 (MPS3-AN547)
+elif GetDepend('BSP_QEMU_MPS3_AN547'):
+    src += ['startup_m55.S']
+# Cortex-M85 (MPS3-AN547 M85 / AN555)
+elif GetDepend('BSP_QEMU_MPS3_AN547_M85') or GetDepend('BSP_QEMU_MPS3_AN555'):
+    src += ['startup_m85.S']
+# Cortex-R52 (MPS3-AN536)
+elif GetDepend('BSP_QEMU_MPS3_AN536'):
+    src += ['startup_r52.S']
 
 CPPPATH = [cwd]
 
