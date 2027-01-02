@@ -11,8 +11,54 @@
 
 #define CTX_TEST_ITERS 50
 
-#if defined(BSP_QEMU_MPS2_AN505)
+#if defined(ARCH_ARM_CORTEX_R52)
 
+/*
+ * Cortex-R52 (MPS3-AN536) context switch test
+ */
+struct ctx_worker_cfg
+{
+    rt_uint32_t seed;
+    float fp_base;
+    rt_sem_t done_sem;
+    rt_uint32_t errors;
+};
+
+static void ctx_test_worker(void *param)
+{
+    struct ctx_worker_cfg *cfg = (struct ctx_worker_cfg *)param;
+    float acc = cfg->fp_base;
+    rt_uint32_t i;
+
+    for (i = 0; i < CTX_TEST_ITERS; i++)
+    {
+        float before = acc;
+        rt_thread_mdelay(1);
+        acc = before + 1.25f;
+        if ((acc - (cfg->fp_base + (float)(i + 1) * 1.25f)) > 1e-4f ||
+            (acc - (cfg->fp_base + (float)(i + 1) * 1.25f)) < -1e-4f)
+        {
+            cfg->errors++;
+        }
+    }
+
+    rt_sem_release(cfg->done_sem);
+}
+
+#define CTX_TEST_STACK_SIZE 2048
+#define CTX_TEST_NAME       "r52_ctx_test"
+#define CTX_TEST_UTEST_NAME "bsp.qemu_arm.mps3_an536.r52_ctx_test"
+#define CTX_TEST_BANNER     "Hello RT-Thread on QEMU MPS3-AN536 (ARM Cortex-R52 / Armv8-R)!"
+#define CTX_TEST_PASS_DESC  "Cortex-R52 FPU context switch"
+#define CTX_CFG_A_INIT      { 0x52110000U, 10.0f, RT_NULL, 0 }
+#define CTX_CFG_B_INIT      { 0x52220000U, 1000.0f, RT_NULL, 0 }
+
+#elif defined(ARCH_ARM_CORTEX_M3) || defined(ARCH_ARM_CORTEX_M4) || defined(ARCH_ARM_CORTEX_M7)
+
+/*
+ * Cortex-M3/M4/M7 context switch test.
+ * FPU is only present on M4F/M7; M3 uses the soft-float ABI.
+ */
 struct ctx_worker_cfg
 {
     rt_uint32_t seed;
@@ -31,6 +77,7 @@ static void ctx_test_worker(void *param)
     {
         float before = acc;
         rt_uint32_t seed = cfg->seed + i;
+#if defined(ARCH_ARM_CORTEX_M4) || defined(ARCH_ARM_CORTEX_M7)
         rt_uint32_t s16_out = 0, s31_out = 0;
 
         __asm volatile(
@@ -39,9 +86,11 @@ static void ctx_test_worker(void *param)
             :
             : [s] "r"(seed)
             : "s16", "s31", "memory");
+#endif
 
         rt_thread_mdelay(1);
 
+#if defined(ARCH_ARM_CORTEX_M4) || defined(ARCH_ARM_CORTEX_M7)
         __asm volatile(
             "vmov %[o16], s16 \n"
             "vmov %[o31], s31 \n"
@@ -49,9 +98,17 @@ static void ctx_test_worker(void *param)
             :
             : "memory");
 
+        if (s16_out != seed || s31_out != seed)
+        {
+            cfg->errors++;
+            continue;
+        }
+#else
+        RT_UNUSED(seed);
+#endif
+
         acc = before + 1.25f;
-        if (s16_out != seed || s31_out != seed ||
-            (acc - (cfg->fp_base + (float)(i + 1) * 1.25f)) > 1e-4f ||
+        if ((acc - (cfg->fp_base + (float)(i + 1) * 1.25f)) > 1e-4f ||
             (acc - (cfg->fp_base + (float)(i + 1) * 1.25f)) < -1e-4f)
         {
             cfg->errors++;
@@ -62,15 +119,120 @@ static void ctx_test_worker(void *param)
 }
 
 #define CTX_TEST_STACK_SIZE 2048
+#if defined(BSP_QEMU_MPS2_AN385)
+#define CTX_TEST_NAME       "m3_ctx_test"
+#define CTX_TEST_UTEST_NAME "bsp.qemu_arm.mps2_an385.m3_ctx_test"
+#define CTX_TEST_BANNER     "Hello RT-Thread on QEMU MPS2-AN385 (ARM Cortex-M3 / Armv7-M)!"
+#define CTX_TEST_PASS_DESC  "Cortex-M3 context switch"
+#define CTX_CFG_A_INIT      { 0x33110000U, 10.0f, RT_NULL, 0 }
+#define CTX_CFG_B_INIT      { 0x33220000U, 1000.0f, RT_NULL, 0 }
+#elif defined(BSP_QEMU_MPS2_AN386)
+#define CTX_TEST_NAME       "m4_ctx_test"
+#define CTX_TEST_UTEST_NAME "bsp.qemu_arm.mps2_an386.m4_ctx_test"
+#define CTX_TEST_BANNER     "Hello RT-Thread on QEMU MPS2-AN386 (ARM Cortex-M4 / Armv7E-M)!"
+#define CTX_TEST_PASS_DESC  "Cortex-M4 FPU s16-s31 context switch"
+#define CTX_CFG_A_INIT      { 0x44110000U, 10.0f, RT_NULL, 0 }
+#define CTX_CFG_B_INIT      { 0x44220000U, 1000.0f, RT_NULL, 0 }
+#else
+#define CTX_TEST_NAME       "m7_ctx_test"
+#define CTX_TEST_UTEST_NAME "bsp.qemu_arm.mps2_an500.m7_ctx_test"
+#define CTX_TEST_BANNER     "Hello RT-Thread on QEMU MPS2-AN500 (ARM Cortex-M7 / Armv7E-M)!"
+#define CTX_TEST_PASS_DESC  "Cortex-M7 FPU s16-s31 context switch"
+#define CTX_CFG_A_INIT      { 0x77110000U, 10.0f, RT_NULL, 0 }
+#define CTX_CFG_B_INIT      { 0x77220000U, 1000.0f, RT_NULL, 0 }
+#endif
+
+#elif defined(BSP_QEMU_MPS2_AN505) || defined(BSP_QEMU_MPS2_AN521)
+
+/*
+ * Cortex-M33 (Armv8-M Mainline) context switch test.
+ * AN505 has an FPU; the SSE-200 CPU0 on AN521 has no FPU in QEMU,
+ * so that target builds with soft-float.
+ */
+struct ctx_worker_cfg
+{
+    rt_uint32_t seed;
+    float fp_base;
+    rt_sem_t done_sem;
+    rt_uint32_t errors;
+};
+
+static void ctx_test_worker(void *param)
+{
+    struct ctx_worker_cfg *cfg = (struct ctx_worker_cfg *)param;
+    float acc = cfg->fp_base;
+    rt_uint32_t i;
+
+    for (i = 0; i < CTX_TEST_ITERS; i++)
+    {
+        float before = acc;
+        rt_uint32_t seed = cfg->seed + i;
+#if defined(ARCH_ARM_CORTEX_FPU)
+        rt_uint32_t s16_out = 0, s31_out = 0;
+
+        __asm volatile(
+            "vmov s16, %[s] \n"
+            "vmov s31, %[s] \n"
+            :
+            : [s] "r"(seed)
+            : "s16", "s31", "memory");
+#endif
+
+        rt_thread_mdelay(1);
+
+#if defined(ARCH_ARM_CORTEX_FPU)
+        __asm volatile(
+            "vmov %[o16], s16 \n"
+            "vmov %[o31], s31 \n"
+            : [o16] "=r"(s16_out), [o31] "=r"(s31_out)
+            :
+            : "memory");
+
+        if (s16_out != seed || s31_out != seed)
+        {
+            cfg->errors++;
+            continue;
+        }
+#else
+        RT_UNUSED(seed);
+#endif
+
+        acc = before + 1.25f;
+        if ((acc - (cfg->fp_base + (float)(i + 1) * 1.25f)) > 1e-4f ||
+            (acc - (cfg->fp_base + (float)(i + 1) * 1.25f)) < -1e-4f)
+        {
+            cfg->errors++;
+        }
+    }
+
+    rt_sem_release(cfg->done_sem);
+}
+
+#define CTX_TEST_STACK_SIZE 2048
+#if defined(BSP_QEMU_MPS2_AN505)
 #define CTX_TEST_NAME       "m33_ctx_test"
 #define CTX_TEST_UTEST_NAME "bsp.qemu_arm.mps2_an505.m33_ctx_test"
 #define CTX_TEST_BANNER     "Hello RT-Thread on QEMU MPS2-AN505 (ARM Cortex-M33 / armv8-m)!"
-#define CTX_TEST_PASS_DESC  "Cortex-M33 FPU s16-s31 context switch"
 #define CTX_CFG_A_INIT      { 0x33110000U, 10.0f, RT_NULL, 0 }
 #define CTX_CFG_B_INIT      { 0x33220000U, 1000.0f, RT_NULL, 0 }
+#elif defined(BSP_QEMU_MPS2_AN521)
+#define CTX_TEST_NAME       "m33_ctx_test"
+#define CTX_TEST_UTEST_NAME "bsp.qemu_arm.mps2_an521.m33_ctx_test"
+#define CTX_TEST_BANNER     "Hello RT-Thread on QEMU MPS2-AN521 (ARM Cortex-M33 / armv8-m)!"
+#define CTX_CFG_A_INIT      { 0x33110000U, 10.0f, RT_NULL, 0 }
+#define CTX_CFG_B_INIT      { 0x33220000U, 1000.0f, RT_NULL, 0 }
+#endif
+#if defined(ARCH_ARM_CORTEX_FPU)
+#define CTX_TEST_PASS_DESC "Cortex-M33 FPU s16-s31 context switch"
+#else
+#define CTX_TEST_PASS_DESC "Cortex-M33 context switch"
+#endif
 
-#elif defined(BSP_QEMU_MPS3_AN547) || defined(BSP_QEMU_MPS3_AN547_M85)
+#elif defined(BSP_QEMU_MPS3_AN547) || defined(BSP_QEMU_MPS3_AN547_M85) || defined(BSP_QEMU_MPS3_AN555)
 
+/*
+ * Cortex-M55 / Cortex-M85 (Armv8.1-M + FPU + Helium MVE) context switch test
+ */
 struct ctx_worker_cfg
 {
     rt_uint32_t seed;
@@ -143,6 +305,13 @@ static void ctx_test_worker(void *param)
 #define CTX_TEST_PASS_DESC  "Cortex-M85 FPU + MVE Q4-Q7 + VPR context switch"
 #define CTX_CFG_A_INIT      { 0x85110000U, 0x0000C33CU, 20.0, RT_NULL, 0 }
 #define CTX_CFG_B_INIT      { 0x85220000U, 0x00003CC3U, 2000.0, RT_NULL, 0 }
+#elif defined(BSP_QEMU_MPS3_AN555)
+#define CTX_TEST_NAME       "m85_ctx_test"
+#define CTX_TEST_UTEST_NAME "bsp.qemu_arm.mps3_an555.m85_ctx_test"
+#define CTX_TEST_BANNER     "Hello RT-Thread on QEMU MPS3-AN555 (ARM Cortex-M85 / armv8-m)!"
+#define CTX_TEST_PASS_DESC  "Cortex-M85 FPU + MVE Q4-Q7 + VPR context switch"
+#define CTX_CFG_A_INIT      { 0x85110000U, 0x0000C33CU, 20.0, RT_NULL, 0 }
+#define CTX_CFG_B_INIT      { 0x85220000U, 0x00003CC3U, 2000.0, RT_NULL, 0 }
 #else
 #define CTX_TEST_NAME       "m55_ctx_test"
 #define CTX_TEST_UTEST_NAME "bsp.qemu_arm.mps3_an547.m55_ctx_test"
@@ -160,7 +329,7 @@ static void ctx_test_worker(void *param)
 #error "Unsupported QEMU ARM machine selection"
 #endif
 
-static int armv8m_ctx_test(void)
+static int arch_ctx_test(void)
 {
     struct ctx_worker_cfg cfg_a = CTX_CFG_A_INIT;
     struct ctx_worker_cfg cfg_b = CTX_CFG_B_INIT;
@@ -218,20 +387,20 @@ static int armv8m_ctx_test(void)
     return -RT_ERROR;
 }
 #ifdef RT_USING_FINSH
-MSH_CMD_EXPORT(armv8m_ctx_test, Armv8 - M context switch test);
+MSH_CMD_EXPORT(arch_ctx_test, Arm context switch test);
 #endif
 
 #ifdef RT_USING_UTEST
-static void utest_armv8m_ctx_unit(void)
+static void utest_arch_ctx_unit(void)
 {
-    uassert_int_equal(armv8m_ctx_test(), RT_EOK);
+    uassert_int_equal(arch_ctx_test(), RT_EOK);
 }
 
-static void utest_armv8m_ctx_tc(void)
+static void utest_arch_ctx_tc(void)
 {
-    UTEST_UNIT_RUN(utest_armv8m_ctx_unit);
+    UTEST_UNIT_RUN(utest_arch_ctx_unit);
 }
-UTEST_TC_EXPORT(utest_armv8m_ctx_tc, CTX_TEST_UTEST_NAME, RT_NULL, RT_NULL, 10);
+UTEST_TC_EXPORT(utest_arch_ctx_tc, CTX_TEST_UTEST_NAME, RT_NULL, RT_NULL, 10);
 #endif
 
 int main(void)
