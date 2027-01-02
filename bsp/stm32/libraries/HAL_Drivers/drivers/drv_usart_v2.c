@@ -463,7 +463,7 @@ static rt_err_t stm32_control(struct rt_serial_device *serial, int cmd, void *ar
                 stm32_uart_rs485_set_dir(uart, RT_TRUE);
                 if (HAL_UART_Transmit_IT(&uart->handle, &uart->tx_byte, 1) != HAL_OK)
                 {
-                    stm32_uart_rs485_set_dir(uart, RT_FALSE);
+                    stm32_uart_rs485_try_rx(uart);
                     return -RT_EIO;
                 }
             }
@@ -554,7 +554,8 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
     if (HAL_UART_GetState(&uart->handle) != HAL_UART_STATE_CONFIGURED ||
         HAL_UART_Transmit(&uart->handle, &c, 1, 100) != HAL_OK)
     {
-        stm32_uart_rs485_set_dir(uart, RT_FALSE);
+        /* Do not drop DE if a previous DMA/IT TX is still in progress. */
+        stm32_uart_rs485_try_rx(uart);
         return -RT_EIO;
     }
 #else
@@ -658,7 +659,8 @@ static rt_ssize_t stm32_transmit(struct rt_serial_device *serial,
     {
         if (HAL_UART_Transmit_DMA(&uart->handle, buf, size) != HAL_OK)
         {
-            stm32_uart_rs485_set_dir(uart, RT_FALSE);
+            /* Start failed (e.g. HAL_BUSY while the previous TX is still running). */
+            stm32_uart_rs485_try_rx(uart);
             return -RT_EIO;
         }
 
@@ -669,7 +671,8 @@ static rt_ssize_t stm32_transmit(struct rt_serial_device *serial,
     /* NOLINTNEXTLINE(performance-no-int-to-ptr) */
     if (stm32_control(serial, RT_DEVICE_CTRL_SET_INT, (void *)tx_flag) != RT_EOK)
     {
-        stm32_uart_rs485_set_dir(uart, RT_FALSE);
+        /* Start failed (e.g. -RT_EBUSY while the previous TX is still running). */
+        stm32_uart_rs485_try_rx(uart);
         return -RT_EIO;
     }
 

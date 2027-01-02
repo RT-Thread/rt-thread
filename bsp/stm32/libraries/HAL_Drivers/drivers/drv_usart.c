@@ -417,7 +417,21 @@ static int stm32_putc(struct rt_serial_device *serial, char c)
     uart->handle.Instance->DR = c;
 #endif
     while (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_TC) == RESET && --block_timeout);
-    stm32_uart_rs485_set_dir(uart, RT_FALSE);
+#if defined(BSP_RS485_DE_ENABLE)
+    if (stm32_uart_rs485_enabled(uart) &&
+        (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_TC) == RESET))
+    {
+        /* Polling timed out before TC. Keep DE asserted and let the TC interrupt
+         * switch back to RX once the last bit has left the shift register. */
+        HAL_NVIC_SetPriority(uart->config->irq_type, 1, 0);
+        HAL_NVIC_EnableIRQ(uart->config->irq_type);
+        __HAL_UART_ENABLE_IT(&(uart->handle), UART_IT_TC);
+    }
+    else
+#endif /* BSP_RS485_DE_ENABLE */
+    {
+        stm32_uart_rs485_set_dir(uart, RT_FALSE);
+    }
     return (block_timeout != 0) ? 1 : -1;
 }
 
@@ -461,7 +475,9 @@ static rt_ssize_t stm32_dma_transmit(struct rt_serial_device *serial, rt_uint8_t
         }
         else
         {
-            stm32_uart_rs485_set_dir(uart, RT_FALSE);
+            /* Start failed (e.g. HAL_BUSY while the previous DMA TX is still running).
+             * Only return to RX if no TX is in progress. */
+            stm32_uart_rs485_try_rx(uart);
             return 0;
         }
     }
@@ -554,6 +570,7 @@ static void uart_isr(struct rt_serial_device *serial)
             rt_hw_serial_isr(serial, RT_SERIAL_EVENT_TX_DONE);
         }
         UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_TC);
+        stm32_uart_rs485_try_rx(uart);
     }
 #ifdef RT_SERIAL_USING_DMA
     else if ((uart->uart_dma_flag) && (__HAL_UART_GET_FLAG(&(uart->handle), UART_FLAG_IDLE) != RESET) && (__HAL_UART_GET_IT_SOURCE(&(uart->handle), UART_IT_IDLE) != RESET))
