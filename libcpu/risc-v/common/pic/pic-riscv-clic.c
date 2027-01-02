@@ -369,6 +369,12 @@ rt_inline rt_bool_t riscv_clic_irq_valid(struct rt_pic *pic, rt_uint32_t hwirq)
 #endif
 }
 
+rt_inline rt_bool_t riscv_clic_external_irq_valid(struct rt_pic *pic, rt_uint32_t hwirq)
+{
+    /* Only external interrupts reach the PIC device handler. */
+    return hwirq >= CLIC_INT_ID_EXT_BASE && riscv_clic_irq_valid(pic, hwirq);
+}
+
 rt_inline rt_bool_t riscv_clic_mode_valid(rt_uint32_t mode)
 {
     return mode == RT_IRQ_MODE_NONE || mode == RT_IRQ_MODE_EDGE_RISING || mode == RT_IRQ_MODE_LEVEL_HIGH;
@@ -440,7 +446,7 @@ static int riscv_clic_irq_map_raw(struct rt_pic *pic, struct rt_pic_irq *in_pirq
 {
     int irq;
 
-    if (!in_pirq || !riscv_clic_irq_valid(pic, in_pirq->hwirq) ||
+    if (!in_pirq || !riscv_clic_external_irq_valid(pic, in_pirq->hwirq) ||
         !riscv_clic_mode_valid(in_pirq->mode))
     {
         return -RT_EINVAL;
@@ -476,7 +482,7 @@ static rt_err_t riscv_clic_irq_parse(struct rt_pic *pic, struct rt_ofw_cell_args
     rt_bool_t has_mode = rt_bitmap_test_bit(&clic->quirks, CLIC_QUIRK_MODE_FIXED);
     rt_uint32_t mode, priority;
 
-    if (args->args_count != (has_mode ? 3 : 2) || !riscv_clic_irq_valid(pic, args->args[0]))
+    if (args->args_count != (has_mode ? 3 : 2) || !riscv_clic_external_irq_valid(pic, args->args[0]))
     {
         return -RT_EINVAL;
     }
