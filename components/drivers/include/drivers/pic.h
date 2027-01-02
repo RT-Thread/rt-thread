@@ -6,6 +6,7 @@
  * Change Logs:
  * Date           Author       Notes
  * 2022-08-24     GuEe-GUI     first version
+ * 2027-01-01     boa-z        add raw OFW IRQ mapping callback
  */
 
 #ifndef __PIC_H__
@@ -82,6 +83,7 @@ struct rt_pic_ops
     rt_err_t    (*irq_get_state)(struct rt_pic *pic, int hwirq, int type, rt_bool_t *out_state);
 
     int         (*irq_map)(struct rt_pic *pic, int hwirq, rt_uint32_t mode);
+    int         (*irq_map_raw)(struct rt_pic *pic, struct rt_pic_irq *in_pirq);
     rt_err_t    (*irq_parse)(struct rt_pic *pic, struct rt_ofw_cell_args *args, struct rt_pic_irq *out_pirq);
 
 #define RT_PIC_F_IRQ_ROUTING    RT_BIT(0)   /* Routing ISR when cascade */

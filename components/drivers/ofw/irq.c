@@ -6,6 +6,7 @@
  * Change Logs:
  * Date           Author       Notes
  * 2022-08-25     GuEe-GUI     first version
+ * 2027-01-01     boa-z        support raw PIC IRQ mapping
  */
 
 #include <rtthread.h>
@@ -539,7 +540,7 @@ static int ofw_map_irq(struct rt_ofw_cell_args *irq_args)
     /* args.data is "interrupt-controller" */
     if (pic)
     {
-        struct rt_pic_irq pirq;
+        struct rt_pic_irq pirq = { 0 };
 
         if (!pic->ops->irq_parse)
         {
@@ -547,9 +548,9 @@ static int ofw_map_irq(struct rt_ofw_cell_args *irq_args)
             RT_ASSERT(0);
         }
 
-        if (!pic->ops->irq_map)
+        if (!pic->ops->irq_map && !pic->ops->irq_map_raw)
         {
-            LOG_E("Master pic MUST implemented irq_map");
+            LOG_E("Master pic MUST implement irq_map or irq_map_raw");
             RT_ASSERT(0);
         }
 
@@ -557,7 +558,14 @@ static int ofw_map_irq(struct rt_ofw_cell_args *irq_args)
 
         if (!irq)
         {
-            irq = pic->ops->irq_map(pic, pirq.hwirq, pirq.mode);
+            if (pic->ops->irq_map)
+            {
+                irq = pic->ops->irq_map(pic, pirq.hwirq, pirq.mode);
+            }
+            else
+            {
+                irq = pic->ops->irq_map_raw(pic, &pirq);
+            }
         }
     }
     else
