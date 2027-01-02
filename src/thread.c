@@ -43,6 +43,19 @@
 
 #define DBG_TAG "kernel.thread"
 #define DBG_LVL DBG_INFO
+
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+void rt_ipc_handoff_thread_cleanup(rt_thread_t thread);
+#endif
+
+#if defined(RT_USING_MODULE)
+/* Provided by components/libc/posix/libdl/dlopen.c, which only builds for the
+ * gcc platform. Reference it weakly so the kernel stays linkable when the
+ * component is not part of the build. */
+rt_weak void rt_dlopen_thread_cleanup(rt_thread_t thread);
+rt_weak void rt_dlopen_thread_gone(rt_thread_t thread);
+#endif
+
 #include <rtdbg.h>
 
 #if defined(RT_USING_HOOK) && defined(RT_HOOK_USING_FUNC_PTR)
@@ -129,6 +142,18 @@ static void _thread_exit(void)
     rt_thread_close(thread);
 
     _thread_detach_from_mutex(thread);
+
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+    rt_ipc_handoff_thread_cleanup(thread);
+#endif
+
+#if defined(RT_USING_MODULE)
+    /* A thread closed inside dlopen() cannot drop its own reservation. */
+    if (rt_dlopen_thread_cleanup)
+    {
+        rt_dlopen_thread_cleanup(thread);
+    }
+#endif
 
     /* insert to defunct thread list */
     rt_thread_defunct_enqueue(thread);
@@ -230,6 +255,17 @@ static rt_err_t _thread_init(struct rt_thread *thread,
     thread->event_set = 0;
     thread->event_info = 0;
 #endif /* RT_USING_EVENT */
+
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+    rt_memset(&thread->handoff, 0, sizeof(thread->handoff));
+    rt_list_init(&thread->handoff.node);
+#endif /* RT_USING_MAILBOX || RT_USING_MESSAGEQUEUE */
+
+#if defined(RT_USING_MODULE)
+    thread->dlopen_closed = RT_FALSE;
+    thread->defunct_deleting = RT_FALSE;
+    thread->defunct_reaping = RT_FALSE;
+#endif /* RT_USING_MODULE */
 
     /* error and flags */
     thread->error = RT_EOK;
@@ -516,12 +552,42 @@ static rt_err_t _thread_detach(rt_thread_t thread)
      */
     critical_level = rt_enter_critical();
 
+#ifdef RT_USING_MODULE
+    /* Register the delete before the thread is closed: from the close on the
+     * thread may already be detached, and a module teardown that finds it
+     * detached would take the exclusive right to reap it and free an object
+     * this flow still cleans up and queues. A thread that already belongs to
+     * somebody else is left alone. */
+    if (!rt_thread_defunct_delete_begin(thread))
+    {
+        rt_exit_critical();
+        return -RT_EBUSY;
+    }
+#endif
+
     error = rt_thread_close(thread);
 
     _thread_detach_from_mutex(thread);
 
+#if defined(RT_USING_MAILBOX) || defined(RT_USING_MESSAGEQUEUE)
+    rt_ipc_handoff_thread_cleanup(thread);
+#endif
+
+#if defined(RT_USING_MODULE)
+    /* A thread deleted inside dlopen() cannot drop its own reservation. */
+    if (rt_dlopen_thread_cleanup)
+    {
+        rt_dlopen_thread_cleanup(thread);
+    }
+
+    /* insert to defunct thread list: the registration of the delete ends in
+     * the same critical section that queues the thread, so nobody can take a
+     * thread this flow is still touching. */
+    rt_thread_defunct_delete_end(thread);
+#else
     /* insert to defunct thread list */
     rt_thread_defunct_enqueue(thread);
+#endif
 
     rt_exit_critical_safe(critical_level);
     return error;

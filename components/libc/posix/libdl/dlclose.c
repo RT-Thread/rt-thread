@@ -25,22 +25,37 @@
 int dlclose(void *handle)
 {
     struct rt_dlmodule *module;
+    struct rt_object_information *info;
+    rt_base_t level;
 
     RT_ASSERT(handle != RT_NULL);
 
     module = (struct rt_dlmodule *)handle;
 
-    rt_enter_critical();
-    module->nref--;
-    if (module->nref <= 0)
+    info = rt_object_get_information(RT_Object_Class_Module);
+    level = rt_spin_lock_irqsave(&info->spinlock);
+    /* The executable's last reference belongs to its defunct thread. */
+    if (!module->nref || module->stat == RT_DLMODULE_STAT_LOADING ||
+        module->stat == RT_DLMODULE_STAT_DESTROYING ||
+        (module->nref == 1 && module->main_thread))
     {
-        rt_exit_critical();
-
-        dlmodule_destroy(module);
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
+        return RT_FALSE;
     }
-    else
+    if (--module->nref)
     {
-        rt_exit_critical();
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
+        return RT_TRUE;
+    }
+    rt_spin_unlock_irqrestore(&info->spinlock, level);
+
+    /* A zero count excludes dlopen while teardown may sleep. */
+    if (dlmodule_destroy(module) != RT_EOK)
+    {
+        level = rt_spin_lock_irqsave(&info->spinlock);
+        module->nref++;
+        rt_spin_unlock_irqrestore(&info->spinlock, level);
+        return RT_FALSE;
     }
 
     return RT_TRUE;
