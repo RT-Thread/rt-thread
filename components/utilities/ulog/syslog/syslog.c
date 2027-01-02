@@ -146,9 +146,13 @@ int setlogmask(int mask)
     static int old_mask = 0;
     int return_mask = old_mask;
 
-    ulog_tag_lvl_filter_set(local_ident, mask);
+    /* POSIX: a mask of 0 does not change the current mask, it only queries it */
+    if (mask != 0)
+    {
+        ulog_tag_lvl_filter_set(local_ident, mask);
 
-    old_mask = mask;
+        old_mask = mask;
+    }
 
     return return_mask;
 }
