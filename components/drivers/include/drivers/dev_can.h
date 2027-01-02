@@ -591,6 +591,7 @@ struct rt_can_device
     void *can_tx;                       /**< A pointer to the software transmit FIFO structure (`rt_can_tx_fifo`). */
 
     struct rt_ringbuffer nb_tx_rb;      /**< The ring buffer for non-blocking transmissions. */
+    struct rt_spinlock nb_tx_lock;
 #ifdef RT_CAN_MALLOC_NB_TX_BUFFER
     rt_uint8_t *nb_tx_rb_pool;          /**< A pointer to the dynamically allocated pool for the non-blocking TX ring buffer. */
 #else
