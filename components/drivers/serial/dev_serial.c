@@ -755,6 +755,7 @@ static rt_err_t rt_serial_init(struct rt_device *dev)
     serial->serial_tx = RT_NULL;
 
     rt_memset(&serial->rx_notify, 0, sizeof(struct rt_device_notify));
+    serial->rx_timeout_indicate = RT_NULL;
 
     /* apply configuration */
     if (serial->ops->configure)
@@ -1560,6 +1561,21 @@ rt_err_t rt_hw_serial_register(struct rt_serial_device *serial,
     return ret;
 }
 
+rt_err_t rt_serial_set_rx_timeout_indicate(rt_device_t dev,
+                                           rt_err_t (*rx_ind)(rt_device_t dev, rt_size_t size))
+{
+    struct rt_serial_device *serial;
+
+    RT_ASSERT(dev != RT_NULL);
+    RT_ASSERT(rt_object_get_type(&dev->parent) == RT_Object_Class_Device);
+    RT_ASSERT(dev->type == RT_Device_Class_Serial);
+
+    serial = (struct rt_serial_device *)dev;
+    serial->rx_timeout_indicate = rx_ind;
+
+    return RT_EOK;
+}
+
 /* ISR for serial interrupt */
 void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
 {
@@ -1567,9 +1583,9 @@ void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
     {
         case RT_SERIAL_EVENT_RX_IND:
         /* A hardware idle-line timeout means "no more bytes are coming for now".
-         * Treat it exactly like a receive indication so that a driver using the
-         * timeout to delimit a frame can hand the buffered bytes to the upper
-         * layer instead of the event being silently dropped. */
+         * Handle it through the receive path so that a driver using the timeout
+         * to delimit a frame can hand the buffered bytes to the upper layer
+         * instead of the event being silently dropped. */
         case RT_SERIAL_EVENT_RX_TIMEOUT:
         {
             int ch = -1;
@@ -1632,7 +1648,7 @@ void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
                 rt_workqueue_dowork(serial->bypass->lower_workq, &serial->bypass->work);
 #endif
 
-            if (serial->parent.rx_indicate != RT_NULL)
+            if ((serial->parent.rx_indicate != RT_NULL) || (serial->rx_timeout_indicate != RT_NULL))
             {
                 rt_size_t rx_length;
 
@@ -1644,7 +1660,15 @@ void rt_hw_serial_isr(struct rt_serial_device *serial, int event)
 
                 if (rx_length)
                 {
-                    serial->parent.rx_indicate(&serial->parent, rx_length);
+                    if (((event & 0xff) == RT_SERIAL_EVENT_RX_TIMEOUT) &&
+                        (serial->rx_timeout_indicate != RT_NULL))
+                    {
+                        serial->rx_timeout_indicate(&serial->parent, rx_length);
+                    }
+                    else if (serial->parent.rx_indicate != RT_NULL)
+                    {
+                        serial->parent.rx_indicate(&serial->parent, rx_length);
+                    }
                 }
             }
             break;
