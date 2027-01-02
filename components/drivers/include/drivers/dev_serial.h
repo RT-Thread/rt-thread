@@ -265,6 +265,7 @@ struct rt_serial_device
     struct rt_serial_bypass* bypass;
 #endif
     struct rt_device_notify rx_notify;
+    rt_err_t (*rx_timeout_indicate)(rt_device_t dev, rt_size_t size);
 
 #ifdef RT_USING_SMART
     /* tty registered by rt_hw_serial_register_tty(), cleared on unregister */
@@ -294,6 +295,21 @@ struct rt_uart_ops
  * @ingroup group_drivers_serial
  */
 void rt_hw_serial_isr(struct rt_serial_device *serial, int event);
+
+/**
+ * @brief Set the callback invoked for a receive timeout (idle-line) event
+ *
+ * @param dev       serial device
+ * @param rx_ind    callback with the same prototype as rt_device_set_rx_indicate(),
+ *                  or RT_NULL to report timeouts through rx_indicate again
+ * @return rt_err_t error code
+ * @note While this callback is set, RT_SERIAL_EVENT_RX_TIMEOUT is reported only to
+ *       it, so an application can tell a busy-data interrupt from an idle-line
+ *       timeout. Without it the timeout keeps going to rx_indicate.
+ * @ingroup group_drivers_serial
+ */
+rt_err_t rt_serial_set_rx_timeout_indicate(rt_device_t dev,
+                                           rt_err_t (*rx_ind)(rt_device_t dev, rt_size_t size));
 
 /**
  * @brief Register a serial device to device list
