@@ -356,9 +356,18 @@ static rt_ssize_t _can_nonblocking_tx(struct rt_can_device *can, const struct rt
 
     while (sent_size < size)
     {
-        ret = can->ops->sendmsg_nonblocking(can, pmsg);
+        level = rt_spin_lock_irqsave(&can->nb_tx_lock);
+        if (rt_ringbuffer_data_len(&can->nb_tx_rb) == 0)
+        {
+            ret = can->ops->sendmsg_nonblocking(can, pmsg);
+        }
+        else
+        {
+            ret = -RT_EBUSY;
+        }
         if (ret == RT_EOK)
         {
+            rt_spin_unlock_irqrestore(&can->nb_tx_lock, level);
             pmsg++;
             sent_size += sizeof(struct rt_can_msg);
             continue;
@@ -366,17 +375,15 @@ static rt_ssize_t _can_nonblocking_tx(struct rt_can_device *can, const struct rt
 
         if (ret != -RT_EBUSY)
         {
-            level = rt_hw_local_irq_disable();
             can->status.dropedsndpkg += (size - sent_size) / sizeof(struct rt_can_msg);
-            rt_hw_local_irq_enable(level);
+            rt_spin_unlock_irqrestore(&can->nb_tx_lock, level);
             return (sent_size > 0) ? sent_size : ret;
         }
 
-        level = rt_hw_local_irq_disable();
         if (rt_ringbuffer_space_len(&can->nb_tx_rb) >= sizeof(struct rt_can_msg))
         {
             rt_ringbuffer_put(&can->nb_tx_rb, (rt_uint8_t *)pmsg, sizeof(struct rt_can_msg));
-            rt_hw_local_irq_enable(level);
+            rt_spin_unlock_irqrestore(&can->nb_tx_lock, level);
 
             pmsg++;
             sent_size += sizeof(struct rt_can_msg);
@@ -385,7 +392,7 @@ static rt_ssize_t _can_nonblocking_tx(struct rt_can_device *can, const struct rt
         {
             /* Buffer is full, cannot process this message or subsequent ones. */
             can->status.dropedsndpkg += (size - sent_size) / sizeof(struct rt_can_msg);
-            rt_hw_local_irq_enable(level);
+            rt_spin_unlock_irqrestore(&can->nb_tx_lock, level);
             break;
         }
     }
@@ -939,6 +946,7 @@ rt_err_t rt_hw_can_register(struct rt_can_device    *can,
     can->can_rx         = RT_NULL;
     can->can_tx         = RT_NULL;
     rt_mutex_init(&(can->lock), "can", RT_IPC_FLAG_PRIO);
+    rt_spin_lock_init(&can->nb_tx_lock);
 #ifdef RT_CAN_USING_BUS_HOOK
     can->bus_hook       = RT_NULL;
 #endif /*RT_CAN_USING_BUS_HOOK*/
@@ -1154,31 +1162,30 @@ void rt_hw_can_isr(struct rt_can_device *can, int event)
                 rt_base_t level;
                 rt_ssize_t ret;
 
-                level = rt_hw_local_irq_disable();
+                level = rt_spin_lock_irqsave(&can->nb_tx_lock);
                 if (rt_ringbuffer_data_len(&can->nb_tx_rb) < sizeof(msg))
                 {
-                    rt_hw_local_irq_enable(level);
+                    rt_spin_unlock_irqrestore(&can->nb_tx_lock, level);
                     break;
                 }
                 {
                     struct rt_ringbuffer rb_shadow = can->nb_tx_rb;
                     rt_ringbuffer_get(&rb_shadow, (rt_uint8_t *)&msg, sizeof(msg));
                 }
-                rt_hw_local_irq_enable(level);
 
                 ret = can->ops->sendmsg_nonblocking(can, &msg);
                 if (ret == -RT_EBUSY)
                 {
+                    rt_spin_unlock_irqrestore(&can->nb_tx_lock, level);
                     break;
                 }
 
-                level = rt_hw_local_irq_disable();
                 rt_ringbuffer_get(&can->nb_tx_rb, (rt_uint8_t *)&msg, sizeof(msg));
                 if (ret != RT_EOK)
                 {
                     can->status.dropedsndpkg++;
                 }
-                rt_hw_local_irq_enable(level);
+                rt_spin_unlock_irqrestore(&can->nb_tx_lock, level);
             }
         }
         break;
