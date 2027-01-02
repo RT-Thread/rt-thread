@@ -64,11 +64,10 @@
 #define TEST_MNT_EVIL "/crom_evil"
 
 #define TEST_IMG_SIZE       1024
-#define TEST_DIR_POS        256     /* CROMFS_PATITION_HEAD_SIZE */
-#define TEST_DIRENT_HDR     16      /* sizeof of the on-image dirent header */
+#define TEST_DIR_POS        256 /* CROMFS_PATITION_HEAD_SIZE */
+#define TEST_DIRENT_HDR     16  /* size of the on-image dirent header */
 #define TEST_ALIGN          16
-#define TEST_NAME_MAX_ENTRY 512     /* deliberately larger than DIRENT_NAME_MAX */
-#define TEST_MOUNT_FAILED   (-0x7fffffff)
+#define TEST_NAME_MAX_ENTRY 512 /* deliberately larger than DIRENT_NAME_MAX */
 
 /* mirrors partition_head_data */
 typedef struct
@@ -91,6 +90,9 @@ typedef struct
     rt_uint32_t partition_pos;
 } test_dirent_head;
 
+RT_STATIC_ASSERT(test_partition_head_size, sizeof(test_partition_head) == 28);
+RT_STATIC_ASSERT(test_dirent_head_size, sizeof(test_dirent_head) == TEST_DIRENT_HDR);
+
 static rt_uint8_t _image[TEST_IMG_SIZE];
 static rt_bool_t _root_ready;
 
@@ -112,7 +114,7 @@ static void _build_image(rt_uint16_t name_size, char name_byte)
     head->root_dir_size = TEST_DIRENT_HDR + TEST_ALIGN_UP(name_size);
 
     entry = (test_dirent_head *)(_image + TEST_DIR_POS);
-    entry->attr = 0;     /* CROMFS_DIRENT_ATTR_FILE */
+    entry->attr = 0; /* CROMFS_DIRENT_ATTR_FILE */
     entry->name_size = name_size;
     entry->file_size = 0;
     entry->partition_pos = 0;
@@ -130,10 +132,10 @@ static int _list_image(const char *mnt_point, struct dirent *dent, rt_size_t den
     if (ret != 0)
     {
         LOG_E("mount of %s failed: %d", mnt_point, ret);
-        return TEST_MOUNT_FAILED;
+        return ret;
     }
 
-    rt_memset(&file, 0, sizeof(file));
+    dfs_file_init(&file);
     ret = dfs_file_open(&file, mnt_point, O_DIRECTORY, 0);
     if (ret == 0)
     {
@@ -144,6 +146,13 @@ static int _list_image(const char *mnt_point, struct dirent *dent, rt_size_t den
     {
         LOG_E("open of %s failed: %d", mnt_point, ret);
     }
+    dfs_file_deinit(&file);
+
+    /* unmount before the image buffer is reused by the next case */
+    if (dfs_unmount(mnt_point) != 0)
+    {
+        LOG_E("unmount of %s failed", mnt_point);
+    }
 
     return ret;
 }
@@ -151,6 +160,7 @@ static int _list_image(const char *mnt_point, struct dirent *dent, rt_size_t den
 static void cromfs_dirent_name(void)
 {
     struct dirent dent;
+    test_partition_head *head;
     int ret;
 
     /* a well formed entry must still be listed */
@@ -162,13 +172,32 @@ static void cromfs_dirent_name(void)
     uassert_true(ret > 0);
     uassert_int_equal(dent.d_namlen, 2);
 
+    /* a name just below DIRENT_NAME_MAX must still be accepted */
+    _build_image(DIRENT_NAME_MAX - 1, 'B');
+    rt_memset(&dent, 0, sizeof(dent));
+    ret = _list_image(TEST_MNT_OK, &dent, sizeof(dent));
+    LOG_I("boundary name  -> ret=%d, d_namlen=%d (expect >0 / %d)",
+          ret, (int)dent.d_namlen, DIRENT_NAME_MAX - 1);
+    uassert_true(ret > 0);
+    uassert_int_equal(dent.d_namlen, DIRENT_NAME_MAX - 1);
+
     /* a name larger than d_name must be rejected, not copied */
     _build_image(TEST_NAME_MAX_ENTRY, 'A');
     rt_memset(&dent, 0, sizeof(dent));
     ret = _list_image(TEST_MNT_EVIL, &dent, sizeof(dent));
     LOG_I("oversized name -> ret=%d, d_namlen=%d (expect %d / 0)",
           ret, (int)dent.d_namlen, -EINVAL);
-    uassert_true(ret != TEST_MOUNT_FAILED);
+    uassert_int_equal(ret, -EINVAL);
+    uassert_int_equal(dent.d_namlen, 0);
+
+    /* a name that runs past the loaded directory blob is rejected too */
+    _build_image(200, 'C');
+    head = (test_partition_head *)_image;
+    head->root_dir_size = TEST_DIRENT_HDR + 8;
+    rt_memset(&dent, 0, sizeof(dent));
+    ret = _list_image(TEST_MNT_EVIL, &dent, sizeof(dent));
+    LOG_I("truncated blob -> ret=%d, d_namlen=%d (expect %d / 0)",
+          ret, (int)dent.d_namlen, -EINVAL);
     uassert_int_equal(ret, -EINVAL);
     uassert_int_equal(dent.d_namlen, 0);
 }
@@ -178,19 +207,13 @@ static rt_err_t utest_tc_init(void)
     /* the mount point has to exist in some parent filesystem */
     if (!_root_ready)
     {
-        if (dfs_mount(RT_NULL, TEST_MNT_ROOT, "tmp", 0, RT_NULL) == 0)
-        {
-            _root_ready = RT_TRUE;
-        }
-        else
-        {
-            /* someone else already provided a root filesystem */
-            _root_ready = RT_TRUE;
-        }
+        int ret = dfs_mount(RT_NULL, TEST_MNT_ROOT, "tmp", 0, RT_NULL);
+        LOG_I("mount tmpfs at %s: %d", TEST_MNT_ROOT, ret);
+        _root_ready = RT_TRUE;
     }
 
-    mkdir(TEST_MNT_OK, 0777);
-    mkdir(TEST_MNT_EVIL, 0777);
+    LOG_I("mkdir %s: %d", TEST_MNT_OK, mkdir(TEST_MNT_OK, 0777));
+    LOG_I("mkdir %s: %d", TEST_MNT_EVIL, mkdir(TEST_MNT_EVIL, 0777));
 
     return RT_EOK;
 }
