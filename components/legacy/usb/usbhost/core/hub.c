@@ -580,7 +580,9 @@ static rt_err_t rt_usbh_hub_enable(void *arg)
         return -RT_ERROR;
 
     /* get endpoint descriptor from interface descriptor */
-    rt_usbh_get_endpoint_descriptor(intf->intf_desc, 0, &ep_desc);
+    rt_usbh_get_endpoint_descriptor(intf->intf_desc,
+                                    (rt_uintptr_t)intf->device->cfg_desc + intf->device->cfg_desc->wTotalLength,
+                                    0, &ep_desc);
     if(ep_desc == RT_NULL)
     {
         rt_kprintf("rt_usb_get_endpoint_descriptor error\n");

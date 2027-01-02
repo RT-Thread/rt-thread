@@ -97,6 +97,8 @@ rt_err_t rt_usbh_attatch_instance(uinst_t device)
     rt_uint8_t ep_index;
     upipe_t pipe;
     ucd_t drv;
+    rt_size_t cfg_alloc_len;
+    rt_uintptr_t cfg_end;
 
     RT_ASSERT(device != RT_NULL);
 
@@ -172,22 +174,42 @@ rt_err_t rt_usbh_attatch_instance(uinst_t device)
         return ret;
     }
 
+    /* Validate configuration descriptor total length before allocation. */
+    cfg_alloc_len = cfg_desc.wTotalLength;
+    if (cfg_alloc_len < USB_DESC_LENGTH_CONFIG)
+    {
+        LOG_E("invalid configuration descriptor total length %d", cfg_desc.wTotalLength);
+        return -RT_EINVAL;
+    }
+
     /* alloc memory for configuration descriptor */
-    device->cfg_desc = (ucfg_desc_t)rt_malloc(cfg_desc.wTotalLength);
+    device->cfg_desc = (ucfg_desc_t)rt_malloc(cfg_alloc_len);
     if(device->cfg_desc == RT_NULL)
     {
         return -RT_ENOMEM;
     }
-    rt_memset(device->cfg_desc, 0, cfg_desc.wTotalLength);
+    rt_memset(device->cfg_desc, 0, cfg_alloc_len);
 
     /* get full configuration descriptor */
     ret = rt_usbh_get_descriptor(device, USB_DESC_TYPE_CONFIGURATION,
-        device->cfg_desc, cfg_desc.wTotalLength);
+                                 device->cfg_desc, cfg_alloc_len);
     if(ret != RT_EOK)
     {
         rt_kprintf("get full configuration descriptor failed\n");
         return ret;
     }
+
+    /* Re-validate lengths returned in the full descriptor against alloc size. */
+    if (device->cfg_desc->bLength < USB_DESC_LENGTH_CONFIG ||
+        device->cfg_desc->bLength > cfg_alloc_len ||
+        device->cfg_desc->wTotalLength < device->cfg_desc->bLength ||
+        device->cfg_desc->wTotalLength > cfg_alloc_len)
+    {
+        LOG_E("invalid full configuration descriptor length: bLength=%d wTotalLength=%d alloc=%d",
+              device->cfg_desc->bLength, device->cfg_desc->wTotalLength, (int)cfg_alloc_len);
+        return -RT_EINVAL;
+    }
+    cfg_end = (rt_uintptr_t)device->cfg_desc + cfg_alloc_len;
 
     /* Check the count returned with the full configuration descriptor. */
     if (device->cfg_desc->bNumInterfaces > USB_MAX_INTERFACE)
@@ -205,7 +227,7 @@ rt_err_t rt_usbh_attatch_instance(uinst_t device)
     for(i=0; i<device->cfg_desc->bNumInterfaces; i++)
     {
         /* get interface descriptor through configuration descriptor */
-        ret = rt_usbh_get_interface_descriptor(device->cfg_desc, i, &intf_desc);
+        ret = rt_usbh_get_interface_descriptor(device->cfg_desc, cfg_alloc_len, i, &intf_desc);
         if(ret != RT_EOK)
         {
             rt_kprintf("rt_usb_get_interface_descriptor error\n");
@@ -218,7 +240,7 @@ rt_err_t rt_usbh_attatch_instance(uinst_t device)
         /* alloc pipe*/
         for(ep_index = 0; ep_index < intf_desc->bNumEndpoints; ep_index++)
         {
-            rt_usbh_get_endpoint_descriptor(intf_desc, ep_index, &ep_desc);
+            rt_usbh_get_endpoint_descriptor(intf_desc, cfg_end, ep_index, &ep_desc);
             if(ep_desc != RT_NULL)
             {
                 if(rt_usb_hcd_alloc_pipe(device->hcd, &pipe, device, ep_desc) != RT_EOK)
@@ -495,27 +517,52 @@ rt_err_t rt_usbh_clear_feature(uinst_t device, int endpoint, int feature)
  *
  * @return the error code, RT_EOK on successfully.
  */
-rt_err_t rt_usbh_get_interface_descriptor(ucfg_desc_t cfg_desc, int num,
-    uintf_desc_t* intf_desc)
+rt_err_t rt_usbh_get_interface_descriptor(ucfg_desc_t cfg_desc, rt_size_t buf_len,
+                                          int num, uintf_desc_t *intf_desc)
 {
-    rt_uint32_t ptr, depth = 0;
+    rt_uintptr_t ptr, end;
+    rt_size_t parse_len;
+    rt_uint32_t depth = 0;
     udesc_t desc;
 
     /* check parameter */
     RT_ASSERT(cfg_desc != RT_NULL);
+    RT_ASSERT(intf_desc != RT_NULL);
+    *intf_desc = RT_NULL;
 
-    ptr = (rt_uint32_t)cfg_desc + cfg_desc->bLength;
-    while(ptr < (rt_uint32_t)cfg_desc + cfg_desc->wTotalLength)
+    if (buf_len < USB_DESC_LENGTH_CONFIG ||
+        cfg_desc->bLength < USB_DESC_LENGTH_CONFIG ||
+        cfg_desc->bLength > buf_len)
     {
-        if(depth++ > 0x20)
+        return -RT_EIO;
+    }
+
+    parse_len = (cfg_desc->wTotalLength < buf_len) ? cfg_desc->wTotalLength : buf_len;
+    if (parse_len < cfg_desc->bLength)
+    {
+        return -RT_EIO;
+    }
+
+    ptr = (rt_uintptr_t)cfg_desc + cfg_desc->bLength;
+    end = (rt_uintptr_t)cfg_desc + parse_len;
+    while (ptr < end)
+    {
+        if (depth++ > 0x20 || end - ptr < 2)
         {
-            *intf_desc = RT_NULL;
             return -RT_EIO;
         }
         desc = (udesc_t)ptr;
-        if(desc->type == USB_DESC_TYPE_INTERFACE)
+        if (desc->bLength < 2 || desc->bLength > end - ptr)
         {
-            if(((uintf_desc_t)desc)->bInterfaceNumber == num)
+            return -RT_EIO;
+        }
+        if (desc->type == USB_DESC_TYPE_INTERFACE)
+        {
+            if (desc->bLength < USB_DESC_LENGTH_INTERFACE)
+            {
+                return -RT_EIO;
+            }
+            if (((uintf_desc_t)desc)->bInterfaceNumber == num)
             {
                 *intf_desc = (uintf_desc_t)desc;
 
@@ -523,7 +570,7 @@ rt_err_t rt_usbh_get_interface_descriptor(ucfg_desc_t cfg_desc, int num,
                 return RT_EOK;
             }
         }
-        ptr = (rt_uint32_t)desc + desc->bLength;
+        ptr += desc->bLength;
     }
 
     rt_kprintf("rt_usb_get_interface_descriptor %d failed\n", num);
@@ -534,44 +581,67 @@ rt_err_t rt_usbh_get_interface_descriptor(ucfg_desc_t cfg_desc, int num,
  * This function will get an endpoint descriptor from the interface descriptor.
  *
  * @param intf_desc the point of interface descriptor structure.
+ * @param end the exclusive end address of the configuration descriptor buffer.
  * @param num the number of endpoint descriptor.
  * @param ep_desc the point of endpoint descriptor point.
  *
  * @return the error code, RT_EOK on successfully.
  */
-rt_err_t rt_usbh_get_endpoint_descriptor(uintf_desc_t intf_desc, int num,
-    uep_desc_t* ep_desc)
+rt_err_t rt_usbh_get_endpoint_descriptor(uintf_desc_t intf_desc, rt_uintptr_t end,
+                                         int num, uep_desc_t *ep_desc)
 {
     int count = 0, depth = 0;
-    rt_uint32_t ptr;
+    rt_uintptr_t ptr;
     udesc_t desc;
 
     /* check parameter */
     RT_ASSERT(intf_desc != RT_NULL);
+    RT_ASSERT(ep_desc != RT_NULL);
     RT_ASSERT(num < intf_desc->bNumEndpoints);
     *ep_desc = RT_NULL;
 
-    ptr = (rt_uint32_t)intf_desc + intf_desc->bLength;
-    while(count < intf_desc->bNumEndpoints)
+    if (num < 0 ||
+        (rt_uintptr_t)intf_desc >= end ||
+        intf_desc->bLength < USB_DESC_LENGTH_INTERFACE ||
+        intf_desc->bLength > end - (rt_uintptr_t)intf_desc)
     {
-        if(depth++ > 0x20)
+        return -RT_EIO;
+    }
+
+    ptr = (rt_uintptr_t)intf_desc + intf_desc->bLength;
+    while (count < intf_desc->bNumEndpoints && ptr < end)
+    {
+        if (depth++ > 0x20 || end - ptr < 2)
         {
             *ep_desc = RT_NULL;
             return -RT_EIO;
         }
         desc = (udesc_t)ptr;
-        if(desc->type == USB_DESC_TYPE_ENDPOINT)
+        if (desc->bLength < 2 || desc->bLength > end - ptr)
         {
-            if(num == count)
+            *ep_desc = RT_NULL;
+            return -RT_EIO;
+        }
+        if (desc->type == USB_DESC_TYPE_ENDPOINT)
+        {
+            if (desc->bLength < USB_DESC_LENGTH_ENDPOINT)
+            {
+                *ep_desc = RT_NULL;
+                return -RT_EIO;
+            }
+            if (num == count)
             {
                 *ep_desc = (uep_desc_t)desc;
 
                 LOG_D("rt_usb_get_endpoint_descriptor: %d", num);
                 return RT_EOK;
             }
-            else count++;
+            else
+            {
+                count++;
+            }
         }
-        ptr = (rt_uint32_t)desc + desc->bLength;
+        ptr += desc->bLength;
     }
 
     rt_kprintf("rt_usb_get_endpoint_descriptor %d failed\n", num);
