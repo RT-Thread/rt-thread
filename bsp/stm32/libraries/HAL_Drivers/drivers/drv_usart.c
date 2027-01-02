@@ -567,7 +567,16 @@ static void uart_isr(struct rt_serial_device *serial)
         {
             /* Transmission complete interrupt disable ( CR1 Register) */
             __HAL_UART_DISABLE_IT(&(uart->handle), UART_IT_TC);
-            rt_hw_serial_isr(serial, RT_SERIAL_EVENT_TX_DONE);
+#if defined(BSP_RS485_DE_ENABLE)
+            /* A deferred RS485 polling write still needs to switch direction,
+             * but only interrupt-driven writes have a completion to signal. */
+            if (!stm32_uart_rs485_enabled(uart) ||
+                (((serial->parent.open_flag & RT_DEVICE_FLAG_INT_TX) != 0) &&
+                 (serial->serial_tx != RT_NULL)))
+#endif /* BSP_RS485_DE_ENABLE */
+            {
+                rt_hw_serial_isr(serial, RT_SERIAL_EVENT_TX_DONE);
+            }
         }
         UART_INSTANCE_CLEAR_FUNCTION(&(uart->handle), UART_FLAG_TC);
         stm32_uart_rs485_try_rx(uart);
