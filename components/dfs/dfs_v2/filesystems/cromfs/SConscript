@@ -1,11 +1,14 @@
 # RT-Thread building script for component
 
 from building import *
+import os
 
 cwd = GetCurrentDir()
 src = Glob('*.c')
 CPPPATH = [cwd]
 
 group = DefineGroup('Filesystem', src, depend = ['RT_USING_DFS','RT_USING_DFS_CROMFS'], CPPPATH = CPPPATH)
+
+group = group + SConscript(os.path.join('utest', 'SConscript'))
 
 Return('group')

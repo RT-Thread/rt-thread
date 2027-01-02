@@ -19,7 +19,9 @@
 
 #include <stdint.h>
 
+#ifdef PKG_USING_ZLIB
 #include "zlib.h"
+#endif
 
 #ifdef RT_USING_PAGECACHE
 #include "dfs_pcache.h"
@@ -82,6 +84,37 @@ typedef union
     cromfs_dirent dirent;
     uint8_t name[CROMFS_ALIGN_SIZE];
 } cromfs_dirent_item;
+
+/*
+ * Return the dirent stored at byte offset @offset of the directory blob @blob
+ * (@blob_size bytes) and store its validated name length in @name_size.
+ * Both the fixed header and the name must lie inside the blob, and the name
+ * must fit into dentry::d_name together with its terminating NUL.
+ */
+static cromfs_dirent_item *cromfs_dirent_at(void *blob, uint32_t blob_size, uint32_t offset, uint32_t *name_size)
+{
+    cromfs_dirent_item *item;
+    uint32_t size;
+
+    if (offset > blob_size || (blob_size - offset) < sizeof(cromfs_dirent))
+    {
+        return RT_NULL;
+    }
+
+    item = (cromfs_dirent_item *)((uint8_t *)blob + offset);
+    size = item->dirent.name_size;
+    if ((size >= DIRENT_NAME_MAX) || (size > blob_size - offset - sizeof(cromfs_dirent)))
+    {
+        return RT_NULL;
+    }
+
+    if (name_size)
+    {
+        *name_size = size;
+    }
+
+    return item;
+}
 
 /**********************************/
 
@@ -645,6 +678,7 @@ static uint32_t cromfs_lookup(cromfs_info *ci, const char *path, int* file_type,
     while (1)
     {
         cromfs_dirent_item *di_iter = NULL;
+        uint32_t offset = 0;
         int found = 0;
 
         /* skip /// */
@@ -676,45 +710,50 @@ static uint32_t cromfs_lookup(cromfs_info *ci, const char *path, int* file_type,
         }
 
         found = 0;
-        di_iter = (cromfs_dirent_item *)di_mem;
-        while (1)
+        while (offset < cur_size)
         {
             uint32_t name_len = subpath_end - subpath;
-            uint32_t name_block = 0;
+            uint32_t entry_name_size = 0;
+            uint32_t step;
 
-            if (di_iter->dirent.name_size == name_len)
-            {
-                if (memcmp(di_iter->dirent.name, subpath, name_len) == 0)
-                {
-                    found = 1;
-                    cur_size = di_iter->dirent.file_size;
-                    cur_osize = di_iter->dirent.file_origin_size;
-                    cur_pos = di_iter->dirent.parition_pos;
-                    if (di_iter->dirent.attr == CROMFS_DIRENT_ATTR_FILE)
-                    {
-                        _file_type = CROMFS_DIRENT_ATTR_FILE;
-                    }
-                    else if (di_iter->dirent.attr == CROMFS_DIRENT_ATTR_DIR)
-                    {
-                        _file_type = CROMFS_DIRENT_ATTR_DIR;
-                    }
-                    else if (di_iter->dirent.attr == CROMFS_DIRENT_ATTR_SYMLINK)
-                    {
-                        _file_type = CROMFS_DIRENT_ATTR_SYMLINK;
-                    }
-                    else
-                    {
-                        RT_ASSERT(0);
-                    }
-                    break;
-                }
-            }
-            name_block = (di_iter->dirent.name_size + CROMFS_ALIGN_SIZE_MASK) >> CROMFS_ALIGN_SIZE_BIT;
-            di_iter += (1 + name_block);
-            if ((uint32_t)(intptr_t)di_iter - (uint32_t)(intptr_t)di_mem >= cur_size)
+            di_iter = cromfs_dirent_at(di_mem, cur_size, offset, &entry_name_size);
+            if (di_iter == RT_NULL)
             {
                 break;
             }
+
+            if ((entry_name_size == name_len) &&
+                (memcmp(di_iter->dirent.name, subpath, name_len) == 0))
+            {
+                found = 1;
+                cur_size = di_iter->dirent.file_size;
+                cur_osize = di_iter->dirent.file_origin_size;
+                cur_pos = di_iter->dirent.parition_pos;
+                if (di_iter->dirent.attr == CROMFS_DIRENT_ATTR_FILE)
+                {
+                    _file_type = CROMFS_DIRENT_ATTR_FILE;
+                }
+                else if (di_iter->dirent.attr == CROMFS_DIRENT_ATTR_DIR)
+                {
+                    _file_type = CROMFS_DIRENT_ATTR_DIR;
+                }
+                else if (di_iter->dirent.attr == CROMFS_DIRENT_ATTR_SYMLINK)
+                {
+                    _file_type = CROMFS_DIRENT_ATTR_SYMLINK;
+                }
+                else
+                {
+                    RT_ASSERT(0);
+                }
+                break;
+            }
+
+            step = CROMFS_ALIGN_SIZE + ((entry_name_size + CROMFS_ALIGN_SIZE_MASK) & ~CROMFS_ALIGN_SIZE_MASK);
+            if (step > cur_size - offset)
+            {
+                break;
+            }
+            offset += step;
         }
         if (!found)
         {
@@ -744,6 +783,7 @@ static uint32_t __dfs_cromfs_lookup(cromfs_info *ci, const char *path, int* file
 
 static int fill_file_data(file_info *fi)
 {
+#ifdef PKG_USING_ZLIB
     int ret = -1;
     cromfs_info *ci = NULL;
     void *compressed_file_buff = NULL;
@@ -779,6 +819,11 @@ end:
         free(compressed_file_buff);
     }
     return ret;
+#else
+    /* file contents are zlib compressed; directory entries still work without it */
+    RT_UNUSED(fi);
+    return -1;
+#endif
 }
 
 static ssize_t dfs_cromfs_read(struct dfs_file *file, void *buf, size_t count, off_t *pos)
@@ -1134,7 +1179,7 @@ static int dfs_cromfs_getdents(struct dfs_file *file, struct dirent *dirp, uint3
         return -ENOMEM;
     }
 
-    result =  rt_mutex_take(&ci->lock, RT_WAITING_FOREVER);
+    result = rt_mutex_take(&ci->lock, RT_WAITING_FOREVER);
     if (result != RT_EOK)
     {
         free(dirent);
@@ -1162,10 +1207,17 @@ static int dfs_cromfs_getdents(struct dfs_file *file, struct dirent *dirp, uint3
 
     for (index = 0; index < count && file->fpos < file->vnode->size; index++)
     {
-        uint32_t name_size = 0;
+        uint32_t entry_name_size = 0;
+        uint32_t entry_size;
 
         d = dirp + index;
-        sub_dirent = &dirent[file->fpos >> CROMFS_ALIGN_SIZE_BIT];
+
+        sub_dirent = cromfs_dirent_at(dirent, fi->size, file->fpos, &entry_name_size);
+        if (sub_dirent == RT_NULL)
+        {
+            result = -EINVAL;
+            break;
+        }
         name = sub_dirent->dirent.name;
 
         /* fill dirent */
@@ -1178,17 +1230,30 @@ static int dfs_cromfs_getdents(struct dfs_file *file, struct dirent *dirp, uint3
             d->d_type = DT_REG;
         }
 
-        d->d_namlen = sub_dirent->dirent.name_size;
+        d->d_namlen = entry_name_size;
         d->d_reclen = (rt_uint16_t)sizeof(struct dirent);
-        memcpy(d->d_name, (char *)name, sub_dirent->dirent.name_size);
-        d->d_name[sub_dirent->dirent.name_size] = '\0';
+        memcpy(d->d_name, (char *)name, entry_name_size);
+        d->d_name[entry_name_size] = '\0';
 
-        name_size = (sub_dirent->dirent.name_size + CROMFS_ALIGN_SIZE_MASK) & ~CROMFS_ALIGN_SIZE_MASK;
+        entry_size = sizeof(*sub_dirent) +
+                     ((entry_name_size + CROMFS_ALIGN_SIZE_MASK) & ~CROMFS_ALIGN_SIZE_MASK);
         /* move to next position */
-        file->fpos += (name_size + sizeof *sub_dirent);
+        if (entry_size > fi->size - file->fpos)
+        {
+            file->fpos = fi->size;
+        }
+        else
+        {
+            file->fpos += entry_size;
+        }
     }
 
     free(dirent);
+
+    if (result != RT_EOK)
+    {
+        return result;
+    }
 
     return index * sizeof(struct dirent);
 }
