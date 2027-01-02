@@ -8,6 +8,7 @@
  * 2022-11-21     GuEe-GUI     first version
  */
 
+#include <rthw.h>
 #include <rtthread.h>
 #include <rtdevice.h>
 
@@ -171,10 +172,13 @@ static rt_err_t rockchip_decompress_submit(struct rockchip_decompress *rk_decom,
     rockchip_decompress_writel(rk_decom, DECOM_LMTSL, param->dst_max_size);
     rockchip_decompress_writel(rk_decom, DECOM_LMTSH, 0x0);
 
+    rk_decom->error = RT_EOK;
+    __atomic_store_n(&rk_decom->done, RT_FALSE, __ATOMIC_RELEASE);
+    rt_hw_dsb();
     rockchip_decompress_writel(rk_decom, DECOM_IEN, DECOM_INT_MASK);
     rockchip_decompress_writel(rk_decom, DECOM_ENR, DECOM_ENABLE);
 
-    while (!rk_decom->done)
+    while (!__atomic_load_n(&rk_decom->done, __ATOMIC_ACQUIRE))
     {
         rt_hw_cpu_relax();
     }
@@ -251,7 +255,7 @@ static void rockchip_decompress_isr(int irqno, void *param)
             rk_decom->error = -RT_EIO;
         }
 
-        rk_decom->done = RT_TRUE;
+        __atomic_store_n(&rk_decom->done, RT_TRUE, __ATOMIC_RELEASE);
     }
 }
 
